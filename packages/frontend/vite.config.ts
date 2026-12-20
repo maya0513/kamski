@@ -20,6 +20,7 @@ export default defineConfig({
       files: ["src/server/cloudflare.ts"],
       rules: {
         "no-await-in-loop": "off",
+        "no-console": "off",
         "typescript/no-unsafe-type-assertion": "off",
       },
     },

@@ -4,7 +4,7 @@ import {
   type JobsDeclaration,
   type QueueBatchLike,
 } from "@kamski-js/core";
-import { clientIpFromHeaderValue, setClientIp } from "@kamski-js/core/internal";
+import { clientIpFromHeaderValue, isRecord, setClientIp } from "@kamski-js/core/internal";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { applyStaticHeaders } from "../routing/security-headers.ts";
 import {
@@ -161,7 +161,18 @@ export function createWorker(app: WorkerApp): Worker {
   return {
     async queue(batch, env, ctx): Promise<void> {
       app.entry.bindEnv?.(env);
-      const work = handleQueueBatch({ batch, ctx: ctxOf, jobs: jobsOf() });
+      const work = handleQueueBatch({
+        batch,
+        ctx: ctxOf,
+        jobs: jobsOf(),
+        onError: (error, body) => {
+          if (isRecord(body) && typeof body.name === "string") {
+            console.error(`queue job "${body.name}" failed`, error);
+          } else {
+            console.error("queue message failed", error);
+          }
+        },
+      });
       ctx.waitUntil(work);
       await work;
     },

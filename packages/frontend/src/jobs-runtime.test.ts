@@ -69,6 +69,54 @@ describe("worker background handlers", () => {
     expect(waits).toHaveLength(2);
   });
 
+  it("logs final queue failures and poison messages instead of dropping them silently", async () => {
+    const jobs = defineJobs<Ctx>({
+        jobs: {
+          hopeless: {
+            handler: () => {
+              throw new Error("always");
+            },
+            maxAttempts: 2,
+          },
+        },
+      }),
+      worker = createWorker({
+        config: resolveConfig({ title: "jobs" }),
+        entry: fakeEntry({ getCtx: async () => ({ done: [] }), jobs }),
+        hasError: false,
+        hasNotfound: false,
+        pages: [],
+      }),
+      events: string[] = [],
+      message = (body: unknown, attempts: number) => ({
+        ack: () => events.push(`ack:${attempts}`),
+        attempts,
+        body,
+        retry: () => events.push(`retry:${attempts}`),
+      }),
+      spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await worker.queue(
+        {
+          messages: [
+            message({ name: "hopeless", payload: null }, 1),
+            message({ name: "hopeless", payload: null }, 2),
+            message("garbage", 1),
+          ],
+          queue: "jobs",
+        },
+        {},
+        { waitUntil: (): void => {} },
+      );
+      expect(events.toSorted()).toEqual(["ack:1", "ack:2", "retry:1"]);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy).toHaveBeenCalledWith('queue job "hopeless" failed', expect.any(Error));
+      expect(spy).toHaveBeenCalledWith("queue message failed", expect.any(TypeError));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("requires cloudflare.crons and job schedules to agree", () => {
     const jobs = defineJobs<Ctx>({
       jobs: { greet: () => {} },
