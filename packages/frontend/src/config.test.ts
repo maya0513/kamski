@@ -234,10 +234,10 @@ describe("resolveConfig cloudflare", () => {
     );
   });
 
-  it("validates queue bindings and cron triggers", () => {
-    expect(
-      resolveConfig({ cloudflare: { crons: ["0  * * * *"], queueBindings: ["JOBS"] } }).cloudflare,
-    ).toEqual({ crons: ["0 * * * *"], queueBindings: ["JOBS"] });
+  it("validates queue bindings and rejects the removed cron declaration", () => {
+    expect(resolveConfig({ cloudflare: { queueBindings: ["JOBS"] } }).cloudflare).toEqual({
+      queueBindings: ["JOBS"],
+    });
     expect(resolveConfig({ cloudflare: { r2Bindings: ["FILES"] } }).cloudflare).toEqual({
       r2Bindings: ["FILES"],
     });
@@ -247,18 +247,11 @@ describe("resolveConfig cloudflare", () => {
     expect(() =>
       resolveConfig({ cloudflare: { queueBindings: ["DB"], r2Bindings: ["DB"] } }),
     ).toThrow("also declared in another cloudflare binding list: DB");
-    expect(() => resolveConfig({ cloudflare: { crons: "0 * * * *" } } as never)).toThrow(
-      "cloudflare.crons must be an array",
-    );
-    expect(() => resolveConfig({ cloudflare: { crons: ["bad"] } })).toThrow(
-      "cloudflare.crons entry is invalid",
-    );
-    expect(() => resolveConfig({ cloudflare: { crons: [123] } } as never)).toThrow(
-      "cloudflare.crons entry is invalid: cron expression must be a string",
-    );
-    expect(() => resolveConfig({ cloudflare: { crons: ["0 * * * *", "0 * * * *"] } })).toThrow(
-      "cloudflare.crons contains a duplicate",
-    );
+    for (const crons of [["0 * * * *"], [], "0 * * * *"]) {
+      expect(() => resolveConfig({ cloudflare: { crons } } as never)).toThrow(
+        "cloudflare.crons is no longer declared in kamski.config.ts",
+      );
+    }
   });
 });
 

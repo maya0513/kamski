@@ -1,14 +1,6 @@
-import { assertCronExpression } from "@kamski-js/core";
-import { errorMessage } from "@kamski-js/core/internal";
 import { assertConfigKnownKeys, assertConfigRecord, type KamskiConfig } from "./config.ts";
 
-const CLOUDFLARE_KEYS = new Set([
-  "kvBindings",
-  "d1Bindings",
-  "r2Bindings",
-  "queueBindings",
-  "crons",
-]);
+const CLOUDFLARE_KEYS = new Set(["kvBindings", "d1Bindings", "r2Bindings", "queueBindings"]);
 const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
 
 function validateBindingNames(
@@ -51,35 +43,13 @@ function validateBindingNames(
   return { seen, values: names === undefined ? undefined : values };
 }
 
-function validateCrons(value: unknown): string[] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(value)) {
-    throw new TypeError("kamski config: cloudflare.crons must be an array");
-  }
-  const crons = value.map((cron) => {
-    try {
-      if (typeof cron !== "string") {
-        throw new TypeError("cron expression must be a string");
-      }
-      return assertCronExpression(cron);
-    } catch (error) {
-      const message = `kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`;
-      if (error instanceof TypeError) {
-        throw new TypeError(message, { cause: error });
-      }
-      throw new Error(message, { cause: error });
-    }
-  });
-  if (new Set(crons).size !== crons.length) {
-    throw new Error("kamski config: cloudflare.crons contains a duplicate");
-  }
-  return crons;
-}
-
 export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
   assertConfigRecord("cloudflare", value);
+  if ("crons" in value) {
+    throw new Error(
+      'kamski config: cloudflare.crons is no longer declared in kamski.config.ts: declare each schedule once in defineJobs({ schedules: [{ cron, job, payload, timeZone: "UTC" }] }) and the build generates the Cloudflare cron triggers from those schedules',
+    );
+  }
   assertConfigKnownKeys("cloudflare.", value, CLOUDFLARE_KEYS);
   const kv = validateBindingNames("kvBindings", value.kvBindings, new Set()),
     d1 = validateBindingNames("d1Bindings", value.d1Bindings, kv.seen),
@@ -88,10 +58,8 @@ export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cl
       "queueBindings",
       value.queueBindings,
       new Set([...kv.seen, ...d1.seen, ...r2.seen]),
-    ),
-    crons = validateCrons(value.crons);
+    );
   return {
-    ...(crons === undefined ? {} : { crons }),
     ...(d1.values === undefined ? {} : { d1Bindings: d1.values }),
     ...(kv.values === undefined ? {} : { kvBindings: kv.values }),
     ...(queue.values === undefined ? {} : { queueBindings: queue.values }),

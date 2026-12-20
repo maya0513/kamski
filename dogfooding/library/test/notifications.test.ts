@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryJobQueue, MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
 import config from "../kamski.config.ts";
 import { returnLoan, type Loan } from "../server/circulation.ts";
-import { jobs, OVERDUE_NOTICES_CRON } from "../server/jobs.ts";
+import { jobs } from "../server/jobs.ts";
 import {
   createNotificationOutbox,
   deliverOverdueNotice,
@@ -218,12 +218,11 @@ describe("overdue notice delivery", () => {
 });
 
 describe("overdue notice jobs", () => {
-  it("declares a daily schedule matching the Cloudflare crons and a retry policy", () => {
+  it("declares a daily UTC schedule and a retry policy", () => {
     expect(jobs.names).toEqual(["queueOverdueNotices", "sendOverdueNotice"]);
     expect(jobs.schedules).toEqual([
       { cron: "0 9 * * *", job: "queueOverdueNotices", payload: null, timeZone: "UTC" },
     ]);
-    expect(config.cloudflare?.crons).toEqual([OVERDUE_NOTICES_CRON]);
     expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);
     expect(jobs.maxAttempts("sendOverdueNotice")).toBe(3);
     expect(jobs.retryDelayMs("sendOverdueNotice")).toBe(500);

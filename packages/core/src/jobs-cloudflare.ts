@@ -205,7 +205,7 @@ export async function handleScheduled<Ctx, Payloads extends Record<string, unkno
     );
   if (matching.length === 0) {
     throw new Error(
-      `cron trigger ${JSON.stringify(normalized)} has no declared schedule: declare it in defineJobs schedules and cloudflare.crons`,
+      `cron trigger ${JSON.stringify(normalized)} has no declared schedule: declare it once in defineJobs({ schedules: [{ cron, job, payload, timeZone: "UTC" }] }) and rebuild so the generated Cloudflare cron triggers match the schedules`,
     );
   }
   const resolvedCtx = await args.ctx();

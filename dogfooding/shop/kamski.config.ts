@@ -9,7 +9,6 @@ export default defineConfig({
   trustedClientIpHeader: "cf-connecting-ip",
   openapi: { title: "Corner Shop API", version: "0.1.0" },
   cloudflare: {
-    crons: ["* * * * *"],
     d1Bindings: ["DB"],
     kvBindings: ["PAGE_CACHE"],
     queueBindings: ["JOBS"],

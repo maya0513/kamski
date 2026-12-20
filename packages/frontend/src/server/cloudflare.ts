@@ -130,14 +130,10 @@ function createAssetsResolver(
 }
 
 export function createWorker(app: WorkerApp): Worker {
-  const declaredCrons = new Set(app.config.cloudflare?.crons),
-    scheduledCrons = new Set(app.entry.jobs?.schedules.map((schedule) => schedule.cron));
-  if (
-    declaredCrons.size !== scheduledCrons.size ||
-    [...declaredCrons].some((cron) => !scheduledCrons.has(cron))
-  ) {
+  const cloudflare: Record<string, unknown> | undefined = app.config.cloudflare;
+  if (cloudflare !== undefined && "crons" in cloudflare) {
     throw new Error(
-      `cloudflare.crons ${JSON.stringify([...declaredCrons])} and defineJobs schedules ${JSON.stringify([...scheduledCrons])} must declare the same cron expressions: the trigger registration and the job schedule are declared in both places`,
+      'cloudflare.crons is no longer declared in kamski.config.ts: declare each schedule once in defineJobs({ schedules: [{ cron, job, payload, timeZone: "UTC" }] }) and the build generates the Cloudflare cron triggers from those schedules',
     );
   }
   const runtimeApp = createRuntimeApp(app);

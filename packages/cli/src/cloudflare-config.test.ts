@@ -3,6 +3,7 @@ import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
   cloudflareWorkerDeclaration,
+  cronSchedulesOf,
   queueMaxAttemptsOf,
   wranglerConfigSource,
   wranglerJsoncSource,
@@ -97,7 +98,7 @@ describe("generated cf config sources", () => {
 
   it("declares queue bindings and cron triggers in both config formats", () => {
     const declaration = cloudflareWorkerDeclaration({
-      crons: ["0 9 * * 1"],
+      schedules: ["0 9 * * 1"],
       name: "app",
       queueBindings: ["JOBS"],
       queueMaxAttempts: 5,
@@ -150,6 +151,32 @@ describe("generated cf config sources", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("cron triggers from declared schedules", () => {
+  it("registers one trigger per distinct Cloudflare expression", () => {
+    const declaration = cloudflareWorkerDeclaration({
+      name: "app",
+      schedules: ["0 9 * * 0", "0 9 * * 7", "0 9 * * 0", "30 9 * * 1-5", "30 9 * * 1,2,3,4,5"],
+    });
+    expect(declaration.crons).toEqual(["0 9 * * 1", "30 9 * * 2,3,4,5,6"]);
+    const source = cloudflareConfigSource(declaration);
+    expect(source.match(/triggers\.scheduled/gu)).toHaveLength(2);
+    const parsed: unknown = JSON.parse(
+      wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
+    );
+    expect(parsed).toMatchObject({ triggers: { crons: ["0 9 * * 1", "30 9 * * 2,3,4,5,6"] } });
+  });
+
+  it("reads the declared expressions from the jobs declaration", () => {
+    expect(cronSchedulesOf(null)).toEqual([]);
+    expect(cronSchedulesOf(undefined)).toEqual([]);
+    expect(
+      cronSchedulesOf({
+        schedules: [{ cron: "0 * * * *" }, { cron: "0 * * * *" }, { cron: "30 9 * * 0" }],
+      }),
+    ).toEqual(["0 * * * *", "0 * * * *", "30 9 * * 0"]);
   });
 });
 

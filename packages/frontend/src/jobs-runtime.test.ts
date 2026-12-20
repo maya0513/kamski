@@ -27,10 +27,12 @@ function workerWithJobs(withCtx: boolean) {
           payload: v.object({ name: v.string() }),
         },
       },
-      schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" }],
+      schedules: [
+        { cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" },
+      ],
     }),
     worker = createWorker({
-      config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
+      config: resolveConfig({ title: "jobs" }),
       entry: fakeEntry({
         ...(withCtx ? { getCtx: async () => ctx } : {}),
         jobs,
@@ -122,29 +124,32 @@ describe("worker background handlers", () => {
     }
   });
 
-  it("requires cloudflare.crons and job schedules to agree", () => {
+  it("rejects a hand-built config that still declares cloudflare.crons", () => {
     const jobs = defineJobs({
       jobs: { greet: { handler: () => {}, payload: v.null() } },
       schedules: [{ cron: "0 * * * *", job: "greet", payload: null, timeZone: "UTC" }],
     });
-    expect(() =>
+    expect(
       createWorker({
-        config: resolveConfig({ title: "jobs" }),
+        config: resolveConfig({ cloudflare: { queueBindings: ["JOBS"] }, title: "jobs" }),
         entry: fakeEntry({ jobs }),
         hasError: false,
         hasNotfound: false,
         pages: [],
       }),
-    ).toThrow("must declare the same cron expressions");
+    ).toBeDefined();
     expect(() =>
       createWorker({
-        config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
-        entry: fakeEntry(),
+        config: {
+          ...resolveConfig({ title: "jobs" }),
+          cloudflare: { crons: ["0 * * * *"] },
+        } as never,
+        entry: fakeEntry({ jobs }),
         hasError: false,
         hasNotfound: false,
         pages: [],
       }),
-    ).toThrow("must declare the same cron expressions");
+    ).toThrow("cloudflare.crons is no longer declared");
   });
 
   it("fails loudly without declared jobs or ctx", async () => {
@@ -214,7 +219,7 @@ describe("jobs declarations", () => {
 async function builtRoot(entryLines: string[]): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-jobs-"));
   await writeBuildManifest(root, {
-    config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
+    config: resolveConfig({ title: "jobs" }),
     feedPaths: [],
     hasError: false,
     hasNotfound: false,

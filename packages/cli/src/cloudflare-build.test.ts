@@ -282,3 +282,99 @@ describe("cloudflare tool state preservation", () => {
     expect(existsSync(join(app, ".kamski-cloudflare-stash"))).toBe(false);
   }, 60_000);
 });
+
+function jobsModuleSource(cron: string, maxAttempts: number): string {
+  return [
+    'import { defineJobs } from "@kamski-js/frontend";',
+    'import { v } from "@kamski-js/validation";',
+    "export const jobs = defineJobs({",
+    `  jobs: { tick: { handler: () => {}, maxAttempts: ${maxAttempts}, payload: v.null() } },`,
+    `  schedules: [{ cron: "${cron}", job: "tick", payload: null, timeZone: "UTC" }],`,
+    "});",
+    "",
+  ].join("\n");
+}
+
+describe("cron triggers generated from declared schedules", () => {
+  it("generates one trigger per distinct expression from defineJobs schedules", async () => {
+    const app = await copyFixture("mini-cf");
+    await writeFile(
+      join(app, "kamski.server.ts"),
+      [
+        'import { defineJobs, defineServer } from "@kamski-js/frontend";',
+        'import { v } from "@kamski-js/validation";',
+        "export interface AppCtx { done: string[] }",
+        "export function createCtx(): AppCtx { return { done: [] }; }",
+        "const jobs = defineJobs({",
+        "  jobs: {",
+        "    tick: { handler: (ctx: AppCtx) => { ctx.done.push('tick'); }, payload: v.null() },",
+        "    tock: { handler: (ctx: AppCtx) => { ctx.done.push('tock'); }, payload: v.null() },",
+        "  },",
+        "  schedules: [",
+        '    { cron: "0 9 * * 0", job: "tick", payload: null, timeZone: "UTC" },',
+        '    { cron: "0 9 * * 7", job: "tock", payload: null, timeZone: "UTC" },',
+        '    { cron: "0 9 * * 0", job: "tock", payload: null, timeZone: "UTC" },',
+        '    { cron: "30 10 * * 1", job: "tick", payload: null, timeZone: "UTC" },',
+        "  ],",
+        "});",
+        "export default defineServer<AppCtx>({ createCtx, jobs });",
+        "",
+      ].join("\n"),
+    );
+    await buildApp(app);
+    const dir = join(app, ".kamski", "internal", "cloudflare");
+    const wranglerJsonc = await readFile(join(dir, "wrangler.jsonc"), "utf8");
+    const parsed: unknown = JSON.parse(wranglerJsonc.slice(wranglerJsonc.indexOf("{")));
+    expect(parsed).toMatchObject({ triggers: { crons: ["0 9 * * 1", "30 10 * * 2"] } });
+    const cfConfig = await readFile(join(dir, "cloudflare.config.ts"), "utf8");
+    expect(cfConfig.match(/triggers\.scheduled/gu)).toHaveLength(2);
+    expect(cfConfig).toContain('triggers.scheduled({ schedule: "0 9 * * 1" })');
+    expect(cfConfig).toContain('triggers.scheduled({ schedule: "30 10 * * 2" })');
+  }, 60_000);
+
+  it("reads schedules and retries from the workers bundle when a variant replaces the jobs module", async () => {
+    const app = await copyFixture("mini-workers");
+    await writeFile(join(app, "lib", "jobs.ts"), jobsModuleSource("0 9 * * 1", 2));
+    await writeFile(join(app, "lib", "jobs.workers.ts"), jobsModuleSource("30 10 * * 2", 4));
+    await writeFile(
+      join(app, "kamski.config.ts"),
+      [
+        'import { defineConfig } from "@kamski-js/frontend";',
+        'export default defineConfig({ cloudflare: { queueBindings: ["JOBS"] }, title: "mini-workers" });',
+        "",
+      ].join("\n"),
+    );
+    await writeFile(
+      join(app, "kamski.server.ts"),
+      [
+        'import { defineServer } from "@kamski-js/frontend";',
+        'import { marker } from "./lib/kernel.ts";',
+        'import { jobs } from "./lib/jobs.ts";',
+        "export interface AppCtx { marker: string }",
+        "export function createCtx(): AppCtx { return { marker }; }",
+        "export default defineServer<AppCtx>({ createCtx, jobs });",
+        "",
+      ].join("\n"),
+    );
+    await buildApp(app);
+    const dir = join(app, ".kamski", "internal", "cloudflare");
+    const wranglerJsonc = await readFile(join(dir, "wrangler.jsonc"), "utf8");
+    const parsed: unknown = JSON.parse(wranglerJsonc.slice(wranglerJsonc.indexOf("{")));
+    expect(parsed).toMatchObject({
+      queues: { consumers: [{ max_retries: 3 }] },
+      triggers: { crons: ["30 10 * * 3"] },
+    });
+    expect(wranglerJsonc).not.toContain("0 9 * * 2");
+  }, 60_000);
+
+  it("fails the build when the workers bundle cannot be read for its schedules", async () => {
+    const app = await copyFixture("mini-workers");
+    await writeFile(
+      join(app, "lib", "kernel.workers.ts"),
+      'throw new Error("workers variant exploded");\nexport const marker: string = "unreachable";\n',
+    );
+    await expect(buildApp(app)).rejects.toThrow(
+      "cannot read the job schedules from the workers server bundle",
+    );
+  }, 60_000);
+});

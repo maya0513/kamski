@@ -129,6 +129,8 @@ export const jobs = defineJobs({
 });
 ```
 
+schedule は `defineJobs` の `schedules` に一度だけ、必須の `timeZone: "UTC"` とともに宣言します。cron 式は Node でも Cloudflare でも常に UTC で実行されるので、現地時刻は宣言の中で UTC に変換し、他のタイムゾーンは受け付けません。ビルドは server 宣言から schedule を読み取り、曜日を Cloudflare の番号付け（1 が日曜）に変換し、異なる式ごとに trigger を1つ登録して、Cloudflare の cron trigger を生成します。複数のジョブが1つの式を共有できます。`kamski.config.ts` に別の cron 宣言は無く、残っている `cloudflare.crons` は拒否されます。`*.workers.ts` variant がジョブを宣言するモジュールを置き換える場合は、trigger と queue consumer の再試行回数は、Cloudflare で実行される宣言である workers bundle から読み取ります。
+
 producer は同じ宣言から作ります。Cloudflare では `createQueueProducer(binding, jobs)`、memory では `createMemoryJobQueue({ ctx, jobs })` です。未宣言のジョブ名や不正な payload は、何も送られる前に拒否されます。各 queue は delay の方針を `queue.delayPolicy` として宣言します。memory queue は 2147483647 までのミリ秒単位の遅延を正確に受け付け、Cloudflare queue は遅延を秒単位に切り上げて最大 43200000 まで受け付けます。enqueue の結果は丸め後の `effectiveDelayMs` を報告します。
 
 `id` は相関IDにすぎません。重複してよく、重複排除はしません。重複排除はジョブごとに `idempotency` として宣言し、そのようなジョブの enqueue では、重複を落とす根拠である `idempotencyKey` を必ず渡します。idempotency を宣言していないジョブにキーを渡すことは拒否されます。宣言が方針の全体を述べます。`scope` は、異なるジョブで同じキーを別物とする `"job"` か、ジョブをまたいでキーを共有する `"queue"` です。`retainPendingMs` は、ジョブが pending、実行中、再試行待ちの間 claim を保持する長さです。`retainCompletedMs` は成功後に保持する長さで、`0` なら完了時に解放します。dead letter になったジョブはキーを直ちに解放するので、再度 enqueue できます。`onPayloadMismatch` は、異なる payload でキーを再利用したときの扱いを決めます。`"reject"` は enqueue を拒否し、`"duplicate"` は落とします。結果は判別可能な形です。`{ kind: "enqueued", id, effectiveDelayMs }`、または元のジョブの id を持つ `{ kind: "duplicate", id, idempotencyKey }` です。

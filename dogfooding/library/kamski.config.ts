@@ -4,7 +4,6 @@ export default defineConfig({
   requiredAssets: ["style.css"],
   swapNavigation: true,
   cloudflare: {
-    crons: ["0 9 * * *"],
     d1Bindings: ["DB"],
     kvBindings: ["PAGE_CACHE"],
     queueBindings: ["JOBS"],

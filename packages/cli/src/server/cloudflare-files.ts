@@ -1,11 +1,15 @@
 import { existsSync } from "node:fs";
 import { cp, link, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { errorMessage } from "@kamski-js/core/internal";
 import {
+  assertServerEntryModule,
   type KamskiConfig,
   parseHeadersFile,
   readOgImageFonts,
   resolveOgImageResvgFiles,
+  type ServerEntryModule,
 } from "@kamski-js/frontend/internal/build";
 import {
   cloudflareConfigSource,
@@ -127,6 +131,7 @@ export async function writeCloudflareOutput(args: {
   userHeadersSource?: string | null | undefined;
   workersBundle?: boolean;
   queueMaxAttempts?: number | undefined;
+  cronSchedules?: readonly string[] | undefined;
   assetsSourceDir?: string | undefined;
   stylesheets?: readonly string[] | undefined;
 }): Promise<void> {
@@ -160,7 +165,7 @@ export async function writeCloudflareOutput(args: {
       r2Bindings: args.config.cloudflare?.r2Bindings,
       queueBindings: args.config.cloudflare?.queueBindings,
       queueMaxAttempts: args.queueMaxAttempts,
-      crons: args.config.cloudflare?.crons,
+      schedules: args.cronSchedules,
       name,
     }),
     configSource = cloudflareConfigSource(declaration),
@@ -189,4 +194,25 @@ export async function writeCloudflareOutput(args: {
     ? linkOrCopyTree(args.assetsSourceDir, assetsDir)
     : mkdir(assetsDir, { recursive: true }));
   await restoreCloudflareState(args.workDir, args.stash ?? null);
+}
+
+export async function cloudflareJobsDeclaration(args: {
+  jobs: ServerEntryModule["jobs"];
+  workDir: string;
+  workersBundle: boolean;
+}): Promise<ServerEntryModule["jobs"]> {
+  if (!args.workersBundle) {
+    return args.jobs;
+  }
+  try {
+    const imported: unknown = await import(
+      pathToFileURL(join(args.workDir, "internal", "server", "entry-server.workers.js")).href
+    );
+    return assertServerEntryModule(imported).jobs;
+  } catch (error) {
+    throw new Error(
+      `kamski build: cannot read the job schedules from the workers server bundle, so the Cloudflare cron triggers cannot be generated from the defineJobs schedules: ${errorMessage(error)}`,
+      { cause: error },
+    );
+  }
 }

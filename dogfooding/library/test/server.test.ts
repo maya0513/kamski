@@ -15,7 +15,6 @@ describe("app config", () => {
     expect(config.openapi?.title).toBe("Maple Street Library API");
     expect(config.openapi?.version).toBe("0.1.0");
     expect(config.cloudflare?.kvBindings).toEqual(["PAGE_CACHE"]);
-    expect(config.cloudflare?.crons).toEqual(["0 9 * * *"]);
     expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);
     expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
     expect(config.csp).toEqual({ directives: { "frame-ancestors": ["'none'"] } });

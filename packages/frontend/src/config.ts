@@ -64,7 +64,6 @@ export interface KamskiConfig {
     d1Bindings?: string[];
     r2Bindings?: string[];
     queueBindings?: string[];
-    crons?: string[];
   };
   i18n?: ResolvedI18nConfig;
   plugins?: PluginDeclaration[];

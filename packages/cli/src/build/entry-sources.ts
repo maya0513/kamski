@@ -121,6 +121,15 @@ export function queueMaxAttemptsOf(
   return Math.max(...jobs.names.map((name) => jobs.maxAttempts(name)));
 }
 
+export function cronSchedulesOf(
+  jobs: { schedules: readonly { cron: string }[] } | null | undefined,
+): string[] {
+  if (jobs === null || jobs === undefined) {
+    return [];
+  }
+  return jobs.schedules.map((schedule) => schedule.cron);
+}
+
 export function cloudflareWorkerDeclaration(args: {
   name: string;
   kvBindings?: string[] | undefined;
@@ -128,7 +137,7 @@ export function cloudflareWorkerDeclaration(args: {
   r2Bindings?: string[] | undefined;
   queueBindings?: string[] | undefined;
   queueMaxAttempts?: number | undefined;
-  crons?: string[] | undefined;
+  schedules?: readonly string[] | undefined;
 }): CloudflareWorkerDeclaration {
   const queueMaxAttempts = args.queueMaxAttempts ?? 3;
   if (!Number.isInteger(queueMaxAttempts) || queueMaxAttempts < 1 || queueMaxAttempts > 100) {
@@ -150,7 +159,7 @@ export function cloudflareWorkerDeclaration(args: {
     r2Bindings: [...(args.r2Bindings ?? [])],
     queueBindings: [...(args.queueBindings ?? [])],
     queueMaxAttempts,
-    crons: (args.crons ?? []).map((cron) => cloudflareCronExpression(cron)),
+    crons: [...new Set((args.schedules ?? []).map((cron) => cloudflareCronExpression(cron)))],
     name: args.name,
   };
 }
