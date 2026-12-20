@@ -43,18 +43,11 @@ describe("assertClientImport", () => {
   });
 
   it("allows browser entry points and ordinary packages", () => {
-    expect(() => {
-      check("@kamski-js/frontend");
-    }).not.toThrow();
-    expect(() => {
-      check("@kamski-js/i18n");
-    }).not.toThrow();
-    expect(() => {
-      check("@kamski-js/core");
-    }).not.toThrow();
-    expect(() => {
-      check("preact");
-    }).not.toThrow();
+    for (const source of ["@kamski-js/frontend", "@kamski-js/i18n", "@kamski-js/core", "preact"]) {
+      expect(() => {
+        check(source);
+      }).not.toThrow();
+    }
     expect(() => {
       check("./helper.ts");
     }).not.toThrow();
@@ -186,15 +179,31 @@ describe("assertClientImport server directory", () => {
 });
 
 describe("assertClientImport generated modules", () => {
-  it("allows the generated client, content, i18n and images modules by their #kamski names", () => {
-    for (const source of ["#kamski/client", "#kamski/content", "#kamski/i18n", "#kamski/images"]) {
+  it("allows the generated client, i18n and images modules by their #kamski names", () => {
+    for (const source of ["#kamski/client", "#kamski/i18n", "#kamski/images"]) {
       expect(() => {
         check(source);
       }).not.toThrow();
     }
+  });
+
+  it("rejects the generated content module, which embeds every collection entry", () => {
+    for (const source of ["#kamski/content", "../.kamski/content.ts", "../.kamski/content"]) {
+      expect(() => {
+        check(source);
+      }).toThrow("embeds every collection entry");
+    }
+    for (const source of ["@kamski-js/content", "@kamski-js/content/internal"]) {
+      expect(() => {
+        check(source);
+      }).toThrow("server-only entry point");
+    }
     expect(() => {
-      check("@kamski-js/content/internal");
-    }).not.toThrow();
+      check("#kamski/content");
+    }).toThrow("pass entries to islands through page props");
+    expect(() => {
+      check("../content.ts", "/app/.kamski/internal/entry-client.tsx");
+    }).toThrow("embeds every collection entry");
   });
 
   it("rejects generated modules that are not browser modules by name and by path", () => {
@@ -216,7 +225,6 @@ describe("assertClientImport generated modules", () => {
     for (const [source, name] of [
       ["../.kamski/client.ts", "#kamski/client"],
       ["../.kamski/client", "#kamski/client"],
-      ["../.kamski/content.ts", "#kamski/content"],
       ["../.kamski/i18n.ts", "#kamski/i18n"],
       ["/app/.kamski/images.ts", "#kamski/images"],
     ] as const) {
@@ -315,7 +323,7 @@ describe("resolved server-only paths", () => {
     }).toThrow("server-only");
   });
 
-  it("allows the internal content entry and browser framework entries", () => {
+  it("rejects the content entries and allows browser framework entries", () => {
     expect(derived.frameworkPaths).toEqual([
       "/fw/frontend",
       "/fw/backend",
@@ -325,10 +333,13 @@ describe("resolved server-only paths", () => {
     ]);
     expect(() => {
       checkDerived("/fw/content/src/internal.ts");
-    }).not.toThrow();
+    }).toThrow("server-only");
     expect(() => {
       checkDerived("/fw/content/dist/internal.js");
-    }).not.toThrow();
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/content/src/declare.ts");
+    }).toThrow("server-only");
     expect(() => {
       checkDerived("/fw/core/src/index.ts");
     }).not.toThrow();
@@ -360,7 +371,7 @@ describe("resolved server-only paths", () => {
     }).toThrow("server-only");
     const empty = clientBoundaryOptions(options, []);
     expect(empty.serverOnlyPaths).toEqual([]);
-    expect(empty.allowedPaths).toEqual([]);
+    expect(empty.allowedPaths).toBeUndefined();
   });
 
   it("rejects deep imports into the framework packages under node_modules", () => {
@@ -384,6 +395,6 @@ describe("resolved server-only paths", () => {
     }).toThrow("server-only");
     expect(() => {
       check("/app/node_modules/@kamski-js/content/dist/internal.js");
-    }).not.toThrow();
+    }).toThrow("server-only");
   });
 });

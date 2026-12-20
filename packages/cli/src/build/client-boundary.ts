@@ -16,7 +16,7 @@ const NODE_BUILTINS: ReadonlySet<string> = new Set(
 );
 
 const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
-  /^@kamski-js\/(?:auth|backend|images|stores)(?:\/.*)?$/u,
+  /^@kamski-js\/(?:auth|backend|content|images|stores)(?:\/.*)?$/u,
   /^@kamski-js\/core\/node(?:\/.*)?$/u,
   /^@kamski-js\/(?:i18n|validation)\/internal(?:\/.*)?$/u,
   /^@kamski-js\/frontend\/(?:node|cloudflare|internal(?:\/.*)?)$/u,
@@ -81,15 +81,15 @@ export function clientBoundaryOptions(
   alias: readonly FrameworkAlias[],
 ): ClientBoundaryOptions {
   const serverOnlyPaths: string[] = [],
-    allowedPaths: string[] = [],
     backend = aliasReplacement(alias, "@kamski-js/backend"),
     frontendNode = aliasReplacement(alias, "@kamski-js/frontend/node"),
     stores = aliasReplacement(alias, "@kamski-js/stores"),
     auth = aliasReplacement(alias, "@kamski-js/auth"),
     frontendInternal = aliasReplacement(alias, "@kamski-js/frontend/internal"),
     coreNode = aliasReplacement(alias, "@kamski-js/core/node"),
+    content = aliasReplacement(alias, "@kamski-js/content"),
     internalContent = aliasReplacement(alias, "@kamski-js/content/internal");
-  for (const entry of [backend, frontendNode, stores, auth]) {
+  for (const entry of [backend, frontendNode, stores, auth, content, internalContent]) {
     if (entry !== null) {
       serverOnlyPaths.push(...variantPaths(dirname(entry)));
     }
@@ -101,9 +101,6 @@ export function clientBoundaryOptions(
   if (coreNode !== null) {
     serverOnlyPaths.push(...variantPaths(coreNode));
   }
-  if (internalContent !== null) {
-    allowedPaths.push(...variantPaths(internalContent));
-  }
   const frameworkPaths = [
     ...new Set(
       alias
@@ -111,7 +108,7 @@ export function clientBoundaryOptions(
         .filter((root): root is string => root !== null),
     ),
   ];
-  return { ...options, allowedPaths, frameworkPaths, serverOnlyPaths };
+  return { ...options, frameworkPaths, serverOnlyPaths: [...new Set(serverOnlyPaths)] };
 }
 
 interface PreparedBoundary {
@@ -167,12 +164,10 @@ function resolveImportPath(bare: string, importer: string): string | null {
 
 const ENV_FILE = /^\.(?:env|dev\.vars)(?:\..*)?$/u;
 const EMBEDDING_QUERY = /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u;
-const GENERATED_CLIENT_MODULES: ReadonlySet<string> = new Set([
-  "client",
-  "content",
-  "i18n",
-  "images",
-]);
+const GENERATED_CLIENT_MODULES: ReadonlySet<string> = new Set(["client", "i18n", "images"]);
+
+const CONTENT_MODULE_REASON =
+  "the generated content module embeds every collection entry, so it runs at build time and on the server, not in the browser: pass entries to islands through page props, or read them through an endpoint with the generated client #kamski/client";
 
 function resolvedServerOnlyReason(
   resolved: string,
@@ -198,6 +193,7 @@ function resolvedServerOnlyReason(
   if (
     normalized.includes("/@kamski-js/auth/") ||
     normalized.includes("/@kamski-js/backend/") ||
+    normalized.includes("/@kamski-js/content/") ||
     normalized.includes("/@kamski-js/stores/")
   ) {
     return "the resolved path is a server-only entry point";
@@ -220,6 +216,9 @@ function resolvedServerOnlyReason(
 const SERVER_ONLY_MODULE = /\.server(?:\.(?:ts|tsx|js|jsx|mts|mjs))?$/u;
 
 function specifierReason(bare: string, query: string | null, source: string): string | null {
+  if (bare === "#kamski/content") {
+    return CONTENT_MODULE_REASON;
+  }
   if (bare.startsWith("#kamski/")) {
     return GENERATED_CLIENT_MODULES.has(bare.slice("#kamski/".length))
       ? null
@@ -294,6 +293,9 @@ function resolvedReason(
   if (resolved === generatedDir || resolved.startsWith(generatedPrefix)) {
     const generated = resolved.slice(generatedPrefix.length),
       generatedStem = stem(generated);
+    if (generatedStem === "content") {
+      return CONTENT_MODULE_REASON;
+    }
     if (importer.startsWith(generatedPrefix)) {
       return GENERATED_CLIENT_MODULES.has(generatedStem)
         ? null
