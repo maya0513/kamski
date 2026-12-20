@@ -334,7 +334,7 @@ describe("vite plugin realm", () => {
     ).toEqual({ name: "css", vite: { export: "cssPlugin", module: "./lib/css.ts" } });
     const plugin = { name: "css" };
     expect(defineVitePlugin(plugin)).toBe(plugin);
-    const factory = defineVitePlugin(async (options) => [
+    const factory = defineVitePlugin(async (options: unknown) => [
       { name: "css", options },
       { name: "css-extra" },
     ]);
