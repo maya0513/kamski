@@ -77,6 +77,33 @@ export default defineEndpoint(
 );
 ```
 
+`v.email()` はメールアドレスの検証だけを行います。trim、小文字化、国際化ドメインの変換は行わず、値はそのまま通るので、正規化はアプリ側の明示的な手順として残ります。形式は生成される OpenAPI ドキュメントに `format: "email"` として、生成されるフォームフィールド binding に `type: "email"` として届くので、`<input type={fields.email.type}>` と書けます。パスワードリセット要求のように、形式不正のアドレスと存在しないアカウントへ同一の応答を返すべき場所では、代わりに上限付き文字列を宣言し、ハンドラから一様に応答してください。`v.email()` では検証エラーで両者が区別できてしまいます。
+
+## レート制限
+
+エンドポイントは独立したレート制限を `rateLimits` 配列で宣言します。たとえばログインエンドポイントにアカウント単位とクライアント IP 単位の制限を並べられます。
+
+```ts
+rateLimits: [
+  { limit: 5, store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  {
+    key: "ip",
+    limit: 20,
+    onMissingIp: "reject",
+    store: (ctx) => ctx.rateLimitStore,
+    windowSeconds: 900,
+  },
+],
+```
+
+宣言された制限は毎リクエストすべて判定されます。`requests` を数える制限は、別の制限がリクエストを拒否した場合でも消費されます。`failures` を数える制限は、ハンドラが宣言済みエラーを返した場合にだけ失敗を記録し、ゲート自体の拒否では記録しません。`resetOnSuccess` は宣言した制限だけをクリアします。拒否されたリクエストは `429` を返し、`retry-after` には拒否した制限の中で最も長い待ち時間が入ります。同じキーを2回宣言すると独立した2つのバケットになります。IP キーは IPv6 アドレスを `/64` プレフィックスで集約します。
+
+`key: "ip"` の制限は `onMissingIp` の宣言が必須です。`"reject"` はクライアント IP が不明なリクエストを `429` で拒否し、`"shared"` はそのようなリクエストを1つの共有バケットで数えます。制限をスキップする選択肢はありません。カスタムキー関数は `info.clientIp` を `string | undefined` として受け取り、不明な IP の扱いを自身で決めます。クライアント IP は transport が供給します。Node はソケットの相手から、Workers は宣言された `trustedClientIpHeader` から、カスタムアダプタは `setClientIp` の呼び出しで供給します。不明な IP を拒否するエンドポイントがあるのに `trustedClientIpHeader` が宣言されていない場合、Worker は起動を拒否するので、設定ミスは最初のリクエストではなく起動時に表面化します。それ以外の転送ヘッダは無視されます。
+
+## セッション
+
+セッションマネージャは読み取りのたびに走るバージョン検査を宣言できます。`version.of(data)` がセッションに保存されたバージョンを取り出し、`version.current(data, ctx)` がアプリの ctx からそのセッションの現在のバージョンを返し、任意の `version.refresh(data, ctx)` が古くなったセッションデータを再構築するか、`null` を返して失効させます。`refresh` が宣言されていない場合、古くなったセッションは次の読み取り時に遅延失効します。検査に ctx が必要なため、バージョン付きマネージャは `readSession(request, ctx)` と `requireSession(request, ctx, redirectTo)` で ctx を必須とします。バージョン宣言のないマネージャは ctx を取りません。セッション requirement は dispatch の ctx をそのまま渡すので、エンドポイントハンドラに追加の配線は要りません。
+
 ## サイトの基底URL
 
 `kamski.config.ts` の `site` 宣言は、アプリが配信される基底URLです。`https://example.com/blog` のようにパス接頭辞を持てます。サイトマップ、canonical リンク、Open Graph URL、hreflang の代替リンクはこの値から組み立てられ、同じ値がサーバー側のコードにも届きます。`createCtx` は第2引数の `server.site` として受け取るので、アプリはそれを ctx に持てます。

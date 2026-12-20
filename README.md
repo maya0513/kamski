@@ -77,6 +77,33 @@ export default defineEndpoint(
 );
 ```
 
+`v.email()` validates an email address and nothing else: it does not trim, lowercase, or convert internationalized domains, and the value passes through unchanged, so normalization stays an explicit step in app code. The format reaches the generated OpenAPI document as `format: "email"` and the generated form field binding as `type: "email"`, ready for `<input type={fields.email.type}>`. Where a malformed address and an unknown account must answer identically, as in a password reset request, declare a bounded string instead and answer uniformly from the handler; `v.email()` would separate the two cases with a validation error.
+
+## Rate limits
+
+An endpoint declares independent rate limits as a `rateLimits` array, for example one limit per account and one per client IP on a login endpoint:
+
+```ts
+rateLimits: [
+  { limit: 5, store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  {
+    key: "ip",
+    limit: 20,
+    onMissingIp: "reject",
+    store: (ctx) => ctx.rateLimitStore,
+    windowSeconds: 900,
+  },
+],
+```
+
+Every declared limit is checked on every request. A limit counting `requests` consumes even when another limit denies the request; a limit counting `failures` records a failure only when the handler answers a declared error, never when the gate itself denies, and `resetOnSuccess` clears only the limits that declare it. A denied request answers `429` with `retry-after` set to the longest wait among the denying limits. Declaring the same key twice creates two independent buckets. IP keys aggregate IPv6 addresses by their `/64` prefix.
+
+A `key: "ip"` limit must declare `onMissingIp`: `"reject"` refuses a request whose client IP is unknown with `429`, and `"shared"` counts such requests in one shared bucket. There is no option to skip the limit. A custom key function receives `info.clientIp` as `string | undefined` and decides itself what an unknown IP means. The transport supplies the client IP: Node from the socket peer, Workers from the declared `trustedClientIpHeader`, and a custom adapter by calling `setClientIp`. A worker refuses to start when an endpoint rejects unknown IPs but no `trustedClientIpHeader` is declared, so the misconfiguration surfaces at startup instead of at the first request. Forwarding headers are otherwise ignored.
+
+## Sessions
+
+A session manager can declare a version check that runs on every read: `version.of(data)` extracts the version stored in the session, `version.current(data, ctx)` returns the current version for that session from the app ctx, and the optional `version.refresh(data, ctx)` rebuilds stale session data or answers `null` to revoke it. When no `refresh` is declared, a stale session is revoked lazily at the next read. Because the check needs the ctx, a versioned manager requires it in `readSession(request, ctx)` and `requireSession(request, ctx, redirectTo)`; a manager without a version declaration takes no ctx. The session requirement passes the dispatch ctx through, so endpoint handlers need no extra wiring.
+
 ## The site base URL
 
 The `site` declaration in `kamski.config.ts` is the base URL the app is served from. It may carry a path prefix, as in `https://example.com/blog`. The sitemap, canonical links, Open Graph URLs, and hreflang alternates are built from it, and the same value reaches server code: `createCtx` receives it as `server.site` in its second argument, so the app can carry it in its ctx.
