@@ -164,9 +164,43 @@ producer は同じ宣言から作ります。Cloudflare では `createQueueProdu
 
 Cloudflare Queues には冪等性の原始機能が無いので、idempotency を宣言したジョブの producer と consumer は `defineJobs` 宣言の `dedupeStore` を必須とし、無ければキーを黙って無視せず起動を拒否します。`@kamski-js/stores/d1` の `createD1JobDedupeStore` が Workers 向けの永続ストアで、通常は `defineDeferredJobDedupeStore` で環境から bind します。`createMemoryJobDedupeStore` はテストと単一プロセス向けです。memory queue は queue instance の中で重複排除します。重複排除は enqueue 側だけのもので、exactly-once な実行は得られません。遅延したジョブが実行される前に lease が切れることも、queue がメッセージを再配送することもあるので、handler 自身が依然として冪等である必要があります。handler はその根拠として使えるよう、キーを `job.idempotencyKey` で受け取ります。
 
+## プラグイン
+
+プラグインは `kamski.config.ts` に、名前と、参加する realm ごとのモジュール参照を宣言します。build realm はレンダリング後にファイル群を出力ディレクトリへ書き、server realm はミドルウェアと dispatch hooks を提供し、vite realm はクライアントとサーバーのバンドルへ Vite プラグインを提供します。prepare realm は、Vite の外で動いてビルドが読むファイル群を書くツールのために、アプリを走査する前にアプリルート内の宣言されたファイル群を生成します。
+
+```ts
+// kamski.config.ts
+export default defineConfig({
+  plugins: [
+    definePlugin({
+      name: "tailwind",
+      prepare: { export: "tailwindPrepare", module: "./lib/prepare.ts" },
+    }),
+  ],
+  requiredAssets: ["style.css"],
+  title: "My app",
+});
+
+// lib/prepare.ts
+export const tailwindPrepare = definePreparePlugin({
+  inputs: ["styles/**/*.css", "routes/**/*.tsx", "islands/**/*.tsx"],
+  outputs: ["public/style.css"],
+  generate: async ({ root }) => {
+    await execFileAsync(join(root, "node_modules/@tailwindcss/cli/dist/index.mjs"), [
+      "-i",
+      "styles/input.css",
+      "-o",
+      "public/style.css",
+    ], { cwd: root });
+  },
+});
+```
+
+prepare プラグインは宣言順に直列実行され、ルート・アイランド・エンドポイントの走査より前に走ります。各プラグインの実行後、宣言された出力はすべて存在しなければならず、欠けていればビルドはそのプラグインを名指して失敗します。出力はアプリルート内の相対パスで、2つのプラグインは異なる出力を宣言します。dev では prepare プラグインは起動時に走り、宣言した入力 glob に一致するファイルが変わったとき、そのモジュールや設定が変わったとき、宣言した出力が欠けたときに再実行されます。入力 glob はアプリルート相対で、`*`、`?`、パスセグメント全体としての `**` を使えます。ビルドは毎回 prepare プラグインを実行するので、宣言された出力はタイムスタンプ比較ではなく現在の入力から再生成されます。`requiredAssets` は生成されたアセットが `public/` に存在して空でないことを宣言するもので、その検査はサーバーバンドルの構築前に走ります。prepare プラグインが無い場合、`requiredAssets` は存在だけを検査し、古い生成物でもビルドは成功するので、生成器を prepare プラグインとして宣言することが鮮度を保ちます。
+
 ## スタイル
 
-ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは、ビルド前に `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
+ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは prepare プラグインとして宣言します。生成器はビルドがアプリを走査する前に走って `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
 
 ## コマンドライン
 

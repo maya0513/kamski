@@ -164,9 +164,43 @@ The producer is built from the same declaration, `createQueueProducer(binding, j
 
 Cloudflare Queues has no idempotency primitive, so a producer or consumer for jobs that declare idempotency requires a `dedupeStore` in the `defineJobs` declaration and refuses to start without one instead of silently ignoring the key. `createD1JobDedupeStore` from `@kamski-js/stores/d1` is the durable store for Workers, usually bound from the environment with `defineDeferredJobDedupeStore`; `createMemoryJobDedupeStore` serves tests and single-process use. The memory queue deduplicates within the queue instance. Deduplication is enqueue-side only and does not give exactly-once execution: a lease can expire before a delayed job runs, and a queue can redeliver a message, so the handler itself must still be idempotent. The handler receives the key as `job.idempotencyKey` to use as that basis.
 
+## Plugins
+
+A plugin is declared in `kamski.config.ts` with a name and one module reference for each realm it joins. The build realm writes files into the output directory after rendering, the server realm contributes middleware and dispatch hooks, and the vite realm contributes Vite plugins to the client and server bundles. The prepare realm generates declared files inside the app root before the app is scanned, for tools that run outside Vite and write files the build then reads.
+
+```ts
+// kamski.config.ts
+export default defineConfig({
+  plugins: [
+    definePlugin({
+      name: "tailwind",
+      prepare: { export: "tailwindPrepare", module: "./lib/prepare.ts" },
+    }),
+  ],
+  requiredAssets: ["style.css"],
+  title: "My app",
+});
+
+// lib/prepare.ts
+export const tailwindPrepare = definePreparePlugin({
+  inputs: ["styles/**/*.css", "routes/**/*.tsx", "islands/**/*.tsx"],
+  outputs: ["public/style.css"],
+  generate: async ({ root }) => {
+    await execFileAsync(join(root, "node_modules/@tailwindcss/cli/dist/index.mjs"), [
+      "-i",
+      "styles/input.css",
+      "-o",
+      "public/style.css",
+    ], { cwd: root });
+  },
+});
+```
+
+Prepare plugins run serially in declaration order, before routes, islands, and endpoints are scanned. After each plugin runs, every declared output must exist, and the build fails naming the plugin when one is missing. Outputs are relative paths inside the app root, and two plugins declare distinct outputs. In dev, a prepare plugin runs at startup and again when a file matching its declared input globs changes, when its module or the config changes, or when a declared output is missing. Input globs are relative to the app root and support `*`, `?`, and `**` as a whole path segment. The build runs prepare plugins on every build, so declared outputs are regenerated from the current inputs instead of being compared by timestamp. `requiredAssets` still declares that a generated asset must be present and non-empty in `public/`, and that check runs before the server bundle is built. Without a prepare plugin, `requiredAssets` checks existence only and a stale generated file still builds, so declaring the generator as a prepare plugin is what keeps the file fresh.
+
 ## Styles
 
-CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, write it into `public/` before the build, and `requiredAssets` declares that the file must be there.
+CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, are declared as prepare plugins: the generator runs before the build scans the app, writes into `public/`, and `requiredAssets` declares that the file must be there.
 
 ## Command line
 
