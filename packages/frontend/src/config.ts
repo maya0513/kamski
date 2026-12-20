@@ -1,8 +1,10 @@
 import type { OpenApiOptions } from "@kamski-js/core";
 import {
+  assertSiteOverrideEnvName,
   deepFreezePlain,
   isHttpToken,
   normalizeRelativePath as normalizePath,
+  normalizeSiteUrl,
 } from "@kamski-js/core/internal";
 import { validateCloudflare } from "./config-cloudflare.ts";
 import {
@@ -40,6 +42,7 @@ export interface KamskiConfig {
   title: string;
   lang: string;
   site?: string;
+  siteOverrideEnv?: string;
   images?: {
     widths?: number[];
     quality?: number;
@@ -105,6 +108,7 @@ const CONFIG_KEYS = new Set([
   "title",
   "lang",
   "site",
+  "siteOverrideEnv",
   "images",
   "ogImage",
   "swapNavigation",
@@ -130,30 +134,6 @@ function assertNonEmptyString(label: string, value: unknown): asserts value is s
   if (value.length === 0) {
     throw new Error(`kamski config: ${label} must be a non-empty string`);
   }
-}
-
-function parseSiteUrl(site: string): URL {
-  try {
-    return new URL(site);
-  } catch {
-    throw new Error('kamski config: site must be an absolute URL such as "https://example.com"');
-  }
-}
-
-function normalizeSite(site: unknown): string {
-  if (typeof site !== "string") {
-    throw new TypeError(
-      'kamski config: site must be an absolute URL such as "https://example.com"',
-    );
-  }
-  const url = parseSiteUrl(site);
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error('kamski config: site must be an http(s) URL such as "https://example.com"');
-  }
-  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
-    throw new Error("kamski config: site must not contain credentials, query, or fragment");
-  }
-  return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
 }
 
 function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
@@ -263,7 +243,13 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
     merged.csp = validateCspConfig(merged.csp);
   }
   if (merged.site !== undefined) {
-    merged.site = normalizeSite(merged.site);
+    merged.site = normalizeSiteUrl(merged.site, "kamski config: site");
+  }
+  if (merged.siteOverrideEnv !== undefined) {
+    merged.siteOverrideEnv = assertSiteOverrideEnvName(
+      merged.siteOverrideEnv,
+      "kamski config: siteOverrideEnv",
+    );
   }
   if (merged.images !== undefined) {
     merged.images = validateImages(merged.images);

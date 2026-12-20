@@ -179,7 +179,8 @@ export {
 } from "./routing/manifest.ts";
 export { defineMiddleware, type Middleware } from "./routing/middleware.ts";
 export { mutable } from "@kamski-js/core";
-export { defineServer, type ServerDeclaration } from "./server-declaration.ts";
+export { defineServer, type ServerContext, type ServerDeclaration } from "./server-declaration.ts";
+export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "@kamski-js/core";
 export {
   defineBuildPlugin,
   definePlugin,

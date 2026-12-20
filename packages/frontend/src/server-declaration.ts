@@ -8,8 +8,12 @@ import {
 } from "@kamski-js/core/internal";
 import type { PageCacheStoreDeclaration } from "@kamski-js/stores";
 
+export interface ServerContext {
+  site: string | undefined;
+}
+
 export interface ServerDeclaration<Ctx = Record<string, unknown>> {
-  createCtx(env?: unknown): Ctx | Promise<Ctx>;
+  createCtx(env?: unknown, server?: ServerContext): Ctx | Promise<Ctx>;
   hooks?: DispatchHooks<Ctx>;
   pageCacheStore?: PageCacheStoreDeclaration;
   health?: HealthDeclaration<Ctx>;

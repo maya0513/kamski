@@ -36,3 +36,4 @@ export {
   type PageMessages,
 } from "./client/page-messages.ts";
 export { deepFreezePlain } from "@kamski-js/core/internal";
+export { resolveSite } from "@kamski-js/core";
