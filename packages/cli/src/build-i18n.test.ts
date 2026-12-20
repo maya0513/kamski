@@ -242,7 +242,7 @@ describe("i18n declaration errors", () => {
       join(app, "kamski.content.ts"),
       declaration.replace(
         "});",
-        '  tags: defineCollection({ dir: "content/tags", schema: v.object({ label: v.string() }), type: "data" }),\n});',
+        '  tags: defineCollection({ runtime: "server", dir: "content/tags", schema: v.object({ label: v.string() }), type: "data" }),\n});',
       ),
     );
     const result = await buildApp(app);

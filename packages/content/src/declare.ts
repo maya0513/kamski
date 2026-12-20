@@ -4,8 +4,11 @@ import type { SearchResult } from "./search.ts";
 
 export type CollectionType = "content" | "data";
 
+export type CollectionRuntime = "build" | "server";
+
 export interface CollectionDefinition<Type extends CollectionType = CollectionType, S = unknown> {
   readonly type: Type;
+  readonly runtime: CollectionRuntime;
   readonly dir: string;
   readonly schema: S;
   readonly trust?: "author";
@@ -117,7 +120,16 @@ export function isSchemaLike(value: unknown): boolean {
   );
 }
 
-const DEFINITION_KEYS = new Set(["type", "dir", "schema", "trust", "localized", "draft", "search"]);
+const DEFINITION_KEYS = new Set([
+  "type",
+  "runtime",
+  "dir",
+  "schema",
+  "trust",
+  "localized",
+  "draft",
+  "search",
+]);
 
 function assertSearchFields(where: string, search: unknown): void {
   if (search === undefined) {
@@ -166,6 +178,20 @@ function assertTrustDeclaration(where: string, type: string, trust: unknown): vo
   }
 }
 
+function assertRuntimeDeclaration(where: string, runtime: unknown): CollectionRuntime {
+  if (typeof runtime !== "string") {
+    throw new TypeError(
+      `kamski content: ${where} must declare runtime: "build" or "server": a "build" collection is embedded only while building, for static pages, feeds, the sitemap and OG images, and stays out of the server bundle; a "server" collection is embedded in the server bundle for request-time access`,
+    );
+  }
+  if (runtime !== "build" && runtime !== "server") {
+    throw new Error(
+      `kamski content: ${where} runtime must be "build" or "server": ${JSON.stringify(runtime)}`,
+    );
+  }
+  return runtime;
+}
+
 export function assertCollectionDefinition(where: string, value: unknown): AnyCollectionDefinition {
   if (!isRecord(value)) {
     throw new TypeError(`kamski content: ${where} must be a collection definition object`);
@@ -207,8 +233,10 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
   }
   assertSearchFields(where, value.search);
   assertTrustDeclaration(where, value.type, value.trust);
+  const runtime = assertRuntimeDeclaration(where, value.runtime);
   return {
     type: value.type,
+    runtime,
     dir,
     schema: value.schema,
     ...(value.type === "content" ? { trust: "author" as const } : {}),
@@ -221,6 +249,7 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
 export function defineCollection<Type extends CollectionType, S>(
   definition: {
     type: Type;
+    runtime: CollectionRuntime;
     dir: string;
     schema: S;
     localized?: boolean;

@@ -9,6 +9,7 @@ const postSchema = v.object({ draft: v.boolean(), title: v.string() });
 describe("collectContentData drafts and search declarations", () => {
   const declaration = defineCollections({
     posts: defineCollection({
+      runtime: "server",
       type: "content",
       trust: "author",
       dir: "content/posts",
@@ -38,6 +39,7 @@ describe("collectContentData drafts and search declarations", () => {
     });
     const bad = defineCollections({
       posts: defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -56,6 +58,7 @@ describe("collectContentData drafts and search declarations", () => {
     });
     const bad = defineCollections({
       posts: defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",

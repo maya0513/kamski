@@ -2,7 +2,7 @@ import { v } from "@kamski-js/validation";
 import { defineCollection, defineCollections } from "@kamski-js/content";
 
 export default defineCollections({
-  guides: defineCollection({
+  guides: defineCollection({ runtime: "server",
     type: "content",
     trust: "author",
     dir: "content/guides",

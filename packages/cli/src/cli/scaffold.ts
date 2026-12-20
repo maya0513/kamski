@@ -176,7 +176,7 @@ const CONTENT_FILE_SOURCE = [
   "",
   "export default defineCollections({",
   "  posts: defineCollection({",
-  '    type: "content", trust: "author",',
+  '    type: "content", trust: "author", runtime: "build",',
   '    dir: "content/posts",',
   "    schema: v.object({ title: v.string() }),",
   "  }),",

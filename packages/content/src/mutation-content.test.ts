@@ -85,12 +85,13 @@ describe("collection declaration errors", () => {
     ).toThrow('draft must name the boolean field that marks a draft, as in draft: "draft"');
     expect(() =>
       assertCollectionDefinition("collection", { dir: "x", extra: 1, schema, type: "data" }),
-    ).toThrow("known keys are type, dir, schema, trust, localized, draft, search");
+    ).toThrow("known keys are type, runtime, dir, schema, trust, localized, draft, search");
     expect(
       assertCollectionDefinition("collection", {
         dir: "x",
         draft: "draft",
         schema,
+        runtime: "build",
         search: ["title", "body"],
         type: "content",
         trust: "author",
@@ -213,6 +214,7 @@ describe("search phrase ranking", () => {
     const schema = v.object({});
     const definition = assertCollectionDefinition("collection", {
       dir: "x",
+      runtime: "server",
       schema,
       type: "data",
     });

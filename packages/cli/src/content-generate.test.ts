@@ -71,6 +71,7 @@ describe("contentModuleSource and generateContentModule", () => {
             "export default {",
             "  notes: {",
             '    type: "data",',
+            '    runtime: "server",',
             '    dir: "data/notes",',
             '    search: ["title"],',
             "    schema: {",

@@ -2,7 +2,7 @@ import { v } from "@kamski-js/validation";
 import { defineCollection, defineCollections, reference } from "@kamski-js/content";
 
 export default defineCollections({
-  articles: defineCollection({
+  articles: defineCollection({ runtime: "server",
     type: "content",
     trust: "author",
     dir: "content/articles",
@@ -19,7 +19,7 @@ export default defineCollections({
       author: reference("authors"),
     }),
   }),
-  authors: defineCollection({
+  authors: defineCollection({ runtime: "server",
     type: "data",
     dir: "content/authors",
     localized: true,

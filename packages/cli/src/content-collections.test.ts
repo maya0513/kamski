@@ -16,14 +16,22 @@ const postSchema = v.object({
   author: reference("authors"),
   tags,
 });
+const authorsCollection = defineCollection({
+  runtime: "server",
+  type: "data",
+  dir: "content/authors",
+  schema: authorSchema,
+});
+const postsCollection = defineCollection({
+  runtime: "server",
+  type: "content",
+  trust: "author",
+  dir: "content/posts",
+  schema: postSchema,
+});
 const postsAndAuthors = defineCollections({
-  authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
-  posts: defineCollection({
-    type: "content",
-    trust: "author",
-    dir: "content/posts",
-    schema: postSchema,
-  }),
+  authors: authorsCollection,
+  posts: postsCollection,
 });
 
 describe("collectContentData", () => {
@@ -69,14 +77,10 @@ describe("collectContentData", () => {
       "content/pages/about.md": "---\ntitle: About\nauthor: maya\n---\n# About\n",
     });
     const declaration = defineCollections({
-      authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
-      posts: defineCollection({
-        type: "content",
-        trust: "author",
-        dir: "content/posts",
-        schema: postSchema,
-      }),
+      authors: authorsCollection,
+      posts: postsCollection,
       pages: defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/pages",
@@ -91,11 +95,7 @@ describe("collectContentData", () => {
   it("accepts an empty collection directory", async () => {
     const root = await appWith({ "content/authors/.keep": "" });
     const declaration = defineCollections({
-      authors: defineCollection({
-        type: "data",
-        dir: "content/authors",
-        schema: authorSchema,
-      }),
+      authors: authorsCollection,
     });
     const { content } = await collectContentData({ root, declaration });
     expect(content.authors).toEqual([]);
@@ -104,7 +104,7 @@ describe("collectContentData", () => {
   it("names missing and non-directory collection dirs", async () => {
     const root = await appWith({ "content/authors": "not a directory" });
     const authorsOnly = defineCollections({
-      authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
+      authors: authorsCollection,
     });
     await expect(collectContentData({ root, declaration: authorsOnly })).rejects.toThrow(
       'collection "authors" dir is not a directory: content/authors',
@@ -183,6 +183,7 @@ describe("collectContentData validation", () => {
     const undeclaredSchema = v.object({ title: v.string(), author: reference("people") });
     const undeclared = defineCollections({
       posts: defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -234,12 +235,9 @@ describe("reference shapes", () => {
     const credit = v.union([v.literal("staff"), reference("authors")]);
     const reviewSchema = v.object({ title: v.string(), reviewers, editor, credit });
     const declaration = defineCollections({
-      authors: defineCollection({
-        type: "data",
-        dir: "content/authors",
-        schema: authorSchema,
-      }),
+      authors: authorsCollection,
       posts: defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -281,6 +279,7 @@ describe("reference shapes", () => {
     });
     const declaration = defineCollections({
       posts: defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -349,9 +348,20 @@ describe("collectContentData reference targets", () => {
       editor: reference("editors"),
     });
     const declaration = defineCollections({
-      authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
-      editors: defineCollection({ type: "data", dir: "content/editors", schema: authorSchema }),
-      posts: defineCollection({ type: "content", trust: "author", dir: "content/posts", schema }),
+      authors: authorsCollection,
+      editors: defineCollection({
+        runtime: "server",
+        type: "data",
+        dir: "content/editors",
+        schema: authorSchema,
+      }),
+      posts: defineCollection({
+        runtime: "server",
+        type: "content",
+        trust: "author",
+        dir: "content/posts",
+        schema,
+      }),
     });
     const root = await appWith({
       "content/authors/maya.yaml": "name: Maya\n",

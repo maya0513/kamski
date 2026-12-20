@@ -183,6 +183,7 @@ function parseCollections(data: unknown): ParsedCollections {
 }
 
 export interface ContentAccessOptions {
+  buildOnly?: readonly string[];
   locales?: readonly string[];
   defaultLocale?: string;
   missingContent?: "notFound" | "fallback";
@@ -195,7 +196,13 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
 ): ContentAccess<Defs> {
   const { byId, collections, localizedNames } = parseCollections(data),
     localizedCollections = new Map<string, readonly RuntimeEntry[]>();
+  const buildOnly = new Set(options?.buildOnly);
   const unknownCollection = (name: string): Error => {
+    if (buildOnly.has(name)) {
+      return new Error(
+        `kamski content: collection "${name}" declares runtime: "build", so its entries exist only while building and are not in the server bundle: read it from static pages, feeds or other build-time code, or declare runtime: "server" to embed it for request-time access`,
+      );
+    }
     const knownNames = [...collections.keys()].join(", ");
     return new Error(
       `kamski content: unknown collection ${JSON.stringify(name)} (declared collections: ${knownNames === "" ? "none" : knownNames})`,
@@ -286,6 +293,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       query: string,
       locale?: string,
     ): readonly SearchResult<CollectionEntry<Defs, Name>>[] {
+      const entries = entriesOf(name);
       const fields = options?.searchFields?.[name];
       if (fields === undefined) {
         throw new Error(
@@ -295,8 +303,8 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       const wanted = effectiveLocale(locale),
         pool =
           wanted === undefined || !localizedNames.has(name)
-            ? entriesOf(name)
-            : entriesOf(name).filter((entry) => entry.locale === wanted);
+            ? entries
+            : entries.filter((entry) => entry.locale === wanted);
       return typedSearch<Defs, Name>(searchEntries(pool, query, fields));
     },
     resolveReference<Name extends CollectionNameOf<Defs>>(

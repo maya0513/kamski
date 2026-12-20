@@ -11,6 +11,7 @@ const postSchema = v.object({
 });
 const collections = defineCollections({
   posts: defineCollection({
+    runtime: "server",
     type: "content",
     trust: "author",
     dir: "content/posts",
@@ -79,6 +80,7 @@ describe("draft and search declarations", () => {
     const schema = v.object({ title: v.string() });
     expect(() =>
       defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -88,6 +90,7 @@ describe("draft and search declarations", () => {
     ).toThrow("draft must name the boolean field");
     expect(() =>
       defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -97,6 +100,7 @@ describe("draft and search declarations", () => {
     ).toThrow("search must name the searchable fields");
     expect(() =>
       defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -174,6 +178,7 @@ describe("search declaration field validation", () => {
     const schema = v.object({ title: v.string() });
     expect(() =>
       defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",
@@ -183,6 +188,7 @@ describe("search declaration field validation", () => {
     ).toThrow("search fields must be non-empty strings");
     expect(() =>
       defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "content/posts",

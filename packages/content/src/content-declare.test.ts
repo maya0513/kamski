@@ -16,12 +16,19 @@ describe("defineCollection", () => {
   it("normalizes the dir and keeps type and schema", () => {
     const schema = v.object({ title: v.string() });
     const definition = defineCollection({
+      runtime: "server",
       type: "content",
       trust: "author",
       dir: "./content/posts/",
       schema,
     });
-    expect(definition).toEqual({ type: "content", trust: "author", dir: "content/posts", schema });
+    expect(definition).toEqual({
+      type: "content",
+      runtime: "server",
+      trust: "author",
+      dir: "content/posts",
+      schema,
+    });
   });
 
   it("requires the author-trust declaration on markdown collections", () => {
@@ -46,6 +53,31 @@ describe("defineCollection", () => {
     ).toThrow("trust applies only to markdown content collections");
   });
 
+  it("requires the runtime declaration naming where entries are embedded", () => {
+    const schema = v.object({ title: v.string() });
+    expect(defineCollection({ runtime: "build", type: "data", dir: "data", schema }).runtime).toBe(
+      "build",
+    );
+    expect(() =>
+      assertCollectionDefinition("collection", { type: "data", dir: "x", schema }),
+    ).toThrow(
+      new TypeError(
+        'kamski content: collection must declare runtime: "build" or "server": a "build" collection is embedded only while building, for static pages, feeds, the sitemap and OG images, and stays out of the server bundle; a "server" collection is embedded in the server bundle for request-time access',
+      ),
+    );
+    expect(() =>
+      assertCollectionDefinition("collection", {
+        type: "data",
+        runtime: "client",
+        dir: "x",
+        schema,
+      }),
+    ).toThrow('kamski content: collection runtime must be "build" or "server": "client"');
+    expect(() =>
+      assertCollectionDefinition("collection", { type: "data", runtime: 3, dir: "x", schema }),
+    ).toThrow(TypeError);
+  });
+
   it("accepts a Standard Schema validator", () => {
     const schema = {
       "~standard": {
@@ -54,7 +86,9 @@ describe("defineCollection", () => {
         validate: (value: unknown) => ({ value }),
       },
     };
-    expect(defineCollection({ type: "data", dir: "data", schema }).schema).toBe(schema);
+    expect(defineCollection({ runtime: "server", type: "data", dir: "data", schema }).schema).toBe(
+      schema,
+    );
     expect(isSchemaLike(schema)).toBe(true);
   });
 
@@ -72,9 +106,9 @@ describe("defineCollection", () => {
     expect(() =>
       assertCollectionDefinition("collection", { type: "page", dir: "x", schema }),
     ).toThrow('type must be "content" or "data"');
-    expect(() => defineCollection({ type: "page", dir: "x", schema } as never)).toThrow(
-      'kamski content: collection type must be "content" or "data": "page"',
-    );
+    expect(() =>
+      defineCollection({ runtime: "server", type: "page", dir: "x", schema } as never),
+    ).toThrow('kamski content: collection type must be "content" or "data": "page"');
     expect(() =>
       assertCollectionDefinition("collection", { type: "data", dir: "x", schema: {} }),
     ).toThrow("schema must be a v.* schema or a Standard Schema validator");
@@ -122,7 +156,13 @@ describe("defineCollections", () => {
   it("returns normalized definitions keyed by name", () => {
     const schema = v.object({ title: v.string() });
     const collections = defineCollections({
-      posts: { type: "content", trust: "author", dir: "./content/posts/", schema },
+      posts: {
+        type: "content",
+        runtime: "build",
+        trust: "author",
+        dir: "./content/posts/",
+        schema,
+      },
     });
     expect(collections.posts.dir).toBe("content/posts");
   });
@@ -132,7 +172,7 @@ describe("defineCollections", () => {
     expect(() => assertCollectionsDeclaration([])).toThrow("must default-export");
     expect(() =>
       assertCollectionsDeclaration({
-        "1bad": { type: "data", dir: "x", schema: v.object({}) },
+        "1bad": { type: "data", runtime: "server", dir: "x", schema: v.object({}) },
       }),
     ).toThrow("kamski content: collection name must be a collection name");
     expect(() => {
@@ -145,7 +185,13 @@ describe("defineCollections", () => {
 
   it("reads the declaration from a loaded module namespace", () => {
     const declaration = defineCollections({
-      posts: { type: "content", trust: "author", dir: "content/posts", schema: v.object({}) },
+      posts: {
+        type: "content",
+        runtime: "build",
+        trust: "author",
+        dir: "content/posts",
+        schema: v.object({}),
+      },
     });
     expect(assertCollectionsModule({ default: declaration })).toEqual(declaration);
     expect(() => assertCollectionsModule(null)).toThrow("must default-export");
@@ -207,7 +253,7 @@ describe("defineCollections error labels", () => {
   it("names the collection whose definition is malformed", () => {
     expect(() =>
       defineCollections({
-        posts: { type: "page" as never, dir: "x", schema: v.object({}) },
+        posts: { type: "page" as never, runtime: "server", dir: "x", schema: v.object({}) },
       }),
     ).toThrow('kamski content: collection "posts" type must be "content" or "data"');
   });
@@ -217,9 +263,17 @@ describe("localized collections", () => {
   it("keeps the localized flag and rejects non-boolean values", () => {
     const schema = v.object({ title: v.string() });
     expect(
-      defineCollection({ type: "content", trust: "author", dir: "posts", schema, localized: true }),
+      defineCollection({
+        runtime: "server",
+        type: "content",
+        trust: "author",
+        dir: "posts",
+        schema,
+        localized: true,
+      }),
     ).toEqual({
       type: "content",
+      runtime: "server",
       trust: "author",
       dir: "posts",
       schema,
@@ -227,6 +281,7 @@ describe("localized collections", () => {
     });
     expect(
       defineCollection({
+        runtime: "server",
         type: "content",
         trust: "author",
         dir: "posts",
@@ -235,6 +290,7 @@ describe("localized collections", () => {
       }),
     ).toEqual({
       type: "content",
+      runtime: "server",
       trust: "author",
       dir: "posts",
       schema,

@@ -18,8 +18,14 @@ const postSchema = v.object({
   tags: tagList,
   title: v.string(),
 });
-const authors = defineCollection({ dir: "content/authors", schema: authorSchema, type: "data" });
+const authors = defineCollection({
+  runtime: "server",
+  dir: "content/authors",
+  schema: authorSchema,
+  type: "data",
+});
 const posts = defineCollection({
+  runtime: "server",
   dir: "content/posts",
   schema: postSchema,
   type: "content",

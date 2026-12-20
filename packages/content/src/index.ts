@@ -6,6 +6,7 @@ export {
   type CollectionDefinition,
   type CollectionEntry,
   type CollectionNameOf,
+  type CollectionRuntime,
   type CollectionType,
   type CollectionsDefinition,
   type ContentAccess,

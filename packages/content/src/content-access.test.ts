@@ -6,8 +6,14 @@ import { defineCollection, defineCollections, reference } from "./declare.ts";
 const authorSchema = v.object({ name: v.string() });
 const postSchema = v.object({ title: v.string(), author: reference("authors") });
 const collections = defineCollections({
-  authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
+  authors: defineCollection({
+    runtime: "server",
+    type: "data",
+    dir: "content/authors",
+    schema: authorSchema,
+  }),
   posts: defineCollection({
+    runtime: "server",
     type: "content",
     trust: "author",
     dir: "content/posts",
@@ -161,17 +167,20 @@ describe("localized content access", () => {
   const noteSchema = v.object({ text: v.string() });
   const localizedCollections = defineCollections({
     authors: defineCollection({
+      runtime: "server",
       type: "data",
       dir: "content/authors",
       localized: true,
       schema: authorSchema,
     }),
     notes: defineCollection({
+      runtime: "server",
       type: "data",
       dir: "content/notes",
       schema: noteSchema,
     }),
     posts: defineCollection({
+      runtime: "server",
       type: "content",
       trust: "author",
       dir: "content/posts",
@@ -340,5 +349,39 @@ describe("localized content selection", () => {
     expect(() =>
       createContentAccess({ posts: [{ id: "a", locale: "", collection: "posts", data: {} }] }),
     ).toThrow("string locale");
+  });
+});
+
+describe("build-only collections", () => {
+  it("names the runtime declaration when a build-only collection is read at request time", () => {
+    const content = createContentAccess<typeof collections>(
+      { authors: [{ id: "maya", collection: "authors", data: { name: "Maya" } }] },
+      { buildOnly: ["posts"] },
+    );
+    const message =
+      'kamski content: collection "posts" declares runtime: "build", so its entries exist only while building and are not in the server bundle: read it from static pages, feeds or other build-time code, or declare runtime: "server" to embed it for request-time access';
+    expect(() => content.getCollection("posts")).toThrow(message);
+    expect(() => content.getEntry("posts", "hello")).toThrow(message);
+    expect(() => content.searchCollection("posts", "hello")).toThrow(message);
+    expect(() => content.resolveReference({ collection: "posts", id: "hello" })).toThrow(message);
+    expect(content.getCollection("authors")).toHaveLength(1);
+  });
+
+  it("serves a build-only collection while its entries are embedded for building", () => {
+    const content = createContentAccess<typeof collections>(
+      {
+        posts: [
+          {
+            id: "hello",
+            collection: "posts",
+            data: { title: "Hello", author: { collection: "authors", id: "maya" } },
+            body: "# Hello\n",
+            html: "<h1>Hello</h1>\n",
+          },
+        ],
+      },
+      { buildOnly: ["posts"] },
+    );
+    expect(content.getCollection("posts")).toHaveLength(1);
   });
 });
