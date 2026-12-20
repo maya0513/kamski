@@ -259,7 +259,7 @@ export async function buildClientLoader(args: {
   written: string[];
   loader: LoaderEntryOptions;
   boundary: ClientBoundaryOptions;
-  loadPlugins?: (() => Promise<Plugin[]>) | undefined;
+  loadPlugins(): Promise<Plugin[]>;
 }): Promise<{ cssFiles: string[]; loaderSrc: string | undefined }> {
   if (
     args.islandFiles.length === 0 &&
@@ -284,7 +284,7 @@ export async function buildClientLoader(args: {
     frameworkClient: args.frameworkClient,
     minify: true,
     outDir: join(args.outDir, "assets"),
-    plugins: args.loadPlugins === undefined ? [] : await args.loadPlugins(),
+    plugins: await args.loadPlugins(),
     root: args.root,
     written: args.written,
   });

@@ -89,7 +89,7 @@ export async function buildServerBundle(args: {
 export async function buildServerBundles(args: {
   alias: FrameworkAlias[];
   frameworkInternal: string;
-  loadPlugins?: (() => Promise<Plugin[]>) | undefined;
+  loadPlugins(): Promise<Plugin[]>;
   root: string;
   serverEntry: string;
   variantPairs: readonly WorkersVariantPair[];
@@ -101,10 +101,7 @@ export async function buildServerBundles(args: {
       alias: args.alias,
       entry: args.serverEntry,
       outDir: serverDir,
-      plugins: [
-        moduleRecorderPlugin(usedModules),
-        ...(args.loadPlugins === undefined ? [] : await args.loadPlugins()),
-      ],
+      plugins: [moduleRecorderPlugin(usedModules), ...(await args.loadPlugins())],
       root: args.root,
     });
   const workersBundleFiles =
@@ -117,10 +114,7 @@ export async function buildServerBundles(args: {
               emptyOutDir,
               entry,
               outDir: serverDir,
-              plugins: [
-                ...plugins,
-                ...(args.loadPlugins === undefined ? [] : await args.loadPlugins()),
-              ],
+              plugins: [...plugins, ...(await args.loadPlugins())],
               root: args.root,
             });
             return files;

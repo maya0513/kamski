@@ -1,11 +1,12 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal/build";
 import { buildRuntimeApp, createRuntimeHandler } from "@kamski-js/frontend/internal";
 import { buildApp } from "./build/build.ts";
 import { frameworkAlias, frameworkEntries } from "./build/framework-paths.ts";
-import { mergeStylesheets } from "./build/stylesheets.ts";
+import { collectBuildStylesheets, mergeStylesheets } from "./build/stylesheets.ts";
 import { loadVitePlugins, vitePluginDeclarationKey } from "./build/vite-plugins.ts";
 import { startDevServer } from "./dev/dev.ts";
 import { copyFixture, until } from "./fixture.test-helpers.ts";
@@ -98,6 +99,46 @@ describe("stylesheet collection", () => {
     await expect(readFile(target, "utf8")).resolves.toBe(".a { color: red; }\n");
     await expect(readFile(first, "utf8")).rejects.toThrow();
     await expect(mergeStylesheets({ sources: [empty], target })).resolves.toBe(false);
+    const root = await mkdtemp(join(tmpdir(), "kamski-css-")),
+      outDir = join(root, "dist"),
+      serverCss = join(root, "server.css"),
+      written: string[] = [];
+    await writeFile(serverCss, ".from-server { color: red; }\n");
+    await expect(
+      collectBuildStylesheets({
+        clientCssFiles: [],
+        outDir,
+        outDirName: "dist",
+        publicFiles: [],
+        root,
+        serverCssFiles: [serverCss],
+        written,
+      }),
+    ).resolves.toEqual(["/assets/client.css"]);
+    expect(written).toEqual(["dist/assets/client.css"]);
+    await expect(
+      collectBuildStylesheets({
+        clientCssFiles: [],
+        outDir,
+        outDirName: "dist",
+        publicFiles: [],
+        root,
+        serverCssFiles: [serverCss],
+        written,
+      }),
+    ).resolves.toEqual(["/assets/client.css"]);
+    expect(written).toEqual(["dist/assets/client.css"]);
+    await expect(
+      collectBuildStylesheets({
+        clientCssFiles: [],
+        outDir,
+        outDirName: "dist",
+        publicFiles: [],
+        root,
+        serverCssFiles: [],
+        written,
+      }),
+    ).resolves.toEqual([]);
     await expect(readFile(target, "utf8")).rejects.toThrow();
   });
 

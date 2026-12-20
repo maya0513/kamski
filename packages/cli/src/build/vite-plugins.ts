@@ -7,7 +7,6 @@ import {
   type PluginDeclaration,
   type PluginModuleRef,
 } from "@kamski-js/frontend/internal/build";
-import { isRecord } from "@kamski-js/core/internal";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import type { FrameworkAlias } from "./framework-paths.ts";
 import { pluginModuleSpecifier } from "./plugin-outputs.ts";
@@ -38,9 +37,7 @@ function vitePluginEntrySource(root: string, plugins: readonly VitePluginDeclara
     );
   }
   lines.push(
-    `export const plugins = [${plugins
-      .map((plugin, index) => `{ name: ${JSON.stringify(plugin.name)}, value: plugin${index} }`)
-      .join(", ")}];`,
+    `export const plugins = [${plugins.map((plugin, index) => `plugin${index}`).join(", ")}];`,
   );
   return `${lines.join("\n")}\n`;
 }
@@ -63,19 +60,13 @@ export async function loadVitePlugins(args: {
   await writeFileWithDirs(entry, vitePluginEntrySource(args.root, declarations));
   await buildServerBundle({ alias: args.alias, entry, outDir, root: args.root });
   const url = pathToFileURL(join(outDir, `entry-vite-plugins-${vitePluginLoads}.js`)).href,
-    loaded: unknown = await import(`${url}?t=${vitePluginLoads}`);
-  if (!isRecord(loaded) || !Array.isArray(loaded.plugins)) {
-    throw new Error("kamski plugin: the generated vite plugin entry did not provide plugins");
-  }
+    loaded: unknown = await import(`${url}?t=${vitePluginLoads}`),
+    entries = (loaded as { plugins: unknown[] }).plugins;
   const resolved = await Promise.all(
-    loaded.plugins.map(async (pluginEntry: unknown, index) => {
-      const declaration = declarations[index];
-      if (!isRecord(pluginEntry) || declaration === undefined) {
-        throw new Error("kamski plugin: the generated vite plugin entry is malformed");
-      }
+    declarations.map(async (declaration, index) => {
       const plugins = await resolveVitePlugin(
         declaration.name,
-        pluginEntry.value,
+        entries[index],
         declaration.vite.options,
       );
       return plugins;
