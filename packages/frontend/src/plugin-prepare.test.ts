@@ -173,5 +173,7 @@ describe("prepare input matching", () => {
     expect(matchPrepareInput("styles/input.css", "styles/inputXcss")).toBe(false);
     expect(matchPrepareInput("a/b", "a/b/c")).toBe(false);
     expect(matchPrepareInput("a/b/c", "a/b")).toBe(false);
+    expect(matchPrepareInput("**/**", "a")).toBe(true);
+    expect(matchPrepareInput("**/**/b.txt", "a/c")).toBe(false);
   });
 });
