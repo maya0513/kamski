@@ -1,4 +1,5 @@
 import {
+  createJobsHarness,
   createTestClient,
   type TestClient,
   type TestRequestOptions,
@@ -25,6 +26,7 @@ import reserve from "../endpoints/reserve.ts";
 import config from "../kamski.config.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 import { books as catalogBooks } from "../server/data.ts";
+import { jobs } from "../server/jobs.ts";
 
 const declarations = [
   health,
@@ -62,12 +64,21 @@ export interface TestApp {
   client: TestClient;
   ctx: AppCtx;
   dispatch(request: Request): Promise<Response>;
+  jobs: ReturnType<typeof makeJobsHarness>;
+}
+
+function makeJobsHarness(today: string) {
+  return createJobsHarness({
+    createCtx: () => createCtx(undefined, { site: config.site }, today),
+    jobs,
+  });
 }
 
 export function makeApp(today: string = FIXED_TODAY): TestApp {
-  const ctx = createCtx(undefined, { site: config.site }, today);
+  const harness = makeJobsHarness(today),
+    ctx = harness.ctx;
   const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx });
-  return { client, ctx, dispatch: client.dispatch };
+  return { client, ctx, dispatch: client.dispatch, jobs: harness };
 }
 
 export type CallOptions = TestRequestOptions;

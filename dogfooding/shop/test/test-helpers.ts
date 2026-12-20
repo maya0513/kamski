@@ -1,4 +1,5 @@
 import {
+  createJobsHarness,
   createTestClient,
   type TestClient,
   type TestRequestOptions,
@@ -20,6 +21,7 @@ import orders from "../endpoints/orders.ts";
 import passwordResetConfirm from "../endpoints/password-reset-confirm.ts";
 import passwordResetRequest from "../endpoints/password-reset-request.ts";
 import { INITIAL_AUTH_VERSION, sessionDataFor } from "../server/session-version.ts";
+import { jobs } from "../server/jobs.ts";
 
 const declarations = [
   health,
@@ -41,6 +43,11 @@ export interface TestApp {
   ctx: AppCtx;
   client: TestClient;
   dispatch(request: Request): Promise<Response>;
+  jobs: ReturnType<typeof makeJobsHarness>;
+}
+
+function makeJobsHarness(env: unknown, server: ServerContext) {
+  return createJobsHarness({ createCtx: () => createCtx(env, server), jobs });
 }
 
 export function makeApp(
@@ -48,12 +55,13 @@ export function makeApp(
   clientIp: string | null = "203.0.113.10",
   server: ServerContext = { site: config.site },
 ): TestApp {
-  const ctx = createCtx(env, server);
+  const harness = makeJobsHarness(env, server),
+    ctx = harness.ctx;
   const client = createTestClient(declarations, {
     ctx,
     ...(clientIp === null ? {} : { clientIp }),
   });
-  return { client, ctx, dispatch: client.dispatch };
+  return { client, ctx, dispatch: client.dispatch, jobs: harness };
 }
 
 export type CallOptions = TestRequestOptions;

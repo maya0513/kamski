@@ -3,7 +3,7 @@ import { isRedirectResult, loadContext, loadProps } from "@kamski-js/frontend/te
 import { renderToString } from "preact-render-to-string";
 import { requestSnapshot } from "@kamski-js/backend";
 import { describe, expect, it } from "vitest";
-import serverDeclaration4, { createCtx } from "../kamski.server.ts";
+import serverDeclaration4 from "../kamski.server.ts";
 const hooks = serverDeclaration4.hooks as NonNullable<typeof serverDeclaration4.hooks>;
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
@@ -25,7 +25,7 @@ import { authedRequest, directSession, makeApp } from "./test-helpers.ts";
 
 describe("public pages", () => {
   it("loads console counts and renders the home page", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.records).toBe(240);
     expect(props.activeRecords).toBe(82);
@@ -36,7 +36,7 @@ describe("public pages", () => {
   });
 
   it("renders the first records page with pagination links", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const props = loadProps(recordsLoad(loadContext(ctx)));
     expect(props.records).toHaveLength(20);
     expect(props.total).toBe(240);
@@ -48,7 +48,7 @@ describe("public pages", () => {
   });
 
   it("renders a filtered later records page and clamps out-of-range pages", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const filtered = loadProps(
       recordsLoad(
         loadContext(ctx, { request: new Request("http://localhost/records?status=active&page=5") }),
@@ -74,10 +74,10 @@ describe("public pages", () => {
     expect(renderToString(<ApiDocsPage />)).toContain("/openapi.json");
     expect(renderToString(<ApiDocsPage />)).toContain("/api/records?page=1");
     const loginProps = loadProps(
-      loginLoad(loadContext(createCtx(), { searchParams: new URLSearchParams("next=%2Fadmin") })),
+      loginLoad(loadContext(makeApp().ctx, { searchParams: new URLSearchParams("next=%2Fadmin") })),
     );
     expect(loginProps.next).toBe("/admin");
-    expect(loadProps(loginLoad(loadContext(createCtx()))).next).toBeUndefined();
+    expect(loadProps(loginLoad(loadContext(makeApp().ctx))).next).toBeUndefined();
     const loginHtml = renderToString(
       <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />,
     );
@@ -110,7 +110,7 @@ describe("public pages", () => {
 
 describe("status page", () => {
   it("counts views through its load and renders the cache tag", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const first = loadProps(statusLoad(loadContext(ctx)));
     expect(first.views).toBe(1);
     expect(first.generatedAt).toBeGreaterThan(0);

@@ -44,5 +44,23 @@ export const jobs = defineJobs({
       payload: v.null(),
     },
   },
-  schedules: [{ cron: "0 * * * *", job: "recomputeStats", payload: null, timeZone: "UTC" }],
+  queue: {
+    node: { concurrency: 2, maxPending: 100, transport: "memory" },
+    workers: {
+      binding: "JOBS",
+      consumer: { batchSize: 10, batchTimeoutMs: 5000, maxConcurrency: 5 },
+      transport: "cloudflare",
+    },
+  },
+  schedules: [
+    {
+      catchUp: "latest",
+      cron: "0 * * * *",
+      id: "hourly-stats",
+      job: "recomputeStats",
+      overlap: "skip",
+      payload: null,
+      timeZone: "UTC",
+    },
+  ],
 });

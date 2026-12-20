@@ -1,9 +1,8 @@
 import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
-import { type JobQueue } from "@kamski-js/backend";
+import { type JobQueueCtx } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./server/data.ts";
-import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
 import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender, type SendMail } from "./server/mail-outbox.ts";
 import { verifyCredentialPassword, verifyPassword } from "./server/passwords.ts";
@@ -13,10 +12,9 @@ import { createShopDb, type ShopDb } from "./server/shop-db.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 
-export interface AppCtx {
+export interface BaseCtx {
   counters: { noticeVisitors: number };
   db: ShopDb;
-  jobQueue: JobQueue<ShopJobPayloads>;
   rateLimitStore: RateLimitStore;
   products: Product[];
   sendMail: SendMail;
@@ -26,14 +24,14 @@ export interface AppCtx {
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
+export type AppCtx = JobQueueCtx<BaseCtx, ShopJobPayloads>;
+
+export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
-  bindJobEnv(env);
   const db = createShopDb(env);
-  const ctx: AppCtx = {
+  const ctx: BaseCtx = {
     counters: mutable({ noticeVisitors: 0 }),
     db,
-    jobQueue: createJobQueue(() => ctx),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     products: mutable(products.map((product) => ({ ...product }))),
     sendMail: unconfiguredMailSender,

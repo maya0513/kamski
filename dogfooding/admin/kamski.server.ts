@@ -11,7 +11,7 @@ import {
   type MemoryLogger,
   type MemoryMetrics,
   type MemoryTracer,
-  type JobQueue,
+  type JobQueueCtx,
 } from "@kamski-js/backend";
 import { type SessionManager } from "@kamski-js/auth";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
@@ -28,7 +28,6 @@ import {
 } from "./server/sessions.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
-import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
 import { jobs, type AdminJobPayloads, type StatsSnapshot } from "./server/jobs.ts";
 import type { StoredPasskey } from "./server/auth-skeleton.ts";
 import { createMockOAuthState, type MockOAuthState } from "./server/mock-oauth-provider.ts";
@@ -39,13 +38,12 @@ export interface HookStats {
   responses: number;
 }
 
-export interface AppCtx {
+export interface BaseCtx {
   auditLog: AuditEntry[];
   counters: { auditSeq: number; statusViews: number };
   env: AppEnv;
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
-  jobQueue: JobQueue<AdminJobPayloads>;
   mockOAuth: MockOAuthState;
   passkeys: Map<string, StoredPasskey>;
   statsSnapshot: { value: StatsSnapshot | null };
@@ -58,19 +56,19 @@ export interface AppCtx {
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
+export type AppCtx = JobQueueCtx<BaseCtx, AdminJobPayloads>;
+
+export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
   bindAppEnv(env);
-  bindJobEnv(env);
   const ctxUsers = usersWithAdminEmail(lookupEnv("ADMIN_EMAIL", env).value);
-  const ctx: AppCtx = {
+  const ctx: BaseCtx = {
     auditLog: mutable<AuditEntry[]>([]),
     counters: mutable({ auditSeq: 0, statusViews: 0 }),
     get env(): AppEnv {
       return appEnv();
     },
     hookStats: mutable({ errors: 0, requests: 0, responses: 0 }),
-    jobQueue: createJobQueue(() => ctx),
     mockOAuth: createMockOAuthState(),
     passkeys: new Map(),
     statsSnapshot: mutable({ value: null as StatsSnapshot | null }),

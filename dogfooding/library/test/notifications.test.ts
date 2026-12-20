@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMemoryJobQueue, MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
+import { MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
 import config from "../kamski.config.ts";
 import { returnLoan, type Loan } from "../server/circulation.ts";
 import { jobs } from "../server/jobs.ts";
@@ -33,12 +33,8 @@ function onlyNotice(app: TestApp): OverdueNotice {
 }
 
 async function waitForStatus(app: TestApp, status: string): Promise<void> {
-  await vi.waitFor(
-    () => {
-      expect(onlyNotice(app).status).toBe(status);
-    },
-    { timeout: 5000 },
-  );
+  await app.jobs.drain();
+  expect(onlyNotice(app).status).toBe(status);
 }
 
 describe("overdue notice planning", () => {
@@ -221,9 +217,19 @@ describe("overdue notice jobs", () => {
   it("declares a daily UTC schedule and a retry policy", () => {
     expect(jobs.names).toEqual(["queueOverdueNotices", "sendOverdueNotice"]);
     expect(jobs.schedules).toEqual([
-      { cron: "0 9 * * *", job: "queueOverdueNotices", payload: null, timeZone: "UTC" },
+      {
+        catchUp: "latest",
+        cron: "0 9 * * *",
+        delivery: "enqueue",
+        id: "daily-overdue-notices",
+        job: "queueOverdueNotices",
+        overlap: "skip",
+        payload: null,
+        timeZone: "UTC",
+      },
     ]);
-    expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);
+    expect(jobs.queue.workers).toMatchObject({ binding: "JOBS", transport: "cloudflare" });
+    expect(config.cloudflare?.queueBindings).toBeUndefined();
     expect(jobs.maxAttempts("sendOverdueNotice")).toBe(3);
     expect(jobs.retryDelayMs("sendOverdueNotice")).toBe(500);
   });
@@ -261,17 +267,15 @@ describe("overdue notice jobs", () => {
 
   it("dead-letters after three attempts and retries the failed notice on the next run", async () => {
     const app = makeApp();
-    const queue = createMemoryJobQueue({ ctx: () => app.ctx, jobs });
-    app.ctx.jobQueue = queue;
     app.ctx.sendNotice = async () => {
       throw new Error("mailbox unavailable");
     };
     await jobs.run(app.ctx, "queueOverdueNotices", null);
-    await queue.drain();
+    await app.jobs.drain();
     const notice = onlyNotice(app);
     expect(notice.status).toBe("failed");
     expect(notice.attempts).toBe(3);
-    expect(queue.deadLetters()).toEqual([
+    expect(app.jobs.deadLetters()).toEqual([
       {
         attempts: 3,
         errorName: "Error",
@@ -279,13 +283,15 @@ describe("overdue notice jobs", () => {
         idempotencyKey: notice.id,
         name: "sendOverdueNotice",
         payload: { noticeId: notice.id },
+        scheduleId: null,
+        scheduledAt: null,
       },
     ]);
     app.ctx.sendNotice = async (message) => {
       app.ctx.sentMessages.push(message);
     };
     await jobs.run(app.ctx, "queueOverdueNotices", null);
-    await queue.drain();
+    await app.jobs.drain();
     expect(notice.status).toBe("sent");
     expect(notice.attempts).toBe(4);
     expect(app.ctx.outbox.entries).toHaveLength(1);

@@ -7,7 +7,6 @@ import {
 } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
@@ -45,7 +44,7 @@ import { authedRequest, directSession, makeApp } from "./test-helpers.ts";
 
 describe("home and shell pages", () => {
   it("loads catalog counts and renders the home page", () => {
-    const ctx = createCtx(undefined, undefined, "2026-12-13");
+    const ctx = makeApp().ctx;
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.books).toBe(18);
     expect(props.authors).toBe(6);
@@ -64,14 +63,14 @@ describe("home and shell pages", () => {
     expect(renderToString(<ApiDocsPage />)).toContain("/openapi.json");
     const loginProps = loadProps(
       loginLoad(
-        loadContext(createCtx(undefined, undefined, "2026-12-13"), {
+        loadContext(makeApp().ctx, {
           searchParams: new URLSearchParams("next=%2Fdesk"),
         }),
       ),
     );
     expect(loginProps.next).toBe("/desk");
     expect(
-      loadProps(loginLoad(loadContext(createCtx(undefined, undefined, "2026-12-13")))).next,
+      loadProps(loginLoad(loadContext(makeApp().ctx))).next,
     ).toBeUndefined();
     expect(
       renderToString(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),

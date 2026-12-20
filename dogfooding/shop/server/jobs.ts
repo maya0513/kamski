@@ -19,5 +19,22 @@ export const jobs = defineJobs({
       payload: v.null(),
     },
   },
-  schedules: [{ cron: "* * * * *", job: "deliverMail", payload: null, timeZone: "UTC" }],
+  queue: {
+    node: { concurrency: 1, maxPending: 10, transport: "memory" },
+    workers: {
+      binding: "JOBS",
+      consumer: { batchSize: 1, maxConcurrency: 1 },
+      transport: "cloudflare",
+    },
+  },
+  schedules: [
+    {
+      cron: "* * * * *",
+      id: "mail-outbox",
+      job: "deliverMail",
+      overlap: "skip",
+      payload: null,
+      timeZone: "UTC",
+    },
+  ],
 });

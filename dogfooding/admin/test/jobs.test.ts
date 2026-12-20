@@ -15,9 +15,7 @@ describe("background jobs", () => {
     const body = (await response.json()) as { id: string; job: string };
     expect(body.job).toBe("recomputeStats");
     expect(body.id).toBeTruthy();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20);
-    });
+    await app.jobs.drain();
     expect(app.ctx.statsSnapshot.value).toMatchObject({ records: 240, users: 3 });
     const stats = await call(app, "GET", "/api/admin/stats", { cookie: admin.cookie });
     const statsBody = (await stats.json()) as { snapshot: { records: number } | null };
@@ -56,5 +54,23 @@ describe("background jobs", () => {
       body: { job: "recomputeStats" },
     });
     expect(response.status).toBe(401);
+  });
+});
+
+describe("scheduled stats", () => {
+  it("fires the hourly occurrence through the harness", async () => {
+    const app = makeApp();
+    const fired = await app.jobs.fireSchedule(
+      "hourly-stats",
+      new Date("2026-12-15T11:00:00Z"),
+    );
+    expect(fired.kind).toBe("enqueued");
+    await app.jobs.drain();
+    expect(app.ctx.statsSnapshot.value).toMatchObject({ records: 240, users: 3 });
+    const duplicate = await app.jobs.fireSchedule(
+      "hourly-stats",
+      new Date("2026-12-15T11:00:00Z"),
+    );
+    expect(duplicate.kind).toBe("duplicate");
   });
 });

@@ -11,6 +11,5 @@ export default defineConfig({
   cloudflare: {
     d1Bindings: ["DB"],
     kvBindings: ["PAGE_CACHE"],
-    queueBindings: ["JOBS"],
   },
 });

@@ -1,4 +1,4 @@
-import { defineJobs, type JobQueue } from "@kamski-js/backend";
+import { defineJobs, type JobQueueCtx } from "@kamski-js/backend";
 import { v, type Infer } from "@kamski-js/validation";
 import type { CirculationState } from "./circulation.ts";
 import type { Book, User } from "./data.ts";
@@ -22,7 +22,6 @@ export type LibraryJobPayloads = {
 export interface JobsCtx {
   books: Book[];
   circulation: CirculationState;
-  jobQueue: JobQueue<LibraryJobPayloads>;
   outbox: NotificationOutbox;
   sendNotice: NoticeSender;
   today(): string;
@@ -33,7 +32,7 @@ export const jobs = defineJobs({
   dedupeStore,
   jobs: {
     queueOverdueNotices: {
-      handler: async (ctx: JobsCtx) => {
+      handler: async (ctx: JobQueueCtx<JobsCtx, LibraryJobPayloads>) => {
         const queued = planOverdueNotices(
           ctx.outbox,
           ctx.circulation,
@@ -52,7 +51,7 @@ export const jobs = defineJobs({
       payload: v.null(),
     },
     sendOverdueNotice: {
-      handler: async (ctx: JobsCtx, payload) => {
+      handler: async (ctx: JobQueueCtx<JobsCtx, LibraryJobPayloads>, payload) => {
         await deliverOverdueNotice(
           ctx.outbox,
           ctx.circulation,
@@ -72,5 +71,23 @@ export const jobs = defineJobs({
       retryDelayMs: 500,
     },
   },
-  schedules: [{ cron: OVERDUE_NOTICES_CRON, job: "queueOverdueNotices", payload: null, timeZone: "UTC" }],
+  queue: {
+    node: { concurrency: 2, maxPending: 1000, transport: "memory" },
+    workers: {
+      binding: "JOBS",
+      consumer: { batchSize: 10, batchTimeoutMs: 5000, maxConcurrency: 5 },
+      transport: "cloudflare",
+    },
+  },
+  schedules: [
+    {
+      catchUp: "latest",
+      cron: OVERDUE_NOTICES_CRON,
+      id: "daily-overdue-notices",
+      job: "queueOverdueNotices",
+      overlap: "skip",
+      payload: null,
+      timeZone: "UTC",
+    },
+  ],
 });

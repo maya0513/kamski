@@ -1,4 +1,5 @@
 import {
+  createJobsHarness,
   createTestClient,
   type TestClient,
   type TestRequestOptions,
@@ -28,6 +29,7 @@ import userRole from "../endpoints/user-role.ts";
 import { resolveSite } from "@kamski-js/backend";
 import config from "../kamski.config.ts";
 import serverDeclaration2, { createCtx, type AppCtx } from "../kamski.server.ts";
+import { jobs } from "../server/jobs.ts";
 const hooks = serverDeclaration2.hooks as NonNullable<typeof serverDeclaration2.hooks>;
 
 const declarations = [
@@ -59,14 +61,22 @@ export interface TestApp {
   client: TestClient;
   ctx: AppCtx;
   dispatch(request: Request): Promise<Response>;
+  jobs: ReturnType<typeof makeJobsHarness>;
+}
+
+function makeJobsHarness() {
+  return createJobsHarness({
+    createCtx: () =>
+      createCtx(undefined, { site: resolveSite(config, { ORIGIN: "http://localhost:5173" }) }),
+    jobs,
+  });
 }
 
 export function makeApp(): TestApp {
-  const ctx = createCtx(undefined, {
-    site: resolveSite(config, { ORIGIN: "http://localhost:5173" }),
-  });
+  const harness = makeJobsHarness(),
+    ctx = harness.ctx;
   const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx, hooks });
-  return { client, ctx, dispatch: client.dispatch };
+  return { client, ctx, dispatch: client.dispatch, jobs: harness };
 }
 
 export type CallOptions = TestRequestOptions;

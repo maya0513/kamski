@@ -3,6 +3,7 @@ import { healthResponse, requestSnapshot } from "@kamski-js/backend";
 import { records as seedRecords, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration3, { createCtx } from "../kamski.server.ts";
+import { makeApp } from "./test-helpers.ts";
 
 const hooks = serverDeclaration3.hooks as NonNullable<typeof serverDeclaration3.hooks>;
 const pageCacheStore = serverDeclaration3.pageCacheStore as NonNullable<
@@ -122,7 +123,7 @@ describe("health declaration", () => {
 
 describe("observation hooks", () => {
   it("counts requests, responses, and errors on the ctx it is handed", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const request = requestSnapshot(new Request("http://localhost/api/health?x=1"));
     hooks.onRequest?.(request, ctx);
     hooks.onRequest?.(request, ctx);
@@ -136,7 +137,7 @@ describe("observation hooks", () => {
   });
 
   it("keeps only the newest thirty log lines", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const request = requestSnapshot(new Request("http://localhost/api/health"));
     for (let i = 0; i < 35; i += 1) {
       hooks.onResponse?.({ durationMs: 1, headers: new Headers(), status: 200 + i }, request, ctx);
@@ -146,8 +147,8 @@ describe("observation hooks", () => {
   });
 
   it("keeps observation state separate between ctx instances", () => {
-    const first = createCtx();
-    const second = createCtx();
+    const first = makeApp().ctx;
+    const second = makeApp().ctx;
     const request = requestSnapshot(new Request("http://localhost/api/health"));
     hooks.onRequest?.(request, first);
     expect(first.hookStats.requests).toBe(1);
@@ -156,7 +157,7 @@ describe("observation hooks", () => {
   });
 
   it("records structured logs, metrics, and spans with the request id", () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const request = requestSnapshot(
       new Request("http://localhost/api/health", { headers: { "x-request-id": "admin-1" } }),
     );

@@ -15,7 +15,6 @@ function renderPage(node: Parameters<typeof renderToString>[0]): string {
   );
 }
 import { describe, expect, it } from "vitest";
-import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
@@ -44,7 +43,7 @@ import { authedRequest, call, directSession, makeApp } from "./test-helpers.ts";
 
 describe("home page", () => {
   it("loads featured products and renders them", async () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const props = loadProps(await homeLoad(loadContext(ctx)));
     expect(props.featuredProducts.map((product) => product.slug)).toEqual([
       "canvas-tote",
@@ -60,7 +59,7 @@ describe("home page", () => {
 
 describe("product pages", () => {
   it("renders the product index with stock states", async () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const props = loadProps(await productsLoad(loadContext(ctx)));
     const html = renderPage(<ProductsPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Wooden stool");
@@ -69,7 +68,7 @@ describe("product pages", () => {
   });
 
   it("renders a product page with live stock", async () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const props = loadProps(
       await productLoad(loadContext(ctx, { params: { slug: "canvas-tote" } })),
     );
@@ -78,7 +77,7 @@ describe("product pages", () => {
   });
 
   it("renders the out-of-stock branch and notFound for unknown products", async () => {
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const soldOut = loadProps(
       await productLoad(loadContext(ctx, { params: { slug: "wooden-stool" } })),
     );
@@ -94,13 +93,13 @@ describe("shell pages", () => {
   it("renders the cart and login pages", () => {
     expect(renderPage(<CartPage />)).toContain("Pricing your cart");
     const loginProps = loadProps(
-      loginLoad(loadContext(createCtx(), { searchParams: new URLSearchParams("next=%2Faccount") })),
+      loginLoad(loadContext(makeApp().ctx, { searchParams: new URLSearchParams("next=%2Faccount") })),
     );
     expect(loginProps.next).toBe("/account");
     expect(
       loadProps(
         loginLoad(
-          loadContext(createCtx(), {
+          loadContext(makeApp().ctx, {
             searchParams: new URLSearchParams("next=https%3A%2F%2Fevil.example"),
           }),
         ),
@@ -117,7 +116,7 @@ describe("shell pages", () => {
     expect(renderPage(<ForgotPasswordPage />)).toContain("Forgot your password?");
     const withToken = loadProps(
       resetPasswordLoad(
-        loadContext(createCtx(), { searchParams: new URLSearchParams("token=abc123") }),
+        loadContext(makeApp().ctx, { searchParams: new URLSearchParams("token=abc123") }),
       ),
     );
     expect(withToken.token).toBe("abc123");
@@ -126,7 +125,7 @@ describe("shell pages", () => {
         <ResetPasswordPage {...withToken} locale="en" params={{}} pathname="/reset-password" />,
       ),
     ).toContain("Choose a new password");
-    const withoutToken = loadProps(resetPasswordLoad(loadContext(createCtx())));
+    const withoutToken = loadProps(resetPasswordLoad(loadContext(makeApp().ctx)));
     expect(withoutToken.token).toBe("");
     expect(
       renderPage(
@@ -233,7 +232,7 @@ describe("admin page", () => {
 describe("notice page", () => {
   it("counts visitors through its load and declares its cache tag", () => {
     expect(noticeCache).toEqual({ tags: ["shop-notice"], ttlSeconds: 300 });
-    const ctx = createCtx();
+    const ctx = makeApp().ctx;
     const first = loadProps(noticeLoad(loadContext(ctx)));
     expect(first.visitors).toBe(1);
     const second = loadProps(noticeLoad(loadContext(ctx)));

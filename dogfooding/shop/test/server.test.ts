@@ -15,7 +15,7 @@ describe("app config", () => {
     expect(config.openapi?.title).toBe("Corner Shop API");
     expect(config.cloudflare?.kvBindings).toEqual(["PAGE_CACHE"]);
     expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
-    expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);
+    expect(config.cloudflare?.queueBindings).toBeUndefined();
     expect(serverDeclaration25.jobs).toBeDefined();
   });
 });
