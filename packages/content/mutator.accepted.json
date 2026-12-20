@@ -21,7 +21,7 @@
   },
   "1wn4nsh6tpr": {
     "reason": "等価: 合流後の id は重複しないため、比較が等しくなる入力が無く <= と < は同じ順序を返す",
-    "where": "src/access.ts:271:33 a.id < b.id -> a.id <= b.id"
+    "where": "src/access.ts:283:33 a.id < b.id -> a.id <= b.id"
   },
   "1yw6a7cytfo": {
     "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
@@ -33,7 +33,7 @@
   },
   "2f7efbvvbis": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/declare.ts:79:22 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+    "where": "src/declare.ts:83:22 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
   },
   "2wiipxiijl": {
     "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
@@ -45,7 +45,7 @@
   },
   "aynggb62dj": {
     "reason": "等価: defaultLocale が無いとき undefined をキーにした索引参照は当たらず、フォールバック無しと同じ undefined を返す",
-    "where": "src/access.ts:241:51 options.defaultLocale !== undefined -> true"
+    "where": "src/access.ts:253:51 options.defaultLocale !== undefined -> true"
   },
   "dqr69vwnib": {
     "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
