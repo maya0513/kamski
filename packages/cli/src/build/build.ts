@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -67,21 +67,15 @@ function sortedEndpoints(serverModule: ServerEntryModule): EndpointSummary[] {
   );
 }
 
-async function publicHeadersSource(args: {
+function publicHeadersSource(args: {
   config: KamskiConfig;
   pageDeclarations: ServerEntryModule["pageDeclarations"];
   publicFiles: string[];
   root: string;
-}): Promise<string | null> {
+}): string | null {
   assertNoPublicRuntimeCollisions(args.publicFiles, args.pageDeclarations);
-  await assertRequiredAssets({
-    publicDir: args.config.publicDir,
-    publicFiles: args.publicFiles,
-    requiredAssets: args.config.requiredAssets,
-    root: args.root,
-  });
   return args.publicFiles.includes("_headers")
-    ? readFile(join(args.root, args.config.publicDir, "_headers"), "utf8")
+    ? readFileSync(join(args.root, args.config.publicDir, "_headers"), "utf8")
     : null;
 }
 
@@ -265,26 +259,32 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const { alias, backendInputs, config, framework, images, islandFiles, islandsAbs } = prepared;
   const { manifest, notes: prepareNotes, serverEntry, variantPairs } = prepared;
   const outDir = join(root, config.outDir),
-    loadPlugins = vitePluginLoader({ alias, config, root, workDir });
-  const [{ cssFiles: serverCssFiles, usedModules, workersBundle }, publicFiles] = await Promise.all(
-    [
-      buildServerBundles({
-        alias: prepared.serverAlias,
-        frameworkInternal: framework.internal,
-        loadPlugins,
-        root,
-        serverEntry,
-        variantPairs,
-        workDir,
-      }),
-      scanFiles(join(root, config.publicDir)),
-    ],
-  );
+    loadPlugins = vitePluginLoader({ alias, config, root, workDir }),
+    publicFiles = await scanFiles(join(root, config.publicDir));
+  await assertRequiredAssets({
+    publicDir: config.publicDir,
+    publicFiles,
+    requiredAssets: config.requiredAssets,
+    root,
+  });
+  const {
+    cssFiles: serverCssFiles,
+    usedModules,
+    workersBundle,
+  } = await buildServerBundles({
+    alias: prepared.serverAlias,
+    frameworkInternal: framework.internal,
+    loadPlugins,
+    root,
+    serverEntry,
+    variantPairs,
+    workDir,
+  });
   const serverModuleImport: unknown = await import(
     pathToFileURL(join(workDir, "internal", "server", "entry-server.js")).href
   );
   const serverModule = assertServerEntryModule(serverModuleImport);
-  const userHeadersSource = await publicHeadersSource({
+  const userHeadersSource = publicHeadersSource({
     config,
     pageDeclarations: serverModule.pageDeclarations,
     publicFiles,

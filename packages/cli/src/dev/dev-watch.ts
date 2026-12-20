@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
 import { isSkippedScanDirectory, scanFilesSkipping } from "../build/build-helpers.ts";
 import { posixPath } from "../build/posix-path.ts";
+import { matchPrepareInput } from "@kamski-js/frontend/internal/build";
 import type { DevContext } from "./dev-context.ts";
 
 const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -56,7 +57,9 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
       scanned
         .filter(
           (file) =>
-            dirs.some((dir) => file.startsWith(`${dir}/`)) || SOURCE_EXTENSIONS.has(extname(file)),
+            dirs.some((dir) => file.startsWith(`${dir}/`)) ||
+            SOURCE_EXTENSIONS.has(extname(file)) ||
+            isPrepareInput(ctx, file),
         )
         .map((file) => join(ctx.root, file)),
     );
@@ -114,8 +117,29 @@ function isDeclarationChange(ctx: DevContext, rel: string): boolean {
     return true;
   }
   return (ctx.config.plugins ?? []).some((plugin) =>
-    [plugin.build, plugin.server].some((ref) => ref?.module === `./${rel}`),
+    [plugin.build, plugin.prepare, plugin.server].some((ref) => ref?.module === `./${rel}`),
   );
+}
+
+function isPrepareInput(ctx: DevContext, rel: string): boolean {
+  return ctx.preparePlugins.some((plugin) =>
+    plugin.inputs.some((glob) => matchPrepareInput(glob, rel)),
+  );
+}
+
+function isPrepareOutput(ctx: DevContext, rel: string): boolean {
+  return ctx.preparePlugins.some((plugin) => plugin.outputs.includes(rel));
+}
+
+function prepareWatchKind(
+  ctx: DevContext,
+  event: string,
+  rel: string,
+): WatchChangeKind | null | undefined {
+  if (isPrepareOutput(ctx, rel)) {
+    return event === "unlink" ? "structural" : null;
+  }
+  return isPrepareInput(ctx, rel) ? "structural" : undefined;
 }
 
 export function watchChangeKind(
@@ -131,20 +155,24 @@ export function watchChangeKind(
   if (dirs.includes(rel)) {
     return event === "addDir" ? null : "structural";
   }
+  if (event === "addDir") {
+    return null;
+  }
+  if (isDeclarationChange(ctx, rel)) {
+    return "structural";
+  }
+  const prepareKind = prepareWatchKind(ctx, event, rel);
+  if (prepareKind !== undefined) {
+    return prepareKind;
+  }
   const parts = rel.split("/");
   for (let depth = 1; depth < parts.length; depth += 1) {
     if (isSkippedScanDirectory(parts.slice(0, depth).join("/"), ctx.config)) {
       return null;
     }
   }
-  if (event === "addDir") {
-    return null;
-  }
   if (event === "unlinkDir") {
     return dirs.some((dir) => rel.startsWith(`${dir}/`)) ? "structural" : null;
-  }
-  if (isDeclarationChange(ctx, rel)) {
-    return "structural";
   }
   const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}/`));
   if (!inConventionDir && !SOURCE_EXTENSIONS.has(extname(rel))) {

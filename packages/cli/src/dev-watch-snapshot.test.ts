@@ -12,7 +12,12 @@ describe("snapshotSources", () => {
     await mkdir(join(root, "routes"), { recursive: true });
     await writeFile(join(root, "routes", "index.tsx"), "export default 1;");
     await writeFile(join(root, "kamski.server.ts"), "export const hooks = {};");
-    const ctx = { config: resolveConfig(), contentDirs: [], root } as unknown as DevContext;
+    const ctx = {
+      config: resolveConfig(),
+      contentDirs: [],
+      preparePlugins: [],
+      root,
+    } as unknown as DevContext;
     const snapshot = await snapshotSources(ctx);
     expect(snapshot.has(join(root, "kamski.server.ts"))).toBe(true);
     expect(snapshot.has(join(root, "routes", "index.tsx"))).toBe(true);

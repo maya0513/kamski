@@ -172,13 +172,13 @@ export async function assertRequiredAssets(args: {
   for (const asset of args.requiredAssets ?? []) {
     if (!args.publicFiles.includes(asset)) {
       throw new Error(
-        `kamski build: required asset ${asset} is missing from ${args.publicDir}/: generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
+        `kamski build: required asset ${asset} is missing from ${args.publicDir}/: declare a prepare plugin that generates it, generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
       );
     }
     const info = await stat(join(args.root, args.publicDir, asset));
     if (info.size === 0) {
       throw new Error(
-        `kamski build: required asset ${asset} in ${args.publicDir}/ is empty: generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
+        `kamski build: required asset ${asset} in ${args.publicDir}/ is empty: declare a prepare plugin that generates it, generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
       );
     }
   }

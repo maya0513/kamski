@@ -35,7 +35,7 @@ export function declaredPluginModules(
   const paths: string[] = [],
     specifiers: string[] = [];
   for (const plugin of config.plugins ?? []) {
-    for (const ref of [plugin.build, plugin.server, plugin.vite]) {
+    for (const ref of [plugin.build, plugin.prepare, plugin.server, plugin.vite]) {
       if (ref !== undefined) {
         (ref.module.startsWith("./") ? paths : specifiers).push(
           pluginModuleSpecifier(root, ref.module),

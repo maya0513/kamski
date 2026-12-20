@@ -24,6 +24,7 @@ import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { generateImages, type GeneratedImages } from "./image-generation.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";
+import { runPreparePlugins, type PreparePluginInfo } from "./prepare-plugins.ts";
 import { createDiscoveryBundleBuilder } from "./server-bundle.ts";
 import { prepareWorkersVariants, type WorkersVariantPair } from "./workers-variants.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
@@ -68,6 +69,8 @@ export async function prepareBuildInputs(args: {
   dev: boolean;
   includeOpenApi: boolean;
   onConfig?: ((config: KamskiConfig) => void) | undefined;
+  onPreparePlugins?: ((plugins: PreparePluginInfo[]) => void) | undefined;
+  prepareChangedFiles?: readonly string[] | null | undefined;
   onWorkersVariants?: ((count: number) => void) | undefined;
   beforeWorkDirWrites?: (() => Promise<void>) | undefined;
   pageCacheGeneration?: string | undefined;
@@ -76,6 +79,14 @@ export async function prepareBuildInputs(args: {
   assertGeneratedImportsDeclared(root);
   const config = await loadAppConfig(root);
   args.onConfig?.(config);
+  const preparePlugins = await runPreparePlugins({
+    alias: frameworkAlias(frameworkEntries(), null),
+    changedFiles: args.prepareChangedFiles ?? null,
+    config,
+    root,
+    workDir,
+  });
+  args.onPreparePlugins?.(preparePlugins);
   const routesAbs = join(root, config.routesDir),
     islandsAbs = join(root, config.islandsDir),
     framework = frameworkEntries(),

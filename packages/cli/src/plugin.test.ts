@@ -384,6 +384,7 @@ describe("plugin boundary and dev watch", () => {
         ],
       }),
       contentDirs: [],
+      preparePlugins: [],
       root: "/app",
       vite: null,
     } as unknown as DevContext;

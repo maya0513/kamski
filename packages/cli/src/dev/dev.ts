@@ -1,13 +1,14 @@
 import { stat } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import prefresh from "@prefresh/vite";
 import { createLogger, createServer as createViteServer, type ViteDevServer } from "vite";
 import { pageCacheGenerationId } from "../build/page-cache-source.ts";
 import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
 import { baseViteOptions } from "../build/server-bundle.ts";
 import { generatedImportsPlugin } from "../build/generated-imports.ts";
+import { posixPath } from "../build/posix-path.ts";
 import { resolveConfig } from "@kamski-js/frontend/internal/build";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
 import { refreshFallbackPlugin } from "./dev-refresh.ts";
@@ -86,35 +87,38 @@ function createReloader(
   const classifyBatch = async (batch: Map<string, PendingEntry>): Promise<boolean | null> => {
     state.watchBatches += 1;
     await validateConventionDirs(ctx);
-    const kinds = await Promise.all(
-      [...batch].map(async ([file, entry]): Promise<WatchChangeKind | null> => {
-        const { events } = entry;
-        let { kind } = entry;
-        const replaced =
-          stamps.has(file) && events.has("unlink") && (events.has("add") || events.has("change"));
-        if (replaced) {
-          kind = entry.changeKind;
-        }
-        if (events.size === 1 && (events.has("unlink") || events.has("unlinkDir"))) {
-          stamps.delete(file);
+    const entries = [...batch],
+      kinds = await Promise.all(
+        entries.map(async ([file, entry]): Promise<WatchChangeKind | null> => {
+          const { events } = entry;
+          let { kind } = entry;
+          const replaced =
+            stamps.has(file) && events.has("unlink") && (events.has("add") || events.has("change"));
+          if (replaced) {
+            kind = entry.changeKind;
+          }
+          if (events.size === 1 && (events.has("unlink") || events.has("unlinkDir"))) {
+            stamps.delete(file);
+            return kind;
+          }
+          const info = await stat(file).catch(() => null);
+          if (info === null) {
+            return stamps.delete(file) ? kind : null;
+          }
+          const stamp = `${info.mtimeMs}:${info.size}`;
+          if (stamps.get(file) === stamp) {
+            return null;
+          }
+          stamps.set(file, stamp);
           return kind;
-        }
-        const info = await stat(file).catch(() => null);
-        if (info === null) {
-          return stamps.delete(file) ? kind : null;
-        }
-        const stamp = `${info.mtimeMs}:${info.size}`;
-        if (stamps.get(file) === stamp) {
-          return null;
-        }
-        stamps.set(file, stamp);
-        return kind;
-      }),
-    );
+        }),
+      );
     let notify: boolean | null = null;
-    for (const kind of kinds) {
+    for (const [index, kind] of kinds.entries()) {
       if (kind !== null) {
         notify = notify === true || kind === "structural";
+        const [file] = entries[index] as [string, PendingEntry];
+        ctx.changedFiles.push(posixPath(relative(ctx.root, file)));
       }
     }
     return notify;
@@ -320,7 +324,10 @@ export async function startDevServer(
     vite: null,
     workDir,
     workersVariants: 0,
+    changedFiles: [],
     contentDirs: [],
+    preparePlugins: [],
+    preparePrimed: false,
     stats: {
       broadcasts: 0,
       building: false,

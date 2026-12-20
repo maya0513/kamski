@@ -93,6 +93,21 @@ async function devPluginOutputs(args: {
   });
 }
 
+function devPrepareArgs(ctx: DevContext): {
+  onPreparePlugins(plugins: DevContext["preparePlugins"]): void;
+  prepareChangedFiles: readonly string[] | null;
+} {
+  const { changedFiles } = ctx;
+  ctx.changedFiles = [];
+  return {
+    onPreparePlugins: (plugins): void => {
+      ctx.preparePlugins = plugins;
+      ctx.preparePrimed = true;
+    },
+    prepareChangedFiles: ctx.preparePrimed ? changedFiles : null,
+  };
+}
+
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
   ctx.stats.builds += 1;
   try {
@@ -102,6 +117,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       onConfig: (config) => {
         ctx.config = config;
       },
+      ...devPrepareArgs(ctx),
       onWorkersVariants: (count) => {
         ctx.workersVariants = count;
       },

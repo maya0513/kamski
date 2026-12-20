@@ -84,6 +84,7 @@ export default defineConfig({
       files: [
         "src/build/build.ts",
         "src/build/plugin-outputs.ts",
+        "src/build/prepare-plugins.ts",
         "src/build/vite-plugins.ts",
         "src/build/prepare-build.ts",
         "src/build/server-bundle.ts",
