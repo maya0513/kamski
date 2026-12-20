@@ -52,16 +52,17 @@ function isImportMeta(node: AstNode): boolean {
   );
 }
 
+function isMemberExpression(node: AstNode): boolean {
+  return node.type === "MemberExpression" || node.type === "OptionalMemberExpression";
+}
+
 function envSourceLabel(node: AstNode): string | null {
   if (isImportMeta(node)) {
     return "import.meta.env";
   }
-  if (identifierName(node) === "process") {
-    return "process.env";
-  }
   if (
-    (node.type === "MemberExpression" || node.type === "OptionalMemberExpression") &&
-    memberName(node) === "process"
+    identifierName(node) === "process" ||
+    (isMemberExpression(node) && memberName(node) === "process")
   ) {
     return "process.env";
   }
@@ -117,23 +118,8 @@ function isEvalReference(node: AstNode, parent: AstNode, key: string): boolean {
   if (EVAL_SKIP_PARENTS.has(parent.type)) {
     return false;
   }
-  if (
-    (parent.type === "MemberExpression" || parent.type === "OptionalMemberExpression") &&
-    key === "property" &&
-    parent.computed !== true
-  ) {
+  if ((key === "property" || key === "key") && parent.computed !== true) {
     return false;
-  }
-  if (
-    (parent.type === "ObjectProperty" || parent.type === "ObjectMethod") &&
-    key === "key" &&
-    parent.computed !== true &&
-    parent.shorthand !== true
-  ) {
-    return false;
-  }
-  if (parent.type === "ClassMethod" || parent.type === "ClassProperty") {
-    return key !== "key" || parent.computed === true;
   }
   return true;
 }
@@ -181,7 +167,7 @@ function checkNode(node: AstNode, context: Frame): void {
   if (node.type === "Identifier" && isEvalReference(node, context.parent, context.key)) {
     runtimeCodeFail(context, "eval");
   }
-  if (node.type === "MemberExpression" || node.type === "OptionalMemberExpression") {
+  if (isMemberExpression(node)) {
     const object = child(node, "object"),
       name = memberName(node),
       label = envSourceLabel(object);
@@ -214,14 +200,14 @@ function checkCall(node: AstNode, context: Frame): void {
     first = args[0] as AstNode | undefined;
   if (
     identifierName(callee) === "Function" ||
-    ((callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") &&
+    (isMemberExpression(callee) &&
       memberName(callee) === "Function" &&
       isGlobalObject(child(callee, "object")))
   ) {
     runtimeCodeFail(context, "Function");
   }
   if (
-    (callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") &&
+    isMemberExpression(callee) &&
     isImportMeta(child(callee, "object")) &&
     (memberName(callee) === "glob" || memberName(callee) === "globEager") &&
     !isLiteralGlob(first)

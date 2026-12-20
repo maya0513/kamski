@@ -72,6 +72,9 @@ describe("assertClientModule environment reads", () => {
     await expect(check("console.log(process.env.SECRET);", "/shared/x.ts?import")).rejects.toThrow(
       "(process.env in /shared/x.ts)",
     );
+    await expect(check("console.log(globalThis.process.env.SECRET);")).rejects.toThrow(
+      "(process.env in /app/routes/page.tsx)",
+    );
   });
 
   it("allows other process and import.meta members", async () => {
@@ -104,6 +107,7 @@ describe("assertClientModule runtime code generation", () => {
         'export const run = Function("return 1");',
         'export const run = new Function("return 1");',
         'export const run = globalThis.Function("return 1");',
+        'export const run = globalThis?.Function("return 1");',
         "export class Holder { [eval]() { return 1; } }",
       ].map(async (code) => {
         await expect(check(code)).rejects.toThrow("must not generate code at runtime");

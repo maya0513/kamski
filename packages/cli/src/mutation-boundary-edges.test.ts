@@ -23,6 +23,15 @@ async function checkModule(code: string, id = "/app/routes/page.tsx"): Promise<v
 }
 
 describe("client boundary declaration files and declared modules", () => {
+  it("rejects a bare Node.js builtin without a query", () => {
+    expect(() => {
+      check("path");
+    }).toThrow("Node.js builtin");
+    expect(() => {
+      check("fs");
+    }).toThrow("Node.js builtin");
+  });
+
   it("rejects the config declaration file by exact reason", () => {
     expect(() => {
       check("../kamski.config.ts");

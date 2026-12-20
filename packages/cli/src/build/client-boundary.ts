@@ -258,7 +258,7 @@ function resolvedServerOnlyReason(
 
 const SERVER_ONLY_MODULE = /\.server(?:\.(?:ts|tsx|js|jsx|mts|mjs))?$/u;
 
-function specifierReason(bare: string, query: string, source: string): string | null {
+function specifierReason(bare: string, query: string | null, source: string): string | null {
   if (bare.startsWith("#kamski/")) {
     return GENERATED_CLIENT_MODULES.has(bare.slice("#kamski/".length))
       ? null
@@ -271,7 +271,7 @@ function specifierReason(bare: string, query: string, source: string): string | 
   if ((bare.includes(".env") || bare.includes(".dev.vars")) && ENV_FILE.test(basename(bare))) {
     return "environment files stay on the server";
   }
-  if (query !== "" && EMBEDDING_QUERY.test(query) && CODE_FILE.test(bare)) {
+  if (query !== null && EMBEDDING_QUERY.test(query) && CODE_FILE.test(bare)) {
     return "raw, url, and inline imports of code files embed the file contents in the browser bundle";
   }
   if (bare.startsWith("node:") || NODE_BUILTINS.has(head)) {
@@ -331,9 +331,9 @@ function resolvedReason(
   const { generatedDir } = prepared,
     generatedPrefix = `${generatedDir}/`;
   if (resolved === generatedDir || resolved.startsWith(generatedPrefix)) {
-    const generated = resolved === generatedDir ? "" : resolved.slice(generatedPrefix.length),
+    const generated = resolved.slice(generatedPrefix.length),
       generatedStem = stem(generated);
-    if (importer === generatedDir || importer.startsWith(generatedPrefix)) {
+    if (importer.startsWith(generatedPrefix)) {
       return GENERATED_CLIENT_MODULES.has(generatedStem)
         ? null
         : `generated module ".kamski/${generated}" is not a browser module`;
@@ -351,10 +351,14 @@ function forbiddenReason(
   importer: string,
   options: ClientBoundaryOptions,
 ): string | null {
-  const queryAt = source.indexOf("?"),
-    bare = queryAt === -1 ? source : source.slice(0, queryAt),
-    query = queryAt === -1 ? "" : source.slice(queryAt + 1),
-    specifier = specifierReason(bare, query, source);
+  const queryAt = source.indexOf("?");
+  let bare = source;
+  let query: string | null = null;
+  if (queryAt !== -1) {
+    bare = source.slice(0, queryAt);
+    query = source.slice(queryAt + 1);
+  }
+  const specifier = specifierReason(bare, query, source);
   if (specifier !== null) {
     return specifier;
   }
