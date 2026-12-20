@@ -172,6 +172,12 @@ export {
   type QueueBindingLike,
   type QueueMessageLike,
 } from "./jobs-cloudflare.ts";
-export { assertCronExpression, nextCronTime, parseCron, type CronSchedule } from "./cron.ts";
+export {
+  assertCronExpression,
+  cloudflareCronExpression,
+  nextCronTime,
+  parseCron,
+  type CronSchedule,
+} from "./cron.ts";
 export { startJobSchedules, type JobScheduleRunner } from "./jobs-node.ts";
 export { mutable } from "./record.ts";

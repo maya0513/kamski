@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { assertCronExpression, nextCronTime, parseCron } from "./cron.ts";
+import { assertCronExpression, cloudflareCronExpression, nextCronTime, parseCron } from "./cron.ts";
 
 describe("cron expressions", () => {
   it("computes the next UTC time", () => {
@@ -32,6 +32,16 @@ describe("cron expressions", () => {
     );
     expect(assertCronExpression(" 0   * * * * ")).toBe("0 * * * *");
     expect(parseCron("* * * * *").minutes.size).toBe(60);
+  });
+
+  it("converts the day of week to the Cloudflare numbering", () => {
+    expect(cloudflareCronExpression("0 * * * *")).toBe("0 * * * *");
+    expect(cloudflareCronExpression("0 9 * * 0")).toBe("0 9 * * 1");
+    expect(cloudflareCronExpression("0 9 * * 1")).toBe("0 9 * * 2");
+    expect(cloudflareCronExpression("0 9 * * 6")).toBe("0 9 * * 7");
+    expect(cloudflareCronExpression("0 9 * * 7")).toBe("0 9 * * 1");
+    expect(cloudflareCronExpression("0 9 * * 1-5")).toBe("0 9 * * 2,3,4,5,6");
+    expect(cloudflareCronExpression("0 9 * * 0,6")).toBe("0 9 * * 1,7");
   });
 
   it("rejects invalid expressions", () => {

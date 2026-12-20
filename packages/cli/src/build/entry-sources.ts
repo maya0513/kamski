@@ -1,3 +1,4 @@
+import { cloudflareCronExpression } from "@kamski-js/core";
 import { quotedPath } from "./posix-path.ts";
 export { workerEntrySource } from "./worker-entry-source.ts";
 
@@ -131,7 +132,7 @@ export function cloudflareWorkerDeclaration(args: {
     kvBindings: [...(args.kvBindings ?? [])],
     r2Bindings: [...(args.r2Bindings ?? [])],
     queueBindings: [...(args.queueBindings ?? [])],
-    crons: [...(args.crons ?? [])],
+    crons: (args.crons ?? []).map((cron) => cloudflareCronExpression(cron)),
     name: args.name,
   };
 }
@@ -274,10 +275,7 @@ export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): s
     },
   };
   if (declaration.kvBindings.length > 0) {
-    config.kv_namespaces = declaration.kvBindings.map((binding) => ({
-      binding,
-      id: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
-    }));
+    config.kv_namespaces = declaration.kvBindings.map((binding) => ({ binding }));
   }
   if (declaration.r2Bindings.length > 0) {
     config.r2_buckets = declaration.r2Bindings.map((binding) => ({

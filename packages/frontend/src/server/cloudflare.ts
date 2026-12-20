@@ -130,6 +130,16 @@ function createAssetsResolver(
 }
 
 export function createWorker(app: WorkerApp): Worker {
+  const declaredCrons = new Set(app.config.cloudflare?.crons),
+    scheduledCrons = new Set(app.entry.jobs?.schedules.map((schedule) => schedule.cron));
+  if (
+    declaredCrons.size !== scheduledCrons.size ||
+    [...declaredCrons].some((cron) => !scheduledCrons.has(cron))
+  ) {
+    throw new Error(
+      `cloudflare.crons ${JSON.stringify([...declaredCrons])} and defineJobs schedules ${JSON.stringify([...scheduledCrons])} must declare the same cron expressions: the trigger registration and the job schedule are declared in both places`,
+    );
+  }
   const runtimeApp = createRuntimeApp(app);
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver(undefined, runtimeApp));

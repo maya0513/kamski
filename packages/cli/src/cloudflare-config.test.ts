@@ -95,14 +95,14 @@ describe("generated cf config sources", () => {
 
   it("declares queue bindings and cron triggers in both config formats", () => {
     const declaration = cloudflareWorkerDeclaration({
-      crons: ["0 * * * *"],
+      crons: ["0 9 * * 1"],
       name: "app",
       queueBindings: ["JOBS"],
     });
     const source = cloudflareConfigSource(declaration);
     expect(source).toContain('import { bindings, defineConfig, triggers } from "cf/config";');
     expect(source).toContain('\t\t\tJOBS: bindings.queue({ name: "app-jobs" }),');
-    expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 * * * *" }),');
+    expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 9 * * 2" }),');
     expect(source).toContain('\t\t\ttriggers.queue({ name: "app-jobs" }),');
     const parsed: unknown = JSON.parse(
       wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
@@ -112,7 +112,7 @@ describe("generated cf config sources", () => {
         consumers: [{ queue: "app-jobs" }],
         producers: [{ binding: "JOBS", queue: "app-jobs" }],
       },
-      triggers: { crons: ["0 * * * *"] },
+      triggers: { crons: ["0 9 * * 2"] },
     });
   });
 
@@ -193,10 +193,7 @@ describe("generated wrangler.jsonc", () => {
         html_handling: "none",
         run_worker_first: true,
       },
-      kv_namespaces: [
-        { binding: "CACHE", id: "shop-cache" },
-        { binding: "PAGE_CACHE", id: "shop-page-cache" },
-      ],
+      kv_namespaces: [{ binding: "CACHE" }, { binding: "PAGE_CACHE" }],
       d1_databases: [
         { binding: "DB", database_name: "shop-db" },
         { binding: "PAGE_CACHE_DB", database_name: "shop-page-cache-db" },

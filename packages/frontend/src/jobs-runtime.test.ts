@@ -26,7 +26,7 @@ function workerWithJobs(withCtx: boolean) {
       schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" } }],
     }),
     worker = createWorker({
-      config: resolveConfig({ title: "jobs" }),
+      config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
       entry: fakeEntry({
         ...(withCtx ? { getCtx: async () => ctx } : {}),
         jobs,
@@ -67,6 +67,31 @@ describe("worker background handlers", () => {
     expect(ctx.done).toEqual(["hourly", "queued"]);
     expect(events).toEqual(["ack"]);
     expect(waits).toHaveLength(2);
+  });
+
+  it("requires cloudflare.crons and job schedules to agree", () => {
+    const jobs = defineJobs<Ctx>({
+      jobs: { greet: () => {} },
+      schedules: [{ cron: "0 * * * *", job: "greet" }],
+    });
+    expect(() =>
+      createWorker({
+        config: resolveConfig({ title: "jobs" }),
+        entry: fakeEntry({ jobs }),
+        hasError: false,
+        hasNotfound: false,
+        pages: [],
+      }),
+    ).toThrow("must declare the same cron expressions");
+    expect(() =>
+      createWorker({
+        config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
+        entry: fakeEntry(),
+        hasError: false,
+        hasNotfound: false,
+        pages: [],
+      }),
+    ).toThrow("must declare the same cron expressions");
   });
 
   it("fails loudly without declared jobs or ctx", async () => {
@@ -136,7 +161,7 @@ describe("jobs declarations", () => {
 async function builtRoot(entryLines: string[]): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-jobs-"));
   await writeBuildManifest(root, {
-    config: resolveConfig({ title: "jobs" }),
+    config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
     feedPaths: [],
     hasError: false,
     hasNotfound: false,

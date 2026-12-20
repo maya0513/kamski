@@ -1,4 +1,4 @@
-import { assertCronExpression } from "./cron.ts";
+import { assertCronExpression, cloudflareCronExpression } from "./cron.ts";
 import { assertEnqueueOptions, type JobQueue, type JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
 
@@ -88,7 +88,9 @@ export async function handleScheduled<Ctx>(args: {
   const { jobs } = args,
     scheduledAt = args.scheduledAt ?? new Date(),
     normalized = assertCronExpression(args.cron),
-    matching = jobs.schedules.filter((schedule) => schedule.cron === normalized);
+    matching = jobs.schedules.filter(
+      (schedule) => cloudflareCronExpression(schedule.cron) === normalized,
+    );
   if (matching.length === 0) {
     throw new Error(
       `cron trigger ${JSON.stringify(normalized)} has no declared schedule: declare it in defineJobs schedules and cloudflare.crons`,

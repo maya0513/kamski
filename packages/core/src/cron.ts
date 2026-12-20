@@ -112,6 +112,17 @@ export function assertCronExpression(expression: string): string {
   return expression.trim().replaceAll(/\s+/gu, " ");
 }
 
+export function cloudflareCronExpression(expression: string): string {
+  const schedule = parseCron(expression),
+    fields = assertCronExpression(expression).split(" ");
+  if (!schedule.dayOfWeekRestricted) {
+    return fields.join(" ");
+  }
+  const days = [...schedule.daysOfWeek].toSorted((a, b) => a - b).map((day) => day + 1);
+  fields[4] = days.join(",");
+  return fields.join(" ");
+}
+
 function dayMatches(schedule: CronSchedule, date: Date): boolean {
   const dayOfMonth = schedule.daysOfMonth.has(date.getUTCDate()),
     dayOfWeek = schedule.daysOfWeek.has(date.getUTCDay());
