@@ -8,6 +8,7 @@
   "extends": "../../tsconfig.base.json",
   "include": [
     "*.ts",
+    "*.tsx",
     "routes",
     "islands",
     "components",
@@ -15,6 +16,7 @@
     "endpoints",
     "feeds",
     "messages",
+    "server/**/*",
     "test",
     ".kamski/**/*"
   ]

@@ -4,5 +4,5 @@
   },
   "exclude": ["dist", "node_modules", "styled-system"],
   "extends": "../../tsconfig.base.json",
-  "include": ["*.ts", "routes", "islands", "endpoints", "lib", "styles", "test", ".kamski/**/*"]
+  "include": ["*.ts", "routes", "islands", "endpoints", "lib", "server/**/*", "styles", "test", ".kamski/**/*"]
 }
