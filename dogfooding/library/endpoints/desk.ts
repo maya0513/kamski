@@ -13,7 +13,7 @@ import {
   reservationOutput,
   reservationView,
 } from "../server/circulation-views.ts";
-import { noticeCounts, overdueNoticeOutput } from "../server/notifications.ts";
+import { noticeCounts, overdueNoticeOutput, overdueNoticeViews } from "../server/notifications.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(
@@ -34,17 +34,18 @@ export default defineEndpoint(
     }),
     path: "/api/desk",
   },
-  (_input, ctx: Readonly<AppCtx>) => {
+  async (_input, ctx: Readonly<AppCtx>) => {
     sweepExpiredHolds(ctx.circulation, ctx.today());
     const loans = activeLoans(ctx.circulation);
     const reservations = openReservations(ctx.circulation);
-    const counts = noticeCounts(ctx.outbox);
+    const notices = await overdueNoticeViews(ctx.outbox, ctx.notices);
+    const counts = noticeCounts(notices);
     return {
       activeLoans: loans.length,
       cancelledNotices: counts.cancelled,
       failedNotices: counts.failed,
       loans: loans.map((loan) => loanView(loan, ctx.books, ctx.today())),
-      notices: ctx.outbox.entries.map((entry) => ({ ...entry })),
+      notices,
       openReservations: reservations.length,
       overdueLoans: loans.filter((loan) => overdueDays(loan, ctx.today()) > 0).length,
       pendingNotices: counts.pending,

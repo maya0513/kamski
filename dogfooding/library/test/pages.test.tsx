@@ -69,9 +69,7 @@ describe("home and shell pages", () => {
       ),
     );
     expect(loginProps.next).toBe("/desk");
-    expect(
-      loadProps(loginLoad(loadContext(makeApp().ctx))).next,
-    ).toBeUndefined();
+    expect(loadProps(loginLoad(loadContext(makeApp().ctx))).next).toBeUndefined();
     expect(
       renderToString(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),
     ).toContain("librarian@library.example");
@@ -340,8 +338,9 @@ describe("desk page", () => {
 
   it("renders the overdue notice outbox with counts and last errors", async () => {
     const app = makeApp();
-    planOverdueNotices(
+    await planOverdueNotices(
       app.ctx.outbox,
+      app.ctx.notices,
       app.ctx.circulation,
       app.ctx.books,
       app.ctx.users,
@@ -356,13 +355,18 @@ describe("desk page", () => {
     expect(html).toContain(
       "The Last Ferry — Mina Sato (mina@library.example), due 2026-12-07, pending, 0 attempts",
     );
-    const entry = app.ctx.outbox.entries[0];
+    const entry = (await app.ctx.outbox.list())[0];
     if (entry === undefined) {
       throw new Error("expected an outbox entry");
     }
-    entry.status = "failed";
-    entry.attempts = 3;
-    entry.lastError = "mailbox unavailable";
+    const claimed = await app.ctx.outbox.claimDue(Date.parse("2026-12-13T00:00:00Z"), 1, 60_000);
+    await app.ctx.outbox.completeClaim(
+      entry.id,
+      claimed[0]?.leaseToken as string,
+      { error: "mailbox unavailable", kind: "failed", nextAttemptAt: null },
+      false,
+      Date.parse("2026-12-13T00:00:00Z"),
+    );
     const failedProps = loadProps(
       await deskLoad(loadContext(app.ctx, { request: authedRequest("/desk", librarian.cookie) })),
     );
@@ -370,6 +374,6 @@ describe("desk page", () => {
       <DeskPage {...failedProps} locale="en" params={{}} pathname="/" />,
     );
     expect(failedHtml).toContain("0 pending, 1 failed, 0 sent, 0 cancelled.");
-    expect(failedHtml).toContain("failed, 3 attempts, last error: mailbox unavailable");
+    expect(failedHtml).toContain("failed, 1 attempts, last error: mailbox unavailable");
   });
 });

@@ -1,15 +1,17 @@
 import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
-import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
+import {
+  createMemoryMailOutboxStore,
+  createMemoryRateLimitStore,
+  type MailOutboxStore,
+  type MailSender,
+  type RateLimitStore,
+} from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
 import { type JobQueueCtx } from "@kamski-js/backend";
 import { todayIso, type CirculationState } from "./server/circulation.ts";
 import { seedCirculation } from "./server/circulation-seed.ts";
 import { books, users, type Book, type User } from "./server/data.ts";
-import {
-  createNotificationOutbox,
-  type NoticeMessage,
-  type NotificationOutbox,
-} from "./server/notifications.ts";
+import type { NoticeMessage, OverdueNoticeRecord } from "./server/notifications.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
@@ -20,9 +22,10 @@ import { jobs, type LibraryJobPayloads } from "./server/jobs.ts";
 export interface BaseCtx {
   books: Book[];
   circulation: CirculationState;
-  outbox: NotificationOutbox;
+  notices: OverdueNoticeRecord[];
+  outbox: MailOutboxStore;
   rateLimitStore: RateLimitStore;
-  sendNotice(message: NoticeMessage): Promise<void>;
+  sendNotice: MailSender;
   sentMessages: NoticeMessage[];
   sessions: SessionManager<SessionData>;
   site: string | undefined;
@@ -33,21 +36,22 @@ export interface BaseCtx {
 
 export type AppCtx = JobQueueCtx<BaseCtx, LibraryJobPayloads>;
 
-export function createCtx(
-  env?: unknown,
-  server?: ServerContext,
-  fixedToday?: string,
-): BaseCtx {
+export function createCtx(env?: unknown, server?: ServerContext, fixedToday?: string): BaseCtx {
   bindSessionEnv(env);
   bindDedupeEnv(env);
   const sentMessages = mutable<NoticeMessage[]>([]);
   const ctx: BaseCtx = {
     books: books.map((book) => ({ ...book })),
     circulation: mutable(seedCirculation(fixedToday ?? todayIso())),
-    outbox: mutable(createNotificationOutbox()),
+    notices: mutable<OverdueNoticeRecord[]>([]),
+    outbox: createMemoryMailOutboxStore(),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     sendNotice: async (message) => {
-      sentMessages.push(message);
+      sentMessages.push({
+        body: message.body,
+        subject: message.subject,
+        to: message.recipient,
+      });
     },
     sentMessages,
     sessions,

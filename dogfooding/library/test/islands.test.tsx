@@ -331,8 +331,8 @@ describe("DeskActions island", () => {
     buttonByText(container, "Queue overdue notices").click();
     await flush();
     expect(container.textContent).toContain("Overdue notices queued.");
-    await vi.waitFor(() => {
-      expect(app.ctx.outbox.entries[0]?.status).toBe("sent");
+    await vi.waitFor(async () => {
+      expect((await app.ctx.outbox.list())[0]?.status).toBe("sent");
     });
     expect(app.ctx.sentMessages).toHaveLength(1);
   });
@@ -346,6 +346,6 @@ describe("DeskActions island", () => {
     buttonByText(container, "Queue overdue notices").click();
     await flush();
     expect(container.textContent).toContain("Queueing failed.");
-    expect(app.ctx.outbox.entries).toHaveLength(0);
+    expect(await app.ctx.outbox.list()).toHaveLength(0);
   });
 });

@@ -1,22 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 import { MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
+import type { MailOutboxMessage } from "@kamski-js/stores";
 import config from "../kamski.config.ts";
 import { returnLoan, type Loan } from "../server/circulation.ts";
 import { jobs } from "../server/jobs.ts";
 import {
-  createNotificationOutbox,
-  deliverOverdueNotice,
+  deliverOverdueNotices,
   noticeCounts,
   overdueNoticeMessage,
+  overdueNoticeViews,
   planOverdueNotices,
-  type NoticeMessage,
   type OverdueNotice,
+  type OverdueNoticeRecord,
 } from "../server/notifications.ts";
 import { call, FIXED_TODAY, logIn, makeApp, type TestApp } from "./test-helpers.ts";
 
-function plan(app: TestApp, today: string = FIXED_TODAY): OverdueNotice[] {
+const FIXED_NOW = Date.parse(`${FIXED_TODAY}T00:00:00Z`);
+
+function plan(app: TestApp, today: string = FIXED_TODAY): Promise<OverdueNoticeRecord[]> {
   return planOverdueNotices(
     app.ctx.outbox,
+    app.ctx.notices,
     app.ctx.circulation,
     app.ctx.books,
     app.ctx.users,
@@ -24,9 +28,10 @@ function plan(app: TestApp, today: string = FIXED_TODAY): OverdueNotice[] {
   );
 }
 
-function onlyNotice(app: TestApp): OverdueNotice {
-  const notice = app.ctx.outbox.entries[0];
-  if (notice === undefined || app.ctx.outbox.entries.length !== 1) {
+async function onlyNotice(app: TestApp): Promise<OverdueNotice> {
+  const notices = await overdueNoticeViews(app.ctx.outbox, app.ctx.notices),
+    notice = notices[0];
+  if (notice === undefined || notices.length !== 1) {
     throw new Error("expected exactly one outbox entry");
   }
   return notice;
@@ -34,15 +39,26 @@ function onlyNotice(app: TestApp): OverdueNotice {
 
 async function waitForStatus(app: TestApp, status: string): Promise<void> {
   await app.jobs.drain();
-  expect(onlyNotice(app).status).toBe(status);
+  expect((await onlyNotice(app)).status).toBe(status);
+}
+
+function deliver(app: TestApp, send: (mail: MailOutboxMessage) => Promise<void>, now = FIXED_NOW) {
+  return deliverOverdueNotices(
+    app.ctx.outbox,
+    app.ctx.notices,
+    app.ctx.circulation,
+    send,
+    FIXED_TODAY,
+    now,
+  );
 }
 
 describe("overdue notice planning", () => {
-  it("records one pending notice for the seeded overdue loan, once per due date", () => {
+  it("records one pending notice for the seeded overdue loan, once per due date", async () => {
     const app = makeApp();
-    const queued = plan(app);
+    const queued = await plan(app);
     expect(queued).toHaveLength(1);
-    expect(onlyNotice(app)).toEqual({
+    expect(await onlyNotice(app)).toEqual({
       attempts: 0,
       bookSlug: "the-last-ferry",
       bookTitle: "The Last Ferry",
@@ -58,25 +74,26 @@ describe("overdue notice planning", () => {
       status: "pending",
       userId: "u-mina",
     });
-    expect(plan(app)).toEqual(queued);
-    expect(plan(app, "2026-12-14")).toEqual(queued);
-    expect(app.ctx.outbox.entries).toHaveLength(1);
+    expect(await plan(app)).toEqual(queued);
+    expect(await plan(app, "2026-12-14")).toEqual(queued);
+    expect(app.ctx.notices).toHaveLength(1);
+    expect(await app.ctx.outbox.list()).toHaveLength(1);
   });
 
-  it("skips current, returned, and unknown-member loans and falls back to the slug", () => {
+  it("skips current, returned, and unknown-member loans and falls back to the slug", async () => {
     const app = makeApp();
     const loans = app.ctx.circulation.loans;
     (loans[0] as Loan).bookSlug = "gone";
     (loans[1] as Loan).dueAt = "2026-12-01";
     (loans[1] as Loan).userId = "u-ghost";
-    const queued = plan(app);
+    const queued = await plan(app);
     expect(queued).toHaveLength(1);
-    expect(onlyNotice(app).bookTitle).toBe("gone");
+    expect((await onlyNotice(app)).bookTitle).toBe("gone");
   });
 
-  it("cancels an unsent notice when the loan is returned before delivery", () => {
+  it("cancels an unsent notice when the loan is returned before delivery", async () => {
     const app = makeApp();
-    plan(app);
+    await plan(app);
     const returned = returnLoan(
       app.ctx.circulation,
       { role: "member", userId: "u-mina" },
@@ -84,37 +101,37 @@ describe("overdue notice planning", () => {
       FIXED_TODAY,
     );
     expect(returned.ok).toBe(true);
-    expect(plan(app)).toEqual([]);
-    expect(onlyNotice(app).status).toBe("cancelled");
-    expect(plan(app)).toEqual([]);
+    expect(await plan(app)).toEqual([]);
+    expect((await onlyNotice(app)).status).toBe("cancelled");
+    expect(await plan(app)).toEqual([]);
   });
 
-  it("cancels the old notice and records a new one when the due date moves", () => {
+  it("cancels the old notice and records a new one when the due date moves", async () => {
     const app = makeApp();
-    plan(app);
+    await plan(app);
     (app.ctx.circulation.loans[0] as Loan).dueAt = "2026-12-01";
-    const queued = plan(app);
-    expect(app.ctx.outbox.entries.map((entry) => entry.status)).toEqual(["cancelled", "pending"]);
+    const queued = await plan(app);
+    const notices = await overdueNoticeViews(app.ctx.outbox, app.ctx.notices);
+    expect(notices.map((notice) => notice.status)).toEqual(["cancelled", "pending"]);
     expect(queued).toHaveLength(1);
     expect(queued[0]?.id).toBe("overdue-loan-1-2026-12-01");
     expect(queued[0]?.daysOverdue).toBe(12);
     expect(queued[0]?.fineYen).toBe(240);
   });
 
-  it("counts notices by status", () => {
+  it("counts notices by status", async () => {
     const app = makeApp();
-    plan(app);
-    const outbox = createNotificationOutbox();
-    const base = onlyNotice(app);
-    outbox.entries.push(
-      { ...base, id: "a", status: "pending" },
-      { ...base, id: "b", status: "failed" },
-      { ...base, id: "c", status: "sent" },
-      { ...base, id: "d", status: "cancelled" },
-      { ...base, id: "e", status: "sent" },
-    );
-    expect(noticeCounts(outbox)).toEqual({ cancelled: 1, failed: 1, pending: 1, sent: 2 });
-    expect(noticeCounts(createNotificationOutbox())).toEqual({
+    await plan(app);
+    const base = await onlyNotice(app),
+      notices: OverdueNotice[] = [
+        { ...base, id: "a", status: "pending" },
+        { ...base, id: "b", status: "failed" },
+        { ...base, id: "c", status: "sent" },
+        { ...base, id: "d", status: "cancelled" },
+        { ...base, id: "e", status: "sent" },
+      ];
+    expect(noticeCounts(notices)).toEqual({ cancelled: 1, failed: 1, pending: 1, sent: 2 });
+    expect(noticeCounts([])).toEqual({
       cancelled: 0,
       failed: 0,
       pending: 0,
@@ -126,14 +143,13 @@ describe("overdue notice planning", () => {
 describe("overdue notice delivery", () => {
   it("sends the composed message once and marks the notice sent", async () => {
     const app = makeApp();
-    plan(app);
-    const sent: NoticeMessage[] = [];
-    const send = vi.fn(async (message: NoticeMessage) => {
+    await plan(app);
+    const sent: MailOutboxMessage[] = [];
+    const send = vi.fn(async (message: MailOutboxMessage) => {
       sent.push(message);
     });
-    const notice = onlyNotice(app);
-    await deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY);
-    await deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY);
+    expect(await deliver(app, send)).toMatchObject({ attempted: 1, sent: 1 });
+    expect(await deliver(app, send)).toMatchObject({ attempted: 0, sent: 0 });
     expect(send).toHaveBeenCalledTimes(1);
     expect(sent).toEqual([
       {
@@ -141,28 +157,31 @@ describe("overdue notice delivery", () => {
           "Hello,\n\n" +
           '"The Last Ferry" was due on 2026-12-07 and is now 6 days overdue.\n' +
           "The fine so far is ¥120. Please return it to Maple Street Library.\n",
+        idempotencyKey: "overdue-loan-1-2026-12-07",
+        recipient: "mina@library.example",
         subject: "Overdue: The Last Ferry",
-        to: "mina@library.example",
       },
     ]);
+    const notice = await onlyNotice(app);
     expect(notice.status).toBe("sent");
     expect(notice.attempts).toBe(1);
     expect(notice.sentOn).toBe(FIXED_TODAY);
     expect(notice.lastError).toBeNull();
-    expect(plan(app)).toEqual([]);
+    expect((await app.ctx.outbox.list())[0]?.body).toBeNull();
+    expect(await plan(app)).toEqual([]);
   });
 
-  it("uses the singular for a loan one day overdue", () => {
+  it("uses the singular for a loan one day overdue", async () => {
     const app = makeApp();
     (app.ctx.circulation.loans[0] as Loan).dueAt = "2026-12-12";
-    plan(app);
-    expect(overdueNoticeMessage(onlyNotice(app)).body).toContain("is now 1 day overdue");
+    await plan(app);
+    const record = app.ctx.notices[0] as OverdueNoticeRecord;
+    expect(overdueNoticeMessage(record).body).toContain("is now 1 day overdue");
   });
 
-  it("records a failed attempt, rethrows, and succeeds on the next attempt", async () => {
+  it("records a failed attempt with backoff and succeeds on the next attempt", async () => {
     const app = makeApp();
-    plan(app);
-    const notice = onlyNotice(app);
+    await plan(app);
     let calls = 0;
     const send = async (): Promise<void> => {
       calls += 1;
@@ -170,46 +189,51 @@ describe("overdue notice delivery", () => {
         throw new Error("mailbox unavailable");
       }
     };
-    await expect(
-      deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY),
-    ).rejects.toThrow("mailbox unavailable");
-    expect(notice.status).toBe("failed");
+    expect(await deliver(app, send)).toMatchObject({ attempted: 1, failed: 1 });
+    let notice = await onlyNotice(app);
+    expect(notice.status).toBe("pending");
     expect(notice.attempts).toBe(1);
     expect(notice.lastError).toBe("mailbox unavailable");
-    expect(plan(app)).toEqual([notice]);
-    await deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY);
+    expect(await plan(app)).toHaveLength(1);
+    expect(await deliver(app, send, FIXED_NOW + 499)).toMatchObject({ attempted: 0 });
+    expect(await deliver(app, send, FIXED_NOW + 500)).toMatchObject({ attempted: 1, sent: 1 });
+    notice = await onlyNotice(app);
     expect(notice.status).toBe("sent");
     expect(notice.attempts).toBe(2);
     expect(notice.lastError).toBeNull();
   });
 
-  it("records non-Error failures as text", async () => {
+  it("records non-Error failures as text and dead-letters after the attempt budget", async () => {
     const app = makeApp();
-    plan(app);
-    const notice = onlyNotice(app);
+    await plan(app);
     const send = async (): Promise<void> => {
       throw "smtp down";
     };
-    await expect(
-      deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY),
-    ).rejects.toBe("smtp down");
-    expect(notice.lastError).toBe("smtp down");
+    await deliver(app, send);
+    expect((await onlyNotice(app)).lastError).toBe("smtp down");
+    await deliver(app, send, FIXED_NOW + 500);
+    expect(await deliver(app, send, FIXED_NOW + 1000)).toMatchObject({ dead: 1 });
+    const notice = await onlyNotice(app);
+    expect(notice.status).toBe("failed");
+    expect(notice.attempts).toBe(3);
+    expect(await plan(app)).toHaveLength(1);
+    expect((await onlyNotice(app)).status).toBe("pending");
   });
 
-  it("rejects an unknown notice and never sends for a returned loan", async () => {
+  it("never sends for a returned loan and rejects an unknown notice job", async () => {
     const app = makeApp();
-    plan(app);
-    const notice = onlyNotice(app);
+    await plan(app);
     const send = vi.fn(async () => {});
-    await expect(
-      deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, "overdue-nope", send, FIXED_TODAY),
-    ).rejects.toThrow("overdue notice overdue-nope is not in the outbox");
     returnLoan(app.ctx.circulation, { role: "member", userId: "u-mina" }, "loan-1", FIXED_TODAY);
-    await deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY);
-    await deliverOverdueNotice(app.ctx.outbox, app.ctx.circulation, notice.id, send, FIXED_TODAY);
+    expect(await deliver(app, send)).toMatchObject({ attempted: 1, cancelled: 1 });
+    expect(await deliver(app, send)).toMatchObject({ attempted: 0 });
     expect(send).not.toHaveBeenCalled();
+    const notice = await onlyNotice(app);
     expect(notice.status).toBe("cancelled");
-    expect(notice.attempts).toBe(0);
+    expect(notice.attempts).toBe(1);
+    await expect(
+      jobs.run(app.ctx, "sendOverdueNotice", { noticeId: "overdue-nope" }),
+    ).rejects.toThrow("overdue notice overdue-nope is not in the outbox");
   });
 });
 
@@ -243,9 +267,9 @@ describe("overdue notice jobs", () => {
     expect(app.ctx.sentMessages).toHaveLength(1);
     expect(app.ctx.sentMessages[0]?.to).toBe("mina@library.example");
     await jobs.run(app.ctx, "queueOverdueNotices", null);
-    expect(app.ctx.outbox.entries).toHaveLength(1);
+    expect(app.ctx.notices).toHaveLength(1);
     expect(app.ctx.sentMessages).toHaveLength(1);
-    expect(onlyNotice(app).attempts).toBe(1);
+    expect((await onlyNotice(app)).attempts).toBe(1);
   });
 
   it("retries delivery through the queue after a transient failure", async () => {
@@ -256,12 +280,16 @@ describe("overdue notice jobs", () => {
       if (calls === 1) {
         throw new Error("mailbox unavailable");
       }
-      app.ctx.sentMessages.push(message);
+      app.ctx.sentMessages.push({
+        body: message.body,
+        subject: message.subject,
+        to: message.recipient,
+      });
     };
     await app.ctx.jobQueue.enqueue("queueOverdueNotices", null);
     await waitForStatus(app, "sent");
     expect(calls).toBe(2);
-    expect(onlyNotice(app).attempts).toBe(2);
+    expect((await onlyNotice(app)).attempts).toBe(2);
     expect(app.ctx.sentMessages).toHaveLength(1);
   });
 
@@ -272,7 +300,7 @@ describe("overdue notice jobs", () => {
     };
     await jobs.run(app.ctx, "queueOverdueNotices", null);
     await app.jobs.drain();
-    const notice = onlyNotice(app);
+    const notice = await onlyNotice(app);
     expect(notice.status).toBe("failed");
     expect(notice.attempts).toBe(3);
     expect(app.jobs.deadLetters()).toEqual([
@@ -288,13 +316,18 @@ describe("overdue notice jobs", () => {
       },
     ]);
     app.ctx.sendNotice = async (message) => {
-      app.ctx.sentMessages.push(message);
+      app.ctx.sentMessages.push({
+        body: message.body,
+        subject: message.subject,
+        to: message.recipient,
+      });
     };
     await jobs.run(app.ctx, "queueOverdueNotices", null);
     await app.jobs.drain();
-    expect(notice.status).toBe("sent");
-    expect(notice.attempts).toBe(4);
-    expect(app.ctx.outbox.entries).toHaveLength(1);
+    const retried = await onlyNotice(app);
+    expect(retried.status).toBe("sent");
+    expect(retried.attempts).toBe(4);
+    expect(app.ctx.notices).toHaveLength(1);
     expect(app.ctx.sentMessages).toHaveLength(1);
   });
 
@@ -309,8 +342,9 @@ describe("overdue notice jobs", () => {
     await expect(jobs.run(app.ctx, "queueOverdueNotices", null)).rejects.toThrow(
       "queue unavailable",
     );
-    expect(onlyNotice(app).status).toBe("pending");
-    expect(onlyNotice(app).attempts).toBe(0);
+    const notice = await onlyNotice(app);
+    expect(notice.status).toBe("pending");
+    expect(notice.attempts).toBe(0);
   });
 
   it("rejects delivery payloads that do not match the declared schema", async () => {
@@ -375,7 +409,7 @@ describe("overdue notices endpoint", () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 50);
     });
-    expect(app.ctx.outbox.entries).toHaveLength(1);
+    expect(app.ctx.notices).toHaveLength(1);
     expect(app.ctx.sentMessages).toHaveLength(1);
   });
 });

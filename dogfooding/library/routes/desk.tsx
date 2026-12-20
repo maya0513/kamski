@@ -6,7 +6,7 @@ import {
   sweepExpiredHolds,
 } from "../server/circulation.ts";
 import { loanView, reservationView } from "../server/circulation-views.ts";
-import { noticeCounts } from "../server/notifications.ts";
+import { noticeCounts, overdueNoticeViews } from "../server/notifications.ts";
 import DeskActions from "../islands/DeskActions.tsx";
 import LoanActions from "../islands/LoanActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";
@@ -25,15 +25,16 @@ export const page = definePage({
     const loans = activeLoans(ctx.circulation);
     const userName = (userId: string): string =>
       ctx.users.find((user) => user.id === userId)?.name ?? userId;
+    const notices = await overdueNoticeViews(ctx.outbox, ctx.notices);
     return {
       loans: loans.map((loan) => ({
         ...loanView(loan, ctx.books, ctx.today()),
         userName: userName(loan.userId),
       })),
-      noticeCounts: noticeCounts(ctx.outbox),
-      notices: ctx.outbox.entries.map((entry) => ({
-        ...entry,
-        userName: userName(entry.userId),
+      noticeCounts: noticeCounts(notices),
+      notices: notices.map((notice) => ({
+        ...notice,
+        userName: userName(notice.userId),
       })),
       overdue: loans.filter((loan) => overdueDays(loan, ctx.today()) > 0).length,
       reservations: openReservations(ctx.circulation).map((reservation) => ({

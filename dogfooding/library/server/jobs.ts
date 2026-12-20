@@ -3,11 +3,11 @@ import { v, type Infer } from "@kamski-js/validation";
 import type { CirculationState } from "./circulation.ts";
 import type { Book, User } from "./data.ts";
 import { dedupeStore } from "./job-dedupe.ts";
+import type { MailOutboxStore, MailSender } from "@kamski-js/stores";
 import {
-  deliverOverdueNotice,
+  deliverOverdueNotices,
   planOverdueNotices,
-  type NotificationOutbox,
-  type NoticeSender,
+  type OverdueNoticeRecord,
 } from "./notifications.ts";
 
 export const OVERDUE_NOTICES_CRON = "0 9 * * *";
@@ -22,8 +22,9 @@ export type LibraryJobPayloads = {
 export interface JobsCtx {
   books: Book[];
   circulation: CirculationState;
-  outbox: NotificationOutbox;
-  sendNotice: NoticeSender;
+  notices: OverdueNoticeRecord[];
+  outbox: MailOutboxStore;
+  sendNotice: MailSender;
   today(): string;
   users: User[];
 }
@@ -33,8 +34,9 @@ export const jobs = defineJobs({
   jobs: {
     queueOverdueNotices: {
       handler: async (ctx: JobQueueCtx<JobsCtx, LibraryJobPayloads>) => {
-        const queued = planOverdueNotices(
+        const queued = await planOverdueNotices(
           ctx.outbox,
+          ctx.notices,
           ctx.circulation,
           ctx.books,
           ctx.users,
@@ -52,13 +54,19 @@ export const jobs = defineJobs({
     },
     sendOverdueNotice: {
       handler: async (ctx: JobQueueCtx<JobsCtx, LibraryJobPayloads>, payload) => {
-        await deliverOverdueNotice(
+        if (!ctx.notices.some((record) => record.id === payload.noticeId)) {
+          throw new Error(`overdue notice ${payload.noticeId} is not in the outbox`);
+        }
+        const result = await deliverOverdueNotices(
           ctx.outbox,
+          ctx.notices,
           ctx.circulation,
-          payload.noticeId,
           ctx.sendNotice,
           ctx.today(),
         );
+        if (result.failed > 0 || result.dead > 0) {
+          throw new Error("overdue notice delivery failed");
+        }
       },
       idempotency: {
         onPayloadMismatch: "reject",

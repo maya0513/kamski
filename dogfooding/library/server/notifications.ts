@@ -1,11 +1,19 @@
+import {
+  defineMailOutboxPolicy,
+  relayMailOutbox,
+  type MailOutboxEntry,
+  type MailOutboxPolicy,
+  type MailOutboxRelayResult,
+  type MailOutboxStore,
+  type MailSender,
+} from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { fineFor, overdueDays, type CirculationState, type Loan } from "./circulation.ts";
 import type { Book, User } from "./data.ts";
 
 export type OverdueNoticeStatus = "cancelled" | "failed" | "pending" | "sent";
 
-export interface OverdueNotice {
-  attempts: number;
+export interface OverdueNoticeRecord {
   bookSlug: string;
   bookTitle: string;
   createdOn: string;
@@ -14,15 +22,15 @@ export interface OverdueNotice {
   email: string;
   fineYen: number;
   id: string;
-  lastError: string | null;
   loanId: string;
-  sentOn: string | null;
-  status: OverdueNoticeStatus;
   userId: string;
 }
 
-export interface NotificationOutbox {
-  entries: OverdueNotice[];
+export interface OverdueNotice extends OverdueNoticeRecord {
+  attempts: number;
+  lastError: string | null;
+  sentOn: string | null;
+  status: OverdueNoticeStatus;
 }
 
 export interface NoticeMessage {
@@ -31,7 +39,13 @@ export interface NoticeMessage {
   to: string;
 }
 
-export type NoticeSender = (message: NoticeMessage) => Promise<void>;
+export const noticeMailPolicy: Readonly<MailOutboxPolicy> = defineMailOutboxPolicy({
+  backoffBaseMs: 500,
+  backoffMaxMs: 500,
+  bodyRetention: "clear-on-sent",
+  leaseMs: 60_000,
+  maxAttempts: 3,
+});
 
 export const overdueNoticeOutput = v.object({
   attempts: v.number(),
@@ -55,50 +69,74 @@ export const overdueNoticeOutput = v.object({
   userId: v.string(),
 });
 
-export function createNotificationOutbox(): NotificationOutbox {
-  return { entries: [] };
-}
-
 export function overdueNoticeId(loan: Loan): string {
   return `overdue-${loan.id}-${loan.dueAt}`;
 }
 
 function noticeStillDue(
-  notice: OverdueNotice,
+  record: OverdueNoticeRecord,
   circulation: CirculationState,
   today: string,
 ): boolean {
-  const loan = circulation.loans.find((entry) => entry.id === notice.loanId);
-  return loan !== undefined && overdueNoticeId(loan) === notice.id && overdueDays(loan, today) > 0;
+  const loan = circulation.loans.find((entry) => entry.id === record.loanId);
+  return loan !== undefined && overdueNoticeId(loan) === record.id && overdueDays(loan, today) > 0;
 }
 
-export function planOverdueNotices(
-  outbox: NotificationOutbox,
+export function overdueNoticeMessage(record: OverdueNoticeRecord): NoticeMessage {
+  const days = record.daysOverdue === 1 ? "1 day" : `${record.daysOverdue} days`;
+  return {
+    body: [
+      "Hello,",
+      "",
+      `"${record.bookTitle}" was due on ${record.dueAt} and is now ${days} overdue.`,
+      `The fine so far is ¥${record.fineYen}. Please return it to Maple Street Library.`,
+      "",
+    ].join("\n"),
+    subject: `Overdue: ${record.bookTitle}`,
+    to: record.email,
+  };
+}
+
+function dayStartMs(today: string): number {
+  return Date.parse(`${today}T00:00:00Z`);
+}
+
+export async function planOverdueNotices(
+  outbox: MailOutboxStore,
+  records: OverdueNoticeRecord[],
   circulation: CirculationState,
   catalog: Book[],
   users: User[],
   today: string,
-): OverdueNotice[] {
-  for (const notice of outbox.entries) {
-    if (
-      (notice.status === "pending" || notice.status === "failed") &&
-      !noticeStillDue(notice, circulation, today)
-    ) {
-      notice.status = "cancelled";
+): Promise<OverdueNoticeRecord[]> {
+  const now = dayStartMs(today),
+    entries = new Map((await outbox.list()).map((entry) => [entry.idempotencyKey, entry])),
+    due: OverdueNoticeRecord[] = [];
+  for (const record of records) {
+    const entry = entries.get(record.id);
+    if (entry === undefined || entry.status === "sent" || entry.status === "cancelled") {
+      continue;
     }
+    if (!noticeStillDue(record, circulation, today)) {
+      await outbox.cancelPending(record.id, false, now);
+      continue;
+    }
+    if (entry.status === "dead") {
+      await outbox.requeue(record.id, now);
+    }
+    due.push(record);
   }
   for (const loan of circulation.loans) {
-    const days = overdueDays(loan, today);
-    const id = overdueNoticeId(loan);
-    if (days === 0 || outbox.entries.some((entry) => entry.id === id)) {
+    const days = overdueDays(loan, today),
+      id = overdueNoticeId(loan);
+    if (days === 0 || records.some((record) => record.id === id)) {
       continue;
     }
     const user = users.find((entry) => entry.id === loan.userId);
     if (user === undefined) {
       continue;
     }
-    outbox.entries.push({
-      attempts: 0,
+    const record: OverdueNoticeRecord = {
       bookSlug: loan.bookSlug,
       bookTitle: catalog.find((book) => book.slug === loan.bookSlug)?.title ?? loan.bookSlug,
       createdOn: today,
@@ -107,60 +145,58 @@ export function planOverdueNotices(
       email: user.email,
       fineYen: fineFor(days),
       id,
-      lastError: null,
       loanId: loan.id,
-      sentOn: null,
-      status: "pending",
       userId: loan.userId,
-    });
+    };
+    const message = overdueNoticeMessage(record);
+    await outbox.insertIfAbsent(
+      {
+        body: message.body,
+        idempotencyKey: record.id,
+        recipient: message.to,
+        subject: message.subject,
+      },
+      now,
+    );
+    records.push(record);
+    due.push(record);
   }
-  return outbox.entries.filter((entry) => entry.status === "pending" || entry.status === "failed");
+  return due;
 }
 
-export function overdueNoticeMessage(notice: OverdueNotice): NoticeMessage {
-  const days = notice.daysOverdue === 1 ? "1 day" : `${notice.daysOverdue} days`;
+function viewOf(record: OverdueNoticeRecord, entry: MailOutboxEntry): OverdueNotice {
   return {
-    body: [
-      "Hello,",
-      "",
-      `"${notice.bookTitle}" was due on ${notice.dueAt} and is now ${days} overdue.`,
-      `The fine so far is ¥${notice.fineYen}. Please return it to Maple Street Library.`,
-      "",
-    ].join("\n"),
-    subject: `Overdue: ${notice.bookTitle}`,
-    to: notice.email,
+    ...record,
+    attempts: entry.attempts,
+    lastError: entry.lastError,
+    sentOn: entry.sentAt === null ? null : new Date(entry.sentAt).toISOString().slice(0, 10),
+    status: entry.status === "dead" ? "failed" : entry.status,
   };
 }
 
-export async function deliverOverdueNotice(
-  outbox: NotificationOutbox,
+export async function overdueNoticeViews(
+  outbox: MailOutboxStore,
+  records: OverdueNoticeRecord[],
+): Promise<OverdueNotice[]> {
+  const entries = new Map((await outbox.list()).map((entry) => [entry.idempotencyKey, entry]));
+  return records.map((record) => viewOf(record, entries.get(record.id) as MailOutboxEntry));
+}
+
+export async function deliverOverdueNotices(
+  outbox: MailOutboxStore,
+  records: OverdueNoticeRecord[],
   circulation: CirculationState,
-  noticeId: string,
-  send: NoticeSender,
+  send: MailSender,
   today: string,
-): Promise<void> {
-  const notice = outbox.entries.find((entry) => entry.id === noticeId);
-  if (notice === undefined) {
-    throw new Error(`overdue notice ${noticeId} is not in the outbox`);
-  }
-  if (notice.status === "sent" || notice.status === "cancelled") {
-    return;
-  }
-  if (!noticeStillDue(notice, circulation, today)) {
-    notice.status = "cancelled";
-    return;
-  }
-  notice.attempts += 1;
-  try {
-    await send(overdueNoticeMessage(notice));
-  } catch (error) {
-    notice.status = "failed";
-    notice.lastError = error instanceof Error ? error.message : String(error);
-    throw error;
-  }
-  notice.status = "sent";
-  notice.sentOn = today;
-  notice.lastError = null;
+  now: number = Date.now(),
+): Promise<MailOutboxRelayResult> {
+  return relayMailOutbox(outbox, send, noticeMailPolicy, {
+    guard: (entry) => {
+      const record = records.find((candidate) => candidate.id === entry.idempotencyKey);
+      return record !== undefined && noticeStillDue(record, circulation, today) ? "send" : "cancel";
+    },
+    now,
+  });
 }
 
 export interface NoticeCounts {
@@ -170,10 +206,10 @@ export interface NoticeCounts {
   sent: number;
 }
 
-export function noticeCounts(outbox: NotificationOutbox): NoticeCounts {
+export function noticeCounts(notices: OverdueNotice[]): NoticeCounts {
   const counts: NoticeCounts = { cancelled: 0, failed: 0, pending: 0, sent: 0 };
-  for (const entry of outbox.entries) {
-    counts[entry.status] += 1;
+  for (const notice of notices) {
+    counts[notice.status] += 1;
   }
   return counts;
 }
