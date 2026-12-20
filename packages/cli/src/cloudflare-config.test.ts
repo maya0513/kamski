@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
+import { defineJobs } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
   cloudflareWorkerDeclaration,
   cronSchedulesOf,
-  queueMaxAttemptsOf,
+  jobsQueueDeclarationOf,
   wranglerConfigSource,
   wranglerJsoncSource,
   type CloudflareWorkerDeclaration,
@@ -26,7 +28,7 @@ describe("generated cf config sources", () => {
       name: "app",
       crons: [],
       queueBindings: [],
-      queueMaxAttempts: 3,
+      jobsQueue: null,
       r2Bindings: [],
     });
     expect(
@@ -96,32 +98,6 @@ describe("generated cf config sources", () => {
     );
   });
 
-  it("declares queue bindings and cron triggers in both config formats", () => {
-    const declaration = cloudflareWorkerDeclaration({
-      schedules: ["0 9 * * 1"],
-      name: "app",
-      queueBindings: ["JOBS"],
-      queueMaxAttempts: 5,
-    });
-    const source = cloudflareConfigSource(declaration);
-    expect(source).toContain('import { bindings, defineConfig, triggers } from "cf/config";');
-    expect(source).toContain('\t\t\tJOBS: bindings.queue({ name: "app-jobs" }),');
-    expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 9 * * 2" }),');
-    expect(source).toContain(
-      '\t\t\ttriggers.queue({ name: "app-jobs", maxRetries: 4, deadLetterQueue: "app-jobs-dlq" }),',
-    );
-    const parsed: unknown = JSON.parse(
-      wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
-    );
-    expect(parsed).toMatchObject({
-      queues: {
-        consumers: [{ dead_letter_queue: "app-jobs-dlq", max_retries: 4, queue: "app-jobs" }],
-        producers: [{ binding: "JOBS", queue: "app-jobs" }],
-      },
-      triggers: { crons: ["0 9 * * 2"] },
-    });
-  });
-
   it("generates the exact wrangler config", () => {
     expect(wranglerConfigSource(cloudflareWorkerDeclaration({ name: "app" }))).toBe(
       [
@@ -180,34 +156,148 @@ describe("cron triggers from declared schedules", () => {
   });
 });
 
-describe("queue consumer retries", () => {
-  it("derives consumer retries from the largest declared job maxAttempts", () => {
-    const jobs = {
-      maxAttempts: (name: string): number => (name === "slow" ? 7 : 2),
-      names: ["greet", "slow"],
-    };
-    expect(queueMaxAttemptsOf(jobs)).toBe(7);
-    expect(queueMaxAttemptsOf(null)).toBeUndefined();
-    expect(queueMaxAttemptsOf(undefined)).toBeUndefined();
-    expect(queueMaxAttemptsOf({ maxAttempts: () => 1, names: [] })).toBeUndefined();
-    const declaration = cloudflareWorkerDeclaration({
-      name: "app",
-      queueBindings: ["JOBS"],
-      queueMaxAttempts: queueMaxAttemptsOf(jobs),
+describe("jobs queue declaration", () => {
+  it("reads binding, consumer, and retries from the jobs declaration", () => {
+    const jobs = defineJobs({
+      jobs: {
+        greet: { handler: () => {}, maxAttempts: 2, payload: v.null() },
+        slow: { handler: () => {}, maxAttempts: 7, payload: v.null() },
+      },
+      queue: {
+        workers: {
+          binding: "TASKS",
+          consumer: { batchSize: 5 },
+          transport: "cloudflare",
+        },
+      },
     });
-    expect(cloudflareConfigSource(declaration)).toContain("maxRetries: 6");
-    expect(wranglerJsoncSource(declaration)).toContain('"max_retries": 6');
-    const single = cloudflareWorkerDeclaration({
-      name: "app",
-      queueBindings: ["JOBS"],
-      queueMaxAttempts: 1,
+    expect(jobsQueueDeclarationOf(jobs)).toEqual({
+      binding: "TASKS",
+      consumer: {
+        batchSize: 5,
+        batchTimeoutMs: null,
+        deadLetterQueue: null,
+        maxConcurrency: null,
+      },
+      maxAttempts: 7,
     });
-    expect(cloudflareConfigSource(single)).toContain("maxRetries: 0");
-    for (const queueMaxAttempts of [0, 101, 1.5]) {
-      expect(() => cloudflareWorkerDeclaration({ name: "app", queueMaxAttempts })).toThrow(
-        "queue consumer max attempts must be an integer from 1 to 100",
-      );
+    expect(jobsQueueDeclarationOf(null)).toBeNull();
+    expect(jobsQueueDeclarationOf(undefined)).toBeNull();
+    const memory = defineJobs({
+      jobs: { tick: { handler: () => {}, payload: v.null() } },
+      queue: { workers: { transport: "memory" } },
+    });
+    expect(jobsQueueDeclarationOf(memory)).toBeNull();
+    for (const maxAttempts of [0, 101, 1.5]) {
+      expect(() =>
+        cloudflareWorkerDeclaration({
+          jobsQueue: {
+            binding: "JOBS",
+            consumer: {
+              batchSize: null,
+              batchTimeoutMs: null,
+              deadLetterQueue: null,
+              maxConcurrency: null,
+            },
+            maxAttempts,
+          },
+          name: "app",
+        }),
+      ).toThrow("queue consumer max attempts must be an integer from 1 to 100");
     }
+  });
+});
+
+describe("generated queue consumer config", () => {
+  it("declares the jobs queue consumer and producer-only bindings in both config formats", () => {
+    const declaration = cloudflareWorkerDeclaration({
+      jobsQueue: {
+        binding: "JOBS",
+        consumer: {
+          batchSize: 25,
+          batchTimeoutMs: 5000,
+          deadLetterQueue: null,
+          maxConcurrency: 10,
+        },
+        maxAttempts: 5,
+      },
+      name: "app",
+      queueBindings: ["OUTBOX"],
+      schedules: ["0 9 * * 1"],
+    });
+    const source = cloudflareConfigSource(declaration);
+    expect(source).toContain('import { bindings, defineConfig, triggers } from "cf/config";');
+    expect(source).toContain('\t\t\tJOBS: bindings.queue({ name: "app-jobs" }),');
+    expect(source).toContain('\t\t\tOUTBOX: bindings.queue({ name: "app-outbox" }),');
+    expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 9 * * 2" }),');
+    expect(source).toContain(
+      '\t\t\ttriggers.queue({ name: "app-jobs", maxRetries: 4, deadLetterQueue: "app-jobs-dlq", maxBatchSize: 25, maxBatchTimeout: 5, maxConcurrency: 10 }),',
+    );
+    expect(source).not.toContain('triggers.queue({ name: "app-outbox"');
+    const parsed: unknown = JSON.parse(
+      wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
+    );
+    expect(parsed).toMatchObject({
+      queues: {
+        consumers: [
+          {
+            dead_letter_queue: "app-jobs-dlq",
+            max_batch_size: 25,
+            max_batch_timeout: 5,
+            max_concurrency: 10,
+            max_retries: 4,
+            queue: "app-jobs",
+          },
+        ],
+        producers: [
+          { binding: "OUTBOX", queue: "app-outbox" },
+          { binding: "JOBS", queue: "app-jobs" },
+        ],
+      },
+      triggers: { crons: ["0 9 * * 2"] },
+    });
+    expect(() =>
+      cloudflareWorkerDeclaration({
+        jobsQueue: declaration.jobsQueue,
+        name: "app",
+        queueBindings: ["JOBS"],
+      }),
+    ).toThrow("declared twice");
+  });
+
+  it("omits the dead letter queue when the declaration disables it", () => {
+    const declaration = cloudflareWorkerDeclaration({
+      jobsQueue: {
+        binding: "JOBS",
+        consumer: {
+          batchSize: null,
+          batchTimeoutMs: null,
+          deadLetterQueue: false,
+          maxConcurrency: null,
+        },
+        maxAttempts: 1,
+      },
+      name: "app",
+    });
+    expect(cloudflareConfigSource(declaration)).toContain(
+      '\t\t\ttriggers.queue({ name: "app-jobs", maxRetries: 0 }),',
+    );
+    expect(wranglerJsoncSource(declaration)).not.toContain("dead_letter_queue");
+    const named = cloudflareWorkerDeclaration({
+      jobsQueue: {
+        binding: "JOBS",
+        consumer: {
+          batchSize: null,
+          batchTimeoutMs: null,
+          deadLetterQueue: "app-dead",
+          maxConcurrency: null,
+        },
+        maxAttempts: 2,
+      },
+      name: "app",
+    });
+    expect(cloudflareConfigSource(named)).toContain('deadLetterQueue: "app-dead"');
+    expect(wranglerJsoncSource(named)).toContain('"dead_letter_queue": "app-dead"');
   });
 });
 

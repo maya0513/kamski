@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { defineJobs } from "@kamski-js/core";
+import { defineJobs, defineLifecycle } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import { resolveConfig } from "./config.ts";
 import { assertServerDeclaration } from "./server-declaration.ts";
@@ -11,14 +11,14 @@ import { createWorker } from "./server/cloudflare.ts";
 import { startServer } from "./server/node.ts";
 import { assertServerEntryModule } from "./server/server-entry-module.ts";
 import { fakeEntry } from "./runtime.test-helpers.ts";
+import { createJobsHarness } from "./testing.ts";
 
 interface Ctx {
   done: string[];
 }
 
 function workerWithJobs(withCtx: boolean) {
-  const ctx: Ctx = { done: [] },
-    jobs = defineJobs({
+  const jobs = defineJobs({
       jobs: {
         greet: {
           handler: (c: Ctx, payload) => {
@@ -31,6 +31,8 @@ function workerWithJobs(withCtx: boolean) {
         { cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" },
       ],
     }),
+    harness = createJobsHarness({ createCtx: (): Ctx => ({ done: [] }), jobs }),
+    { ctx } = harness,
     worker = createWorker({
       config: resolveConfig({ title: "jobs" }),
       entry: fakeEntry({
@@ -41,12 +43,12 @@ function workerWithJobs(withCtx: boolean) {
       hasNotfound: false,
       pages: [],
     });
-  return { ctx, worker };
+  return { ctx, harness, worker };
 }
 
 describe("worker background handlers", () => {
   it("runs scheduled and queue jobs through the declared jobs", async () => {
-    const { ctx, worker } = workerWithJobs(true),
+    const { ctx, harness, worker } = workerWithJobs(true),
       waits: Promise<unknown>[] = [],
       execution = {
         waitUntil: (promise: Promise<unknown>): void => {
@@ -54,6 +56,7 @@ describe("worker background handlers", () => {
         },
       };
     await worker.scheduled({ cron: "0 * * * *", scheduledTime: 0 }, {}, execution);
+    await harness.drain();
     const events: string[] = [];
     await worker.queue(
       {
@@ -255,8 +258,9 @@ describe("node schedule runner wiring", () => {
   it("starts declared schedules and stops them on shutdown", async () => {
     const root = await builtRoot([
       ...entryBase,
-      "export const jobs = { names: ['tick'], schedules: [{ cron: '* * * * *', job: 'tick', payload: null, timeZone: 'UTC' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; } };",
-      "export async function getCtx() { return {}; }",
+      "export const jobs = { names: ['tick'], schedules: [{ catchUp: 'skip', cron: '* * * * *', delivery: 'enqueue', id: 'tick:* * * * *', job: 'tick', overlap: 'allow', payload: null, timeZone: 'UTC' }], dedupeStore: null, has: () => true, idempotency: () => null, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => {} };",
+      "export async function getCtx() { return { jobQueue: { delayPolicy: { maxDelayMs: 0, rounding: 'exact' }, enqueue: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; return { effectiveDelayMs: 0, id: 'x', kind: 'enqueued' }; } } }; }",
+      "export async function drainJobs() { globalThis.kamskiDrained = true; }",
     ]);
     vi.useFakeTimers();
     try {
@@ -270,6 +274,7 @@ describe("node schedule runner wiring", () => {
       await vi.advanceTimersByTimeAsync(1000);
       await closing;
       expect(server.shuttingDown).toBe(true);
+      expect((globalThis as { kamskiDrained?: boolean }).kamskiDrained).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -281,5 +286,34 @@ describe("node schedule runner wiring", () => {
       "export const jobs = { names: ['tick'], schedules: [{ cron: '0 * * * *', job: 'tick', payload: null, timeZone: 'UTC' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => {} };",
     ]);
     await expect(startServer(root, { port: 0 })).rejects.toThrow("cannot provide the app ctx");
+  });
+});
+
+describe("node shutdown job drain", () => {
+  it("drains jobs on shutdown even without schedules", async () => {
+    const root = await builtRoot([
+      ...entryBase,
+      "export const jobs = { names: ['tick'], schedules: [] };",
+      "export async function getCtx() { return {}; }",
+      "export async function drainJobs() { globalThis.kamskiDrainedOnly = true; }",
+    ]);
+    const server = await startServer(root, { port: 0 });
+    await server.shutdown();
+    expect((globalThis as { kamskiDrainedOnly?: boolean }).kamskiDrainedOnly).toBe(true);
+  });
+
+  it("bounds the drain by the lifecycle drain timeout", async () => {
+    const root = await builtRoot([
+      ...entryBase,
+      "export const jobs = { names: ['tick'], schedules: [] };",
+      "export async function getCtx() { return {}; }",
+      "export async function drainJobs() { await new Promise(() => {}); }",
+    ]);
+    const server = await startServer(root, {
+      lifecycle: defineLifecycle({ drainTimeoutMs: 20 }),
+      port: 0,
+    });
+    await server.shutdown();
+    expect(server.shuttingDown).toBe(true);
   });
 });

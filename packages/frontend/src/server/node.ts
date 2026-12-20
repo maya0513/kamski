@@ -26,7 +26,7 @@ export async function startServer(
       }),
     );
   const jobs = runtimeApp.entry.jobs ?? null;
-  if (jobs !== null && jobs.schedules.length > 0 && runtimeApp.entry.getCtx === undefined) {
+  if (jobs !== null && runtimeApp.entry.getCtx === undefined) {
     throw new Error("this server entry cannot provide the app ctx for scheduled jobs");
   }
   const server = await listen(handler, {
@@ -41,16 +41,32 @@ export async function startServer(
     lifecycle: options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined,
     trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,
   });
-  if (jobs === null || jobs.schedules.length === 0) {
+  if (jobs === null) {
     return server;
   }
-  const runner = startJobSchedules({
-    ctx: async () => (await runtimeApp.entry.getCtx?.()) as never,
-    jobs,
-  });
+  const runner =
+      jobs.schedules.length === 0
+        ? null
+        : startJobSchedules({
+            ctx: async () => (await runtimeApp.entry.getCtx?.()) as never,
+            jobs,
+          }),
+    lifecycle = options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined;
   const shutdown = async (): Promise<void> => {
-    runner.stop();
+    runner?.stop();
     await server.shutdown();
+    if (runtimeApp.entry.drainJobs !== undefined) {
+      const timeoutMs = lifecycle?.drainTimeoutMs ?? 10_000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        runtimeApp.entry.drainJobs(),
+        new Promise<void>((resolvePromise) => {
+          timer = setTimeout(resolvePromise, timeoutMs);
+        }),
+      ]).finally(() => {
+        clearTimeout(timer);
+      });
+    }
   };
   return {
     close: shutdown,

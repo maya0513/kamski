@@ -15,6 +15,7 @@ import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
   cloudflareWorkerDeclaration,
+  type JobsQueueDeclaration,
   workerEntrySource,
   wranglerConfigSource,
   wranglerJsoncSource,
@@ -130,7 +131,7 @@ export async function writeCloudflareOutput(args: {
   stash?: string | null;
   userHeadersSource?: string | null | undefined;
   workersBundle?: boolean;
-  queueMaxAttempts?: number | undefined;
+  jobsQueue?: JobsQueueDeclaration | null | undefined;
   cronSchedules?: readonly string[] | undefined;
   assetsSourceDir?: string | undefined;
   stylesheets?: readonly string[] | undefined;
@@ -164,7 +165,7 @@ export async function writeCloudflareOutput(args: {
       kvBindings: args.config.cloudflare?.kvBindings,
       r2Bindings: args.config.cloudflare?.r2Bindings,
       queueBindings: args.config.cloudflare?.queueBindings,
-      queueMaxAttempts: args.queueMaxAttempts,
+      jobsQueue: args.jobsQueue,
       schedules: args.cronSchedules,
       name,
     }),

@@ -47,6 +47,7 @@ export interface RuntimeEntry {
     | ((request: Request, transport: SocketTransport) => Promise<SocketUpgradeResult>)
     | undefined;
   getCtx?(): Promise<unknown>;
+  drainJobs?(): Promise<void>;
   middleware: Middleware | null;
   bindEnv?(env: unknown): void;
   hooks?: DispatchHooks | null;

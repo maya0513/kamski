@@ -340,7 +340,7 @@ describe("cron triggers generated from declared schedules", () => {
       join(app, "kamski.config.ts"),
       [
         'import { defineConfig } from "@kamski-js/frontend";',
-        'export default defineConfig({ cloudflare: { queueBindings: ["JOBS"] }, title: "mini-workers" });',
+        'export default defineConfig({ title: "mini-workers" });',
         "",
       ].join("\n"),
     );

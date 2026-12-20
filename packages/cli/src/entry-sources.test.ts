@@ -162,7 +162,9 @@ describe("serverEntrySource backend wiring", () => {
     });
     expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
     expect(source).toContain("deepFreezePlain,");
-    expect(source).toContain(".then((created) => deepFreezePlain(created) as AppCtx);");
+    expect(source).toContain("const attached = attachJobQueue({");
+    expect(source).toContain("return deepFreezePlain(attached.ctx) as AppCtx;");
+    expect(source).toContain("export async function drainJobs(): Promise<void> {");
     expect(source).toContain(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );
@@ -175,7 +177,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("return dispatchRequest(backendRoutes, request, {");
     expect(source).toContain("const createCtxFactory = serverDeclaration.createCtx;");
     expect(source).toContain("export function bindEnv(env: unknown): void {");
-    expect(source).toContain("ctxPromise = Promise.resolve()");
+    expect(source).toContain("ctxPromise = (async (): Promise<AppCtx> => {");
   });
 });
 

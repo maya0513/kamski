@@ -56,6 +56,11 @@ const SERVER_ENTRY_MEMBER_CHECKS: readonly {
   message: string;
 }[] = [
   {
+    message: "kamski server entry drainJobs must be a function",
+    name: "drainJobs",
+    ok: (value) => value === undefined || typeof value === "function",
+  },
+  {
     message: "kamski server entry bindEnv must be a function",
     name: "bindEnv",
     ok: (value) => value === undefined || typeof value === "function",

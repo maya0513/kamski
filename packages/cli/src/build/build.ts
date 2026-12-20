@@ -31,7 +31,7 @@ import type { FrameworkAlias } from "./framework-paths.ts";
 import { prepareBuildInputs } from "./prepare-build.ts";
 
 import { writeStaticHeadersFile } from "./headers-file.ts";
-import { cronSchedulesOf, queueMaxAttemptsOf } from "./entry-sources.ts";
+import { cronSchedulesOf, jobsQueueDeclarationOf } from "./entry-sources.ts";
 import {
   cloudflareJobsDeclaration,
   prepareWorkDir,
@@ -225,7 +225,7 @@ async function writeCloudflareAndManifest(args: {
     hasNotfound: args.hasNotfound,
     pages: args.pagePatterns,
     cronSchedules: cronSchedulesOf(cloudflareJobs),
-    queueMaxAttempts: queueMaxAttemptsOf(cloudflareJobs),
+    jobsQueue: jobsQueueDeclarationOf(cloudflareJobs),
     root: args.root,
     stash: args.stash,
     stylesheets: args.stylesheets,
