@@ -22,18 +22,20 @@ const collections = defineCollections({
 });
 
 function access() {
-  return createContentAccess<typeof collections>({
-    authors: [{ id: "maya", collection: "authors", data: { name: "Maya" } }],
-    posts: [
-      {
-        id: "hello",
-        collection: "posts",
-        data: { title: "Hello", author: { collection: "authors", id: "maya" } },
-        body: "# Hello\n",
-        html: "<h1>Hello</h1>\n",
-      },
-    ],
-  });
+  return createContentAccess<typeof collections>(
+    {
+      authors: [{ id: "maya", collection: "authors", data: { name: "Maya" } }],
+      posts: [
+        {
+          id: "hello",
+          collection: "posts",
+          data: { title: "Hello", author: { collection: "authors", id: "maya" } },
+          body: "# Hello\n",
+        },
+      ],
+    },
+    { renderHtml: (body) => body.replace("# Hello", "<h1>Hello</h1>") },
+  );
 }
 
 describe("createContentAccess", () => {
@@ -130,24 +132,14 @@ describe("createContentAccess", () => {
     ).toThrow("must have a data object");
     expect(() =>
       createContentAccess({
-        posts: [{ id: "a", collection: "posts", data: {}, body: "x" }],
+        posts: [{ id: "a", collection: "posts", data: {}, body: 1 }],
       }),
-    ).toThrow("must carry body and html strings together");
+    ).toThrow("must carry a body string");
     expect(() =>
       createContentAccess({
-        posts: [{ id: "a", collection: "posts", data: {}, body: 1, html: "x" }],
+        posts: [{ id: "a", collection: "posts", data: {}, body: "x", html: "<p>x</p>" }],
       }),
-    ).toThrow("must carry body and html strings together");
-    expect(() =>
-      createContentAccess({
-        posts: [{ id: "a", collection: "posts", data: {}, html: "x" }],
-      }),
-    ).toThrow("must carry body and html strings together");
-    expect(() =>
-      createContentAccess({
-        posts: [{ id: "a", collection: "posts", data: {}, body: "x", html: 1 }],
-      }),
-    ).toThrow("must carry body and html strings together");
+    ).toThrow('unknown key "html"');
     expect(() =>
       createContentAccess({
         posts: [
@@ -201,7 +193,6 @@ describe("localized content access", () => {
         collection: "posts",
         data: { title: "Hello", author: { collection: "authors", id: "maya" } },
         body: "hi",
-        html: "<p>hi</p>",
       },
       {
         id: "hello",
@@ -209,7 +200,6 @@ describe("localized content access", () => {
         collection: "posts",
         data: { title: "こんにちは", author: { collection: "authors", id: "maya" } },
         body: "やあ",
-        html: "<p>やあ</p>",
       },
       {
         id: "only-en",
@@ -217,7 +207,6 @@ describe("localized content access", () => {
         collection: "posts",
         data: { title: "Only", author: { collection: "authors", id: "maya" } },
         body: "only",
-        html: "<p>only</p>",
       },
     ],
   };
@@ -376,12 +365,32 @@ describe("build-only collections", () => {
             collection: "posts",
             data: { title: "Hello", author: { collection: "authors", id: "maya" } },
             body: "# Hello\n",
-            html: "<h1>Hello</h1>\n",
           },
         ],
       },
       { buildOnly: ["posts"] },
     );
     expect(content.getCollection("posts")).toHaveLength(1);
+  });
+});
+
+describe("markdown html derivation", () => {
+  it("renders html from the body on first access, caches it, and names a missing renderer", () => {
+    let renders = 0;
+    const data = { posts: [{ id: "a", collection: "posts", data: {}, body: "# A" }] };
+    const content = createContentAccess<typeof collections>(data, {
+      renderHtml: (body) => {
+        renders += 1;
+        return `<h1>${body.slice(2)}</h1>`;
+      },
+    });
+    const post = content.getEntry("posts", "a");
+    expect(renders).toBe(0);
+    expect(post?.html).toBe("<h1>A</h1>");
+    expect(post?.html).toBe("<h1>A</h1>");
+    expect(renders).toBe(1);
+    expect(JSON.stringify(post)).toContain('"html":"<h1>A</h1>"');
+    const bare = createContentAccess<typeof collections>(data);
+    expect(() => bare.getEntry("posts", "a")?.html).toThrow("no html renderer was provided");
   });
 });

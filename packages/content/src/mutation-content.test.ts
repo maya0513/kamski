@@ -14,7 +14,7 @@ const entry = (overrides: Record<string, unknown> = {}) => ({
 describe("content access errors", () => {
   it("names known keys, collections, and locales exactly", () => {
     expect(() => createContentAccess({ posts: [entry({ extra: 1 })] })).toThrow(
-      "known keys are id, locale, collection, data, draft, body, html",
+      "known keys are id, locale, collection, data, draft, body",
     );
     const access = createContentAccess(
       { posts: [entry()], notes: [entry({ collection: "notes", id: "b" })] },
@@ -28,19 +28,17 @@ describe("content access errors", () => {
     );
   });
 
-  it("requires body and html strings together and keeps draft", () => {
-    expect(() => createContentAccess({ posts: [entry({ body: 1, html: "<p>x</p>" })] })).toThrow(
-      "must carry body and html strings together",
+  it("stores the body only, derives html, and keeps draft", () => {
+    expect(() => createContentAccess({ posts: [entry({ body: 1 })] })).toThrow(
+      "must carry a body string",
     );
-    expect(() => createContentAccess({ posts: [entry({ body: "x", html: 1 })] })).toThrow(
-      "must carry body and html strings together",
+    expect(() => createContentAccess({ posts: [entry({ body: "x", html: "<p>x</p>" })] })).toThrow(
+      'unknown key "html"',
     );
-    expect(() => createContentAccess({ posts: [entry({ body: "x" })] })).toThrow(
-      "must carry body and html strings together",
+    const access = createContentAccess(
+      { posts: [entry({ body: "x", draft: true }), entry({ id: "b" })] },
+      { renderHtml: (body) => `<p>${body}</p>` },
     );
-    const access = createContentAccess({
-      posts: [entry({ body: "x", draft: true, html: "<p>x</p>" }), entry({ id: "b" })],
-    });
     expect(access.getEntry("posts", "a")).toMatchObject({
       body: "x",
       draft: true,
@@ -144,12 +142,11 @@ describe("search ranking", () => {
 });
 
 describe("mutation anchors", () => {
-  it("distinguishes body/html type errors from missing pairs", () => {
-    expect(() => createContentAccess({ posts: [entry({ body: 1 })] })).not.toThrow(TypeError);
-    expect(() => createContentAccess({ posts: [entry({ body: 1 })] })).toThrow(Error);
+  it("distinguishes body type errors from stored html", () => {
+    expect(() => createContentAccess({ posts: [entry({ body: 1 })] })).toThrow(TypeError);
     expect(() => createContentAccess({ posts: [entry({ html: 1 })] })).not.toThrow(TypeError);
     expect(() => createContentAccess({ posts: [entry({ html: 1 })] })).toThrow(Error);
-    expect(() => createContentAccess({ posts: [entry({ body: "x" })] })).toThrow(Error);
+    expect(() => createContentAccess({ posts: [entry({ body: "x" })] })).not.toThrow();
   });
 
   it("searches unlocalized and default pools", () => {

@@ -28,7 +28,7 @@ function deepFreeze(value: unknown): void {
   }
 }
 
-const ENTRY_KEYS = new Set(["id", "locale", "collection", "data", "draft", "body", "html"]);
+const ENTRY_KEYS = new Set(["id", "locale", "collection", "data", "draft", "body"]);
 
 function assertEntryKeys(collection: string, value: Record<string, unknown>): void {
   const key = unknownKeyOf(value, ENTRY_KEYS);
@@ -39,35 +39,16 @@ function assertEntryKeys(collection: string, value: Record<string, unknown>): vo
   }
 }
 
-function assertEntryBodyHtml(args: {
-  collection: string;
-  id: string;
-  body: unknown;
-  html: unknown;
-}): void {
-  const { body, collection, html, id } = args;
-  if (
-    body !== undefined &&
-    html !== undefined &&
-    (typeof body !== "string" || typeof html !== "string")
-  ) {
-    throw new TypeError(
-      `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
-    );
-  }
-  if ((body === undefined) !== (html === undefined)) {
-    throw new Error(
-      `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
-    );
-  }
-}
-
-function assertEntry(collection: string, value: unknown): RuntimeEntry {
+function assertEntry(
+  collection: string,
+  value: unknown,
+  renderHtml: ((body: string) => string) | undefined,
+): RuntimeEntry {
   if (!isRecord(value)) {
     throw new TypeError(`kamski content: entry of collection "${collection}" must be an object`);
   }
   assertEntryKeys(collection, value);
-  const { id, locale, data, body, html } = value;
+  const { id, locale, data, body } = value;
   if (typeof id !== "string") {
     throw new TypeError(
       `kamski content: entry of collection "${collection}" must have a string id`,
@@ -86,7 +67,11 @@ function assertEntry(collection: string, value: unknown): RuntimeEntry {
       `kamski content: entry "${id}" of collection "${collection}" must have a data object`,
     );
   }
-  assertEntryBodyHtml({ body, collection, html, id });
+  if (body !== undefined && typeof body !== "string") {
+    throw new TypeError(
+      `kamski content: entry "${id}" of collection "${collection}" must carry a body string`,
+    );
+  }
   if (locale !== undefined && typeof locale !== "string") {
     throw new TypeError(
       `kamski content: entry "${id}" of collection "${collection}" must have a string locale`,
@@ -110,9 +95,25 @@ function assertEntry(collection: string, value: unknown): RuntimeEntry {
     ...(locale === undefined ? {} : { locale }),
     ...(value.draft === true ? { draft: true as const } : {}),
   };
-  return Object.freeze(
-    typeof body === "string" && typeof html === "string" ? { ...base, body, html } : base,
-  );
+  if (typeof body !== "string") {
+    return Object.freeze(base);
+  }
+  let cachedHtml: string | null = null;
+  return Object.freeze({
+    ...base,
+    body,
+    get html(): string {
+      if (cachedHtml === null) {
+        if (renderHtml === undefined) {
+          throw new Error(
+            `kamski content: entry "${id}" of collection "${collection}" carries a markdown body, but no html renderer was provided: the generated #kamski/content module provides one`,
+          );
+        }
+        cachedHtml = renderHtml(body);
+      }
+      return cachedHtml;
+    },
+  });
 }
 
 function indexEntries(
@@ -160,7 +161,10 @@ interface ParsedCollections {
   localizedNames: Set<string>;
 }
 
-function parseCollections(data: unknown): ParsedCollections {
+function parseCollections(
+  data: unknown,
+  renderHtml: ((body: string) => string) | undefined,
+): ParsedCollections {
   if (!isRecord(data)) {
     throw new TypeError("kamski content: generated content data must be an object");
   }
@@ -172,7 +176,7 @@ function parseCollections(data: unknown): ParsedCollections {
     if (!Array.isArray(value)) {
       throw new TypeError(`kamski content: collection "${name}" data must be an array of entries`);
     }
-    const entries = value.map((entry) => assertEntry(name, entry));
+    const entries = value.map((entry) => assertEntry(name, entry, renderHtml));
     collections.set(name, Object.freeze(entries));
     if (entries.some((entry) => entry.locale !== undefined)) {
       localizedNames.add(name);
@@ -184,6 +188,7 @@ function parseCollections(data: unknown): ParsedCollections {
 
 export interface ContentAccessOptions {
   buildOnly?: readonly string[];
+  renderHtml?: ((body: string) => string) | undefined;
   locales?: readonly string[];
   defaultLocale?: string;
   missingContent?: "notFound" | "fallback";
@@ -194,7 +199,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
   data: unknown,
   options?: ContentAccessOptions,
 ): ContentAccess<Defs> {
-  const { byId, collections, localizedNames } = parseCollections(data),
+  const { byId, collections, localizedNames } = parseCollections(data, options?.renderHtml),
     localizedCollections = new Map<string, readonly RuntimeEntry[]>();
   const buildOnly = new Set(options?.buildOnly);
   const unknownCollection = (name: string): Error => {

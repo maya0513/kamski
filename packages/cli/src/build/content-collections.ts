@@ -24,10 +24,7 @@ import {
   type CollectionsDefinition,
 } from "@kamski-js/content/internal";
 import type { ResolvedI18nConfig } from "@kamski-js/i18n";
-import type {
-  parseFrontmatter as parseFrontmatterType,
-  renderMarkdown as renderMarkdownType,
-} from "@kamski-js/frontend/internal/markdown";
+import type { parseFrontmatter as parseFrontmatterType } from "@kamski-js/frontend/internal/markdown";
 
 export interface CollectedEntry {
   id: string;
@@ -36,7 +33,6 @@ export interface CollectedEntry {
   data: Record<string, unknown>;
   draft?: true;
   body?: string;
-  html?: string;
 }
 
 export type CollectedContent = Record<string, CollectedEntry[]>;
@@ -102,7 +98,6 @@ function parseDataValue(source: string, displayFile: string, extension: string):
 
 interface MarkdownModule {
   parseFrontmatter: typeof parseFrontmatterType;
-  renderMarkdown: typeof renderMarkdownType;
 }
 
 const markdownModule = lazy(async (): Promise<MarkdownModule> => {
@@ -121,7 +116,7 @@ async function readEntry(args: {
   const displayFile = `${definition.dir}/${file}`;
   const source = await readFile(join(root, definition.dir, file), "utf8");
   if (definition.type === "content") {
-    const { parseFrontmatter, renderMarkdown } = await markdownModule();
+    const { parseFrontmatter } = await markdownModule();
     const { data, body } = parseFrontmatter(source, displayFile);
     const identity = entryIdentity({
       collection,
@@ -140,7 +135,6 @@ async function readEntry(args: {
         value: data,
       }),
       body,
-      html: renderMarkdown(body),
     };
   }
   const extension = extname(file),

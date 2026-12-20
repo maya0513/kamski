@@ -68,6 +68,7 @@ export interface FrameworkEntries {
   images: string;
   internal: string;
   internalContent: string;
+  internalMarkdown: string;
   markdown: string;
   node: string;
   auth: string;
@@ -118,6 +119,7 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     index: entryFile(here, ["index"]),
     internal: entryFile(here, ["internal"]),
     internalContent: packageEntryFile(start, "content", "internal"),
+    internalMarkdown: entryFile(here, ["internal", "markdown"]),
     markdown: entryFile(here, ["render", "markdown"]),
     node: entryFile(here, ["server", "node"]),
     auth: packageEntryFile(start, "auth", "index"),
@@ -153,6 +155,10 @@ export function frameworkAlias(
     { find: /^@kamski-js\/frontend\/node$/u, replacement: framework.node },
     { find: /^@kamski-js\/frontend\/testing$/u, replacement: framework.testing },
     { find: /^@kamski-js\/frontend\/internal$/u, replacement: framework.internal },
+    {
+      find: /^@kamski-js\/frontend\/internal\/markdown$/u,
+      replacement: framework.internalMarkdown,
+    },
     {
       find: /^@kamski-js\/content\/internal$/u,
       replacement: framework.internalContent,

@@ -66,8 +66,7 @@ describe("collectContentData", () => {
       tags: ["intro"],
     });
     expect(content.posts?.[2]?.body).toContain("# A");
-    expect(content.posts?.[2]?.html).toContain("<h1>A</h1>");
-    expect(content.posts?.[2]?.html).not.toContain("<script>");
+    expect(content.posts?.[2]).not.toHaveProperty("html");
   });
 
   it("checks references from several collections against one target", async () => {

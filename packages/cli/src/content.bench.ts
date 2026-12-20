@@ -35,7 +35,6 @@ const collections = defineCollections({ authors, posts });
 
 const body =
   "# Title\n\nA paragraph of bench prose with *emphasis* and a [link](/about).\n\n".repeat(12);
-const html = renderMarkdown(body);
 const generated = {
   authors: Array.from({ length: 50 }, (_, i) => ({
     collection: "authors",
@@ -51,11 +50,12 @@ const generated = {
       tags: ["bench", "content"],
       title: `Post ${i}`,
     },
-    html,
     id: `post-${String(i).padStart(4, "0")}`,
   })),
 };
-const access = createContentAccess<typeof collections>(generated);
+const access = createContentAccess<typeof collections>(generated, {
+  renderHtml: renderMarkdown,
+});
 const localizedAccess = createContentAccess<typeof collections>(
   {
     posts: Array.from({ length: 1000 }, (_, i) => ({
