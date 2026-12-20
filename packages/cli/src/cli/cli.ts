@@ -211,10 +211,10 @@ async function runCheck(root: string): Promise<number> {
 }
 
 async function runAnalyze(root: string, parsed: ParsedArgs): Promise<number> {
-  const [{ loadAppConfig }, { analyzeBundle, formatBundleReport }] = await Promise.all([
-    import("../build/prepare-build.ts"),
-    import("../build/bundle-report.ts"),
-  ]);
+  const [
+    { loadAppConfig },
+    { analyzeBundle, analyzeServerBundles, formatBundleReport, formatServerBundleReport },
+  ] = await Promise.all([import("../build/prepare-build.ts"), import("../build/bundle-report.ts")]);
   const config = await loadAppConfig(root);
   const outDir = join(root, config.outDir);
   if (!existsSync(outDir)) {
@@ -222,11 +222,12 @@ async function runAnalyze(root: string, parsed: ParsedArgs): Promise<number> {
       `no build output at ${config.outDir}: run kamski build first, then kamski analyze`,
     );
   }
-  const report = await analyzeBundle(join(outDir, "assets"));
+  const report = await analyzeBundle(join(outDir, "assets")),
+    server = await analyzeServerBundles(root);
   if (parsed.json === true) {
-    console.log(JSON.stringify(report, null, 2));
+    console.log(JSON.stringify({ ...report, ...server }, null, 2));
   } else {
-    for (const line of formatBundleReport(report)) {
+    for (const line of [...formatBundleReport(report), ...formatServerBundleReport(server)]) {
       console.log(line);
     }
   }

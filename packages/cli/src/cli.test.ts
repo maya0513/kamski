@@ -284,12 +284,18 @@ describe("cli analyze", () => {
     const root = await copyFixture("mini-plain");
     await mkdir(join(root, "dist", "assets"), { recursive: true });
     await writeFile(join(root, "dist", "assets", "client.js"), "export const x = 1;\n");
+    await mkdir(join(root, ".kamski", "internal", "server"), { recursive: true });
+    await writeFile(join(root, ".kamski", "internal", "server", "entry-server.js"), "export {};");
+    await writeFile(join(root, ".kamski", "content.ts"), "export {};\n");
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["analyze", root])).toBe(0);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("bundle total: 1 file(s)"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("bundle server: 10 bytes"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("content generated: 11 bytes"));
     expect(await main(["analyze", root, "--json"])).toBe(0);
     expect(log).toHaveBeenCalledWith(expect.stringContaining('"totalGzipBytes"'));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('"contentRuntime": null'));
     expect(await main(["analyze", root, "--budget=1"])).toBe(1);
     expect(err).toHaveBeenCalledWith(expect.stringContaining("exceeds the budget of 1 bytes"));
     expect(await main(["analyze", root, "--budget", "100000"])).toBe(0);

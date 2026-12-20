@@ -3,6 +3,7 @@ import type { CollectedCollection, CollectedContent } from "./content-collection
 import type { CollectionsDefinition } from "@kamski-js/content/internal";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import { join } from "node:path";
+import { contentSizeNotes } from "./size-warnings.ts";
 
 export function applyDraftAndSearch(collected: CollectedCollection, preview: boolean): void {
   const { definition, name } = collected;
@@ -121,13 +122,13 @@ export async function writeContentModules(args: {
   declaration?: CollectionsDefinition | undefined;
   i18n?: ResolvedI18nConfig | undefined;
   contentFile?: string | undefined;
-}): Promise<string[]> {
+}): Promise<{ buildOnly: string[]; notes: string[] }> {
   const target = join(args.workDir, "content.ts"),
     runtimeTarget = join(args.workDir, "internal", "content-runtime.ts");
   if (args.content === null || args.declaration === undefined) {
     const empty = contentModuleSource({ content: null });
     await Promise.all([writeFileWithDirs(target, empty), writeFileWithDirs(runtimeTarget, empty)]);
-    return [];
+    return { buildOnly: [], notes: [] };
   }
   const searchFields = Object.fromEntries(
     Object.entries(args.declaration).flatMap(([name, definition]) =>
@@ -162,5 +163,14 @@ export async function writeContentModules(args: {
       }),
     ),
   ]);
-  return buildOnly;
+  const sizes = Object.entries(args.declaration).map(([name, definition]) => {
+    const entries = args.content?.[name] ?? [];
+    return {
+      bytes: Buffer.byteLength(JSON.stringify(entries)),
+      entries: entries.length,
+      name,
+      runtime: definition.runtime,
+    };
+  });
+  return { buildOnly, notes: contentSizeNotes(sizes) };
 }

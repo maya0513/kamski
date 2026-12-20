@@ -2,7 +2,14 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { analyzeBundle, bundleImports, formatBundleReport } from "./build/bundle-report.ts";
+import {
+  analyzeBundle,
+  analyzeServerBundles,
+  bundleImports,
+  formatBundleReport,
+  formatServerBundleReport,
+  measureFile,
+} from "./build/bundle-report.ts";
 
 describe("bundle report", () => {
   it("reports no JavaScript for a missing assets directory", async () => {
@@ -55,5 +62,38 @@ describe("bundle report", () => {
       ),
     ).toEqual(["../b.js", "./a.js"]);
     expect(bundleImports("export const x = 1;")).toEqual([]);
+  });
+});
+
+describe("server bundle report", () => {
+  it("measures the server, workers and generated content files", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-server-bundle-"));
+    await mkdir(join(root, ".kamski", "internal", "server"), { recursive: true });
+    await writeFile(join(root, ".kamski", "internal", "server", "entry-server.js"), "export {};");
+    await writeFile(join(root, ".kamski", "content.ts"), "export const content = 1;\n");
+    await writeFile(join(root, ".kamski", "internal", "content-runtime.ts"), "export {};\n");
+    const report = await analyzeServerBundles(root);
+    expect(report.server?.bytes).toBe(10);
+    expect(report.workers).toBeNull();
+    expect(report.content?.bytes).toBe(26);
+    expect(report.contentRuntime?.bytes).toBe(11);
+    const lines = formatServerBundleReport(report);
+    expect(lines[0]).toMatch(/^bundle server: 10 bytes \(\d+ gzip\)$/u);
+    expect(lines[1]).toBe("content generated: 26 bytes (server variant 11 bytes)");
+    expect(await measureFile(join(root, "missing.js"))).toBeNull();
+  });
+
+  it("reports nothing without build output and omits a missing runtime variant", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-server-bundle-"));
+    expect(formatServerBundleReport(await analyzeServerBundles(root))).toEqual([]);
+    await mkdir(join(root, ".kamski", "internal", "server"), { recursive: true });
+    await writeFile(
+      join(root, ".kamski", "internal", "server", "entry-server.workers.js"),
+      "export {};",
+    );
+    await writeFile(join(root, ".kamski", "content.ts"), "export {};\n");
+    const lines = formatServerBundleReport(await analyzeServerBundles(root));
+    expect(lines[0]).toMatch(/^bundle workers: 10 bytes/u);
+    expect(lines[1]).toBe("content generated: 11 bytes");
   });
 });

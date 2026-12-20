@@ -1,10 +1,8 @@
-import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import type { EndpointSummary } from "./build-helpers.ts";
 import type { BuildResult } from "./build.ts";
-import { analyzeBundle } from "./bundle-report.ts";
+import { analyzeBundle, measureFile } from "./bundle-report.ts";
 
 export interface BundleSize {
   bytes: number;
@@ -49,6 +47,9 @@ export function noteKind(note: string): string {
   }
   if (note.startsWith("kamski i18n:")) {
     return "i18n";
+  }
+  if (note.startsWith("kamski size:")) {
+    return "size";
   }
   if (note.startsWith("workers variant ")) {
     return "workers-variant";
@@ -111,11 +112,8 @@ export function formatNoteLines(
 }
 
 async function measureBundleFile(path: string): Promise<BundleSize | null> {
-  if (!existsSync(path)) {
-    return null;
-  }
-  const bytes = await readFile(path);
-  return { bytes: bytes.byteLength, files: 1, gzipBytes: gzipSync(bytes).byteLength };
+  const measured = await measureFile(path);
+  return measured === null ? null : { ...measured, files: 1 };
 }
 
 async function writtenBytes(root: string, written: readonly string[]): Promise<number> {

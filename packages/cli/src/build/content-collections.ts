@@ -367,12 +367,12 @@ export async function generateContentModule(args: {
     preview: args.preview,
     root: args.root,
   });
-  const buildOnly = await writeContentModules({
+  const { buildOnly, notes: sizeNotes } = await writeContentModules({
     content,
     contentFile: args.contentFile,
     declaration,
     i18n: args.i18n,
     workDir: args.workDir,
   });
-  return { buildOnly, contentDirs, notes };
+  return { buildOnly, contentDirs, notes: [...notes, ...sizeNotes] };
 }

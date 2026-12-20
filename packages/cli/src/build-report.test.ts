@@ -29,6 +29,7 @@ describe("note kinds", () => {
     expect(noteKind("load for /old returned a redirect; the page was skipped")).toBe(
       "skipped-page",
     );
+    expect(noteKind("kamski size: the server bundle is 2000000 bytes")).toBe("size");
     expect(noteKind("something else entirely")).toBe("other");
   });
 

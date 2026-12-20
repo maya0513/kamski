@@ -21,6 +21,7 @@ import {
 } from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundlesForPhase } from "./server-bundle.ts";
+import { serverBundleSizeNotesForWorkDir } from "./size-warnings.ts";
 import { sitemapPlanForConfig, type SitemapPlan } from "./sitemap.ts";
 import { collectBuildStylesheets } from "./stylesheets.ts";
 import { vitePluginLoader } from "./vite-plugins.ts";
@@ -319,7 +320,11 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       workersBundle,
     } = await buildServerBundlesForPhase(prepared, { ...phaseArgs, runtime: true }));
   }
-  notes.push(...prepareNotes, ...unusedVariantNotes(variantPairs, usedModules));
+  notes.push(
+    ...prepareNotes,
+    ...unusedVariantNotes(variantPairs, usedModules),
+    ...serverBundleSizeNotesForWorkDir(workDir, workersBundle),
+  );
   const stylesheets = await collectBuildStylesheets({
       clientCssFiles: clientLoader.cssFiles,
       outDir,

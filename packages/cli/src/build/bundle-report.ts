@@ -87,3 +87,52 @@ export function formatBundleReport(report: BundleReport): string[] {
   );
   return lines;
 }
+
+export interface MeasuredFile {
+  bytes: number;
+  gzipBytes: number;
+}
+
+export async function measureFile(path: string): Promise<MeasuredFile | null> {
+  if (!existsSync(path)) {
+    return null;
+  }
+  const bytes = await readFile(path);
+  return { bytes: bytes.byteLength, gzipBytes: gzipSync(bytes).byteLength };
+}
+
+export interface ServerBundleReport {
+  content: MeasuredFile | null;
+  contentRuntime: MeasuredFile | null;
+  server: MeasuredFile | null;
+  workers: MeasuredFile | null;
+}
+
+export async function analyzeServerBundles(root: string): Promise<ServerBundleReport> {
+  const serverDir = join(root, ".kamski", "internal", "server"),
+    [server, workers, content, contentRuntime] = await Promise.all([
+      measureFile(join(serverDir, "entry-server.js")),
+      measureFile(join(serverDir, "entry-server.workers.js")),
+      measureFile(join(root, ".kamski", "content.ts")),
+      measureFile(join(root, ".kamski", "internal", "content-runtime.ts")),
+    ]);
+  return { content, contentRuntime, server, workers };
+}
+
+export function formatServerBundleReport(report: ServerBundleReport): string[] {
+  const lines: string[] = [];
+  if (report.server !== null) {
+    lines.push(`bundle server: ${report.server.bytes} bytes (${report.server.gzipBytes} gzip)`);
+  }
+  if (report.workers !== null) {
+    lines.push(`bundle workers: ${report.workers.bytes} bytes (${report.workers.gzipBytes} gzip)`);
+  }
+  if (report.content !== null) {
+    const runtime =
+      report.contentRuntime === null
+        ? ""
+        : ` (server variant ${report.contentRuntime.bytes} bytes)`;
+    lines.push(`content generated: ${report.content.bytes} bytes${runtime}`);
+  }
+  return lines;
+}
