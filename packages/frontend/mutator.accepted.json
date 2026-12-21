@@ -33,15 +33,15 @@
   },
   "1ac9wi9xo3d": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:95:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']'|[^\\s>]+)/giu"
   },
   "1aztnd8xgw2": {
     "reason": "等価: サニタイザが変える入力はすべて事前判定にも一致するため、常時実行しても出力は同じ",
-    "where": "src/render/markdown.ts:83:16 UNSAFE_HTML.test(parsed) -> true"
+    "where": "src/render/markdown.ts:80:16 UNSAFE_HTML.test(parsed) -> true"
   },
   "1b89tc8l7rg": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/gi"
+    "where": "src/render/markdown.ts:95:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/gi"
   },
   "1cd2s55y6t": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -49,7 +49,7 @@
   },
   "1cri0xa3j4k": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:100:7 /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc… -> /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc…"
+    "where": "src/render/markdown.ts:97:7 /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc… -> /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc…"
   },
   "1deux0tewez": {
     "reason": "等価: vary が無い場合、キー組み立てを続けても base のまま変わらない",
@@ -65,7 +65,7 @@
   },
   "1f5qrinpblu": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:77:5 nextOrder += 1 -> nextOrder -= 1"
+    "where": "src/render/markdown.ts:74:5 nextOrder += 1 -> nextOrder -= 1"
   },
   "1gp66c6wx1e": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -81,7 +81,7 @@
   },
   "1lzyyhz6mpk": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[\"]*\"|'[^']*'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:95:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[\"]*\"|'[^']*'|[^\\s>]+)/giu"
   },
   "1n52lbdg5w6": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -101,7 +101,7 @@
   },
   "1rea08yvib8": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は保持量だけに作用し、返る html は変わらない",
-    "where": "src/render/markdown.ts:75:29 { const order = nextOrder; nextOrder += 1; cached.order = o… -> {}"
+    "where": "src/render/markdown.ts:72:29 { const order = nextOrder; nextOrder += 1; cached.order = o… -> {}"
   },
   "1sve4ga1m7t": {
     "reason": "等価: レイアウト深さのキャッシュは再計算しても同じ順序になるため、観測できる差は計算量だけ",
@@ -113,11 +113,11 @@
   },
   "1ves7tx3zbe": {
     "reason": "レンダーキャッシュの順序管理用配列への初期要素追加は観測可能な結果を変えない",
-    "where": "src/render/markdown.ts:184:27 [] -> [\"Stryker was here!\"]"
+    "where": "src/render/markdown.ts:181:27 [] -> [\"Stryker was here!\"]"
   },
   "1xf1xyo8po3": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[']*'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:95:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[']*'|[^\\s>]+)/giu"
   },
   "1xp7euoghzs": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -141,7 +141,7 @@
   },
   "23fvtrmusi": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:95:7 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
+    "where": "src/render/markdown.ts:92:7 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
   },
   "24nb1faok27": {
     "reason": "等価: ヘッダーパターンの正規表現はリテラル部分をエスケープして組み立てるため u フラグの有無は照合結果を変えない",
@@ -177,7 +177,7 @@
   },
   "3yg3bq57m3": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]\"|'[^']*'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:95:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]\"|'[^']*'|[^\\s>]+)/giu"
   },
   "46xw2fhzc5": {
     "reason": "等価: param/rest セグメントを含むパターンは canonicalPath と一致し得ないため、allStatic の値は exact 登録を変えない",
@@ -257,7 +257,7 @@
   },
   "z773fyymnw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:91:7 /<(?<tag>script|style|iframe|object|embed|form|base|meta|li… -> /<(?<tag>script|style|iframe|object|embed|form|base|meta|li…"
+    "where": "src/render/markdown.ts:88:7 /<(?<tag>script|style|iframe|object|embed|form|base|meta|li… -> /<(?<tag>script|style|iframe|object|embed|form|base|meta|li…"
   },
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
