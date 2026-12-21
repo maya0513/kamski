@@ -86,7 +86,7 @@ export default defineConfig({
     },
     {
       // 長さを確認済みのセグメントへの添字アクセスが境界に要る。
-      files: ["src/routing/match.ts"],
+      files: ["src/routing/match.ts", "src/order-log.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",

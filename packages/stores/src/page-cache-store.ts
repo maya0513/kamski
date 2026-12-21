@@ -86,11 +86,8 @@ function removeEntry<T>(state: PageCacheState<T>, key: string, entry: CacheEntry
 
 function evictOldest<T>(state: PageCacheState<T>): void {
   for (;;) {
-    const shifted = shiftOrderLog(state.orderLog);
-    if (shifted === null) {
-      return;
-    }
-    const entry = state.entries.get(shifted.key);
+    const shifted = shiftOrderLog(state.orderLog),
+      entry = state.entries.get(shifted.key);
     if (entry?.order === shifted.order) {
       removeEntry(state, shifted.key, entry);
       return;

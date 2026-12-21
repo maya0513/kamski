@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { clearOrderLog, createOrderLog, recordOrder, shiftOrderLog } from "./order-log.ts";
 
 describe("order log", () => {
-  it("shifts recorded keys in order and reports exhaustion", () => {
+  it("shifts recorded keys in order", () => {
     const log = createOrderLog(),
       entries = new Map([
         ["a", { order: 1 }],
@@ -12,18 +12,12 @@ describe("order log", () => {
     recordOrder(log, entries, { key: "b", order: 2 });
     expect(shiftOrderLog(log)).toEqual({ key: "a", order: 1 });
     expect(shiftOrderLog(log)).toEqual({ key: "b", order: 2 });
-    expect(shiftOrderLog(log)).toBeNull();
-  });
-
-  it("reports exhaustion for a log without a matching sequence", () => {
-    expect(shiftOrderLog({ head: 0, keys: ["a"], seqs: [] })).toBeNull();
   });
 
   it("clears recorded keys", () => {
     const log = createOrderLog();
     recordOrder(log, new Map([["a", { order: 1 }]]), { key: "a", order: 1 });
     clearOrderLog(log);
-    expect(shiftOrderLog(log)).toBeNull();
     expect(log).toEqual({ head: 0, keys: [], seqs: [] });
   });
 

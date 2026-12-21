@@ -42,11 +42,8 @@ export function clearMarkdownRenderCache(): void {
 
 function evictOldestRendered(): void {
   for (;;) {
-    const shifted = shiftOrderLog(renderOrderLog);
-    if (shifted === null) {
-      return;
-    }
-    const entry = renderCache.get(shifted.key);
+    const shifted = shiftOrderLog(renderOrderLog),
+      entry = renderCache.get(shifted.key);
     if (entry?.order === shifted.order) {
       renderCache.delete(shifted.key);
       renderCacheChars -= entry.chars;

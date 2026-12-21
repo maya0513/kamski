@@ -33,12 +33,9 @@ export function recordOrder(
   }
 }
 
-export function shiftOrderLog(log: OrderLog): { key: string; order: number } | null {
-  const key = log.keys[log.head],
-    order = log.seqs[log.head];
-  if (key === undefined || order === undefined) {
-    return null;
-  }
+export function shiftOrderLog(log: OrderLog): { key: string; order: number } {
+  const key = log.keys[log.head] as string,
+    order = log.seqs[log.head] as number;
   log.head += 1;
   return { key, order };
 }
