@@ -5,7 +5,7 @@
   },
   "10p9app0afk": {
     "reason": "等価: attestedCredentialId が null のとき publicKeyJwk も null であり、後段の条件でも同じ例外になる",
-    "where": "src/passkey.ts:190:7 authData.attestedCredentialId === null -> false"
+    "where": "src/passkey.ts:193:7 authData.attestedCredentialId === null -> false"
   },
   "10wsfdqnjz1": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -41,7 +41,7 @@
   },
   "1nfgrir17dy": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:262:9 false -> true"
+    "where": "src/passkey.ts:267:9 false -> true"
   },
   "1nm38y78kt4": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -61,7 +61,7 @@
   },
   "1pzda3f501w": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/passkey.ts:304:5 args.credential.signCount !== 0 -> true"
+    "where": "src/passkey.ts:309:5 args.credential.signCount !== 0 -> true"
   },
   "1qj40gjizlf": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
@@ -85,7 +85,7 @@
   },
   "2185x0huily": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:274:9 false -> true"
+    "where": "src/passkey.ts:279:9 false -> true"
   },
   "23mdrt0wmwv": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -129,7 +129,7 @@
   },
   "b2blupogpx": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:77:12 true -> false"
+    "where": "src/passkey.ts:80:12 true -> false"
   },
   "e1zdm09vsy": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
@@ -149,7 +149,7 @@
   },
   "gz17mgvtu2": {
     "reason": "等価: ちょうど55バイトでは credential id と COSE が欠けて後段で失敗するため、境界の等号は成功可否を変えない",
-    "where": "src/passkey.ts:102:9 bytes.length < 55 -> bytes.length <= 55"
+    "where": "src/passkey.ts:105:9 bytes.length < 55 -> bytes.length <= 55"
   },
   "hs2pqmfw3t": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
@@ -169,7 +169,7 @@
   },
   "n7aq6zqpcb": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/passkey.ts:295:3 await assertCeremony({ authData, challenge: args.challenge,… -> assertCeremony({ authData, challenge: args.challenge, clien…"
+    "where": "src/passkey.ts:300:3 await assertCeremony({ authData, challenge: args.challenge,… -> assertCeremony({ authData, challenge: args.challenge, clien…"
   },
   "pdjy9wk7bu": {
     "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",

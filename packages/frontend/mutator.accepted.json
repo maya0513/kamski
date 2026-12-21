@@ -69,7 +69,7 @@
   },
   "1emvjpdl5e": {
     "reason": "等価: 再 store 時の delete は LRU の鮮度更新だけに作用し、返る応答と保持バイト数は変わらない",
-    "where": "src/server/static-files.ts:108:7 cache.delete(pathname); -> ;"
+    "where": "src/server/static-cache.ts:24:9 cache.delete(pathname); -> ;"
   },
   "1f5qrinpblu": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -157,7 +157,7 @@
   },
   "20mw0aftub3": {
     "reason": "未登録パスの再保存では削除とバイト数調整が無変更になるため等価",
-    "where": "src/server/static-files.ts:106:9 previous !== undefined -> true"
+    "where": "src/server/static-cache.ts:22:11 previous !== undefined -> true"
   },
   "21ikil63s9e": {
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",

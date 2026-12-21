@@ -21,6 +21,7 @@ export default defineConfig({
     "src/serializer-decode.ts",
     "src/serializer-format.ts",
     "src/serializer.ts",
+    "src/server/static-cache.ts",
     "src/server/static-files.ts",
   ],
 });
