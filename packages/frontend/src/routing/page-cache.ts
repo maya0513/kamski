@@ -8,8 +8,11 @@ export function cacheKeyFor(
   if (declaration.varyQuery.length === 0 && declaration.varyHeaders.length === 0) {
     return base;
   }
-  const searchParams =
-    declaration.varyQuery.length === 0 ? null : new URL(request.url).searchParams;
+  const queryAt = request.url.indexOf("?"),
+    searchParams =
+      declaration.varyQuery.length === 0
+        ? null
+        : new URLSearchParams(queryAt === -1 ? "" : request.url.slice(queryAt + 1));
   let key = base;
   if (searchParams !== null) {
     for (const name of declaration.varyQuery) {

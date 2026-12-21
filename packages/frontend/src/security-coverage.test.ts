@@ -282,6 +282,13 @@ describe("mutation page cache", () => {
         varyQuery: [],
       }),
     ).toBe("gen\n/search\n/search\n2:ja");
+    expect(
+      cacheKeyFor("gen\n/search\n/search", new Request("http://localhost/search"), {
+        ...base,
+        varyHeaders: [],
+        varyQuery: ["q"],
+      }),
+    ).toBe("gen\n/search\n/search\n0");
     expect(requestMayUseCache(request, { ...base, varyHeaders: ["x-lang"], varyQuery: [] })).toBe(
       false,
     );
