@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { staticFileCandidates, type StaticResolver } from "../routing/runtime.ts";
 import { applyStaticHeaders, type StaticHeaderRule } from "../routing/security-headers.ts";
+import { createStaticHitCache } from "./static-cache.ts";
 
 export const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -43,7 +44,6 @@ function hitFor(candidate: string, body: Uint8Array): StaticHit {
   };
 }
 
-const MAX_CACHE_ENTRIES = 512;
 const MAX_STATIC_CACHE_BYTES = 32 * 1024 * 1024;
 
 export interface StaticResolverOptions {
@@ -60,8 +60,7 @@ export function createStaticResolver(
   const maxCacheBytes = options?.maxCacheBytes ?? MAX_STATIC_CACHE_BYTES,
     csp = options?.csp,
     rules = options?.rules ?? [];
-  const cache = new Map<string, StaticHit | null>();
-  let cacheBytes = 0;
+  const cache = createStaticHitCache<StaticHit | null>(maxCacheBytes);
   const probe = async (pathname: string): Promise<StaticHit | null> => {
     const [first, ...rest] = staticFileCandidates(pathname),
       firstBody = await read(join(outDir, first));
@@ -97,25 +96,6 @@ export function createStaticResolver(
           }),
           rules,
         });
-  const store = (pathname: string, hit: StaticHit | null): void => {
-    const bytes = hit?.body.byteLength ?? 0;
-    if (bytes > maxCacheBytes) {
-      return;
-    }
-    const previous = cache.get(pathname);
-    if (previous !== undefined) {
-      cacheBytes -= previous?.body.byteLength ?? 0;
-      cache.delete(pathname);
-    }
-    while (cache.size >= MAX_CACHE_ENTRIES || cacheBytes + bytes > maxCacheBytes) {
-      const oldest = String(cache.keys().next().value),
-        evicted = cache.get(oldest);
-      cacheBytes -= evicted?.body.byteLength ?? 0;
-      cache.delete(oldest);
-    }
-    cache.set(pathname, hit);
-    cacheBytes += bytes;
-  };
   return (pathname: string): Promise<Response | null> | Response | null => {
     if (pathname === "/_headers" || pathname === "/_redirects") {
       return null;
@@ -126,7 +106,7 @@ export function createStaticResolver(
     }
     return (async (): Promise<Response | null> => {
       const probed = await probe(pathname);
-      store(pathname, probed);
+      cache.store(pathname, probed);
       return respond(pathname, probed);
     })();
   };

@@ -12,6 +12,7 @@ import {
   setClientIp,
 } from "@kamski-js/core/internal";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
+import { createStaticHitCache } from "./static-cache.ts";
 import { applyStaticHeaders } from "../routing/security-headers.ts";
 import {
   createRuntimeApp,
@@ -46,7 +47,6 @@ export interface Worker {
   ): Promise<void>;
 }
 
-const MAX_ASSET_CACHE_ENTRIES = 512;
 const MAX_ASSET_CACHE_BYTES = 32 * 1024 * 1024;
 
 interface AssetHit {
@@ -60,8 +60,7 @@ function createAssetsResolver(
   assets: WorkerAssets | undefined,
   app: ReturnType<typeof createRuntimeApp>,
 ): StaticResolver {
-  const cache = new Map<string, AssetHit | null>();
-  let cacheBytes = 0;
+  const cache = createStaticHitCache<AssetHit | null>(MAX_ASSET_CACHE_BYTES);
   const respond = (pathname: string, hit: AssetHit | null): Response | null =>
     hit === null
       ? null
@@ -72,33 +71,13 @@ function createAssetsResolver(
           response: new Response(hit.body, { headers: hit.headers, status: hit.status }),
           rules: app.staticHeaderRules ?? [],
         });
-  const store = (pathname: string, hit: AssetHit | null): void => {
-    const bytes = hit?.body.byteLength ?? 0;
-    if (bytes > MAX_ASSET_CACHE_BYTES) {
-      return;
-    }
-    const previous = cache.get(pathname);
-    if (previous !== undefined) {
-      cacheBytes -= previous?.body.byteLength ?? 0;
-      cache.delete(pathname);
-    }
-    while (cache.size >= MAX_ASSET_CACHE_ENTRIES || cacheBytes + bytes > MAX_ASSET_CACHE_BYTES) {
-      const oldest = String(cache.keys().next().value),
-        evicted = cache.get(oldest);
-      cacheBytes -= evicted?.body.byteLength ?? 0;
-      cache.delete(oldest);
-    }
-    cache.set(pathname, hit);
-    cacheBytes += bytes;
-  };
   return async (pathname: string, _request: Request): Promise<Response | null> => {
     if (assets === undefined || pathname === "/_headers" || pathname === "/_redirects") {
       return null;
     }
     const cached = cache.get(pathname);
     if (cached !== undefined) {
-      cache.delete(pathname);
-      cache.set(pathname, cached);
+      cache.touch(pathname, cached);
       return respond(pathname, cached);
     }
     const candidates = staticFileCandidates(pathname);
@@ -126,11 +105,11 @@ function createAssetsResolver(
           headers: [...response.headers],
           status: response.status,
         };
-        store(pathname, hit);
+        cache.store(pathname, hit);
         return respond(pathname, hit);
       }
     }
-    store(pathname, null);
+    cache.store(pathname, null);
     return null;
   };
 }
