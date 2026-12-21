@@ -284,10 +284,12 @@ async function* streamRemaining(session: RenderSession): AsyncGenerator<string, 
         notify?.();
       });
     }
-    await new Promise<void>((resolve) => {
-      notify = resolve;
-    });
-    notify = null;
+    if (drained >= settled.length) {
+      await new Promise<void>((resolve) => {
+        notify = resolve;
+      });
+      notify = null;
+    }
     const patches: string[] = [];
     while (drained < settled.length) {
       const next = settled[drained] as SettledBoundary;
@@ -301,9 +303,7 @@ async function* streamRemaining(session: RenderSession): AsyncGenerator<string, 
         ),
       );
     }
-    if (patches.length > 0) {
-      yield patches.join("");
-    }
+    yield patches.join("");
   }
 }
 

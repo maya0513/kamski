@@ -90,6 +90,12 @@ describe("AsyncBoundary shell and error rendering", () => {
   });
 });
 
+async function delay(ms: number): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 describe("renderPageStream patch draining", () => {
   it("emits a patch for every settled boundary", async () => {
     const { chunks } = await collectChunks(
@@ -105,6 +111,34 @@ describe("renderPageStream patch draining", () => {
     expect(joined).toContain('id="kamski-async-src-1"');
     expect(joined).toContain("<p>a</p>");
     expect(joined).toContain("<p>b</p>");
+  });
+
+  it("drains a boundary that settled while the consumer was paused", async () => {
+    const gen = renderPageStream(
+      <div>
+        <AsyncBoundary fallback={<p>fast waiting</p>}>
+          {async () => {
+            await delay(1);
+            return <p>fast done</p>;
+          }}
+        </AsyncBoundary>
+        <AsyncBoundary fallback={<p>slow waiting</p>}>
+          {async () => {
+            await delay(20);
+            return <p>slow done</p>;
+          }}
+        </AsyncBoundary>
+      </div>,
+    );
+    const shell = await gen.next();
+    expect(shell.value).toContain("fast waiting");
+    const fast = await gen.next();
+    expect(fast.value).toContain("fast done");
+    await delay(40);
+    const slow = await gen.next();
+    expect(slow.value).toContain("slow done");
+    const end = await gen.next();
+    expect(end.done).toBe(true);
   });
 });
 
