@@ -17,7 +17,7 @@
   },
   "17n4epzof3b": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:200:20 await revalidateData({ ...args, ...call }) -> revalidateData({ ...args, ...call })"
+    "where": "src/session.ts:206:20 await revalidateData({ ...args, ...call }) -> revalidateData({ ...args, ...call })"
   },
   "18ep6fbyocz": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -29,11 +29,11 @@
   },
   "1eggos3mskm": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:155:20 await args.destroySessionById(id) -> args.destroySessionById(id)"
+    "where": "src/session.ts:161:20 await args.destroySessionById(id) -> args.destroySessionById(id)"
   },
   "1j4k8g6dqr1": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:242:66 { return null; } -> {}"
+    "where": "src/session.ts:247:66 { return null; } -> {}"
   },
   "1llvlheb7te": {
     "reason": "等価: dot が見つからない場合も id 全体が UUID 形式に一致しなければ null になり、一致する場合は署名検証で落ちるため結果は変わらない",
@@ -45,7 +45,7 @@
   },
   "1nm38y78kt4": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:172:18 await args.issueSession(args.data) -> args.issueSession(args.data)"
+    "where": "src/session.ts:178:18 await args.issueSession(args.data) -> args.issueSession(args.data)"
   },
   "1nxxlx0gedv": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
@@ -157,7 +157,7 @@
   },
   "j0k9osfspq": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:330:22 await rotateSessionWith({ data, issueSession, request, stor… -> rotateSessionWith({ data, issueSession, request, store, ver…"
+    "where": "src/session.ts:336:22 await rotateSessionWith({ data, issueSession, request, stor… -> rotateSessionWith({ data, issueSession, request, store, ver…"
   },
   "kthcdjcs7f": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -177,7 +177,7 @@
   },
   "q1hcmmh89e": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:310:22 await destroySessionWith({ cookies, destroySessionById, req… -> destroySessionWith({ cookies, destroySessionById, request, …"
+    "where": "src/session.ts:316:22 await destroySessionWith({ cookies, destroySessionById, req… -> destroySessionWith({ cookies, destroySessionById, request, …"
   },
   "so5z1yx0mg": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -193,11 +193,11 @@
   },
   "yyolqu99zf": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:326:22 await requireSessionWith({ ctx, readSession, redirectTo, request }) -> requireSessionWith({ ctx, readSession, redirectTo, request })"
+    "where": "src/session.ts:332:22 await requireSessionWith({ ctx, readSession, redirectTo, request }) -> requireSessionWith({ ctx, readSession, redirectTo, request })"
   },
   "z6sq4yrklp": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:267:11 current === undefined || sessionEntryExpired(current) -> false"
+    "where": "src/session.ts:273:11 current === undefined || sessionEntryExpired(current) -> false"
   },
   "ztktbnhtj7": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",

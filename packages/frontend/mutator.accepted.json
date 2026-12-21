@@ -27,25 +27,21 @@
     "reason": "管理対象ヘッダー集合は決定的に再計算できるためキャッシュ判定は等価",
     "where": "src/routing/security-headers.ts:212:7 managed === undefined -> true"
   },
-  "18fmg2f1e0m": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:45:54 a[1].order - b[1].order -> a[1].order + b[1].order"
-  },
   "19zwyunwbg1": {
     "reason": "等価: 空の sources は appendDirective が part 空としてそのまま返すため、ガードの有無は生成ポリシーを変えない",
     "where": "src/routing/csp.ts:219:28 sources.length > 0 -> sources.length >= 0"
   },
   "1ac9wi9xo3d": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:110:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']'|[^\\s>]+)/giu"
   },
   "1aztnd8xgw2": {
     "reason": "等価: サニタイザが変える入力はすべて事前判定にも一致するため、常時実行しても出力は同じ",
-    "where": "src/render/markdown.ts:95:16 UNSAFE_HTML.test(parsed) -> true"
+    "where": "src/render/markdown.ts:83:16 UNSAFE_HTML.test(parsed) -> true"
   },
   "1b89tc8l7rg": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:110:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/gi"
+    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/gi"
   },
   "1cd2s55y6t": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -53,7 +49,7 @@
   },
   "1cri0xa3j4k": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:112:7 /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc… -> /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc…"
+    "where": "src/render/markdown.ts:100:7 /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc… -> /\\s(?:href|src|action)\\s*=\\s*(?:\"\\s*(?:javascript|data|vbsc…"
   },
   "1deux0tewez": {
     "reason": "等価: vary が無い場合、キー組み立てを続けても base のまま変わらない",
@@ -63,21 +59,13 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:124:8 /^\\s/u -> /^\\s/"
   },
-  "1dswcpzlywe": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:14 orderHead >= 1024 && orderHead * 2 >= orderKeys.length -> (orderHead >= 1024 || orderHead * 2 >= orderKeys.length)"
-  },
   "1emvjpdl5e": {
     "reason": "等価: 再 store 時の delete は LRU の鮮度更新だけに作用し、返る応答と保持バイト数は変わらない",
     "where": "src/server/static-cache.ts:24:9 cache.delete(pathname); -> ;"
   },
   "1f5qrinpblu": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:89:5 nextOrder += 1 -> nextOrder -= 1"
-  },
-  "1fgj8ume7ns": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> orderKeys.length <= 8192"
+    "where": "src/render/markdown.ts:77:5 nextOrder += 1 -> nextOrder -= 1"
   },
   "1gp66c6wx1e": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -87,21 +75,13 @@
     "reason": "等価: vary が無い場合、キー組み立てを続けても base のまま変わらない",
     "where": "src/routing/page-cache.ts:8:83 { return base; } -> {}"
   },
-  "1jg7xjuafdp": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:35 orderHead * 2 -> orderHead / 2"
-  },
   "1kk49aljhwy": {
     "reason": "等価: ルート表は固定であり、router は決定的に再計算できるためキャッシュの有無は観測できない",
     "where": "src/client/route-table.ts:28:7 router === undefined -> true"
   },
   "1lzyyhz6mpk": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:110:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[\"]*\"|'[^']*'|[^\\s>]+)/giu"
-  },
-  "1mua6qb3yg0": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> orderKeys.length >= 8192"
+    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[\"]*\"|'[^']*'|[^\\s>]+)/giu"
   },
   "1n52lbdg5w6": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -113,7 +93,7 @@
   },
   "1qabmdpl0q": {
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
-    "where": "src/routing/router.ts:234:7 parts.length < 2 -> false"
+    "where": "src/routing/router.ts:109:7 parts.length < 2 -> false"
   },
   "1qthcq00um2": {
     "reason": "疎配列の穴はどちらの形式でもnullとして復元されるため等価",
@@ -121,39 +101,31 @@
   },
   "1rea08yvib8": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は保持量だけに作用し、返る html は変わらない",
-    "where": "src/render/markdown.ts:87:29 { const order = nextOrder; nextOrder += 1; cached.order = o… -> {}"
+    "where": "src/render/markdown.ts:75:29 { const order = nextOrder; nextOrder += 1; cached.order = o… -> {}"
   },
   "1sve4ga1m7t": {
     "reason": "等価: レイアウト深さのキャッシュは再計算しても同じ順序になるため、観測できる差は計算量だけ",
-    "where": "src/routing/router.ts:382:7 sorted === undefined -> true"
+    "where": "src/routing/router.ts:257:7 sorted === undefined -> true"
   },
   "1td6gy4u133": {
     "reason": "等価: toSorted の比較順序では x.pattern > y.pattern の分岐に依存せず、逆順・重複入力でも同じ並びになることを確認した",
-    "where": "src/routing/router.ts:302:30 { return 1; } -> {}"
+    "where": "src/routing/router.ts:177:30 { return 1; } -> {}"
   },
   "1ves7tx3zbe": {
     "reason": "レンダーキャッシュの順序管理用配列への初期要素追加は観測可能な結果を変えない",
-    "where": "src/render/markdown.ts:24:27 [] -> [\"Stryker was here!\"]"
+    "where": "src/render/markdown.ts:184:27 [] -> [\"Stryker was here!\"]"
   },
   "1xf1xyo8po3": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:110:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[']*'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[']*'|[^\\s>]+)/giu"
   },
   "1xp7euoghzs": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:184:7 headerPatternCache.size >= 128 -> true"
   },
-  "1zbhjily0md": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:35 orderHead * 2 >= orderKeys.length -> orderHead * 2 < orderKeys.length"
-  },
   "1zvbii7ckw4": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:184:39 { headerPatternCache.delete(headerPatternCache.keys().next(… -> {}"
-  },
-  "20h7lw8xyo1": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:91:5 recordOrder(body, order); -> ;"
   },
   "20mw0aftub3": {
     "reason": "未登録パスの再保存では削除とバイト数調整が無変更になるため等価",
@@ -169,7 +141,7 @@
   },
   "23fvtrmusi": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:107:7 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
+    "where": "src/render/markdown.ts:95:7 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
   },
   "24nb1faok27": {
     "reason": "等価: ヘッダーパターンの正規表現はリテラル部分をエスケープして組み立てるため u フラグの有無は照合結果を変えない",
@@ -178,14 +150,6 @@
   "24s7mtwhljc": {
     "reason": "等価: seen の list から set への切替は高速化のみで、list のまま includes で判定しても重複検出の結果は同じ",
     "where": "src/serializer.ts:50:35 { seen.set = new Set(seen.list); } -> {}"
-  },
-  "26izitnhs2u": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:35 orderHead * 2 >= orderKeys.length -> orderHead * 2 > orderKeys.length"
-  },
-  "26odiyfu1pd": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:35 orderHead * 2 >= orderKeys.length -> true"
   },
   "28ojbpyh2xj": {
     "reason": "等価: 直後に arr.length = items.length で長さが上書きされ、全 index が埋まるため初期要素は観測できない",
@@ -207,41 +171,25 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/routing/security-headers.ts:50:10 /^shared-[A-Za-z0-9_-]+\\.js$/u -> /^shared-[A-Za-z0-9_-]+\\.js$/"
   },
-  "2dmuxug85dn": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:57:10 orderHead < orderKeys.length -> orderHead <= orderKeys.length"
-  },
   "2f9vixcrbco": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
-    "where": "src/routing/router.ts:190:11 first.kind === \"rest\" -> true"
+    "where": "src/routing/router.ts:65:11 first.kind === \"rest\" -> true"
   },
   "3yg3bq57m3": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
-    "where": "src/render/markdown.ts:110:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]\"|'[^']*'|[^\\s>]+)/giu"
+    "where": "src/render/markdown.ts:98:17 /\\son\\w+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\son\\w+\\s*=\\s*(?:\"[^\"]\"|'[^']*'|[^\\s>]+)/giu"
   },
   "46xw2fhzc5": {
     "reason": "等価: param/rest セグメントを含むパターンは canonicalPath と一致し得ないため、allStatic の値は exact 登録を変えない",
-    "where": "src/routing/router.ts:219:21 false -> true"
+    "where": "src/routing/router.ts:214:21 false -> true"
   },
   "550d1zsqgi": {
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
-    "where": "src/routing/router.ts:230:27 { return null; } -> {}"
+    "where": "src/routing/router.ts:105:27 { return null; } -> {}"
   },
   "5h3cbbnw5k": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:185:5 headerPatternCache.delete(headerPatternCache.keys().next().… -> ;"
-  },
-  "6zvz8wb5w6": {
-    "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
-    "where": "src/routing/router.ts:83:7 INVALID_ESCAPE.test(part) -> false"
-  },
-  "7hmz3ip09m": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> false"
-  },
-  "7k4pkwgk0v": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:14 orderHead >= 1024 -> true"
   },
   "97rahsp4yj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -251,14 +199,6 @@
     "reason": "全キーへのdefinePropertyは通常代入と同じ記述子と順序になるため等価",
     "where": "src/serializer-decode.ts:34:7 key === \"__proto__\" -> true"
   },
-  "bzgldmx4nv": {
-    "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
-    "where": "src/routing/router.ts:80:34 { return part; } -> {}"
-  },
-  "c2chc1ltmj": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:14 orderHead >= 1024 -> orderHead < 1024"
-  },
   "cg6ks0q9rt": {
     "reason": "禁止文字が無い場合も全体置換は無変更のため高速路の判定は等価",
     "where": "src/escape.ts:17:19 XML_FORBIDDEN.test(text) -> true"
@@ -267,41 +207,25 @@
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
     "where": "src/serializer.ts:69:10 false -> true"
   },
-  "ekkojx2qup": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> true"
-  },
   "evg62g9dif": {
     "reason": "等価: 奇数個の flat items は早期 throw を外しても undefined の decode が同じ invalidEncoded を投げるため観測結果は変わらない",
     "where": "src/serializer-decode.ts:27:33 { throw invalidEncoded(); } -> {}"
-  },
-  "g1btiyuuge": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:14 orderHead >= 1024 -> orderHead > 1024"
   },
   "gr6543wq7": {
     "reason": "等価: vary が無い場合、キー組み立てを続けても base のまま変わらない",
     "where": "src/routing/page-cache.ts:8:7 declaration.varyQuery.length === 0 && declaration.varyHeade… -> false"
   },
-  "ht2r4zkr6": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:70 { orderKeys = orderKeys.slice(orderHead); orderSeqs = order… -> {}"
-  },
   "k60ta49708": {
     "reason": "等価: 疎な配列の穴は undefined として積まれ、undefined は plain JSON でないため、どちらでも false になる",
     "where": "src/serializer.ts:68:32 { return false; } -> {}"
   },
-  "kw8jdzbfgl": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:14 orderHead >= 1024 && orderHead * 2 >= orderKeys.length -> false"
-  },
   "mw191rm22c": {
     "reason": "パラメータ区間を含むパターンは静的区間だけの正規パスと一致し得ないため等価",
-    "where": "src/routing/router.ts:218:14 { allStatic = false; } -> {}"
+    "where": "src/routing/router.ts:93:14 { allStatic = false; } -> {}"
   },
   "n1ajsl2nxe": {
     "reason": "等価: レイアウト深さのキャッシュは再計算しても同じ順序になるため、観測できる差は計算量だけ",
-    "where": "src/routing/router.ts:386:5 layoutDepthCache.set(layoutPatterns, sorted); -> ;"
+    "where": "src/routing/router.ts:261:5 layoutDepthCache.set(layoutPatterns, sorted); -> ;"
   },
   "oni1ncr64g": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -313,23 +237,15 @@
   },
   "py31qjynsp": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/render/markdown.ts:11:3 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
+    "where": "src/render/markdown.ts:17:3 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
   },
   "rbud7p8m6n": {
     "reason": "等価: 空の sources は appendDirective が part 空としてそのまま返すため、ガードの有無は生成ポリシーを変えない",
     "where": "src/routing/csp.ts:219:8 sources === true || sources.length > 0 -> true"
   },
-  "rgxwtpdfwg": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:49:14 orderHead >= 1024 && orderHead * 2 >= orderKeys.length -> true"
-  },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
-    "where": "src/routing/router.ts:370:24 \"/\" -> \"\""
-  },
-  "t2n6o3lsh5": {
-    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
-    "where": "src/render/markdown.ts:44:32 { const live = [...renderCache].toSorted((a, b) => a[1].ord… -> {}"
+    "where": "src/routing/router.ts:266:24 \"/\" -> \"\""
   },
   "uju6g10bxc": {
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",
@@ -341,6 +257,18 @@
   },
   "z773fyymnw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/render/markdown.ts:103:7 /<(?<tag>script|style|iframe|object|embed|form|base|meta|li… -> /<(?<tag>script|style|iframe|object|embed|form|base|meta|li…"
+    "where": "src/render/markdown.ts:91:7 /<(?<tag>script|style|iframe|object|embed|form|base|meta|li… -> /<(?<tag>script|style|iframe|object|embed|form|base|meta|li…"
+  },
+  "6zvz8wb5w6": {
+    "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
+    "where": "src/routing/route-pattern.ts:83:7 INVALID_ESCAPE.test(part) -> false"
+  },
+  "bzgldmx4nv": {
+    "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
+    "where": "src/routing/route-pattern.ts:83:34 { return part; } -> {}"
+  },
+  "20h7lw8xyo1": {
+    "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
+    "where": "src/render/markdown.ts:64:3 recordOrder(renderOrderLog, renderCache, { key: body, order }); -> ;"
   }
 }

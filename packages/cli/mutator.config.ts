@@ -10,7 +10,11 @@ export default defineConfig({
   concurrency: 4,
   critical: ["src/build/client-boundary.ts", "src/build/client-module-check.ts"],
   fullDryRun: true,
-  include: ["src/build/client-boundary.ts", "src/build/client-module-check.ts"],
+  include: [
+    "src/build/ast-node.ts",
+    "src/build/client-boundary.ts",
+    "src/build/client-module-check.ts",
+  ],
   vitestConfig: "vitest.mutator.config.ts",
   weakMutation: false,
 });

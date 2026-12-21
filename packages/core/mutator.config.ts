@@ -19,6 +19,7 @@ export default defineConfig({
     "src/hooks.ts",
     "src/http-token.ts",
     "src/observability.ts",
+    "src/order-log.ts",
     "src/outputs.ts",
     "src/queued-cookies.ts",
     "src/record.ts",
