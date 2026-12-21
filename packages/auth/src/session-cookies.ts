@@ -104,8 +104,14 @@ export function timingSafeEqual(presented: string, expected: string): boolean {
 }
 
 export function cookieValue(request: Request, name: string): string | undefined {
-  const header = request.headers.get("cookie");
-  if (header === null) {
+  return cookieHeaderValue(request.headers.get("cookie"), name);
+}
+
+export function cookieHeaderValue(
+  header: string | null | undefined,
+  name: string,
+): string | undefined {
+  if (header === null || header === undefined) {
     return undefined;
   }
   let found: string | null = null;

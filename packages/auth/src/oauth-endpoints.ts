@@ -10,6 +10,7 @@ import {
   type RateLimitDeclaration,
 } from "@kamski-js/backend";
 import { assertRateLimitsOption } from "./rate-limit-options.ts";
+import { cookieHeaderValue } from "./session-cookies.ts";
 import type { SessionManager } from "./session.ts";
 
 export interface OAuthProvider {
@@ -86,23 +87,6 @@ function constantTimeEqual(a: string, b: string): boolean {
     diff += Math.abs((a.codePointAt(index) ?? 0) - (b.codePointAt(index) ?? 0));
   }
   return diff === 0;
-}
-
-function cookieValue(header: string | undefined, name: string): string | null {
-  if (header === undefined) {
-    return null;
-  }
-  let found: string | null = null;
-  for (const part of header.split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) {
-      if (found !== null) {
-        return null;
-      }
-      found = rest.join("=");
-    }
-  }
-  return found;
 }
 
 const RESERVED_EXTRA_PARAMS: ReadonlySet<string> = new Set([
@@ -233,9 +217,9 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
       input: InputOf<OAuthCallbackInputSpec>,
       ctx: Readonly<Ctx>,
     ): Promise<Response> => {
-      const presented = cookieValue(input.headers.cookie, cookieName),
+      const presented = cookieHeaderValue(input.headers.cookie, cookieName),
         { state } = input.query;
-      if (presented === null || state === undefined || !constantTimeEqual(presented, state)) {
+      if (presented === undefined || state === undefined || !constantTimeEqual(presented, state)) {
         return fail("state_mismatch", ctx);
       }
       const stored = await options.stateStore.take(state);
