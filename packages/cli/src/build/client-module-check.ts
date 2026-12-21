@@ -1,21 +1,9 @@
 import { errorMessage } from "@kamski-js/core/internal";
+import { isNode, type AstNode } from "./ast-node.ts";
 import { lazy } from "./lazy.ts";
 import { posixPath } from "./posix-path.ts";
 
 export const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
-
-interface AstNode {
-  type: string;
-  [key: string]: unknown;
-}
-
-function isNode(value: unknown): value is AstNode {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { type?: unknown }).type === "string"
-  );
-}
 
 function child(node: AstNode, key: string): AstNode {
   return node[key] as AstNode;

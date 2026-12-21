@@ -1,23 +1,11 @@
 import { parse } from "@babel/parser";
 import type { Plugin } from "vite";
+import { isNode, type AstNode } from "../build/ast-node.ts";
 
 const SCRIPT_FILE = /\.(?:c|m)?(?:t|j)sx?$/u;
 const COMPONENT_NAME = /^[A-Z]/u;
 const REGISTERED = /\$Refresh(?:Reg|Sig)\$\(/u;
 const COMPONENT_INIT = new Set(["ArrowFunctionExpression", "CallExpression", "FunctionExpression"]);
-
-interface AstNode {
-  type: string;
-  [key: string]: unknown;
-}
-
-function isNode(value: unknown): value is AstNode {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { type?: unknown }).type === "string"
-  );
-}
 
 function componentName(node: AstNode | null): string | null {
   if (node?.type !== "Identifier") {
