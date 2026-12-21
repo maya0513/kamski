@@ -17,6 +17,7 @@ export default defineConfig({
     "src/routing/csp.ts",
     "src/routing/page-cache.ts",
     "src/routing/router.ts",
+    "src/routing/route-pattern.ts",
     "src/routing/security-headers.ts",
     "src/serializer-decode.ts",
     "src/serializer-format.ts",

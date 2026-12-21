@@ -24,6 +24,7 @@ function transpiledModule(relativePath: string): string {
   return stripTypeScriptTypes(source)
     .replaceAll("./route-table.ts", "./route-table.js")
     .replaceAll("../routing/router.ts", "./router.js")
+    .replaceAll("./route-pattern.ts", "./route-pattern.js")
     .replaceAll("@kamski-js/i18n", "./i18n.js");
 }
 
@@ -44,6 +45,7 @@ async function startModuleServer(): Promise<{ origin: string; stop(): Promise<vo
     ["/navigation-dom.js", transpiledModule("packages/frontend/src/client/navigation-dom.ts")],
     ["/route-table.js", transpiledModule("packages/frontend/src/client/route-table.ts")],
     ["/router.js", transpiledModule("packages/frontend/src/routing/router.ts")],
+    ["/route-pattern.js", transpiledModule("packages/frontend/src/routing/route-pattern.ts")],
     ["/i18n.js", i18nModule()],
   ]);
   const server = createServer((request, response) => {

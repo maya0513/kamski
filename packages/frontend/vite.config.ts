@@ -57,7 +57,7 @@ export default defineConfig({
     },
     {
       // Route params and xml output reject control characters, so the matchers name that range directly.
-      files: ["src/escape.ts", "src/routing/router.ts"],
+      files: ["src/escape.ts", "src/routing/router.ts", "src/routing/route-pattern.ts"],
       rules: {
         "no-control-regex": "off",
         "typescript/no-unsafe-type-assertion": "off",
