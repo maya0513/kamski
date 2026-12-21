@@ -12,7 +12,7 @@ interface StreamErrorHandlers {
   onStreamError?(data: unknown): void;
 }
 
-export function registerErrorListeners(
+function registerErrorListeners(
   source: ApiEventSource,
   handlers: StreamErrorHandlers,
   registered: { listener: SseListener; type: string }[],

@@ -22,7 +22,7 @@ export {
 
 const encoder = new TextEncoder();
 
-export const rateLimitedSchema = v.object({ error: v.literal("rate_limited") });
+const rateLimitedSchema = v.object({ error: v.literal("rate_limited") });
 
 export interface RateLimitedErrors {
   429: {
@@ -140,7 +140,7 @@ export function assertRateLimitDecision(
   return decision;
 }
 
-export function rateLimitedResponse(retryAfterMs: number): Response {
+function rateLimitedResponse(retryAfterMs: number): Response {
   const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
   return Response.json(
     { error: "rate_limited" },

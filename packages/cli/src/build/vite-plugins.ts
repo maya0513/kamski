@@ -15,7 +15,7 @@ import { buildServerBundle } from "./server-bundle.ts";
 
 type VitePluginDeclaration = PluginDeclaration & { vite: PluginModuleRef };
 
-export function vitePluginDeclarations(config: KamskiConfig): VitePluginDeclaration[] {
+function vitePluginDeclarations(config: KamskiConfig): VitePluginDeclaration[] {
   return (config.plugins ?? []).filter(
     (plugin): plugin is VitePluginDeclaration => plugin.vite !== undefined,
   );

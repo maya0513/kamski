@@ -143,7 +143,7 @@ export function dedupeStoreKeyFor(
   return dedupeStoreKey(policy, name, idempotencyKey);
 }
 
-export const SCHEDULE_CLAIM_TTL_MS = 86_400_000;
+const SCHEDULE_CLAIM_TTL_MS = 86_400_000;
 
 export interface ScheduleClaims {
   activeKey: string | null;

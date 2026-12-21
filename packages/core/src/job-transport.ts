@@ -88,12 +88,12 @@ export interface AnyResolvedJobQueueDeclaration {
   workers: AnyResolvedJobQueueTransport;
 }
 
-export const DEFAULT_JOB_QUEUE_BINDING = "JOBS";
-export const DEFAULT_MEMORY_CONCURRENCY = 1;
-export const DEFAULT_MEMORY_MAX_PENDING = 10_000;
+const DEFAULT_JOB_QUEUE_BINDING = "JOBS";
+const DEFAULT_MEMORY_CONCURRENCY = 1;
+const DEFAULT_MEMORY_MAX_PENDING = 10_000;
 export const DEFAULT_DEAD_LETTER_RETAIN_MS = 345_600_000;
-export const MIN_DEAD_LETTER_RETAIN_MS = 60_000;
-export const MAX_DEAD_LETTER_RETAIN_MS = 1_209_600_000;
+const MIN_DEAD_LETTER_RETAIN_MS = 60_000;
+const MAX_DEAD_LETTER_RETAIN_MS = 1_209_600_000;
 
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);

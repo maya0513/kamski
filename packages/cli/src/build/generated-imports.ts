@@ -4,7 +4,7 @@ import type { Plugin } from "vite";
 import { isRecord } from "@kamski-js/core/internal";
 import { posixPath } from "./posix-path.ts";
 
-export const GENERATED_MODULE_NAMES: readonly string[] = [
+const GENERATED_MODULE_NAMES: readonly string[] = [
   "client",
   "content",
   "i18n",

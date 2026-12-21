@@ -154,7 +154,7 @@ export function normalizePageCache(
   };
 }
 
-export function normalizeCacheTags(pattern: string, tags: readonly unknown[]): string[] {
+function normalizeCacheTags(pattern: string, tags: readonly unknown[]): string[] {
   if (!Array.isArray(tags)) {
     throw new TypeError(`cache for ${pattern} must declare tags as an array of strings`);
   }

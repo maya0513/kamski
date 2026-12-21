@@ -63,7 +63,7 @@ export function i18nModuleSource(args: {
   ].join("\n");
 }
 
-export function emptyI18nModuleSource(): string {
+function emptyI18nModuleSource(): string {
   return [
     "export type Locale = never;",
     "export type MessageKey = never;",

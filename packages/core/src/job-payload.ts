@@ -11,7 +11,7 @@ export interface JobPayloadError extends Error {
   readonly issues: readonly Issue[];
 }
 
-export function jobPayloadError(
+function jobPayloadError(
   name: string,
   detail: string,
   issues: readonly Issue[] = [],
@@ -159,7 +159,7 @@ export interface PreparedJobPayload {
   payload: unknown;
 }
 
-export function canonicalJobPayload(name: string, value: unknown): PreparedJobPayload {
+function canonicalJobPayload(name: string, value: unknown): PreparedJobPayload {
   const canonical = canonicalValue(name, value, "$", 0, new Set());
   if (encoder.encode(canonical).length > MAX_JOB_MESSAGE_BYTES) {
     throw jobPayloadError(

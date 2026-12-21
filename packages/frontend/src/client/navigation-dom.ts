@@ -268,7 +268,7 @@ export function syncAlternateLinks(
   switcherCache = { anchors, i18n, targetPath: split.path };
 }
 
-export function focusElement(element: Element): void {
+function focusElement(element: Element): void {
   const target = element as HTMLElement;
   if (!target.hasAttribute("tabindex")) {
     target.setAttribute("tabindex", "-1");

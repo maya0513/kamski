@@ -105,7 +105,7 @@ export function contentModuleSource(args: {
   );
 }
 
-export function partitionContentByRuntime(args: {
+function partitionContentByRuntime(args: {
   content: CollectedContent;
   declaration: CollectionsDefinition;
   searchFields: Readonly<Record<string, readonly string[]>>;

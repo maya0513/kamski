@@ -23,7 +23,7 @@ export interface PreparePluginInfo {
 
 type PreparePluginDeclaration = PluginDeclaration & { prepare: PluginModuleRef };
 
-export function preparePluginDeclarations(config: KamskiConfig): PreparePluginDeclaration[] {
+function preparePluginDeclarations(config: KamskiConfig): PreparePluginDeclaration[] {
   return (config.plugins ?? []).filter(
     (plugin): plugin is PreparePluginDeclaration => plugin.prepare !== undefined,
   );

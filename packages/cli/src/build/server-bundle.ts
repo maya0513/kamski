@@ -96,7 +96,7 @@ export function contentRuntimePlugin(runtimeFile: string): Plugin {
   };
 }
 
-export async function buildServerBundles(args: {
+async function buildServerBundles(args: {
   alias: FrameworkAlias[];
   contentRuntimeFile?: string | undefined;
   frameworkInternal: string;

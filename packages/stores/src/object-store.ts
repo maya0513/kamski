@@ -53,7 +53,7 @@ export function compareObjectKeys(a: string, b: string): number {
   return Number(a > b) - Number(a < b);
 }
 
-export function listPage(
+function listPage(
   objects: readonly StoredObject[],
   options: ListObjectsOptions,
 ): ListObjectsResult {
@@ -69,7 +69,7 @@ export function listPage(
     : { objects: page, truncated };
 }
 
-export async function bodyBytes(body: ObjectBodyInput): Promise<Uint8Array> {
+async function bodyBytes(body: ObjectBodyInput): Promise<Uint8Array> {
   if (typeof body === "string") {
     return encoder.encode(body);
   }

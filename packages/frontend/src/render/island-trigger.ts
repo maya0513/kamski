@@ -9,7 +9,7 @@ export type HydrateTrigger =
 
 const TRIGGER_NAMES = ["load", "idle", "visible", "only", "none"] as const;
 
-export const DEFAULT_IDLE_TIMEOUT_MS = 2000;
+const DEFAULT_IDLE_TIMEOUT_MS = 2000;
 
 function knownTriggers(): string {
   return 'load, idle, visible, only, none, { media: "<query>" }, and { idle: { timeoutMs } }';
