@@ -31,6 +31,7 @@ export default defineConfig({
       // 無効イベントを飛ばしながら次のイベントを引くため、pull 内の逐次 await が仕組みそのもの。
       files: ["src/sse.ts"],
       rules: {
+        "init-declarations": "off",
         "no-await-in-loop": "off",
       },
     },
