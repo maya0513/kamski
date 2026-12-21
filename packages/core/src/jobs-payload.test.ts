@@ -253,6 +253,7 @@ describe("job payload validation", () => {
     expect(queue.deadLetters()).toEqual([
       {
         attempts: 1,
+        deadAt: expect.any(String),
         errorName: "JobPayloadError",
         id: "stateful-1",
         idempotencyKey: null,

@@ -237,6 +237,7 @@ describe("memory queue idempotency scope", () => {
     expect(queue.deadLetters()).toEqual([
       {
         attempts: 1,
+        deadAt: expect.any(String),
         errorName: "Error",
         id: "corr",
         idempotencyKey: "k",

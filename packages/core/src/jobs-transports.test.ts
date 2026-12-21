@@ -67,7 +67,7 @@ describe("cloudflare queue seam", () => {
     expect(() => queueBinding({ JOBS: {} }, "JOBS")).toThrow("defineJobs");
   });
 
-  it("acks, retries, and drops poison messages", async () => {
+  it("acks, retries, and preserves poison messages as dead letters", async () => {
     const ctx: Ctx = { done: [] };
     const jobs = defineJobs({
       jobs: {
@@ -87,7 +87,8 @@ describe("cloudflare queue seam", () => {
         },
       },
     });
-    const events: string[] = [];
+    const events: string[] = [],
+      dead: unknown[] = [];
     const message = (body: unknown, attempts: number): QueueMessageLike => ({
       ack: () => events.push(`ack:${attempts}`),
       attempts,
@@ -109,6 +110,11 @@ describe("cloudflare queue seam", () => {
         queue: "jobs",
       },
       ctx: () => ctx,
+      deadLetter: {
+        send: async (body) => {
+          dead.push(body);
+        },
+      },
       jobs,
       onError: (error) => errors.push(error),
     });
@@ -122,6 +128,17 @@ describe("cloudflare queue seam", () => {
       "ack:2",
       "retry:2",
     ]);
+    expect(dead.map((body) => JSON.stringify(body)).toSorted()).toEqual(
+      [
+        { name: "hopeless", payload: null },
+        { name: "unknown" },
+        "garbage",
+        { id: 42, name: "greet", payload: { name: "x" } },
+        { name: "greet", payload: { name: 42 } },
+      ]
+        .map((body) => JSON.stringify(body))
+        .toSorted(),
+    );
     expect(errors).toHaveLength(5);
     const messages = errors.map((error) => (error as Error).message).join("\n");
     expect(messages).toContain(
@@ -130,7 +147,9 @@ describe("cloudflare queue seam", () => {
     expect(messages).toContain("does not match its declared schema");
     expect(messages).not.toContain("garbage");
   });
+});
 
+describe("cloudflare scheduled occurrences", () => {
   it("enqueues scheduled occurrences by cron", async () => {
     const ctx: Ctx = { done: [] };
     const jobs = defineJobs({
@@ -317,6 +336,7 @@ describe("job queue transitions", () => {
       kind: "dead",
       letter: {
         attempts: 3,
+        deadAt: "1970-01-01T00:00:01.000Z",
         errorName: "Error",
         id: "j1",
         idempotencyKey: null,

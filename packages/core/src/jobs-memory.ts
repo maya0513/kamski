@@ -195,6 +195,50 @@ async function settleMemoryJob<Ctx, Payloads extends Record<string, unknown>>(ar
   }
 }
 
+function createDeadLetterStore(retainMs: number): {
+  letters(): readonly DeadLetter[];
+  push(letter: DeadLetter): void;
+} {
+  const dead: { expiresAt: number; letter: DeadLetter }[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const prune = (now: number): void => {
+    for (let index = dead.length - 1; index >= 0; index -= 1) {
+      if ((dead[index] as { expiresAt: number }).expiresAt <= now) {
+        dead.splice(index, 1);
+      }
+    }
+  };
+  const schedule = (): void => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (dead.length === 0) {
+      return;
+    }
+    const nextAt = Math.min(...dead.map((entry) => entry.expiresAt)),
+      waitMs = Math.min(Math.max(0, nextAt - Date.now()), 2_147_483_647);
+    timer = setTimeout(() => {
+      timer = null;
+      prune(Date.now());
+      schedule();
+    }, waitMs);
+    (timer as { unref?(): void }).unref?.();
+  };
+  return {
+    letters: (): readonly DeadLetter[] => {
+      prune(Date.now());
+      schedule();
+      return dead.map((entry) => entry.letter);
+    },
+    push: (letter: DeadLetter): void => {
+      prune(Date.now());
+      dead.push({ expiresAt: Date.parse(letter.deadAt) + retainMs, letter });
+      schedule();
+    },
+  };
+}
+
 export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknown>>(options: {
   concurrency?: number;
   ctx(): Ctx | Promise<Ctx>;
@@ -209,14 +253,13 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
   }
   assertPositiveInteger("job queue maxPending", maxPending);
   const pending: PendingJob[] = [],
-    dead: DeadLetter[] = [],
+    deadLetters = createDeadLetterStore(options.jobs.queue.deadLetterRetainMs),
     waiters: (() => void)[] = [],
     activeJobs = new Set<PendingJob>(),
     completedOccurrences: string[] = [],
     completedOccurrenceSet = new Set<string>();
   let active = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
-
   const notify = (): void => {
     if (pending.length === 0 && active === 0) {
       for (const waiter of waiters.splice(0)) {
@@ -248,7 +291,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
       await settle(job, "completed");
     } catch (error) {
       if (isJobPayloadError(error)) {
-        dead.push(deadLetterOf(job, error.name));
+        deadLetters.push(deadLetterOf(job, error.name, Date.now()));
         await settle(job, "dead");
       } else {
         const transition = jobFailureTransition(job, {
@@ -260,7 +303,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
         if (transition.kind === "retry") {
           pending.push(transition.job);
         } else {
-          dead.push(transition.letter);
+          deadLetters.push(transition.letter);
           await settle(job, "dead");
         }
       }
@@ -309,7 +352,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
     [ENQUEUE_OCCURRENCE]: async (
       request: OccurrenceEnqueueRequest,
     ): Promise<OccurrenceEnqueueResult> => enqueueOccurrence(acceptState, request),
-    deadLetters: (): readonly DeadLetter[] => [...dead],
+    deadLetters: (): readonly DeadLetter[] => deadLetters.letters(),
     delayPolicy: MEMORY_JOB_DELAY_POLICY,
     drain: async (): Promise<void> =>
       pending.length > 0 || active > 0

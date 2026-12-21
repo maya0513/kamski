@@ -203,6 +203,7 @@ describe("occurrence transport edges", () => {
     expect(queue.deadLetters()).toEqual([
       {
         attempts: 1,
+        deadAt: expect.any(String),
         errorName: "TypeError",
         id: "manual",
         idempotencyKey: null,

@@ -38,6 +38,7 @@ export type JobQueueTransportDeclaration<Ctx, Payloads extends Record<string, un
     };
 
 export interface JobQueueDeclaration<Ctx, Payloads extends Record<string, unknown>> {
+  deadLetterRetainMs?: number;
   node?: JobQueueTransportDeclaration<Ctx, Payloads>;
   workers?: JobQueueTransportDeclaration<Ctx, Payloads>;
 }
@@ -53,6 +54,7 @@ export type ResolvedJobQueueTransport<Ctx, Payloads extends Record<string, unkno
     };
 
 export interface ResolvedJobQueueDeclaration<Ctx, Payloads extends Record<string, unknown>> {
+  deadLetterRetainMs: number;
   node: ResolvedJobQueueTransport<Ctx, Payloads>;
   workers: ResolvedJobQueueTransport<Ctx, Payloads>;
 }
@@ -68,6 +70,7 @@ export type AnyResolvedJobQueueTransport =
     };
 
 export interface AnyResolvedJobQueueDeclaration {
+  deadLetterRetainMs: number;
   node: AnyResolvedJobQueueTransport;
   workers: AnyResolvedJobQueueTransport;
 }
@@ -75,6 +78,7 @@ export interface AnyResolvedJobQueueDeclaration {
 export const DEFAULT_JOB_QUEUE_BINDING = "JOBS";
 export const DEFAULT_MEMORY_CONCURRENCY = 1;
 export const DEFAULT_MEMORY_MAX_PENDING = 10_000;
+export const DEFAULT_DEAD_LETTER_RETAIN_MS = 345_600_000;
 
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
@@ -297,23 +301,54 @@ export function resolveJobQueueDeclaration<Ctx, Payloads extends Record<string, 
     );
   }
   if (value !== undefined) {
-    assertKnownKeys(value, ["node", "workers"], "defineJobs queue");
+    assertKnownKeys(value, ["deadLetterRetainMs", "node", "workers"], "defineJobs queue");
+  }
+  const deadLetterRetainMs =
+    value?.deadLetterRetainMs === undefined
+      ? DEFAULT_DEAD_LETTER_RETAIN_MS
+      : assertIntegerRange({
+          field: "deadLetterRetainMs",
+          max: 1_209_600_000,
+          min: 60_000,
+          value: value.deadLetterRetainMs,
+          where: "defineJobs queue",
+        });
+  if (deadLetterRetainMs % 1000 !== 0) {
+    throw new Error(
+      "defineJobs queue deadLetterRetainMs must be a whole number of seconds in milliseconds: Cloudflare queue retention is declared in whole seconds, and the memory queue prunes dead letters on the same declaration",
+    );
   }
   return Object.freeze({
+    deadLetterRetainMs,
     node: resolveTransport<Ctx, Payloads>("node", value?.node),
     workers: resolveTransport<Ctx, Payloads>("workers", value?.workers),
   });
 }
 
-export function jobQueueBindingOf(
-  queue: AnyResolvedJobQueueDeclaration,
-): { binding: string; consumer: ResolvedJobQueueConsumer } | null {
+export function jobQueueBindingOf(queue: AnyResolvedJobQueueDeclaration): {
+  binding: string;
+  consumer: ResolvedJobQueueConsumer;
+  deadLetterBinding: string | null;
+  deadLetterRetainMs: number;
+} | null {
   const { workers } = queue;
   if (workers.transport === "cloudflare") {
-    return { binding: workers.binding, consumer: workers.consumer };
+    return {
+      binding: workers.binding,
+      consumer: workers.consumer,
+      deadLetterBinding:
+        workers.consumer.deadLetterQueue === false ? null : `${workers.binding}_DLQ`,
+      deadLetterRetainMs: queue.deadLetterRetainMs,
+    };
   }
   if (workers.transport === "custom" && workers.binding !== null && workers.consumer !== null) {
-    return { binding: workers.binding, consumer: workers.consumer };
+    return {
+      binding: workers.binding,
+      consumer: workers.consumer,
+      deadLetterBinding:
+        workers.consumer.deadLetterQueue === false ? null : `${workers.binding}_DLQ`,
+      deadLetterRetainMs: queue.deadLetterRetainMs,
+    };
   }
   return null;
 }

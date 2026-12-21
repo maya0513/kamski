@@ -165,7 +165,8 @@ describe("cloudflare idempotency retention", () => {
         },
         jobs,
       ),
-      events: string[] = [];
+      events: string[] = [],
+      dead: unknown[] = [];
     await producer.enqueue("send", { noticeId: "n1" }, { id: "corr-1", idempotencyKey: "k" });
     await handleQueueBatch({
       batch: { messages: [message(sent[0], events)], queue: "jobs" },
@@ -180,10 +181,16 @@ describe("cloudflare idempotency retention", () => {
     await handleQueueBatch({
       batch: { messages: [message(sent[1], events)], queue: "jobs" },
       ctx: () => null,
+      deadLetter: {
+        send: async (body) => {
+          dead.push(body);
+        },
+      },
       jobs,
       onError: (error) => errors.push(error),
     });
     expect(errors).toHaveLength(1);
+    expect(dead).toEqual([sent[1]]);
     const again = await producer.enqueue("send", { noticeId: "n2" }, { idempotencyKey: "k2" });
     expect(again.kind).toBe("enqueued");
     expect(events).toEqual(["ack", "ack"]);
@@ -194,6 +201,7 @@ describe("cloudflare idempotency retention", () => {
       jobs = makeJobs(() => {}, store),
       producer = createQueueProducer({ send: async () => {} }, jobs),
       events: string[] = [],
+      dead: unknown[] = [],
       errors: unknown[] = [];
     await producer.enqueue("send", { noticeId: "n1" }, { id: "corr", idempotencyKey: "k" });
     await handleQueueBatch({
@@ -207,10 +215,18 @@ describe("cloudflare idempotency retention", () => {
         queue: "jobs",
       },
       ctx: () => null,
+      deadLetter: {
+        send: async (body) => {
+          dead.push(body);
+        },
+      },
       jobs,
       onError: (error) => errors.push(error),
     });
     expect(events).toEqual(["ack"]);
+    expect(dead).toEqual([
+      { id: "corr", idempotencyKey: "k", name: "send", payload: { noticeId: 42 } },
+    ]);
     expect(errors).toHaveLength(1);
     const again = await producer.enqueue("send", { noticeId: "n1" }, { idempotencyKey: "k" });
     expect(again.kind).toBe("enqueued");
@@ -218,12 +234,13 @@ describe("cloudflare idempotency retention", () => {
 });
 
 describe("cloudflare idempotency consumer", () => {
-  it("acks envelope key defects without running the handler", async () => {
+  it("preserves envelope key defects as dead letters without running the handler", async () => {
     let calls = 0;
     const jobs = makeJobs(() => {
         calls += 1;
       }, createMemoryJobDedupeStore()),
       events: string[] = [],
+      dead: unknown[] = [],
       errors: unknown[] = [];
     await handleQueueBatch({
       batch: {
@@ -240,10 +257,16 @@ describe("cloudflare idempotency consumer", () => {
         queue: "jobs",
       },
       ctx: () => null,
+      deadLetter: {
+        send: async (body) => {
+          dead.push(body);
+        },
+      },
       jobs,
       onError: (error) => errors.push(error),
     });
     expect(calls).toBe(0);
+    expect(dead).toHaveLength(5);
     expect(events).toEqual(["ack", "ack", "ack", "ack", "ack"]);
     const messages = errors.map((error) => (error as Error).message).join("\n");
     expect(messages).toContain("must carry idempotencyKey");
@@ -253,9 +276,13 @@ describe("cloudflare idempotency consumer", () => {
 
   it("runs the handler again on redelivery, so handlers must stay idempotent", async () => {
     let calls = 0;
-    const jobs = makeJobs(() => {
-        calls += 1;
-      }, createMemoryJobDedupeStore()),
+    const jobs = makeJobs(
+        () => {
+          calls += 1;
+        },
+        createMemoryJobDedupeStore(),
+        3,
+      ),
       events: string[] = [],
       body = { id: "corr", idempotencyKey: "k", name: "send", payload: { noticeId: "n1" } };
     await handleQueueBatch({

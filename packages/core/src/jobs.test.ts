@@ -247,6 +247,7 @@ describe("memory job queue", () => {
     expect(queue.pendingCount()).toBe(0);
     expect(queue.deadLetters()).toContainEqual({
       attempts: 2,
+      deadAt: expect.any(String),
       errorName: "TypeError",
       id: "fixed",
       idempotencyKey: null,

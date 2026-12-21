@@ -4,7 +4,7 @@ import { defineJobs } from "./jobs.ts";
 import { handleQueueBatch, type QueueMessageLike } from "./jobs-cloudflare.ts";
 
 describe("queue poison messages", () => {
-  it("acks deterministic message defects at once and reports each one", async () => {
+  it("preserves deterministic message defects in the dead letter queue and reports each one", async () => {
     const ran: string[] = [],
       jobs = defineJobs({
         jobs: {
@@ -17,6 +17,7 @@ describe("queue poison messages", () => {
         },
       }),
       events: string[] = [],
+      dead: unknown[] = [],
       errors: { body: unknown; error: unknown }[] = [],
       message = (body: unknown): QueueMessageLike => ({
         ack: () => events.push("ack"),
@@ -39,10 +40,25 @@ describe("queue poison messages", () => {
         queue: "jobs",
       },
       ctx: () => ({ ran }),
+      deadLetter: {
+        send: async (body) => {
+          dead.push(body);
+        },
+      },
       jobs,
       onError: (error, body) => errors.push({ body, error }),
     });
     expect(events).toEqual(["ack", "ack", "ack", "ack", "ack", "ack", "ack", "ack"]);
+    expect(dead).toEqual([
+      { name: "undeclared", payload: null },
+      "garbage",
+      { id: 42, name: "greet", payload: null },
+      { name: 42, payload: null },
+      null,
+      { name: "greet", payload: null, extra: 1 },
+      { id: "", name: "greet", payload: null },
+      { name: "greet", payload: { wrong: true } },
+    ]);
     expect(ran).toEqual([]);
     expect(errors).toHaveLength(8);
     const messages = errors.map(({ error }) => (error as Error).message).join("\n");
@@ -72,6 +88,7 @@ describe("queue poison messages", () => {
         },
       }),
       events: string[] = [],
+      dead: unknown[] = [],
       errors: unknown[] = [],
       message = (attempts: number): QueueMessageLike => ({
         ack: () => events.push(`ack:${attempts}`),
@@ -83,6 +100,11 @@ describe("queue poison messages", () => {
       await handleQueueBatch({
         batch: { messages: [message(attempts)], queue: "jobs" },
         ctx: () => ({}),
+        deadLetter: {
+          send: async (body) => {
+            dead.push(body);
+          },
+        },
         jobs,
         onError: (error) => errors.push(error),
       });
@@ -91,6 +113,7 @@ describe("queue poison messages", () => {
     await deliver(2);
     await deliver(3);
     expect(events).toEqual(["retry:1:1", "retry:2:2", "ack:3"]);
+    expect(dead).toEqual([{ name: "hopeless", payload: null }]);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toBeInstanceOf(TypeError);
   });

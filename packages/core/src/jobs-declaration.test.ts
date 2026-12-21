@@ -17,6 +17,7 @@ describe("queue transport declaration", () => {
   it("defaults to a memory queue on node and the JOBS binding on workers", () => {
     const jobs = defineJobs({ jobs: { tick } });
     expect(jobs.queue).toEqual({
+      deadLetterRetainMs: 345_600_000,
       node: { concurrency: 1, maxPending: 10_000, transport: "memory" },
       workers: {
         binding: "JOBS",
@@ -35,6 +36,7 @@ describe("queue transport declaration", () => {
     const jobs = defineJobs({
       jobs: { tick },
       queue: {
+        deadLetterRetainMs: 604_800_000,
         node: { concurrency: 4, maxPending: 50, transport: "memory" },
         workers: {
           binding: "TASKS",
@@ -48,6 +50,7 @@ describe("queue transport declaration", () => {
         },
       },
     });
+    expect(jobs.queue.deadLetterRetainMs).toBe(604_800_000);
     expect(jobs.queue.node).toEqual({ concurrency: 4, maxPending: 50, transport: "memory" });
     expect(jobs.queue.workers).toEqual({
       binding: "TASKS",
@@ -113,6 +116,16 @@ describe("queue transport declaration errors", () => {
     const declare = declareQueue;
     expect(declare(42)).toThrow("queue must declare the transports");
     expect(declare({ node: { transport: "memory" }, nope: 1 })).toThrow("unknown field");
+    expect(declare({ deadLetterRetainMs: "4d" })).toThrow(
+      "deadLetterRetainMs must be an integer from 60000 to 1209600000",
+    );
+    expect(declare({ deadLetterRetainMs: 59_000 })).toThrow(
+      "deadLetterRetainMs must be an integer from 60000 to 1209600000",
+    );
+    expect(declare({ deadLetterRetainMs: 1_209_601_000 })).toThrow(
+      "deadLetterRetainMs must be an integer from 60000 to 1209600000",
+    );
+    expect(declare({ deadLetterRetainMs: 60_500 })).toThrow("whole number of seconds");
     expect(declare({ node: 42 })).toThrow("must declare a transport object");
     expect(declare({ node: { transport: "kafka" } })).toThrow('transport must be "memory"');
     expect(declare({ node: { transport: "memory", nope: 1 } })).toThrow("unknown field");
@@ -270,10 +283,22 @@ describe("jobQueueBindingOf", () => {
     const cloudflare = defineJobs({
         jobs: { tick },
         queue: {
+          deadLetterRetainMs: 604_800_000,
           workers: { binding: "TASKS", consumer: { batchSize: 5 }, transport: "cloudflare" },
         },
       }),
       boundCustom = defineJobs({
+        jobs: { tick },
+        queue: {
+          workers: {
+            binding: "TASKS",
+            consumer: { batchSize: 5, deadLetterQueue: false },
+            producer: customProducer,
+            transport: "custom",
+          },
+        },
+      }),
+      boundCustomEnabled = defineJobs({
         jobs: { tick },
         queue: {
           workers: {
@@ -295,8 +320,18 @@ describe("jobQueueBindingOf", () => {
     expect(jobQueueBindingOf(cloudflare.queue)).toEqual({
       binding: "TASKS",
       consumer: { batchSize: 5, batchTimeoutMs: null, deadLetterQueue: null, maxConcurrency: null },
+      deadLetterBinding: "TASKS_DLQ",
+      deadLetterRetainMs: 604_800_000,
     });
-    expect(jobQueueBindingOf(boundCustom.queue)?.binding).toBe("TASKS");
+    expect(jobQueueBindingOf(boundCustom.queue)).toMatchObject({
+      binding: "TASKS",
+      deadLetterBinding: null,
+      deadLetterRetainMs: 345_600_000,
+    });
+    expect(jobQueueBindingOf(boundCustomEnabled.queue)).toMatchObject({
+      binding: "TASKS",
+      deadLetterBinding: "TASKS_DLQ",
+    });
     expect(jobQueueBindingOf(unboundCustom.queue)).toBeNull();
     expect(jobQueueBindingOf(memory.queue)).toBeNull();
   });

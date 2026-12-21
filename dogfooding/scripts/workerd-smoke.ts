@@ -174,7 +174,11 @@ function renderWorkerdConfig(appRoot: string, port: string, workDir: string): st
           ( name = "SHARD", durableObjectNamespace = "QueueShard" ),
           ( name = "CONSUMERS", json = ${JSON.stringify(
             JSON.stringify(
-              Object.fromEntries(queueBindings.map(({ queue }) => [queue, { consumer: "main" }])),
+              Object.fromEntries(
+                queueBindings
+                  .filter(({ name }) => !name.endsWith("_DLQ"))
+                  .map(({ queue }) => [queue, { consumer: "main" }]),
+              ),
             ),
           )} ),
           ( name = "main", service = "main" )

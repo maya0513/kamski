@@ -22,6 +22,8 @@ export interface CloudflareWorkerDeclaration {
 export interface JobsQueueDeclaration {
   binding: string;
   consumer: ResolvedJobQueueConsumer;
+  deadLetterBinding: string | null;
+  deadLetterRetainMs: number;
   maxAttempts: number;
 }
 
@@ -45,6 +47,8 @@ export function jobsQueueDeclarationOf(
   return {
     binding: binding.binding,
     consumer: binding.consumer,
+    deadLetterBinding: binding.deadLetterBinding,
+    deadLetterRetainMs: binding.deadLetterRetainMs,
     maxAttempts: Math.max(...jobs.names.map((name) => jobs.maxAttempts(name))),
   };
 }
@@ -52,13 +56,10 @@ export function jobsQueueDeclarationOf(
 export function cronSchedulesOf(
   jobs: { schedules: readonly { cron: string }[] } | null | undefined,
 ): string[] {
-  if (jobs === null || jobs === undefined) {
-    return [];
-  }
-  return jobs.schedules.map((schedule) => schedule.cron);
+  return jobs?.schedules.map((schedule) => schedule.cron) ?? [];
 }
 
-export function cloudflareWorkerDeclaration(args: {
+interface CloudflareWorkerDeclarationArgs {
   name: string;
   kvBindings?: string[] | undefined;
   d1Bindings?: string[] | undefined;
@@ -66,23 +67,60 @@ export function cloudflareWorkerDeclaration(args: {
   queueBindings?: string[] | undefined;
   jobsQueue?: JobsQueueDeclaration | null | undefined;
   schedules?: readonly string[] | undefined;
-}): CloudflareWorkerDeclaration {
-  const jobsQueue = args.jobsQueue ?? null;
+}
+
+function assertJobsQueueDeclaration(
+  args: CloudflareWorkerDeclarationArgs & { jobsQueue: JobsQueueDeclaration | null },
+): void {
+  const { jobsQueue } = args;
+  if (jobsQueue === null) {
+    return;
+  }
   if (
-    jobsQueue !== null &&
-    (!Number.isInteger(jobsQueue.maxAttempts) ||
-      jobsQueue.maxAttempts < 1 ||
-      jobsQueue.maxAttempts > 100)
+    !Number.isInteger(jobsQueue.maxAttempts) ||
+    jobsQueue.maxAttempts < 1 ||
+    jobsQueue.maxAttempts > 100
   ) {
     throw new Error(
       `queue consumer max attempts must be an integer from 1 to 100: ${jobsQueue.maxAttempts}`,
     );
   }
-  if (jobsQueue !== null && (args.queueBindings ?? []).includes(jobsQueue.binding)) {
+  if ((args.queueBindings ?? []).includes(jobsQueue.binding)) {
     throw new Error(
       `the ${jobsQueue.binding} queue binding is declared twice: declare it once in defineJobs({ queue: { workers: { transport: "cloudflare", binding: "${jobsQueue.binding}" } } }) and remove it from cloudflare.queueBindings, which now declares producer-only bindings`,
     );
   }
+  if (jobsQueue.deadLetterBinding !== null) {
+    const colliding = [
+      "ASSETS",
+      ...(args.kvBindings ?? []),
+      ...(args.d1Bindings ?? []),
+      ...(args.r2Bindings ?? []),
+      ...(args.queueBindings ?? []),
+      jobsQueue.binding,
+    ];
+    if (colliding.includes(jobsQueue.deadLetterBinding)) {
+      throw new Error(
+        `the ${jobsQueue.deadLetterBinding} dead letter queue binding is declared twice: it is generated from the jobs queue binding ${jobsQueue.binding} so final failures can preserve their message body, and no other binding may use that name`,
+      );
+    }
+  }
+  if (
+    jobsQueue.consumer.deadLetterQueue !== null &&
+    jobsQueue.consumer.deadLetterQueue !== false &&
+    jobsQueue.consumer.deadLetterQueue === queueNameFor(args.name, jobsQueue.binding)
+  ) {
+    throw new Error(
+      `the dead letter queue ${JSON.stringify(jobsQueue.consumer.deadLetterQueue)} is the jobs queue itself: declare a different consumer deadLetterQueue, or false to keep no dead letter body on Cloudflare`,
+    );
+  }
+}
+
+export function cloudflareWorkerDeclaration(
+  args: CloudflareWorkerDeclarationArgs,
+): CloudflareWorkerDeclaration {
+  const jobsQueue = args.jobsQueue ?? null;
+  assertJobsQueueDeclaration({ ...args, jobsQueue });
   return {
     assets: {
       binding: "ASSETS",
@@ -106,11 +144,42 @@ function queueNameFor(workerName: string, binding: string): string {
   return `${workerName}-${binding.toLowerCase().replaceAll("_", "-")}`;
 }
 
-function producerBindingsOf(declaration: CloudflareWorkerDeclaration): string[] {
-  return [
-    ...declaration.queueBindings,
-    ...(declaration.jobsQueue === null ? [] : [declaration.jobsQueue.binding]),
-  ];
+function producerBindingsOf(
+  declaration: CloudflareWorkerDeclaration,
+): { binding: string; queue: string }[] {
+  const { jobsQueue } = declaration,
+    producers = declaration.queueBindings.map((binding) => ({
+      binding,
+      queue: queueNameFor(declaration.name, binding),
+    }));
+  if (jobsQueue === null) {
+    return producers;
+  }
+  const queue = queueNameFor(declaration.name, jobsQueue.binding),
+    deadLetterQueue = deadLetterQueueOf(declaration, queue);
+  producers.push({ binding: jobsQueue.binding, queue });
+  if (jobsQueue.deadLetterBinding !== null && deadLetterQueue !== null) {
+    producers.push({ binding: jobsQueue.deadLetterBinding, queue: deadLetterQueue });
+  }
+  return producers;
+}
+
+function deadLetterRetentionComment(declaration: CloudflareWorkerDeclaration): string | null {
+  const { jobsQueue } = declaration;
+  if (jobsQueue === null) {
+    return null;
+  }
+  if (jobsQueue.deadLetterBinding === null) {
+    return null;
+  }
+  const deadLetterQueue = deadLetterQueueOf(
+    declaration,
+    queueNameFor(declaration.name, jobsQueue.binding),
+  );
+  if (deadLetterQueue === null) {
+    return null;
+  }
+  return `// Dead letter retention is declared as ${jobsQueue.deadLetterRetainMs} ms; apply it to the queue with: wrangler queues update ${deadLetterQueue} --message-retention-period-secs ${jobsQueue.deadLetterRetainMs / 1000}`;
 }
 
 function deadLetterQueueOf(declaration: CloudflareWorkerDeclaration, queue: string): string | null {
@@ -142,8 +211,10 @@ function queueTriggerSource(
 }
 
 export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration): string {
+  const retentionComment = deadLetterRetentionComment(declaration);
   return [
     "// cf configuration generated by kamski build. Do not edit by hand.",
+    ...(retentionComment === null ? [] : [retentionComment]),
     declaration.crons.length > 0 || declaration.jobsQueue !== null
       ? 'import { bindings, defineConfig, triggers } from "cf/config";'
       : 'import { bindings, defineConfig } from "cf/config";',
@@ -163,8 +234,8 @@ export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration)
     ...declaration.d1Bindings.map((name) => `\t\t\t${name}: bindings.d1(),`),
     ...declaration.r2Bindings.map((name) => `\t\t\t${name}: bindings.r2(),`),
     ...producerBindingsOf(declaration).map(
-      (name) =>
-        `\t\t\t${name}: bindings.queue({ name: ${JSON.stringify(queueNameFor(declaration.name, name))} }),`,
+      (producer) =>
+        `\t\t\t${producer.binding}: bindings.queue({ name: ${JSON.stringify(producer.queue)} }),`,
     ),
     "\t\t},",
     ...(declaration.crons.length === 0 && declaration.jobsQueue === null
@@ -243,7 +314,7 @@ function assertWranglerRepresentable(declaration: CloudflareWorkerDeclaration): 
     ...declaration.kvBindings,
     ...declaration.d1Bindings,
     ...declaration.r2Bindings,
-    ...producerBindingsOf(declaration),
+    ...producerBindingsOf(declaration).map((producer) => producer.binding),
   ];
   if (bindingNames.some((name) => !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name))) {
     problems.push(
@@ -304,9 +375,9 @@ export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): s
   const producerBindings = producerBindingsOf(declaration);
   if (producerBindings.length > 0) {
     config.queues = {
-      producers: producerBindings.map((binding) => ({
-        binding,
-        queue: queueNameFor(declaration.name, binding),
+      producers: producerBindings.map((producer) => ({
+        binding: producer.binding,
+        queue: producer.queue,
       })),
       ...(declaration.jobsQueue === null
         ? {}
@@ -324,5 +395,6 @@ export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): s
       database_name: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
     }));
   }
-  return `// Wrangler configuration generated by kamski build. Do not edit by hand.\n${JSON.stringify(config, null, 2)}\n`;
+  const retentionComment = deadLetterRetentionComment(declaration);
+  return `// Wrangler configuration generated by kamski build. Do not edit by hand.\n${retentionComment === null ? "" : `${retentionComment}\n`}${JSON.stringify(config, null, 2)}\n`;
 }

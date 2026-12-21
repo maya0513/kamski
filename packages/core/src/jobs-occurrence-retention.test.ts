@@ -219,6 +219,7 @@ describe("occurrence transport retention", () => {
     expect(queue.deadLetters()).toEqual([
       {
         attempts: 3,
+        deadAt: expect.any(String),
         errorName: "TypeError",
         id: "hourly@2026-12-15T11:00:00.000Z",
         idempotencyKey: null,

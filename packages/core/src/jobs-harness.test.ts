@@ -51,6 +51,7 @@ describe("jobs harness", () => {
     expect(harness.deadLetters()).toEqual([
       {
         attempts: 2,
+        deadAt: expect.any(String),
         errorName: "TypeError",
         id: "fixed",
         idempotencyKey: null,

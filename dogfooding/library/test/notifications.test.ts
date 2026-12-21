@@ -383,6 +383,7 @@ describe("overdue notice jobs", () => {
     expect(app.jobs.deadLetters()).toEqual([
       {
         attempts: 3,
+        deadAt: expect.any(String),
         errorName: "Error",
         id: expect.any(String),
         idempotencyKey: notice.id,

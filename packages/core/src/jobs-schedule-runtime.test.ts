@@ -149,6 +149,7 @@ describe("scheduled occurrence identity across processes", () => {
     expect(queue.deadLetters()).toEqual([
       {
         attempts: 1,
+        deadAt: expect.any(String),
         errorName: "TypeError",
         id: "hourly@2026-12-15T11:00:00.000Z",
         idempotencyKey: null,
@@ -301,6 +302,7 @@ describe("cloudflare occurrence envelope", () => {
         },
       }),
       events: string[] = [],
+      dead: unknown[] = [],
       errors: unknown[] = [],
       message = (body: unknown) => ({
         ack: () => events.push("ack"),
@@ -332,9 +334,15 @@ describe("cloudflare occurrence envelope", () => {
         queue: "jobs",
       },
       ctx: () => ctx,
+      deadLetter: {
+        send: async (body) => {
+          dead.push(body);
+        },
+      },
       jobs,
       onError: (error) => errors.push(error),
     });
+    expect(dead).toHaveLength(3);
     expect(ctx.done).toEqual(["hourly:2026-12-15T11:00:00.000Z:hourly@2026-12-15T11:00:00.000Z"]);
     expect(events).toEqual(["ack", "ack", "ack", "ack"]);
     expect(errors).toHaveLength(3);

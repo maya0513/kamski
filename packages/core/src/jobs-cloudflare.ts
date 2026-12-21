@@ -20,6 +20,7 @@ import {
   type OccurrenceJobQueue,
   type QueueBindingLike,
 } from "./job-queue.ts";
+import { jobQueueBindingOf } from "./job-transport.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
 
@@ -204,18 +205,41 @@ function envelopeDefect<Ctx, Payloads extends Record<string, unknown>>(
 export async function handleQueueBatch<Ctx, Payloads extends Record<string, unknown>>(args: {
   batch: QueueBatchLike;
   ctx(): Ctx | Promise<Ctx>;
+  deadLetter?: QueueBindingLike | null;
   jobs: JobsDeclaration<Ctx, Payloads>;
   onError?(error: unknown, body: unknown): void;
 }): Promise<void> {
   const { batch, jobs } = args,
-    store = assertDedupeStoreDeclared(jobs, "a Cloudflare queue consumer");
+    store = assertDedupeStoreDeclared(jobs, "a Cloudflare queue consumer"),
+    queueBinding = jobQueueBindingOf(jobs.queue),
+    deadLetterEnabled = queueBinding !== null && queueBinding.deadLetterBinding !== null,
+    deadLetter =
+      isRecord(args.deadLetter) && typeof args.deadLetter.send === "function"
+        ? args.deadLetter
+        : null,
+    preserveDeadLetter = async (body: unknown): Promise<boolean> => {
+      if (deadLetter !== null) {
+        try {
+          await deadLetter.send(body);
+          return true;
+        } catch (error) {
+          args.onError?.(error, body);
+          return false;
+        }
+      }
+      return !deadLetterEnabled;
+    };
   await Promise.all(
     batch.messages.map(async (message) => {
       const { body } = message,
         defect = envelopeDefect(body, jobs);
       if (defect !== null) {
         args.onError?.(new TypeError(defect), body);
-        message.ack();
+        if (await preserveDeadLetter(body)) {
+          message.ack();
+        } else {
+          message.retry();
+        }
         return;
       }
       const envelope = body as {
@@ -251,6 +275,23 @@ export async function handleQueueBatch<Ctx, Payloads extends Record<string, unkn
             args.onError?.(error, body);
           }
         };
+      const failDead = async (error: unknown): Promise<void> => {
+        args.onError?.(error, body);
+        if (await preserveDeadLetter(body)) {
+          await settle("dead");
+          message.ack();
+        } else {
+          message.retry();
+        }
+      };
+      if (message.attempts > jobs.maxAttempts(envelope.name)) {
+        await failDead(
+          new Error(
+            `queue message for job "${envelope.name}" arrived on attempt ${message.attempts}, beyond the declared maxAttempts ${jobs.maxAttempts(envelope.name)}: the handler was not run again and the message body was preserved as a dead letter`,
+          ),
+        );
+        return;
+      }
       try {
         await jobs.run(await args.ctx(), envelope.name, envelope.payload as never, {
           attempt: message.attempts,
@@ -263,14 +304,8 @@ export async function handleQueueBatch<Ctx, Payloads extends Record<string, unkn
         await settle("completed");
         message.ack();
       } catch (error) {
-        if (isJobPayloadError(error)) {
-          args.onError?.(error, body);
-          await settle("dead");
-          message.ack();
-        } else if (message.attempts >= jobs.maxAttempts(envelope.name)) {
-          args.onError?.(error, body);
-          await settle("dead");
-          message.ack();
+        if (isJobPayloadError(error) || message.attempts >= jobs.maxAttempts(envelope.name)) {
+          await failDead(error);
         } else {
           const delayMs = Math.min(
             jobs.retryDelayMs(envelope.name) * 2 ** (message.attempts - 1),
