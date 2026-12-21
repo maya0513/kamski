@@ -1,4 +1,9 @@
-import { defineEndpoint, paginate } from "@kamski-js/backend";
+import {
+  defineEndpoint,
+  paginateQuery,
+  paginatedOutput,
+  paginationQuery,
+} from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 
@@ -22,25 +27,16 @@ export default defineEndpoint(
     auth: "public",
     input: {
       query: v.object({
-        page: v.optional(v.coerce.number({ int: true, min: 1 })),
-        perPage: v.optional(v.coerce.number({ int: true, max: 50, min: 1 })),
+        ...paginationQuery({ defaultPerPage: 3, maxPerPage: 50 }),
         q: v.optional(v.string()),
         status: v.optional(recordStatusSchema),
       }),
     },
     method: "GET",
-    output: v.object({
-      items: v.array(recordOutput),
-      page: v.number(),
-      perPage: v.number(),
-      total: v.number(),
-      totalPages: v.number(),
-    }),
+    output: paginatedOutput(recordOutput),
     path: "/api/records",
   },
   (input, ctx: Readonly<AppCtx>) => {
-    const page = input.query.page ?? 1;
-    const perPage = input.query.perPage ?? 3;
     const needle = (input.query.q ?? "").trim().toLowerCase();
     const filtered = ctx.records.filter(
       (record) =>
@@ -48,6 +44,6 @@ export default defineEndpoint(
         (needle === "" ||
           `${record.title} ${record.summary} ${record.owner}`.toLowerCase().includes(needle)),
     );
-    return paginate(filtered, { page, perPage });
+    return paginateQuery(filtered, input.query, { defaultPerPage: 3, maxPerPage: 50 });
   },
 );

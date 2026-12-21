@@ -1,4 +1,9 @@
-import { paginate } from "@kamski-js/core";
+import {
+  paginateQuery,
+  paginatedOutput,
+  paginationQuery,
+  type PaginationQuery,
+} from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import { roleSchema } from "./auth.ts";
 import type { Role } from "./data.ts";
@@ -47,19 +52,10 @@ export const auditEntryOutput = v.object({
   target: v.string(),
 });
 
-export function auditPage(entries: AuditEntry[], page: number, perPage: number) {
-  return paginate([...entries].reverse(), { page, perPage });
+export function auditPage(entries: AuditEntry[], query: PaginationQuery) {
+  return paginateQuery([...entries].reverse(), query, { defaultPerPage: 10, maxPerPage: 50 });
 }
 
-export const auditPageOutput = v.object({
-  items: v.array(auditEntryOutput),
-  page: v.number(),
-  perPage: v.number(),
-  total: v.number(),
-  totalPages: v.number(),
-});
+export const auditPageOutput = paginatedOutput(auditEntryOutput);
 
-export const auditPageQuery = v.object({
-  page: v.optional(v.coerce.number({ int: true, min: 1 })),
-  perPage: v.optional(v.coerce.number({ int: true, max: 50, min: 1 })),
-});
+export const auditPageQuery = v.object(paginationQuery({ defaultPerPage: 10, maxPerPage: 50 }));

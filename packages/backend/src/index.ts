@@ -234,6 +234,13 @@ export {
 
 export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "@kamski-js/core";
 export { paginate, type PaginateOptions, type Paginated } from "@kamski-js/core";
+export {
+  paginateQuery,
+  paginatedOutput,
+  paginationQuery,
+  type PaginationEndpointOptions,
+  type PaginationQuery,
+} from "./pagination.ts";
 
 export type {
   RateLimitDeclaration,

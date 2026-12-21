@@ -11,6 +11,5 @@ export default defineEndpoint(
     output: auditPageOutput,
     path: "/api/admin/audit",
   },
-  (input, ctx: Readonly<AppCtx>) =>
-    auditPage(ctx.auditLog, input.query.page ?? 1, input.query.perPage ?? 10),
+  (input, ctx: Readonly<AppCtx>) => auditPage(ctx.auditLog, input.query),
 );

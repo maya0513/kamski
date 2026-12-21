@@ -14,7 +14,6 @@ export default defineEndpoint(
   (input, ctx: Readonly<AppCtx>, [session]) =>
     auditPage(
       ctx.auditLog.filter((entry) => entry.actorId === session.data.userId),
-      input.query.page ?? 1,
-      input.query.perPage ?? 10,
+      input.query,
     ),
 );

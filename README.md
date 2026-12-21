@@ -132,13 +132,14 @@ When the backend is used on its own, the same declaration is resolved where the 
 
 `paginate(items, { page, perPage })` cuts one page out of an in-memory list. Import it from `@kamski-js/frontend` in a page load, from `@kamski-js/backend` in an endpoint handler, or from `@kamski-js/core` in a module shared by both. It returns a `Paginated<T>`: `{ items, page, perPage, total, totalPages }`. Ordering belongs to the caller: filter and sort first, then paginate, because `paginate` never reorders its input and does not mutate it.
 
-```ts
-import { paginate } from "@kamski-js/backend";
+An endpoint declares the same contract with three parts from `@kamski-js/backend`: `paginationQuery({ defaultPerPage, maxPerPage })` spreads the coerced `page` and `perPage` fields into the query schema, `paginatedOutput(itemSchema)` declares the response shape, and `paginateQuery(items, input.query, { defaultPerPage, maxPerPage })` applies the declared defaults. The defaults are 20 per page and at most 100 when the declaration omits them.
 
-return paginate(filtered, {
-  page: input.query.page ?? 1,
-  perPage: input.query.perPage ?? 20,
-});
+```ts
+import { paginateQuery, paginatedOutput, paginationQuery } from "@kamski-js/backend";
+
+input: { query: v.object({ ...paginationQuery({ defaultPerPage: 20, maxPerPage: 50 }) }) },
+output: paginatedOutput(recordOutput),
+return paginateQuery(filtered, input.query, { defaultPerPage: 20, maxPerPage: 50 });
 ```
 
 The semantics are fixed. `page` and `perPage` are positive integers, and anything else throws. `total` is the count of the whole list and `totalPages` is `total` divided by `perPage`, rounded up, so an empty list reports `totalPages: 0`, not 1. A page past the end answers an empty `items`, echoes the requested `page`, and reports the real `total` and `totalPages`: `paginate` itself neither clamps nor throws for a page past the end. A page that renders "page 1 of 1" for an empty list floors the displayed count itself; the data still reports 0.

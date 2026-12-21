@@ -132,13 +132,14 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 
 `paginate(items, { page, perPage })` はメモリ上のリストから1ページ分を切り取ります。ページの load では `@kamski-js/frontend` から、エンドポイントのハンドラでは `@kamski-js/backend` から、両方で共有するモジュールでは `@kamski-js/core` から import します。戻り値は `Paginated<T>`、すなわち `{ items, page, perPage, total, totalPages }` です。並び順は呼び出し側の責任です。先に絞り込みと並べ替えをしてから paginate してください。`paginate` は入力を並べ替えず、変更もしません。
 
-```ts
-import { paginate } from "@kamski-js/backend";
+エンドポイントは同じ契約を `@kamski-js/backend` の3つの部品で宣言します。`paginationQuery({ defaultPerPage, maxPerPage })` が型変換付きの `page` と `perPage` フィールドをクエリスキーマへ展開し、`paginatedOutput(itemSchema)` が応答の形を宣言し、`paginateQuery(items, input.query, { defaultPerPage, maxPerPage })` が宣言した既定値を適用します。宣言が省略したときの既定値は1ページ20件、最大100件です。
 
-return paginate(filtered, {
-  page: input.query.page ?? 1,
-  perPage: input.query.perPage ?? 20,
-});
+```ts
+import { paginateQuery, paginatedOutput, paginationQuery } from "@kamski-js/backend";
+
+input: { query: v.object({ ...paginationQuery({ defaultPerPage: 20, maxPerPage: 50 }) }) },
+output: paginatedOutput(recordOutput),
+return paginateQuery(filtered, input.query, { defaultPerPage: 20, maxPerPage: 50 });
 ```
 
 意味論は固定されています。`page` と `perPage` は正の整数で、それ以外は例外を投げます。`total` はリスト全体の件数、`totalPages` は `total` を `perPage` で割って切り上げた値なので、空のリストは `totalPages: 0` を報告し、1にはなりません。末尾より先のページは空の `items` を返し、要求された `page` をそのまま返し、実際の `total` と `totalPages` を報告します。`paginate` 自体は末尾より先のページを丸めもせず、例外も投げません。空のリストを「1ページ中1ページ目」と表示するページは、表示する数だけを自分で下限1にします。データは0のままです。
