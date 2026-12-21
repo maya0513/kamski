@@ -126,14 +126,6 @@ export default defineConfig({
       },
     },
     {
-      // 長さを確認済みのセグメントと索引済み候補への添字アクセスが境界に要る。
-      files: ["src/escape.ts", "src/routing/router.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-      },
-    },
-    {
       // 完了順キューへの登録と逐次排出が仕組みそのもの。outcome は失敗も値として返すため取りこぼしにならない。
       files: ["src/render/stream.ts"],
       rules: {
