@@ -25,7 +25,7 @@ export const page = definePage({
     const loans = activeLoans(ctx.circulation);
     const userName = (userId: string): string =>
       ctx.users.find((user) => user.id === userId)?.name ?? userId;
-    const notices = await overdueNoticeViews(ctx.outbox, ctx.notices);
+    const notices = await overdueNoticeViews(ctx.outbox, ctx.notices, ctx.circulation, ctx.books);
     return {
       loans: loans.map((loan) => ({
         ...loanView(loan, ctx.books, ctx.today()),

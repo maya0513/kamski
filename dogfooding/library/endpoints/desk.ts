@@ -38,7 +38,7 @@ export default defineEndpoint(
     sweepExpiredHolds(ctx.circulation, ctx.today());
     const loans = activeLoans(ctx.circulation);
     const reservations = openReservations(ctx.circulation);
-    const notices = await overdueNoticeViews(ctx.outbox, ctx.notices);
+    const notices = await overdueNoticeViews(ctx.outbox, ctx.notices, ctx.circulation, ctx.books);
     const counts = noticeCounts(notices);
     return {
       activeLoans: loans.length,

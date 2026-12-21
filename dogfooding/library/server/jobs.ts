@@ -54,12 +54,12 @@ export const jobs = defineJobs({
     },
     sendOverdueNotice: {
       handler: async (ctx: JobQueueCtx<JobsCtx, LibraryJobPayloads>, payload) => {
-        if (!ctx.notices.some((record) => record.id === payload.noticeId)) {
+        const entries = await ctx.outbox.list();
+        if (!entries.some((entry) => entry.idempotencyKey === payload.noticeId)) {
           throw new Error(`overdue notice ${payload.noticeId} is not in the outbox`);
         }
         const result = await deliverOverdueNotices(
           ctx.outbox,
-          ctx.notices,
           ctx.circulation,
           ctx.sendNotice,
           ctx.today(),

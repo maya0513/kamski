@@ -115,8 +115,16 @@ AFTER_RESTART="$(detail_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
 report $? "SQLite page cache survives the restart while sessions and loans reset ($THIRD = $AFTER_RESTART)"
 LIBRARIAN_LOGIN="$(login_as librarian@library.example quiet-stacks)"
+CSRF="$(csrf_token)"
 body_has '"overdueLoans":1' /api/desk -b "$JAR"
-body_has '"sentNotices":0' /api/desk -b "$JAR"
+body_has '"sentNotices":1' /api/desk -b "$JAR"
+body_has '"job":"queueOverdueNotices"' /api/desk/overdue-notices -b "$JAR" -X POST \
+  -H "x-csrf-token: $CSRF"
+sleep 1
+NOTICE_COUNT="$(desk_notice_count)"
+[ "$NOTICE_COUNT" = "1" ]
+report $? "persisted outbox records no duplicate after restart ($NOTICE_COUNT)"
+body_has '"sentNotices":1' /api/desk -b "$JAR"
 
 MINA_LOGIN="$(login_as mina@library.example reading-card)"
 CSRF="$(csrf_token)"

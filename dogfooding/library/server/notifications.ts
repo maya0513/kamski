@@ -8,7 +8,13 @@ import {
   type MailSender,
 } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
-import { fineFor, overdueDays, type CirculationState, type Loan } from "./circulation.ts";
+import {
+  daysBetween,
+  fineFor,
+  overdueDays,
+  type CirculationState,
+  type Loan,
+} from "./circulation.ts";
 import type { Book, User } from "./data.ts";
 
 export type OverdueNoticeStatus = "cancelled" | "failed" | "pending" | "sent";
@@ -101,6 +107,46 @@ function dayStartMs(today: string): number {
   return Date.parse(`${today}T00:00:00Z`);
 }
 
+function recordOf(
+  loan: Loan,
+  catalog: Book[],
+  email: string,
+  createdOn: string,
+): OverdueNoticeRecord {
+  const daysOverdue = daysBetween(loan.dueAt, createdOn);
+  return {
+    bookSlug: loan.bookSlug,
+    bookTitle: catalog.find((book) => book.slug === loan.bookSlug)?.title ?? loan.bookSlug,
+    createdOn,
+    daysOverdue,
+    dueAt: loan.dueAt,
+    email,
+    fineYen: fineFor(daysOverdue),
+    id: overdueNoticeId(loan),
+    loanId: loan.id,
+    userId: loan.userId,
+  };
+}
+
+function recordFromEntry(
+  entry: MailOutboxEntry,
+  circulation: CirculationState,
+  catalog: Book[],
+): OverdueNoticeRecord {
+  const loan = circulation.loans.find(
+    (candidate) => overdueNoticeId(candidate) === entry.idempotencyKey,
+  );
+  if (loan === undefined) {
+    throw new Error(`overdue notice ${entry.idempotencyKey} has no matching loan`);
+  }
+  return recordOf(
+    loan,
+    catalog,
+    entry.recipient,
+    new Date(entry.createdAt).toISOString().slice(0, 10),
+  );
+}
+
 export async function planOverdueNotices(
   outbox: MailOutboxStore,
   records: OverdueNoticeRecord[],
@@ -132,22 +178,23 @@ export async function planOverdueNotices(
     if (days === 0 || records.some((record) => record.id === id)) {
       continue;
     }
+    const existing = entries.get(id);
+    if (existing !== undefined) {
+      const record = recordFromEntry(existing, circulation, catalog);
+      records.push(record);
+      if (existing.status === "dead") {
+        await outbox.requeue(id, now);
+        due.push(record);
+      } else if (existing.status === "pending") {
+        due.push(record);
+      }
+      continue;
+    }
     const user = users.find((entry) => entry.id === loan.userId);
     if (user === undefined) {
       continue;
     }
-    const record: OverdueNoticeRecord = {
-      bookSlug: loan.bookSlug,
-      bookTitle: catalog.find((book) => book.slug === loan.bookSlug)?.title ?? loan.bookSlug,
-      createdOn: today,
-      daysOverdue: days,
-      dueAt: loan.dueAt,
-      email: user.email,
-      fineYen: fineFor(days),
-      id,
-      loanId: loan.id,
-      userId: loan.userId,
-    };
+    const record = recordOf(loan, catalog, user.email, today);
     const message = overdueNoticeMessage(record);
     await outbox.insertIfAbsent(
       {
@@ -177,24 +224,34 @@ function viewOf(record: OverdueNoticeRecord, entry: MailOutboxEntry): OverdueNot
 export async function overdueNoticeViews(
   outbox: MailOutboxStore,
   records: OverdueNoticeRecord[],
+  circulation: CirculationState,
+  catalog: Book[],
 ): Promise<OverdueNotice[]> {
-  const entries = new Map((await outbox.list()).map((entry) => [entry.idempotencyKey, entry]));
-  return records.map((record) => viewOf(record, entries.get(record.id) as MailOutboxEntry));
+  const entries = await outbox.list(),
+    byKey = new Map(entries.map((entry) => [entry.idempotencyKey, entry])),
+    views = records.map((record) => viewOf(record, byKey.get(record.id) as MailOutboxEntry));
+  for (const entry of entries) {
+    if (!records.some((record) => record.id === entry.idempotencyKey)) {
+      views.push(viewOf(recordFromEntry(entry, circulation, catalog), entry));
+    }
+  }
+  return views;
 }
 
 export async function deliverOverdueNotices(
   outbox: MailOutboxStore,
-  records: OverdueNoticeRecord[],
   circulation: CirculationState,
   send: MailSender,
   today: string,
   now: number = Date.now(),
 ): Promise<MailOutboxRelayResult> {
   return relayMailOutbox(outbox, send, noticeMailPolicy, {
-    guard: (entry) => {
-      const record = records.find((candidate) => candidate.id === entry.idempotencyKey);
-      return record !== undefined && noticeStillDue(record, circulation, today) ? "send" : "cancel";
-    },
+    guard: (entry) =>
+      circulation.loans.some(
+        (loan) => overdueNoticeId(loan) === entry.idempotencyKey && overdueDays(loan, today) > 0,
+      )
+        ? "send"
+        : "cancel",
     now,
   });
 }

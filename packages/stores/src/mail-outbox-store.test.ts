@@ -8,6 +8,7 @@ import {
   type MailOutboxMessage,
   type MailOutboxPolicy,
 } from "./mail-outbox-store.ts";
+import { defineDeferredMailOutboxStore } from "./mail-outbox-store-deferred.ts";
 
 const policy: MailOutboxPolicy = {
   backoffBaseMs: 1000,
@@ -353,5 +354,41 @@ describe("relayMailOutbox", () => {
       "relay limit",
     );
     expect(await relayMailOutbox(store, async () => {}, policy)).toMatchObject({ attempted: 0 });
+  });
+});
+
+describe("defineDeferredMailOutboxStore", () => {
+  it("forwards every operation to the bound store and declares its atomicity", async () => {
+    const inner = createMemoryMailOutboxStore();
+    const deferred = defineDeferredMailOutboxStore(() => inner, {
+      atomicity: "single-process",
+    });
+    deferred.bind(undefined);
+    deferred.bind({});
+    const { store } = deferred;
+    expect(store.atomicity).toBe("single-process");
+    const inserted = await store.insertIfAbsent(message("a"), 100);
+    expect(inserted.kind).toBe("inserted");
+    expect(await store.list()).toHaveLength(1);
+    const claimed = await store.claimDue(100, 1, 5000);
+    expect(claimed).toHaveLength(1);
+    const first = claimed[0] as (typeof claimed)[number];
+    expect(
+      await store.completeClaim(
+        first.entry.id,
+        first.leaseToken,
+        { kind: "failed", error: "x", nextAttemptAt: null },
+        false,
+        200,
+      ),
+    ).toBe(true);
+    expect(await store.requeue("a", 300)).toBe(true);
+    expect(await store.cancelPending("a", true, 400)).toBe(true);
+    expect(() =>
+      defineDeferredMailOutboxStore(() => inner, { atomicity: "best-effort" as never }),
+    ).toThrow("must declare atomicity");
+    expect(() => defineDeferredMailOutboxStore(() => inner, undefined as never)).toThrow(
+      "must declare atomicity",
+    );
   });
 });

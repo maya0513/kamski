@@ -29,7 +29,12 @@ function plan(app: TestApp, today: string = FIXED_TODAY): Promise<OverdueNoticeR
 }
 
 async function onlyNotice(app: TestApp): Promise<OverdueNotice> {
-  const notices = await overdueNoticeViews(app.ctx.outbox, app.ctx.notices),
+  const notices = await overdueNoticeViews(
+      app.ctx.outbox,
+      app.ctx.notices,
+      app.ctx.circulation,
+      app.ctx.books,
+    ),
     notice = notices[0];
   if (notice === undefined || notices.length !== 1) {
     throw new Error("expected exactly one outbox entry");
@@ -43,14 +48,7 @@ async function waitForStatus(app: TestApp, status: string): Promise<void> {
 }
 
 function deliver(app: TestApp, send: (mail: MailOutboxMessage) => Promise<void>, now = FIXED_NOW) {
-  return deliverOverdueNotices(
-    app.ctx.outbox,
-    app.ctx.notices,
-    app.ctx.circulation,
-    send,
-    FIXED_TODAY,
-    now,
-  );
+  return deliverOverdueNotices(app.ctx.outbox, app.ctx.circulation, send, FIXED_TODAY, now);
 }
 
 describe("overdue notice planning", () => {
@@ -111,7 +109,12 @@ describe("overdue notice planning", () => {
     await plan(app);
     (app.ctx.circulation.loans[0] as Loan).dueAt = "2026-12-01";
     const queued = await plan(app);
-    const notices = await overdueNoticeViews(app.ctx.outbox, app.ctx.notices);
+    const notices = await overdueNoticeViews(
+      app.ctx.outbox,
+      app.ctx.notices,
+      app.ctx.circulation,
+      app.ctx.books,
+    );
     expect(notices.map((notice) => notice.status)).toEqual(["cancelled", "pending"]);
     expect(queued).toHaveLength(1);
     expect(queued[0]?.id).toBe("overdue-loan-1-2026-12-01");
@@ -137,6 +140,71 @@ describe("overdue notice planning", () => {
       pending: 0,
       sent: 0,
     });
+  });
+
+  it("recovers pending and sent outbox entries when the notice records are gone", async () => {
+    const app = makeApp();
+    await plan(app);
+    const mina = app.ctx.users.find((user) => user.id === "u-mina");
+    if (mina === undefined) {
+      throw new Error("expected the seeded member");
+    }
+    mina.email = "mina-new@library.example";
+    app.ctx.notices.length = 0;
+    expect(await onlyNotice(app)).toMatchObject({
+      createdOn: FIXED_TODAY,
+      daysOverdue: 6,
+      email: "mina@library.example",
+      fineYen: 120,
+      status: "pending",
+    });
+    expect(await plan(app, "2026-12-14")).toHaveLength(1);
+    expect(app.ctx.notices[0]?.createdOn).toBe(FIXED_TODAY);
+    expect(await deliver(app, async () => {})).toMatchObject({ attempted: 1, sent: 1 });
+    app.ctx.notices.length = 0;
+    expect(await plan(app, "2026-12-14")).toEqual([]);
+    expect(await onlyNotice(app)).toMatchObject({
+      createdOn: FIXED_TODAY,
+      daysOverdue: 6,
+      email: "mina@library.example",
+      fineYen: 120,
+      status: "sent",
+    });
+  });
+
+  it("requeues a dead outbox entry when the notice records are gone", async () => {
+    const app = makeApp();
+    await plan(app);
+    const fail = async (): Promise<void> => {
+      throw new Error("mailbox unavailable");
+    };
+    await deliver(app, fail);
+    await deliver(app, fail, FIXED_NOW + 500);
+    expect(await deliver(app, fail, FIXED_NOW + 1000)).toMatchObject({ dead: 1 });
+    app.ctx.notices.length = 0;
+    expect(await plan(app, "2026-12-14")).toHaveLength(1);
+    expect(await onlyNotice(app)).toMatchObject({ attempts: 3, status: "pending" });
+    expect(await deliver(app, async () => {}, FIXED_NOW + 86_400_000)).toMatchObject({
+      attempted: 1,
+      sent: 1,
+    });
+    expect(await onlyNotice(app)).toMatchObject({ attempts: 4, status: "sent" });
+  });
+
+  it("rejects a persisted outbox entry with no matching loan", async () => {
+    const app = makeApp();
+    await app.ctx.outbox.insertIfAbsent(
+      {
+        body: "Hello",
+        idempotencyKey: "overdue-loan-ghost-2026-12-01",
+        recipient: "ghost@library.example",
+        subject: "Overdue: Ghost",
+      },
+      FIXED_NOW,
+    );
+    await expect(
+      overdueNoticeViews(app.ctx.outbox, app.ctx.notices, app.ctx.circulation, app.ctx.books),
+    ).rejects.toThrow("overdue notice overdue-loan-ghost-2026-12-01 has no matching loan");
   });
 });
 
@@ -270,6 +338,15 @@ describe("overdue notice jobs", () => {
     expect(app.ctx.notices).toHaveLength(1);
     expect(app.ctx.sentMessages).toHaveLength(1);
     expect((await onlyNotice(app)).attempts).toBe(1);
+  });
+
+  it("delivers from the persisted outbox when the notice records are gone", async () => {
+    const app = makeApp();
+    const queued = await plan(app);
+    app.ctx.notices.length = 0;
+    await jobs.run(app.ctx, "sendOverdueNotice", { noticeId: queued[0]?.id as string });
+    expect(app.ctx.sentMessages).toHaveLength(1);
+    expect((await onlyNotice(app)).status).toBe("sent");
   });
 
   it("retries delivery through the queue after a transient failure", async () => {

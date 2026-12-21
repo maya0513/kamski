@@ -47,6 +47,10 @@ export {
   type MailSender,
 } from "./mail-outbox-store.ts";
 export {
+  defineDeferredMailOutboxStore,
+  type DeferredMailOutboxStore,
+} from "./mail-outbox-store-deferred.ts";
+export {
   assertPasswordResetStore,
   createPasswordResetToken,
   hashPasswordResetToken,

@@ -1,6 +1,5 @@
 import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
 import {
-  createMemoryMailOutboxStore,
   createMemoryRateLimitStore,
   type MailOutboxStore,
   type MailSender,
@@ -17,6 +16,7 @@ import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindDedupeEnv } from "./server/job-dedupe.ts";
+import { bindMailOutboxEnv, createMailOutbox } from "./server/mail-outbox.ts";
 import { jobs, type LibraryJobPayloads } from "./server/jobs.ts";
 
 export interface BaseCtx {
@@ -39,12 +39,13 @@ export type AppCtx = JobQueueCtx<BaseCtx, LibraryJobPayloads>;
 export function createCtx(env?: unknown, server?: ServerContext, fixedToday?: string): BaseCtx {
   bindSessionEnv(env);
   bindDedupeEnv(env);
+  bindMailOutboxEnv(env);
   const sentMessages = mutable<NoticeMessage[]>([]);
   const ctx: BaseCtx = {
     books: books.map((book) => ({ ...book })),
     circulation: mutable(seedCirculation(fixedToday ?? todayIso())),
     notices: mutable<OverdueNoticeRecord[]>([]),
-    outbox: createMemoryMailOutboxStore(),
+    outbox: createMailOutbox(),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     sendNotice: async (message) => {
       sentMessages.push({
