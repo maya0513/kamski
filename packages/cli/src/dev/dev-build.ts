@@ -23,11 +23,15 @@ import {
 import { scanFiles } from "../build/build-helpers.ts";
 import { formatNoteLines, summarizeNotes } from "../build/build-report.ts";
 import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-outputs.ts";
-import { prepareBuildInputs } from "../build/prepare-build.ts";
+import { prepareBuildInputs, type PreparedBuildInputs } from "../build/prepare-build.ts";
 import { sitemapPlanForConfig, type SitemapRoute } from "../build/sitemap.ts";
 import { localizePath } from "@kamski-js/i18n";
 import { errorMessage } from "@kamski-js/core/internal";
-import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
+import {
+  buildServerBundle,
+  contentRuntimePlugin,
+  writeServerEntryTypes,
+} from "../build/server-bundle.ts";
 import { mergeStylesheets } from "../build/stylesheets.ts";
 import { assertVitePluginDeclarationUnchanged, vitePluginLoader } from "../build/vite-plugins.ts";
 
@@ -108,6 +112,85 @@ function devPrepareArgs(ctx: DevContext): {
   };
 }
 
+async function devClientEntries(args: {
+  ctx: DevContext;
+  mod: ServerEntryModule;
+  prepared: PreparedBuildInputs;
+}): ReturnType<typeof writeClientEntries> {
+  const { ctx, mod, prepared } = args,
+    { config, framework, islandFiles, islandsAbs, manifest, pageMessages } = prepared,
+    clientFiles = clientIslandFiles(islandFiles, mod.islandTriggers),
+    plan = clientLoaderPlan({
+      islandCount: clientFiles.length,
+      config,
+      declarations: mod.pageDeclarations,
+      layoutDeclarations: mod.layoutDeclarations,
+      layouts: manifest.layouts,
+      pageMessages,
+      pages: manifest.routes,
+    }),
+    expectedEntries = new Set([
+      ...clientFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
+      ...plan.pageFiles.map((page) => `entry-page-${clientPageSlug(page.pattern)}.tsx`),
+    ]),
+    workDirFiles = await readdir(join(ctx.workDir, "internal"));
+  await Promise.all(
+    workDirFiles
+      .filter(
+        (file) =>
+          (file.startsWith("entry-island-") || file.startsWith("entry-page-")) &&
+          !expectedEntries.has(file),
+      )
+      .map(async (file) => {
+        await rm(join(ctx.workDir, "internal", file));
+      }),
+  );
+  return writeClientEntries({
+    frameworkClient: framework.client,
+    islandFiles: clientFiles,
+    islandsAbs,
+    loader: plan.loader,
+    pageFiles: plan.pageFiles,
+    routesAbs: join(ctx.root, config.routesDir),
+    workDir: ctx.workDir,
+  });
+}
+
+async function devRuntimeModule(args: {
+  buildOnlyCollections: readonly string[];
+  ctx: DevContext;
+  loadPlugins: ReturnType<typeof vitePluginLoader>;
+  mod: ServerEntryModule;
+  serverAlias: Parameters<typeof buildServerBundle>[0]["alias"];
+  serverCssFiles: string[];
+  serverEntry: string;
+}): Promise<{ cssFiles: string[]; mod: ServerEntryModule }> {
+  const { buildOnlyCollections, ctx, loadPlugins, mod, serverAlias, serverCssFiles, serverEntry } =
+    args;
+  if (buildOnlyCollections.length === 0) {
+    return { cssFiles: serverCssFiles, mod };
+  }
+  const runtimeBundleFiles = await buildServerBundle({
+    alias: serverAlias,
+    entry: serverEntry,
+    outDir: join(ctx.workDir, "internal", "server"),
+    plugins: [
+      contentRuntimePlugin(join(ctx.workDir, "internal", "content-runtime.ts")),
+      ...(await loadPlugins()),
+    ],
+    root: ctx.root,
+  });
+  ctx.stamp += 1;
+  return {
+    cssFiles: runtimeBundleFiles
+      .filter((file) => file.endsWith(".css"))
+      .map((file) => join(ctx.workDir, "internal", "server", file)),
+    mod: assertServerEntryModule(
+      await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
+    ),
+  };
+}
+
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
   ctx.stats.builds += 1;
   try {
@@ -128,14 +211,12 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const {
       alias,
       backendInputs,
+      buildOnlyCollections,
       config,
       contentDirs,
       framework,
-      islandFiles,
-      islandsAbs,
       manifest,
       notes,
-      pageMessages,
       serverAlias,
       serverEntry,
     } = prepared;
@@ -172,41 +253,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const mod = assertServerEntryModule(
       await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
     );
-    const clientFiles = clientIslandFiles(islandFiles, mod.islandTriggers),
-      plan = clientLoaderPlan({
-        islandCount: clientFiles.length,
-        config,
-        declarations: mod.pageDeclarations,
-        layoutDeclarations: mod.layoutDeclarations,
-        layouts: manifest.layouts,
-        pageMessages,
-        pages: manifest.routes,
-      }),
-      expectedEntries = new Set([
-        ...clientFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
-        ...plan.pageFiles.map((page) => `entry-page-${clientPageSlug(page.pattern)}.tsx`),
-      ]),
-      workDirFiles = await readdir(join(ctx.workDir, "internal"));
-    await Promise.all(
-      workDirFiles
-        .filter(
-          (file) =>
-            (file.startsWith("entry-island-") || file.startsWith("entry-page-")) &&
-            !expectedEntries.has(file),
-        )
-        .map(async (file) => {
-          await rm(join(ctx.workDir, "internal", file));
-        }),
-    );
-    const entries = await writeClientEntries({
-      frameworkClient: framework.client,
-      islandFiles: clientFiles,
-      islandsAbs,
-      loader: plan.loader,
-      pageFiles: plan.pageFiles,
-      routesAbs: join(ctx.root, config.routesDir),
-      workDir: ctx.workDir,
-    });
+    const entries = await devClientEntries({ ctx, mod, prepared });
     const [[feedOutputs, staticPaths], clientCssFiles] = await Promise.all([
       (async (): Promise<[FeedOutput[], Record<string, ExpandedPath[]>]> => {
         const paths = await mod.enumerateStaticPaths(config);
@@ -233,18 +280,28 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         manifest,
         mod,
       });
+    const runtime = await devRuntimeModule({
+      buildOnlyCollections,
+      ctx,
+      loadPlugins,
+      mod,
+      serverAlias,
+      serverCssFiles,
+      serverEntry,
+    });
     const hasStylesheet = await mergeStylesheets({
         remove: clientCssFiles,
-        sources: [...serverCssFiles, ...clientCssFiles],
+        sources: [...runtime.cssFiles, ...clientCssFiles],
         target: join(ctx.assetsDir, "client.css"),
       }),
       state: DevState = {
+        buildModule: mod,
         config,
         feeds: new Map(feedOutputs.map((feed) => [feed.path, feed.xml])),
         pluginOutputs: new Map(pluginOutputs.map((output) => [output.path, output.content])),
         hasError: manifest.errorFile !== null,
         hasNotfound: manifest.notfoundFile !== null,
-        module: mod,
+        module: runtime.mod,
         pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),
         stylesheets: hasStylesheet ? ["/assets/client.css"] : [],
       };

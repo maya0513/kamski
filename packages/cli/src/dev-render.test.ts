@@ -34,6 +34,7 @@ function fakeState(options: {
     feeds: new Map(),
     hasError: false,
     hasNotfound: options.hasNotfound ?? false,
+    buildModule: { renderRoute },
     module: { renderRoute },
     pages: null,
   } as unknown as DevState;

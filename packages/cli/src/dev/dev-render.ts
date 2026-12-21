@@ -58,7 +58,7 @@ export async function notFoundResponse(
   const response = await notFoundResponseShared({
     ...devPageOptions(state, loaderSrc, pathname),
     hasNotfound: state.hasNotfound,
-    renderer: state.module,
+    renderer: state.buildModule,
   });
   return response;
 }
@@ -85,7 +85,7 @@ export async function outcomeToResponse(args: {
     ...devPageOptions(args.state, args.loaderSrc, args.pathname),
     hasNotfound: args.state.hasNotfound,
     outcome: args.outcome,
-    renderer: args.state.module,
+    renderer: args.state.buildModule,
   });
   return response;
 }
@@ -104,7 +104,7 @@ export async function errorResponse(args: {
     ...devPageOptions(args.state, args.loaderSrc, args.pathname),
     fallbackText: errorFallbackText(args.error),
     hasError: args.state.hasError,
-    renderer: args.state.module,
+    renderer: args.state.buildModule,
   });
   if (response.headers.get("content-type")?.startsWith("text/plain") === true) {
     return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);

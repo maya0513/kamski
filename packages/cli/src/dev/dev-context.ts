@@ -23,6 +23,7 @@ export interface DevServer extends ServerHandle {
 export type StartDevServerOptions = ListenOptions;
 
 export interface DevState {
+  buildModule: ServerEntryModule;
   config: KamskiConfig;
   module: ServerEntryModule;
   pages: Router<string>;

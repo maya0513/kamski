@@ -119,6 +119,7 @@ export async function startFakeServer(
   }
   const config = resolveConfig({});
   const state: DevState = {
+    buildModule: module,
     config,
     feeds: options.feeds ?? new Map(),
     hasError: options.hasError ?? false,

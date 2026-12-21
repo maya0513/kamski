@@ -105,7 +105,12 @@ async function handlePage(args: {
   const run = async (): Promise<Response> => {
     const rendered = await outcomeToResponse({
       loaderSrc,
-      outcome: await state.module.renderRoute(args.pattern, pathname, args.params, state.config),
+      outcome: await state.buildModule.renderRoute(
+        args.pattern,
+        pathname,
+        args.params,
+        state.config,
+      ),
       pathname,
       state,
     });

@@ -116,3 +116,42 @@ describe("buildApp content collections fixture", () => {
     }
   }, 120_000);
 });
+
+describe("dev build-only collections", () => {
+  it("serves static pages from build content and rejects request-time reads in dev", async () => {
+    const app = await copyFixture("mini-content");
+    await writeFile(join(app, "routes", "live.css"), "main { color: red; }\n");
+    await writeFile(
+      join(app, "routes", "live.tsx"),
+      [
+        'import { definePage, type PageProps } from "@kamski-js/frontend";',
+        'import { getCollection } from "#kamski/content";',
+        'import "./live.css";',
+        "",
+        "export const page = definePage({",
+        '  render: "server",',
+        "  load() {",
+        '    return { count: getCollection("posts").length };',
+        "  },",
+        "});",
+        "",
+        "export default function Live(props: PageProps<typeof page>) {",
+        "  return <main>{props.count} posts</main>;",
+        "}",
+        "",
+      ].join("\n"),
+    );
+    const server = await startDevServer(app, { port: 0 });
+    const base = `http://127.0.0.1:${server.port}`;
+    try {
+      const staticPage = await fetch(`${base}/posts/hello`);
+      expect(staticPage.status).toBe(200);
+      expect(await staticPage.text()).toContain("Hello post");
+      const live = await fetch(`${base}/live`);
+      expect(live.status).toBe(500);
+      expect(await live.text()).toContain('collection "posts" declares runtime: "build"');
+    } finally {
+      await server.close();
+    }
+  }, 120_000);
+});
