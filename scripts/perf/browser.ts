@@ -23,7 +23,20 @@ function transpiledModule(relativePath: string): string {
   const source = readFileSync(join(rootDir, relativePath), "utf8");
   return stripTypeScriptTypes(source)
     .replaceAll("./route-table.ts", "./route-table.js")
-    .replaceAll("../routing/router.ts", "./router.js");
+    .replaceAll("../routing/router.ts", "./router.js")
+    .replaceAll("@kamski-js/i18n", "./i18n.js");
+}
+
+function i18nModule(): string {
+  const helpers = ["record.ts", "relative-path.ts", "error.ts"].map((file) =>
+    stripTypeScriptTypes(readFileSync(join(rootDir, "packages/core/src", file), "utf8")),
+  );
+  const source = readFileSync(join(rootDir, "packages/i18n/src/config.ts"), "utf8");
+  const config = stripTypeScriptTypes(source).replace(
+    /^import[^;]+from "@kamski-js\/core\/internal";$/mu,
+    "",
+  );
+  return [...helpers, config].join("\n");
 }
 
 async function startModuleServer(): Promise<{ origin: string; stop(): Promise<void> }> {
@@ -31,6 +44,7 @@ async function startModuleServer(): Promise<{ origin: string; stop(): Promise<vo
     ["/navigation-dom.js", transpiledModule("packages/frontend/src/client/navigation-dom.ts")],
     ["/route-table.js", transpiledModule("packages/frontend/src/client/route-table.ts")],
     ["/router.js", transpiledModule("packages/frontend/src/routing/router.ts")],
+    ["/i18n.js", i18nModule()],
   ]);
   const server = createServer((request, response) => {
     const body = modules.get(request.url ?? "");
