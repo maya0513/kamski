@@ -1,5 +1,5 @@
 import { readBodyValue } from "./body.ts";
-import { csvValueResponse, declaredResponse } from "./declared-response.ts";
+import { csvValueResponse, declaredResponse, isAsyncIterable } from "./declared-response.ts";
 import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
 import { isWithResponse, json, type Endpoint, type SseOutput } from "./endpoint.ts";
@@ -149,14 +149,6 @@ async function runEndpointChecked(
     resolved,
     successStatus: endpoint.status,
   });
-}
-
-function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function"
-  );
 }
 
 function valueResponse(
