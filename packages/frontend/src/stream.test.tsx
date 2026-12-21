@@ -264,10 +264,12 @@ describe("renderPageStream", () => {
         </div>,
       ),
     );
-    const patches = chunks.slice(1);
-    expect(patches).toHaveLength(2);
-    expect(patches[0]).toContain("d0");
-    expect(patches[1]).toContain("d1");
+    const patches = chunks.slice(1),
+      patch = patches.join("");
+    expect(patches).toHaveLength(1);
+    expect(patch).toContain("d0");
+    expect(patch).toContain("d1");
+    expect(patch.indexOf("d0")).toBeLessThan(patch.indexOf("d1"));
   });
 
   it("patches a failing boundary with the error display, not a page failure", async () => {

@@ -288,15 +288,21 @@ async function* streamRemaining(session: RenderSession): AsyncGenerator<string, 
       notify = resolve;
     });
     notify = null;
+    const patches: string[] = [];
     while (drained < settled.length) {
       const next = settled[drained] as SettledBoundary;
       drained += 1;
       done += 1;
-      yield patchChunk(
-        next.record.id,
-        renderBoundaryContent(next.record, next.outcome, session),
-        session.nonce,
+      patches.push(
+        patchChunk(
+          next.record.id,
+          renderBoundaryContent(next.record, next.outcome, session),
+          session.nonce,
+        ),
       );
+    }
+    if (patches.length > 0) {
+      yield patches.join("");
     }
   }
 }
