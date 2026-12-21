@@ -254,3 +254,15 @@ export function suppliedResponseHeaders(
   }
   return { headers, setCookies: wrapped?.setCookies ?? [] };
 }
+
+export function applySuppliedResponseHeaders(
+  headers: Headers,
+  supplied: SuppliedResponseHeaders,
+): void {
+  for (const [name, headerValue] of Object.entries(supplied.headers)) {
+    headers.set(name, headerValue);
+  }
+  for (const setCookie of supplied.setCookies) {
+    headers.append("set-cookie", setCookie);
+  }
+}

@@ -8,6 +8,7 @@ import {
 import { DECLARED_ERROR_HEADER, isCsvOutput, isWithResponse } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import {
+  applySuppliedResponseHeaders,
   normalizedResponseHeaders,
   responseHeadersProblem,
   suppliedResponseHeaders,
@@ -231,11 +232,6 @@ export async function csvValueResponse(endpoint: Endpoint, value: unknown): Prom
   if (output.filename !== undefined) {
     response.headers.set("content-disposition", csvContentDisposition(output.filename));
   }
-  for (const [name, headerValue] of Object.entries(supplied.headers)) {
-    response.headers.set(name, headerValue);
-  }
-  for (const setCookie of supplied.setCookies) {
-    response.headers.append("set-cookie", setCookie);
-  }
+  applySuppliedResponseHeaders(response.headers, supplied);
   return response;
 }

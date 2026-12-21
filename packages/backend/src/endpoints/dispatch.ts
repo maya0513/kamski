@@ -22,7 +22,10 @@ import {
   withMutatedHeaders,
 } from "@kamski-js/core/internal";
 import { endpointContext } from "./declaration-checks.ts";
-import { suppliedResponseHeaders } from "./declaration-checks-headers.ts";
+import {
+  applySuppliedResponseHeaders,
+  suppliedResponseHeaders,
+} from "./declaration-checks-headers.ts";
 import { invokeWithRateLimits } from "./rate-limit.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
 import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
@@ -176,12 +179,7 @@ function valueResponse(
           }),
     });
     return withMutatedHeaders(response, (headers) => {
-      for (const [name, headerValue] of Object.entries(supplied.headers)) {
-        headers.set(name, headerValue);
-      }
-      for (const setCookie of supplied.setCookies) {
-        headers.append("set-cookie", setCookie);
-      }
+      applySuppliedResponseHeaders(headers, supplied);
     });
   }
   if (value instanceof Response) {
@@ -207,12 +205,7 @@ function valueResponse(
     endpoint.status === 204 || endpoint.status === 205
       ? new Response(null, { status: endpoint.status })
       : json(endpoint.status, checked.value);
-  for (const [name, headerValue] of Object.entries(supplied.headers)) {
-    response.headers.set(name, headerValue);
-  }
-  for (const setCookie of supplied.setCookies) {
-    response.headers.append("set-cookie", setCookie);
-  }
+  applySuppliedResponseHeaders(response.headers, supplied);
   return response;
 }
 
