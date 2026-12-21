@@ -130,71 +130,85 @@ interface Frame {
   parent: AstNode;
 }
 
-function fail(context: Frame, message: string): never {
+function fail(message: string): never {
   throw new Error(`kamski build: ${message}`);
 }
 
-function envFail(context: Frame, label: string): never {
+function envFail(id: string, label: string): never {
   return fail(
-    context,
-    `the browser bundle must not read environment values (${label} in ${context.id}): environment values stay on the server, and public values reach browser code through page props or the generated client #kamski/client`,
+    `the browser bundle must not read environment values (${label} in ${id}): environment values stay on the server, and public values reach browser code through page props or the generated client #kamski/client`,
   );
 }
 
-function runtimeCodeFail(context: Frame, form: string): never {
+function runtimeCodeFail(id: string, form: string): never {
   return fail(
-    context,
-    `the browser bundle must not generate code at runtime (${form} in ${context.id}): browser code declares its behavior statically`,
+    `the browser bundle must not generate code at runtime (${form} in ${id}): browser code declares its behavior statically`,
   );
 }
 
-function checkPattern(node: AstNode, context: Frame): void {
+function checkPattern(node: AstNode, id: string): void {
   if (node.type === "VariableDeclarator" && patternReadsEnv(child(node, "id"))) {
     const label = envSourceLabel(child(node, "init"));
     if (label !== null) {
-      envFail(context, label);
+      envFail(id, label);
     }
   }
   if (node.type === "AssignmentExpression" && patternReadsEnv(child(node, "left"))) {
     const label = envSourceLabel(child(node, "right"));
     if (label !== null) {
-      envFail(context, label);
+      envFail(id, label);
     }
   }
 }
 
-function checkNode(node: AstNode, context: Frame): void {
-  if (node.type === "Identifier" && isEvalReference(node, context.parent, context.key)) {
-    runtimeCodeFail(context, "eval");
-  }
-  if (isMemberExpression(node)) {
-    const object = child(node, "object"),
-      name = memberName(node),
-      label = envSourceLabel(object);
-    if (label !== null && (name === "env" || (node.computed === true && name === null))) {
-      envFail(context, label);
+function checkNode(node: AstNode, frame: Frame): void {
+  const { id, key, parent } = frame;
+  switch (node.type) {
+    case "Identifier": {
+      if (isEvalReference(node, parent, key)) {
+        runtimeCodeFail(id, "eval");
+      }
+      return;
     }
-    if (name === "eval" && isGlobalObject(object)) {
-      runtimeCodeFail(context, "eval");
+    case "MemberExpression":
+    case "OptionalMemberExpression": {
+      const object = child(node, "object"),
+        name = memberName(node),
+        label = envSourceLabel(object);
+      if (label !== null && (name === "env" || (node.computed === true && name === null))) {
+        envFail(id, label);
+      }
+      if (name === "eval" && isGlobalObject(object)) {
+        runtimeCodeFail(id, "eval");
+      }
+      return;
     }
-  }
-  checkPattern(node, context);
-  if (node.type === "ImportExpression" && !isLiteralSpecifier(child(node, "source"))) {
-    fail(
-      context,
-      `the browser bundle must declare dynamic imports with a literal specifier in ${context.id}: an assembled specifier reaches modules the boundary check cannot see, and server data reaches browser code through the generated client #kamski/client`,
-    );
-  }
-  if (
-    node.type === "CallExpression" ||
-    node.type === "OptionalCallExpression" ||
-    node.type === "NewExpression"
-  ) {
-    checkCall(node, context);
+    case "VariableDeclarator":
+    case "AssignmentExpression": {
+      checkPattern(node, id);
+      return;
+    }
+    case "ImportExpression": {
+      if (!isLiteralSpecifier(child(node, "source"))) {
+        fail(
+          `the browser bundle must declare dynamic imports with a literal specifier in ${id}: an assembled specifier reaches modules the boundary check cannot see, and server data reaches browser code through the generated client #kamski/client`,
+        );
+      }
+      return;
+    }
+    case "CallExpression":
+    case "OptionalCallExpression":
+    case "NewExpression": {
+      checkCall(node, id);
+      break;
+    }
+    default: {
+      break;
+    }
   }
 }
 
-function checkCall(node: AstNode, context: Frame): void {
+function checkCall(node: AstNode, id: string): void {
   const callee = child(node, "callee"),
     args = node.arguments as unknown[],
     first = args[0] as AstNode | undefined;
@@ -204,7 +218,7 @@ function checkCall(node: AstNode, context: Frame): void {
       memberName(callee) === "Function" &&
       isGlobalObject(child(callee, "object")))
   ) {
-    runtimeCodeFail(context, "Function");
+    runtimeCodeFail(id, "Function");
   }
   if (
     isMemberExpression(callee) &&
@@ -213,22 +227,10 @@ function checkCall(node: AstNode, context: Frame): void {
     !isLiteralGlob(first)
   ) {
     fail(
-      context,
-      `the browser bundle must declare import.meta.glob patterns as literal strings in ${context.id}: an assembled pattern reaches modules the boundary check cannot see`,
+      `the browser bundle must declare import.meta.glob patterns as literal strings in ${id}: an assembled pattern reaches modules the boundary check cannot see`,
     );
   }
 }
-
-const SKIP_KEYS: ReadonlySet<string> = new Set([
-  "loc",
-  "range",
-  "start",
-  "end",
-  "comments",
-  "leadingComments",
-  "trailingComments",
-  "innerComments",
-]);
 
 function walkValue(value: unknown, frame: Frame): void {
   if (isNode(value)) {
@@ -242,11 +244,13 @@ function walkValue(value: unknown, frame: Frame): void {
   }
 }
 
-function walk(node: AstNode, context: Frame): void {
-  checkNode(node, context);
-  for (const [childKey, value] of Object.entries(node)) {
-    if (!SKIP_KEYS.has(childKey)) {
-      walkValue(value, { id: context.id, key: childKey, parent: node });
+function walk(node: AstNode, frame: Frame): void {
+  checkNode(node, frame);
+  for (const childKey in node) {
+    if (childKey !== "loc" && childKey !== "start" && childKey !== "end") {
+      frame.key = childKey;
+      frame.parent = node;
+      walkValue(node[childKey], frame);
     }
   }
 }
