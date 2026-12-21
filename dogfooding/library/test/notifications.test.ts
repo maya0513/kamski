@@ -242,7 +242,7 @@ describe("overdue notice jobs", () => {
     expect(jobs.names).toEqual(["queueOverdueNotices", "sendOverdueNotice"]);
     expect(jobs.schedules).toEqual([
       {
-        catchUp: "skip",
+        catchUp: "latest",
         cron: "0 9 * * *",
         delivery: "enqueue",
         id: "daily-overdue-notices",

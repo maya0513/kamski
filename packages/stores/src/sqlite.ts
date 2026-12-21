@@ -30,3 +30,8 @@ export {
   type SqliteMailOutboxStore,
   type SqlitePasswordResetStore,
 } from "./account-stores-sqlite.ts";
+export {
+  createSqliteJobDedupeStore,
+  type SqliteJobDedupeStore,
+  type SqliteJobDedupeStoreOptions,
+} from "./job-dedupe-store-sqlite.ts";

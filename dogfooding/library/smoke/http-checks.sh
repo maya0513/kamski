@@ -57,12 +57,9 @@ report $? "book detail is served from the page cache ($FIRST = $SECOND)"
 LIBRARIAN_LOGIN="$(login_as librarian@library.example quiet-stacks)"
 CSRF="$(csrf_token)"
 body_has '"overdueLoans":1' /api/desk -b "$JAR"
-body_has '"sentNotices":0' /api/desk -b "$JAR"
-status_is 403 /api/desk/overdue-notices -b "$JAR" -X POST
-body_has '"job":"queueOverdueNotices"' /api/desk/overdue-notices -b "$JAR" -X POST \
-  -H "x-csrf-token: $CSRF"
 wait_desk_has '"sentNotices":1'
-report $? "queued overdue notice is delivered and recorded in the outbox"
+report $? "catch-up schedule delivers the overdue notice after startup"
+status_is 403 /api/desk/overdue-notices -b "$JAR" -X POST
 body_has '"email":"mina@library.example"' /api/desk -b "$JAR"
 body_has "0 pending, 0 failed, 1 sent, 0 cancelled." /desk -b "$JAR"
 body_has '"job":"queueOverdueNotices"' /api/desk/overdue-notices -b "$JAR" -X POST \

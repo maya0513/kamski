@@ -14,6 +14,7 @@ export default defineConfig({
         "src/page-cache-store.ts",
         "src/page-cache-declaration.ts",
         "src/mail-outbox-store.ts",
+        "src/mail-outbox-store-deferred.ts",
         "src/password-reset-store.ts",
       ],
       rules: {
@@ -41,6 +42,7 @@ export default defineConfig({
         "src/session-store-d1.ts",
         "src/rate-limit-store-d1.ts",
         "src/job-dedupe-store-d1.ts",
+        "src/job-dedupe-store-sqlite.ts",
         "src/page-cache-store-d1.ts",
         "src/page-cache-store-kv.ts",
         "src/auth-state-store-kv.ts",
