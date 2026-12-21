@@ -48,11 +48,10 @@ export function declaredPluginModules(
 
 type BuildPluginDeclaration = PluginDeclaration & { build: PluginModuleRef };
 
-function pluginBuildEntrySource(root: string, plugins: readonly BuildPluginDeclaration[]): string {
+export function pluginEntrySource(root: string, refs: readonly PluginModuleRef[]): string {
   const lines: string[] = [];
-  for (const [index, plugin] of plugins.entries()) {
-    const ref = plugin.build,
-      specifier = pluginModuleSpecifier(root, ref.module),
+  for (const [index, ref] of refs.entries()) {
+    const specifier = pluginModuleSpecifier(root, ref.module),
       exportName = ref.export ?? "default";
     lines.push(
       exportName === "default"
@@ -60,7 +59,7 @@ function pluginBuildEntrySource(root: string, plugins: readonly BuildPluginDecla
         : `import { ${exportName} as plugin${index} } from ${quotedPath(specifier)};`,
     );
   }
-  lines.push(`export const plugins = [${plugins.map((_, index) => `plugin${index}`).join(", ")}];`);
+  lines.push(`export const plugins = [${refs.map((_, index) => `plugin${index}`).join(", ")}];`);
   return `${lines.join("\n")}\n`;
 }
 
@@ -75,7 +74,13 @@ async function loadBuildPlugins(args: {
 }): Promise<unknown[]> {
   const entry = join(args.workDir, "internal", "entry-plugin-build.ts"),
     outDir = join(args.workDir, "internal", "plugin-build");
-  await writeFileWithDirs(entry, pluginBuildEntrySource(args.root, args.plugins));
+  await writeFileWithDirs(
+    entry,
+    pluginEntrySource(
+      args.root,
+      args.plugins.map((plugin) => plugin.build),
+    ),
+  );
   await buildServerBundle({ alias: args.alias, entry, outDir, root: args.root });
   pluginBuildLoads += 1;
   const url = pathToFileURL(join(outDir, "entry-plugin-build.js")).href,

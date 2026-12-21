@@ -12,8 +12,7 @@ import {
   type PluginPrepareContribution,
 } from "@kamski-js/frontend/internal/build";
 import type { FrameworkAlias } from "./framework-paths.ts";
-import { pluginModuleSpecifier } from "./plugin-outputs.ts";
-import { quotedPath } from "./posix-path.ts";
+import { pluginEntrySource } from "./plugin-outputs.ts";
 import { buildServerBundle } from "./server-bundle.ts";
 
 export interface PreparePluginInfo {
@@ -30,24 +29,6 @@ export function preparePluginDeclarations(config: KamskiConfig): PreparePluginDe
   );
 }
 
-function preparePluginEntrySource(
-  root: string,
-  plugins: readonly PreparePluginDeclaration[],
-): string {
-  const lines: string[] = [];
-  for (const [index, plugin] of plugins.entries()) {
-    const specifier = pluginModuleSpecifier(root, plugin.prepare.module),
-      exportName = plugin.prepare.export ?? "default";
-    lines.push(
-      exportName === "default"
-        ? `import plugin${index} from ${quotedPath(specifier)};`
-        : `import { ${exportName} as plugin${index} } from ${quotedPath(specifier)};`,
-    );
-  }
-  lines.push(`export const plugins = [${plugins.map((_, index) => `plugin${index}`).join(", ")}];`);
-  return `${lines.join("\n")}\n`;
-}
-
 let preparePluginLoads = 0;
 
 async function loadPreparePlugins(args: {
@@ -59,7 +40,13 @@ async function loadPreparePlugins(args: {
   preparePluginLoads += 1;
   const entry = join(args.workDir, "internal", `entry-plugin-prepare-${preparePluginLoads}.ts`),
     outDir = join(args.workDir, "internal", `plugin-prepare-${preparePluginLoads}`);
-  await writeFileWithDirs(entry, preparePluginEntrySource(args.root, args.plugins));
+  await writeFileWithDirs(
+    entry,
+    pluginEntrySource(
+      args.root,
+      args.plugins.map((plugin) => plugin.prepare),
+    ),
+  );
   await buildServerBundle({ alias: args.alias, entry, outDir, root: args.root });
   const url = pathToFileURL(join(outDir, `entry-plugin-prepare-${preparePluginLoads}.js`)).href,
     loaded: unknown = await import(`${url}?t=${preparePluginLoads}`);
