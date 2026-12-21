@@ -18,6 +18,10 @@ function yamlError(file: string, lineNo: number, message: string): Error {
 }
 
 function stripComment(text: string): string {
+  const hash = text.indexOf("#");
+  if (hash === -1) {
+    return text.trimEnd();
+  }
   let quote: string | null = null;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text.charAt(i);
@@ -45,18 +49,22 @@ function stripComment(text: string): string {
 }
 
 function toLines(source: string, file: string): YamlLine[] {
-  const lines: YamlLine[] = [];
-  for (const [index, raw] of source.split("\n").entries()) {
-    const lineNo = index + 1;
-    const withoutCr = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-    if (withoutCr.trim() !== "") {
-      const indentText = withoutCr.slice(0, withoutCr.search(/[^ ]|$/u));
-      if (withoutCr.charAt(indentText.length) === "\t") {
-        throw yamlError(file, lineNo, "indentation must use spaces: tabs are not supported");
-      }
-      const text = stripComment(withoutCr.slice(indentText.length));
+  const lines: YamlLine[] = [],
+    rawLines = source.split("\n");
+  for (const [index, raw] of rawLines.entries()) {
+    const lineNo = index + 1,
+      withoutCr = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    let indent = 0;
+    while (withoutCr.charAt(indent) === " ") {
+      indent += 1;
+    }
+    if (indent < withoutCr.length) {
+      const text = stripComment(withoutCr.slice(indent));
       if (text !== "") {
-        lines.push({ indent: indentText.length, text, lineNo });
+        if (text.startsWith("\t")) {
+          throw yamlError(file, lineNo, "indentation must use spaces: tabs are not supported");
+        }
+        lines.push({ indent, text, lineNo });
       }
     }
   }
@@ -107,7 +115,10 @@ function parseScalar(token: string, file: string, lineNo: number): unknown {
   if (token === "null" || token === "~") {
     return null;
   }
-  if (NUMBER_PATTERN.test(token)) {
+  if (
+    ((first >= "0" && first <= "9") || first === "-" || first === ".") &&
+    NUMBER_PATTERN.test(token)
+  ) {
     return Number(token);
   }
   if (token.includes(": ")) {
