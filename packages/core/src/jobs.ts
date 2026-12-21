@@ -1,4 +1,5 @@
 import type { Schema } from "@kamski-js/validation";
+import { assertKnownKeys } from "./assert.ts";
 import {
   isResolvedJobSchedule,
   resolveJobSchedules,
@@ -163,20 +164,6 @@ export interface AnyJobsDeclaration<Ctx> {
 }
 
 const JOB_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u;
-
-function assertKnownKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  where: string,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw new Error(
-        `${where} has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
-      );
-    }
-  }
-}
 
 function resolveJob<Ctx>(name: string, definition: unknown): ResolvedJob<Ctx> {
   if (!isRecord(definition)) {

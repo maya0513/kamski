@@ -1,4 +1,4 @@
-import { assertPositiveInteger } from "./assert.ts";
+import { assertKnownKeys, assertPositiveInteger } from "./assert.ts";
 import { defineDeferred } from "./env.ts";
 import { isRecord } from "./record.ts";
 
@@ -30,20 +30,6 @@ export interface DeferredJobDedupeStore {
 }
 
 const MAX_RETENTION_MS = 2_592_000_000;
-
-function assertKnownKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  where: string,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw new Error(
-        `${where} has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
-      );
-    }
-  }
-}
 
 export function assertJobIdempotencyPolicy(
   name: string,

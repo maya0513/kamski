@@ -1,4 +1,5 @@
 import type { JobQueue, QueueBindingLike } from "./job-queue.ts";
+import { assertKnownKeys } from "./assert.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
 
@@ -97,20 +98,6 @@ export const MAX_DEAD_LETTER_RETAIN_MS = 1_209_600_000;
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
 const QUEUE_NAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u;
-
-function assertKnownKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  where: string,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw new Error(
-        `${where} has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
-      );
-    }
-  }
-}
 
 function assertBindingName(where: string, value: unknown): string {
   if (typeof value !== "string") {

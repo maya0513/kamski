@@ -1,4 +1,5 @@
 import { assertCronExpression } from "./cron.ts";
+import { assertKnownKeys } from "./assert.ts";
 import { validateJobPayload, type PreparedJobPayload } from "./job-payload.ts";
 import { deepFreezePlain, isRecord } from "./record.ts";
 import type { Schema } from "@kamski-js/validation";
@@ -48,20 +49,6 @@ export function scheduledOccurrenceId(scheduleId: string, scheduledTime: number)
 }
 
 const SCHEDULE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u;
-
-function assertKnownKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  where: string,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw new Error(
-        `${where} has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
-      );
-    }
-  }
-}
 
 export interface ScheduleJobInfo {
   explicitMaxAttempts: boolean;

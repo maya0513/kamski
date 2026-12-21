@@ -1,3 +1,4 @@
+import { assertKnownKeys } from "./assert.ts";
 import { isRecord } from "./record.ts";
 
 export interface EnqueueOptions {
@@ -42,16 +43,6 @@ export const CLOUDFLARE_JOB_DELAY_POLICY: JobDelayPolicy = Object.freeze({
   rounding: "ceil-to-seconds",
 });
 
-function assertKnownKeys(value: Record<string, unknown>, allowed: readonly string[]): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw new Error(
-        `enqueue options has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
-      );
-    }
-  }
-}
-
 export function resolveEnqueueOptions(
   options: EnqueueOptions,
   policy: JobDelayPolicy,
@@ -59,7 +50,7 @@ export function resolveEnqueueOptions(
   if (!isRecord(options)) {
     throw new TypeError("enqueue options must be an object");
   }
-  assertKnownKeys(options, ["delayMs", "id", "idempotencyKey"]);
+  assertKnownKeys(options, ["delayMs", "id", "idempotencyKey"], "enqueue options");
   const delayMs = options.delayMs ?? 0;
   if (typeof delayMs !== "number") {
     throw new TypeError("enqueue delayMs must be a non-negative integer");
