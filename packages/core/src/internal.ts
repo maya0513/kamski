@@ -69,6 +69,13 @@ export {
   type PendingJob,
 } from "./job-transitions.ts";
 export { originAllowed } from "./origin.ts";
+export {
+  clearOrderLog,
+  createOrderLog,
+  recordOrder,
+  shiftOrderLog,
+  type OrderLog,
+} from "./order-log.ts";
 export { assertSiteOverrideEnvName, normalizeSiteUrl } from "./site.ts";
 export { assertDedupeStoreArgs } from "./job-dedupe.ts";
 export {

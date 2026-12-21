@@ -1,4 +1,10 @@
 import { marked } from "marked";
+import {
+  clearOrderLog,
+  createOrderLog,
+  recordOrder,
+  shiftOrderLog,
+} from "@kamski-js/core/internal";
 import { h, type ComponentType } from "preact";
 import { notFound } from "../routing/load.ts";
 import { assertPageMeta, type PageMeta, type RouteModule } from "../routing/manifest.ts";
@@ -20,10 +26,8 @@ interface RenderCacheEntry {
 }
 
 const renderCache = new Map<string, RenderCacheEntry>();
+const renderOrderLog = createOrderLog();
 let renderCacheChars = 0;
-let orderKeys: string[] = [];
-let orderSeqs: number[] = [];
-let orderHead = 0;
 let nextOrder = 0;
 
 export function markdownRenderCacheSize(): number {
@@ -33,34 +37,18 @@ export function markdownRenderCacheSize(): number {
 export function clearMarkdownRenderCache(): void {
   renderCache.clear();
   renderCacheChars = 0;
-  orderKeys = [];
-  orderSeqs = [];
-  orderHead = 0;
-}
-
-function recordOrder(body: string, order: number): void {
-  orderKeys.push(body);
-  orderSeqs.push(order);
-  if (orderKeys.length > 8192) {
-    const live = [...renderCache].toSorted((a, b) => a[1].order - b[1].order);
-    orderKeys = live.map(([liveBody]) => liveBody);
-    orderSeqs = live.map(([, entry]) => entry.order);
-    orderHead = 0;
-  } else if (orderHead >= 1024 && orderHead * 2 >= orderKeys.length) {
-    orderKeys = orderKeys.slice(orderHead);
-    orderSeqs = orderSeqs.slice(orderHead);
-    orderHead = 0;
-  }
+  clearOrderLog(renderOrderLog);
 }
 
 function evictOldestRendered(): void {
-  while (orderHead < orderKeys.length) {
-    const body = orderKeys[orderHead] as string,
-      order = orderSeqs[orderHead] as number;
-    orderHead += 1;
-    const entry = renderCache.get(body);
-    if (entry?.order === order) {
-      renderCache.delete(body);
+  for (;;) {
+    const shifted = shiftOrderLog(renderOrderLog);
+    if (shifted === null) {
+      return;
+    }
+    const entry = renderCache.get(shifted.key);
+    if (entry?.order === shifted.order) {
+      renderCache.delete(shifted.key);
       renderCacheChars -= entry.chars;
       return;
     }
@@ -75,7 +63,7 @@ function cacheRendered(body: string, html: string): void {
   const order = nextOrder;
   nextOrder += 1;
   renderCache.set(body, { chars, html, order });
-  recordOrder(body, order);
+  recordOrder(renderOrderLog, renderCache, { key: body, order });
   renderCacheChars += chars;
   while (renderCache.size > RENDER_CACHE_MAX_ENTRIES || renderCacheChars > RENDER_CACHE_MAX_CHARS) {
     evictOldestRendered();
@@ -88,7 +76,7 @@ export function renderMarkdown(body: string): string {
     const order = nextOrder;
     nextOrder += 1;
     cached.order = order;
-    recordOrder(body, order);
+    recordOrder(renderOrderLog, renderCache, { key: body, order });
     return cached.html;
   }
   const parsed = marked.parse(body, { async: false });

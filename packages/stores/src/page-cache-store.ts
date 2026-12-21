@@ -1,4 +1,11 @@
-import { assertPositiveInteger } from "@kamski-js/core/internal";
+import {
+  assertPositiveInteger,
+  clearOrderLog,
+  createOrderLog,
+  recordOrder,
+  shiftOrderLog,
+  type OrderLog,
+} from "@kamski-js/core/internal";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 import {
   assertTagGenerations,
@@ -54,9 +61,7 @@ interface PageCacheState<T> {
   maxBytes: number;
   maxEntries: number;
   nextOrder: number;
-  orderHead: number;
-  orderKeys: string[];
-  orderSeqs: number[];
+  orderLog: OrderLog;
   sizeOf(value: T): number;
   totalBytes: number;
 }
@@ -73,21 +78,6 @@ function unindex<T>(state: PageCacheState<T>, key: string, tags: readonly string
   }
 }
 
-function recordOrder<T>(state: PageCacheState<T>, key: string, order: number): void {
-  state.orderKeys.push(key);
-  state.orderSeqs.push(order);
-  if (state.orderKeys.length > 8192) {
-    const live = [...state.entries].toSorted((a, b) => a[1].order - b[1].order);
-    state.orderKeys = live.map(([liveKey]) => liveKey);
-    state.orderSeqs = live.map(([, entry]) => entry.order);
-    state.orderHead = 0;
-  } else if (state.orderHead >= 1024 && state.orderHead * 2 >= state.orderKeys.length) {
-    state.orderKeys = state.orderKeys.slice(state.orderHead);
-    state.orderSeqs = state.orderSeqs.slice(state.orderHead);
-    state.orderHead = 0;
-  }
-}
-
 function removeEntry<T>(state: PageCacheState<T>, key: string, entry: CacheEntry<T>): void {
   state.entries.delete(key);
   state.totalBytes -= entry.bytes;
@@ -95,13 +85,14 @@ function removeEntry<T>(state: PageCacheState<T>, key: string, entry: CacheEntry
 }
 
 function evictOldest<T>(state: PageCacheState<T>): void {
-  while (state.orderHead < state.orderKeys.length) {
-    const key = state.orderKeys[state.orderHead] as string,
-      order = state.orderSeqs[state.orderHead] as number;
-    state.orderHead += 1;
-    const entry = state.entries.get(key);
-    if (entry?.order === order) {
-      removeEntry(state, key, entry);
+  for (;;) {
+    const shifted = shiftOrderLog(state.orderLog);
+    if (shifted === null) {
+      return;
+    }
+    const entry = state.entries.get(shifted.key);
+    if (entry?.order === shifted.order) {
+      removeEntry(state, shifted.key, entry);
       return;
     }
   }
@@ -158,7 +149,7 @@ function setEntry<T>(
       tags: previous.tags,
       value,
     });
-    recordOrder(state, key, order);
+    recordOrder(state.orderLog, state.entries, { key, order });
     state.totalBytes += bytes - previous.bytes;
     return;
   }
@@ -180,7 +171,7 @@ function setEntry<T>(
     tags: options.tags.length === 0 ? NO_TAGS : [...options.tags],
     value,
   });
-  recordOrder(state, key, order);
+  recordOrder(state.orderLog, state.entries, { key, order });
   state.totalBytes += bytes;
   for (const tag of options.tags) {
     let keys = state.keysByTag.get(tag);
@@ -211,9 +202,7 @@ function invalidateTags<T>(state: PageCacheState<T>, tags: readonly string[]): v
 function clearEntries<T>(state: PageCacheState<T>): void {
   state.entries.clear();
   state.keysByTag.clear();
-  state.orderKeys.length = 0;
-  state.orderSeqs.length = 0;
-  state.orderHead = 0;
+  clearOrderLog(state.orderLog);
   state.totalBytes = 0;
 }
 
@@ -231,9 +220,7 @@ export function createPageCache<T>(
     maxBytes,
     maxEntries,
     nextOrder: 0,
-    orderHead: 0,
-    orderKeys: [],
-    orderSeqs: [],
+    orderLog: createOrderLog(),
     sizeOf,
     totalBytes: 0,
   };
