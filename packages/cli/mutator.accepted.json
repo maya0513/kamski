@@ -5,7 +5,7 @@
   },
   "10kmedraniv": {
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:225:3 \"start\" -> \"\""
+    "where": "src/build/client-module-check.ts:250:3 \"start\" -> \"\""
   },
   "13xm682q4g3": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
@@ -25,15 +25,11 @@
   },
   "1a2zzvm112q": {
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:226:3 \"end\" -> \"\""
+    "where": "src/build/client-module-check.ts:250:3 \"end\" -> \"\""
   },
   "1aj3unbevv7": {
     "reason": "等価: resolved と entry.path が等しいとき stem も等しく、後段の stem 比較が同じ判定を返す",
     "where": "src/build/client-boundary.ts:182:7 resolved === entry.path -> false"
-  },
-  "1axiu4cnend": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:224:3 \"range\" -> \"\""
   },
   "1bplu1qg097": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
@@ -45,19 +41,15 @@
   },
   "1eismk8gy8n": {
     "reason": "この条件の置換では到達可能なASTの形で結果が変わらない",
-    "where": "src/build/client-module-check.ts:174:73 name === null -> true"
+    "where": "src/build/client-module-check.ts:178:73 name === null -> true"
   },
   "1faefnkagna": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-module-check.ts:290:14 /[\\\\/]/u -> /[\\\\/]/"
+    "where": "src/build/client-module-check.ts:294:14 /[\\\\/]/u -> /[\\\\/]/"
   },
   "1ge9ycn511": {
     "reason": "準備済み境界のキャッシュ保存を消しても再計算されるだけで結果は同じ",
     "where": "src/build/client-boundary.ts:153:5 preparedByOptions.set(options, prepared); -> ;"
-  },
-  "1goempkppfh": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:229:3 \"trailingComments\" -> \"\""
   },
   "1gsrw3e94ie": {
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
@@ -73,23 +65,15 @@
   },
   "1k8ltl7gykm": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-module-check.ts:288:30 /\\?.*$/u -> /\\?.*$/"
-  },
-  "1kdh92m1km": {
-    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
-    "where": "src/build/client-module-check.ts:167:7 node.type === \"Identifier\" -> true"
+    "where": "src/build/client-module-check.ts:292:30 /\\?.*$/u -> /\\?.*$/"
   },
   "1kinlm3ikvx": {
     "reason": "プログラムノード自身のキー名は判定に使われない",
-    "where": "src/build/client-module-check.ts:300:28 \"\" -> \"Stryker was here!\""
-  },
-  "1p91tm2vz0e": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:227:3 \"comments\" -> \"\""
+    "where": "src/build/client-module-check.ts:304:28 \"\" -> \"Stryker was here!\""
   },
   "1runtfalo2g": {
     "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
-    "where": "src/build/client-module-check.ts:174:47 node.computed === true -> true"
+    "where": "src/build/client-module-check.ts:178:47 node.computed === true -> true"
   },
   "1s3ubxesg7i": {
     "reason": "後段の禁止パターンが@kamski-js/で始まるため前段の接頭辞判定は等価",
@@ -105,11 +89,7 @@
   },
   "1xeb8t97rtx": {
     "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
-    "where": "src/build/client-module-check.ts:265:64 \"2023-11\" -> \"\""
-  },
-  "1xpquuxqn9n": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:230:3 \"innerComments\" -> \"\""
+    "where": "src/build/client-module-check.ts:269:64 \"2023-11\" -> \"\""
   },
   "1ygggko18zb": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
@@ -117,11 +97,7 @@
   },
   "21inzvfc1y8": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-module-check.ts:291:14 /[\\\\/]/u -> /[\\\\/]/"
-  },
-  "21rhplokhrh": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:222:48 [ \"loc\", \"range\", \"start\", \"end\", \"comments\", \"leadingComme… -> []"
+    "where": "src/build/client-module-check.ts:295:14 /[\\\\/]/u -> /[\\\\/]/"
   },
   "23rseaope2c": {
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
@@ -131,10 +107,6 @@
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:73:28 /[\\\\/]/u -> /[\\\\/]/"
   },
-  "27flw3l64sk": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:248:9 !SKIP_KEYS.has(childKey) -> true"
-  },
   "27p1mjvewy1": {
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
     "where": "src/build/client-module-check.ts:50:5 identifierName(child(node, \"meta\")) === \"import\" -> true"
@@ -142,10 +114,6 @@
   "29rt3xh2enw": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:166:25 /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u -> /(?:^|&)(?:raw|url|inline)(?:&|=|$)/"
-  },
-  "2chvzkg8bt8": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:228:3 \"leadingComments\" -> \"\""
   },
   "2e1s39srftg": {
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
@@ -165,7 +133,7 @@
   },
   "5ygzlabiey": {
     "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
-    "where": "src/build/client-module-check.ts:265:53 { version: \"2023-11\" } -> {}"
+    "where": "src/build/client-module-check.ts:269:53 { version: \"2023-11\" } -> {}"
   },
   "7qij7ewzup": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -213,11 +181,11 @@
   },
   "hvzjt036bu": {
     "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
-    "where": "src/build/client-module-check.ts:174:47 node.computed === true && name === null -> (node.computed === true || name === null)"
+    "where": "src/build/client-module-check.ts:178:47 node.computed === true && name === null -> (node.computed === true || name === null)"
   },
   "la1fwkiinu": {
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:223:3 \"loc\" -> \"\""
+    "where": "src/build/client-module-check.ts:250:3 \"loc\" -> \"\""
   },
   "m8my1ky8ag": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
@@ -241,7 +209,7 @@
   },
   "wxgevzhhcs": {
     "reason": "クエリ除去は末尾アンカーの有無で結果が変わらない",
-    "where": "src/build/client-module-check.ts:288:30 /\\?.*$/u -> /\\?.*/u"
+    "where": "src/build/client-module-check.ts:292:30 /\\?.*$/u -> /\\?.*/u"
   },
   "wy226zhsgm": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",

@@ -2,7 +2,7 @@
   "packages": {
     "cli": {
       "acceptedInReport": 63,
-      "acceptedRecords": 63,
+      "acceptedRecords": 55,
       "commit": "e16457395cfb023534892c9768dab29baae8816a",
       "counts": {
         "Killed": 684,

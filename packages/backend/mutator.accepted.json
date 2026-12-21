@@ -45,7 +45,7 @@
   },
   "23ij64h2e5k": {
     "reason": "等価: notifyDispatchErrorとnotifyErrorの両方がonError未定義をガードするため、観測結果は変わらない",
-    "where": "src/endpoints/dispatch.ts:178:11 run.hooks?.onError === undefined -> false"
+    "where": "src/endpoints/dispatch.ts:170:11 run.hooks?.onError === undefined -> false"
   },
   "26bffih225p": {
     "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",
