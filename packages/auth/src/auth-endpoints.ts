@@ -8,15 +8,15 @@ import {
   type InputOf,
   type InputSpec,
   type Requirement,
-  type RateLimitDeclaration,
-  type RateLimitKey,
   type RateLimitKeyInfo,
-  type RateLimitMissingIp,
   type RateLimitedErrors,
 } from "@kamski-js/backend";
-import { assertRateLimitsOption } from "./rate-limit-options.ts";
+import {
+  assertRateLimitsOption,
+  authRateLimitDeclarations,
+  type AuthRateLimit,
+} from "./rate-limit-options.ts";
 
-import type { RateLimitStore } from "@kamski-js/stores";
 import type { SessionContext, SessionManager } from "./session.ts";
 
 export interface LoginCredentials {
@@ -24,20 +24,13 @@ export interface LoginCredentials {
   password: string;
 }
 
-interface LoginRateLimitBase<Ctx> {
-  limit: number;
-  store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
-  windowSeconds: number;
-}
+type LoginRateLimitKey<Ctx> = (
+  email: string,
+  ctx: Readonly<Ctx>,
+  info: RateLimitKeyInfo,
+) => Promise<string> | string;
 
-export type LoginRateLimit<Ctx> =
-  | (LoginRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
-  | (LoginRateLimitBase<Ctx> & {
-      key?:
-        | ((email: string, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string)
-        | undefined;
-      onMissingIp?: never;
-    });
+export type LoginRateLimit<Ctx> = AuthRateLimit<Ctx, LoginRateLimitKey<Ctx>>;
 
 export interface LoginEndpointOptions<
   Ctx,
@@ -130,30 +123,22 @@ export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
   if (options.rateLimits === undefined) {
     return defineEndpoint(declaration, handler);
   }
-  const rateLimits = options.rateLimits.map(
-    (rateLimit): RateLimitDeclaration<LoginInputSpec, Ctx> => {
-      const base = {
-        count: "failures" as const,
-        limit: rateLimit.limit,
-        resetOnSuccess: true,
-        store: rateLimit.store,
-        windowSeconds: rateLimit.windowSeconds,
-      };
-      if (rateLimit.key === "ip") {
-        return { ...base, key: "ip", onMissingIp: rateLimit.onMissingIp };
-      }
-      const loginKey = rateLimit.key,
-        key: Exclude<RateLimitKey<LoginInputSpec, Ctx>, "ip"> = (
-          input: InputOf<LoginInputSpec>,
-          ctx: Readonly<Ctx>,
-          info: RateLimitKeyInfo,
-        ): Promise<string> | string =>
-          loginKey === undefined
-            ? input.body.email.trim().toLowerCase()
-            : loginKey(input.body.email, ctx, info);
-      return { ...base, key };
+  const rateLimits = authRateLimitDeclarations<LoginInputSpec, Ctx, LoginRateLimitKey<Ctx>>({
+    count: "failures",
+    keyFor: (rateLimit) => {
+      const loginKey = rateLimit.key;
+      return (
+        input: InputOf<LoginInputSpec>,
+        ctx: Readonly<Ctx>,
+        info: RateLimitKeyInfo,
+      ): Promise<string> | string =>
+        loginKey === undefined
+          ? input.body.email.trim().toLowerCase()
+          : loginKey(input.body.email, ctx, info);
     },
-  );
+    rateLimits: options.rateLimits,
+    resetOnSuccess: true,
+  });
   return defineEndpoint({ ...declaration, rateLimits }, handler);
 }
 

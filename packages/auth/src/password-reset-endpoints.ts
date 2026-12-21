@@ -5,9 +5,7 @@ import {
   type Endpoint,
   type InputOf,
   type RateLimitDeclaration,
-  type RateLimitKey,
   type RateLimitKeyInfo,
-  type RateLimitMissingIp,
   type RateLimitedErrors,
 } from "@kamski-js/backend";
 import {
@@ -15,32 +13,34 @@ import {
   createPasswordResetToken,
   hashPasswordResetToken,
   type PasswordResetStore,
-  type RateLimitStore,
 } from "@kamski-js/stores";
 import { v, type Schema } from "@kamski-js/validation";
-import { assertRateLimitsOption } from "./rate-limit-options.ts";
+import {
+  assertRateLimitsOption,
+  authRateLimitDeclarations,
+  type AuthRateLimit,
+} from "./rate-limit-options.ts";
 
-interface PasswordResetRateLimitBase<Ctx> {
-  limit: number;
-  store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
-  windowSeconds: number;
-}
+type PasswordResetRequestRateLimitKey<Ctx> = (
+  email: string,
+  ctx: Readonly<Ctx>,
+  info: RateLimitKeyInfo,
+) => Promise<string> | string;
 
-export type PasswordResetRequestRateLimit<Ctx> =
-  | (PasswordResetRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
-  | (PasswordResetRateLimitBase<Ctx> & {
-      key?:
-        | ((email: string, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string)
-        | undefined;
-      onMissingIp?: never;
-    });
+export type PasswordResetRequestRateLimit<Ctx> = AuthRateLimit<
+  Ctx,
+  PasswordResetRequestRateLimitKey<Ctx>
+>;
 
-export type PasswordResetConfirmRateLimit<Ctx> =
-  | (PasswordResetRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
-  | (PasswordResetRateLimitBase<Ctx> & {
-      key?: ((ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string) | undefined;
-      onMissingIp?: never;
-    });
+type PasswordResetConfirmRateLimitKey<Ctx> = (
+  ctx: Readonly<Ctx>,
+  info: RateLimitKeyInfo,
+) => Promise<string> | string;
+
+export type PasswordResetConfirmRateLimit<Ctx> = AuthRateLimit<
+  Ctx,
+  PasswordResetConfirmRateLimitKey<Ctx>
+>;
 
 export interface PasswordResetMail {
   body: string;
@@ -116,18 +116,11 @@ function assertRateLimitsDeclared(rateLimits: readonly unknown[], subject: strin
 function requestRateLimits<Ctx>(
   rateLimits: readonly PasswordResetRequestRateLimit<Ctx>[],
 ): RateLimitDeclaration<RequestInputSpec, Ctx>[] {
-  return rateLimits.map((rateLimit): RateLimitDeclaration<RequestInputSpec, Ctx> => {
-    const base = {
-      count: "requests" as const,
-      limit: rateLimit.limit,
-      store: rateLimit.store,
-      windowSeconds: rateLimit.windowSeconds,
-    };
-    if (rateLimit.key === "ip") {
-      return { ...base, key: "ip", onMissingIp: rateLimit.onMissingIp };
-    }
-    const declaredKey = rateLimit.key,
-      key: Exclude<RateLimitKey<RequestInputSpec, Ctx>, "ip"> = (
+  return authRateLimitDeclarations<RequestInputSpec, Ctx, PasswordResetRequestRateLimitKey<Ctx>>({
+    count: "requests",
+    keyFor: (rateLimit) => {
+      const declaredKey = rateLimit.key;
+      return (
         input: InputOf<RequestInputSpec>,
         ctx: Readonly<Ctx>,
         info: RateLimitKeyInfo,
@@ -135,7 +128,8 @@ function requestRateLimits<Ctx>(
         declaredKey === undefined
           ? input.body.email.trim().toLowerCase()
           : declaredKey(input.body.email, ctx, info);
-    return { ...base, key };
+    },
+    rateLimits,
   });
 }
 
@@ -238,25 +232,23 @@ export function definePasswordResetConfirmEndpoint<Ctx>(
     );
   }
   const input = confirmInput(options.passwordPolicy),
-    rateLimits = options.rateLimits.map((rateLimit): RateLimitDeclaration<typeof input, Ctx> => {
-      const base = {
-        count: "failures" as const,
-        limit: rateLimit.limit,
-        resetOnSuccess: true,
-        store: rateLimit.store,
-        windowSeconds: rateLimit.windowSeconds,
-      };
-      if (rateLimit.key === "ip") {
-        return { ...base, key: "ip", onMissingIp: rateLimit.onMissingIp };
-      }
-      const declaredKey = rateLimit.key,
-        key: Exclude<RateLimitKey<typeof input, Ctx>, "ip"> = (
+    rateLimits = authRateLimitDeclarations<
+      typeof input,
+      Ctx,
+      PasswordResetConfirmRateLimitKey<Ctx>
+    >({
+      count: "failures",
+      keyFor: (rateLimit) => {
+        const declaredKey = rateLimit.key;
+        return (
           _input: InputOf<typeof input>,
           ctx: Readonly<Ctx>,
           info: RateLimitKeyInfo,
         ): Promise<string> | string =>
           declaredKey === undefined ? "password-reset-confirm" : declaredKey(ctx, info);
-      return { ...base, key };
+      },
+      rateLimits: options.rateLimits,
+      resetOnSuccess: true,
     });
   return defineEndpoint(
     {
