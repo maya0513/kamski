@@ -2,21 +2,17 @@ import type { JobDedupeClaim, JobDedupeRecord, JobDedupeStore } from "@kamski-js
 import { assertDedupeStoreArgs } from "@kamski-js/core/internal";
 import { createExpiryTracker } from "./expiry-tracker.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
-
-const CLAIM_SQL =
-  "INSERT INTO job_dedupe_keys (key, job_id, fingerprint, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET job_id = excluded.job_id, fingerprint = excluded.fingerprint, expires_at = excluded.expires_at WHERE job_dedupe_keys.expires_at <= ? RETURNING job_id";
-const SELECT_SQL =
-  "SELECT job_id, fingerprint, expires_at FROM job_dedupe_keys WHERE key = ? AND expires_at > ?";
-const COMPLETE_SQL = "UPDATE job_dedupe_keys SET expires_at = ? WHERE key = ? AND job_id = ?";
-const RELEASE_SQL = "DELETE FROM job_dedupe_keys WHERE key = ? AND job_id = ?";
-const SWEEP_SQL = "DELETE FROM job_dedupe_keys WHERE expires_at <= ?";
-const EARLIEST_SQL = "SELECT MIN(expires_at) AS earliest FROM job_dedupe_keys";
-const MIGRATIONS: readonly (readonly string[])[] = [
-  [
-    "CREATE TABLE IF NOT EXISTS job_dedupe_keys (key TEXT PRIMARY KEY, job_id TEXT NOT NULL, fingerprint TEXT NOT NULL, expires_at INTEGER NOT NULL)",
-  ],
-  ["CREATE INDEX IF NOT EXISTS job_dedupe_keys_expires_at ON job_dedupe_keys (expires_at)"],
-];
+import {
+  JOB_DEDUPE_CLAIM_SQL,
+  JOB_DEDUPE_COMPLETE_SQL,
+  JOB_DEDUPE_EARLIEST_SQL,
+  JOB_DEDUPE_MIGRATIONS,
+  JOB_DEDUPE_RELEASE_SQL,
+  JOB_DEDUPE_SELECT_SQL,
+  JOB_DEDUPE_SWEEP_SQL,
+  jobDedupeRecordOf,
+  type JobDedupeRow,
+} from "./job-dedupe-store.ts";
 
 export interface SqliteJobDedupeStore extends JobDedupeStore {
   close(): void;
@@ -26,24 +22,16 @@ export interface SqliteJobDedupeStoreOptions {
   path: string;
 }
 
-function recordOf(row: Record<string, unknown>): JobDedupeRecord {
-  return {
-    expiresAt: row.expires_at as number,
-    fingerprint: row.fingerprint as string,
-    id: row.job_id as string,
-  };
-}
-
 export function createSqliteJobDedupeStore(
   options: SqliteJobDedupeStoreOptions,
 ): SqliteJobDedupeStore {
-  const driver = openMigratedSqliteDriver(options.path, "job_dedupe_keys", MIGRATIONS);
-  const claimStatement = driver.prepare(CLAIM_SQL),
-    selectStatement = driver.prepare(SELECT_SQL),
-    completeStatement = driver.prepare(COMPLETE_SQL),
-    releaseStatement = driver.prepare(RELEASE_SQL),
-    sweepStatement = driver.prepare(SWEEP_SQL),
-    earliestStatement = driver.prepare(EARLIEST_SQL),
+  const driver = openMigratedSqliteDriver(options.path, "job_dedupe_keys", JOB_DEDUPE_MIGRATIONS);
+  const claimStatement = driver.prepare(JOB_DEDUPE_CLAIM_SQL),
+    selectStatement = driver.prepare(JOB_DEDUPE_SELECT_SQL),
+    completeStatement = driver.prepare(JOB_DEDUPE_COMPLETE_SQL),
+    releaseStatement = driver.prepare(JOB_DEDUPE_RELEASE_SQL),
+    sweepStatement = driver.prepare(JOB_DEDUPE_SWEEP_SQL),
+    earliestStatement = driver.prepare(JOB_DEDUPE_EARLIEST_SQL),
     tracker = createExpiryTracker();
   tracker.reset(earliestStatement.get()?.earliest);
   return {
@@ -70,7 +58,7 @@ export function createSqliteJobDedupeStore(
         return { kind: "claimed" };
       }
       const row = selectStatement.get(key, now);
-      return { kind: "duplicate", record: recordOf(row as Record<string, unknown>) };
+      return { kind: "duplicate", record: jobDedupeRecordOf(row as unknown as JobDedupeRow) };
     },
     close: (): void => {
       driver.close();
@@ -85,7 +73,7 @@ export function createSqliteJobDedupeStore(
     },
     peek: async (key, now): Promise<JobDedupeRecord | null> => {
       const row = selectStatement.get(key, now);
-      return row === undefined ? null : recordOf(row);
+      return row === undefined ? null : jobDedupeRecordOf(row as unknown as JobDedupeRow);
     },
     release: async (key, id): Promise<void> => {
       releaseStatement.run(key, id);
