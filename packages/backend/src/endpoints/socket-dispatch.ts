@@ -4,6 +4,7 @@ import {
   notifyError,
   originAllowed,
   queryRecord,
+  requestUrlParts,
   snapshotOf,
   splitPath,
   takeQueuedSetCookies,
@@ -30,8 +31,8 @@ export async function dispatchSocket(
   request: Request,
   options: SocketDispatchOptions,
 ): Promise<SocketDispatchResult> {
-  const url = new URL(request.url);
-  const path = splitPath(url.pathname);
+  const parts = requestUrlParts(request.url);
+  const path = splitPath(parts.pathname);
   const found = routes
     .map((entry) => ({ entry, params: matchSegments(entry.segments, path) }))
     .find(
@@ -44,18 +45,24 @@ export async function dispatchSocket(
   if (found === undefined || params === undefined || params === null) {
     return null;
   }
-  const result = await acceptSocket({ entry: found.entry, options, params, request, url });
+  const result = await acceptSocket({
+    entry: found.entry,
+    options,
+    params,
+    request,
+    search: parts.search,
+  });
   return result;
 }
 
 async function acceptSocket(args: {
   entry: RouteEntry;
   params: Record<string, string>;
-  url: URL;
+  search: string;
   request: Request;
   options: SocketDispatchOptions;
 }): Promise<SocketDispatchResult> {
-  const { entry, options, params, request, url } = args;
+  const { entry, options, params, request, search } = args;
   const { endpoint } = entry;
   const declarations = declarationState(endpoint);
   const rejected = (response: Response): SocketDispatchResult => ({
@@ -81,14 +88,14 @@ async function acceptSocket(args: {
   const parts = validateInputParts(endpoint.input, {
     headers: () => declaredHeaders(request, declarations.headerNames),
     params,
-    query: () => queryRecord(url, declarations.queryArrayKeys),
+    query: () => queryRecord(search, declarations.queryArrayKeys),
   });
   if (parts.issues !== null) {
     return rejected(json(400, { error: "validation_failed", issues: parts.issues }));
   }
   const { output } = endpoint;
   const { messages } = output as SocketOutput;
-  const snapshotState = { request, snapshot: null, url };
+  const snapshotState = { request, snapshot: null };
   const outcome = ((): { result: unknown } | null => {
     try {
       return {

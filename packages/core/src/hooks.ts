@@ -106,7 +106,7 @@ export function requestSnapshot(request: Request, parsedUrl?: URL): RequestSnaps
 export interface SnapshotState {
   request: Request;
   snapshot: RequestSnapshot | null;
-  url: URL;
+  url?: URL;
 }
 
 export function snapshotOf(state: SnapshotState): RequestSnapshot {

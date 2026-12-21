@@ -243,7 +243,7 @@ describe("paths", () => {
       slug: "hello world",
     });
     expect(matchSegments(parsePath("/blog/[slug]"), ["blog", "a\u0000b"])).toBeNull();
-    expect(queryRecord(new URL("https://example.com/?a=1&a=2"))).toEqual({ a: "1" });
+    expect(queryRecord("?a=1&a=2")).toEqual({ a: "1" });
     expect(() => parsePath("/[1bad]")).toThrow("param");
     expect(() => parsePath("/[slug")).toThrow("segment");
     expect(safeReturnPath("/next", "/")).toBe("/next");

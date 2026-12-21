@@ -98,14 +98,14 @@ export function arrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
 }
 
 export function queryRecord(
-  url: URL,
+  search: string,
   arrayKeys: ReadonlySet<string> = NO_ARRAY_KEYS,
 ): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = Object.create(null) as Record<
     string,
     string | string[]
   >;
-  for (const [key, value] of url.searchParams) {
+  for (const [key, value] of new URLSearchParams(search)) {
     if (arrayKeys.has(key)) {
       const existing = out[key];
       if (Array.isArray(existing)) {
@@ -118,4 +118,45 @@ export function queryRecord(
     }
   }
   return out;
+}
+
+export interface RequestUrlParts {
+  pathname: string;
+  search: string;
+}
+
+const SPECIAL_SCHEME_PREFIXES: readonly (readonly [string, number])[] = [
+  ["http://", 7],
+  ["https://", 8],
+  ["ws://", 5],
+  ["wss://", 6],
+];
+
+export function requestUrlParts(rawUrl: string): RequestUrlParts {
+  const matched = SPECIAL_SCHEME_PREFIXES.find(([prefix]) => rawUrl.startsWith(prefix));
+  if (matched !== undefined) {
+    const [, authorityStart] = matched,
+      slash = rawUrl.indexOf("/", authorityStart);
+    let authorityClean = slash > authorityStart;
+    for (let i = authorityStart; authorityClean && i < slash; i += 1) {
+      const ch = rawUrl[i];
+      authorityClean = ch !== "?" && ch !== "#" && ch !== "\\";
+    }
+    if (authorityClean) {
+      const question = rawUrl.indexOf("?", slash),
+        hash = rawUrl.indexOf("#", slash);
+      if (hash !== -1 && (question === -1 || hash < question)) {
+        return { pathname: rawUrl.slice(slash, hash), search: "" };
+      }
+      if (question === -1) {
+        return { pathname: rawUrl.slice(slash), search: "" };
+      }
+      return {
+        pathname: rawUrl.slice(slash, question),
+        search: rawUrl.slice(question, hash === -1 ? rawUrl.length : hash),
+      };
+    }
+  }
+  const url = new URL(rawUrl);
+  return { pathname: url.pathname, search: url.search };
 }

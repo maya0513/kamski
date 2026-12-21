@@ -1,6 +1,11 @@
 import type { Requirement } from "@kamski-js/backend";
 import { createSessionRequirements } from "./session-requirements.ts";
-import { isSafeReturnPath, queueResponseSetCookie, withReturnPath } from "@kamski-js/core/internal";
+import {
+  isSafeReturnPath,
+  queueResponseSetCookie,
+  requestUrlParts,
+  withReturnPath,
+} from "@kamski-js/core/internal";
 import {
   createCsrfVerifier,
   createSessionCookies,
@@ -138,10 +143,10 @@ async function requireSessionWith<T, Ctx>(args: {
   if (!isSafeReturnPath(args.redirectTo)) {
     return { ok: false, redirectTo: args.redirectTo };
   }
-  const url = new URL(args.request.url);
+  const parts = requestUrlParts(args.request.url);
   return {
     ok: false,
-    redirectTo: withReturnPath(args.redirectTo, `${url.pathname}${url.search}`),
+    redirectTo: withReturnPath(args.redirectTo, `${parts.pathname}${parts.search}`),
   };
 }
 

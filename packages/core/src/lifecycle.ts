@@ -1,5 +1,6 @@
 import { assertPositiveInteger } from "./assert.ts";
 import { isRecord } from "./record.ts";
+import { requestUrlParts } from "./routing/match.ts";
 
 export type ShutdownSignal = "SIGINT" | "SIGTERM";
 
@@ -270,7 +271,7 @@ export async function healthResponse(
   request: Request,
   ctx: () => unknown,
 ): Promise<Response | null> {
-  const { pathname } = new URL(request.url);
+  const { pathname } = requestUrlParts(request.url);
   let kind: "liveness" | "readiness" | null = null;
   if (pathname === declaration.livenessPath) {
     kind = "liveness";

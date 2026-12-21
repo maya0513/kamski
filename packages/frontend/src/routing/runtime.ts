@@ -18,6 +18,7 @@ import { createRouter, type Router } from "./router.ts";
 import type { RuntimeRenderResult } from "./runtime-result.ts";
 import { withHooks } from "./with-hooks.ts";
 import { splitLocalePath } from "@kamski-js/i18n";
+import { requestUrlParts } from "@kamski-js/core/internal";
 import { ogImageResponse } from "./og-route.ts";
 import type { OgImageRenderer } from "../render/og-png.ts";
 import type { StaticHeaderRule } from "./security-headers.ts";
@@ -192,8 +193,7 @@ export function createRuntimeHandler(
     return notFoundResponse(app, pathname);
   };
   const produce = async (request: Request): Promise<Response> => {
-    const url = new URL(request.url);
-    let { pathname } = url;
+    let { pathname } = requestUrlParts(request.url);
     if (pathname.length > 1 && pathname.endsWith("/")) {
       pathname = pathname.slice(0, -1);
     }
@@ -229,7 +229,7 @@ export function createRuntimeHandler(
       hasError: app.hasError,
       loaderSrc: "/assets/client.js",
       stylesheets: app.stylesheets,
-      pathname: new URL(request.url).pathname,
+      pathname: requestUrlParts(request.url).pathname,
       renderer: app.entry,
     });
   return async (request: Request): Promise<Response> => {

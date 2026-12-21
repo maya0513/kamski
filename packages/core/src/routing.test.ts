@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "./routing/match.ts";
+import {
+  arrayFieldKeys,
+  matchSegments,
+  queryRecord,
+  requestUrlParts,
+  splitPath,
+} from "./routing/match.ts";
 import {
   isSafeReturnPath,
   optionalReturnPath,
@@ -92,10 +98,52 @@ describe("arrayFieldKeys and queryRecord", () => {
   });
 
   it("collects repeated array keys and keeps the first scalar value", () => {
-    const url = new URL("http://localhost/?tag=a&tag=b&x=1&x=2");
-    expect(queryRecord(url, new Set(["tag"]))).toEqual({ tag: ["a", "b"], x: "1" });
-    expect(queryRecord(url)).toEqual({ tag: "a", x: "1" });
-    expect(queryRecord(new URL("http://localhost/"))).toEqual({});
+    const search = "?tag=a&tag=b&x=1&x=2";
+    expect(queryRecord(search, new Set(["tag"]))).toEqual({ tag: ["a", "b"], x: "1" });
+    expect(queryRecord(search)).toEqual({ tag: "a", x: "1" });
+    expect(queryRecord("")).toEqual({});
+  });
+});
+
+describe("requestUrlParts", () => {
+  it("matches URL pathname and search for serialized request urls", () => {
+    const raws = [
+      "http://localhost:3000/users/42?tab=posts&page=2",
+      "https://example.com/shops/1/orders",
+      "https://example.com:8443/a/b/c?x=1&x=2&y=hello%20world",
+      "http://[::1]:8080/health",
+      "https://example.com/",
+      "https://example.com/search?q=a+b&tag=x&tag=y&filter=%E3%81%82",
+      "http://user:pass@example.com/account?next=%2Fhome",
+      "ws://example.com/socket?room=1",
+      "wss://example.com/socket",
+      "http://example.com/a%2Fb/%E3%81%82?x=%3F%23",
+      "http://example.com/path#section",
+      "http://example.com/path?x=1#section?y=2",
+      "http://example.com/path#section?y=2",
+      "http://example.com/?q=\\",
+    ];
+    for (const raw of raws) {
+      const url = new URL(raw);
+      expect(requestUrlParts(raw)).toEqual({ pathname: url.pathname, search: url.search });
+    }
+  });
+
+  it("falls back to URL parsing outside the serialized special-scheme shape", () => {
+    const raws = [
+      "http://example.com",
+      "http://example.com?x=1",
+      "http://example.com#top/path",
+      "http:///path",
+      String.raw`http://host\x/path`,
+      "ftp://example.com/file.txt?x=1",
+      "custom://example.com/path?x=1",
+      "HTTP://EXAMPLE.COM/Path?x=1",
+    ];
+    for (const raw of raws) {
+      const url = new URL(raw);
+      expect(requestUrlParts(raw)).toEqual({ pathname: url.pathname, search: url.search });
+    }
   });
 });
 

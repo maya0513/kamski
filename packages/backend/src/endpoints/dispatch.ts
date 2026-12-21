@@ -15,6 +15,7 @@ import {
   notifyRequest,
   notifyResponse,
   queryRecord,
+  requestUrlParts,
   type RequestSnapshot,
   snapshotOf,
   type SnapshotState,
@@ -243,9 +244,9 @@ async function dispatchCore(
   options: ResolvedDispatchOptions,
 ): Promise<DispatchCoreResult> {
   const { hooks } = options,
-    url = new URL(request.url),
-    path = splitPath(url.pathname),
-    snapshotState: SnapshotState = { request, snapshot: null, url };
+    parts = requestUrlParts(request.url),
+    path = splitPath(parts.pathname),
+    snapshotState: SnapshotState = { request, snapshot: null };
   if (hooks !== undefined && hasHookCallbacks(hooks)) {
     snapshotOf(snapshotState);
   }
@@ -272,7 +273,7 @@ async function dispatchCore(
             query:
               entry.endpoint.input.query === undefined
                 ? EMPTY_QUERY
-                : queryRecord(url, declarations.queryArrayKeys),
+                : queryRecord(parts.search, declarations.queryArrayKeys),
             request,
           },
           {

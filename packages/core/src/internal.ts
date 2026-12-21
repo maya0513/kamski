@@ -22,7 +22,14 @@ export {
   isSseOutput,
   isWithResponse,
 } from "./outputs.ts";
-export { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "./routing/match.ts";
+export {
+  arrayFieldKeys,
+  matchSegments,
+  queryRecord,
+  requestUrlParts,
+  splitPath,
+  type RequestUrlParts,
+} from "./routing/match.ts";
 export {
   isSafeReturnPath,
   optionalReturnPath,
