@@ -1,3 +1,5 @@
+const encoder = new TextEncoder();
+
 export function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
@@ -35,10 +37,7 @@ export function randomToken(bytes = 32): string {
 }
 
 export async function sha256Base64Url(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new Uint8Array(new TextEncoder().encode(text)),
-  );
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(encoder.encode(text)));
   return base64UrlEncode(new Uint8Array(digest));
 }
 

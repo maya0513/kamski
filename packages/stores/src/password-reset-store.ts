@@ -4,6 +4,8 @@ import {
   type MailOutboxMessage,
 } from "./mail-outbox-store.ts";
 
+const encoder = new TextEncoder();
+
 export interface IssuePasswordResetInput {
   expiresAt: number;
   mail: MailOutboxMessage;
@@ -110,6 +112,6 @@ export function createPasswordResetToken(): string {
 
 export async function hashPasswordResetToken(token: string): Promise<string> {
   assertNonEmpty("token", token);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(token));
   return encodeBase64Url(new Uint8Array(digest));
 }

@@ -4,6 +4,8 @@ import { navigationSpread, type NavigationKind } from "../routing/navigation.ts"
 import { htmlHeaders } from "../routing/security-headers.ts";
 import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
+const encoder = new TextEncoder();
+
 export interface StreamDocumentOptions {
   csp?: string | undefined;
   lang: string;
@@ -25,8 +27,7 @@ export async function streamDocumentResponse(
 ): Promise<Response> {
   const { body } = result,
     first = await body.next();
-  const encoder = new TextEncoder(),
-    head = documentHead({
+  const head = documentHead({
       lang: options.lang,
       title: result.title,
       ...(result.meta === undefined ? {} : { meta: result.meta }),

@@ -22,6 +22,8 @@ import {
 
 export { CSRF_TOKEN_HEADER } from "./session-cookies.ts";
 
+const encoder = new TextEncoder();
+
 export interface Session<T> {
   id: string;
   data: T;
@@ -83,7 +85,6 @@ export interface SessionManager<T, Ctx = unknown, Versioned extends boolean = fa
 const MAX_PREVIOUS_SECRETS = 4;
 
 function assertSessionOptions<T, Ctx>(options: SessionManagerOptions<T, Ctx>): void {
-  const encoder = new TextEncoder();
   if (typeof options.secret !== "string") {
     throw new TypeError("session secret must be at least 32 bytes");
   }

@@ -1,3 +1,5 @@
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+
 export type CborValue =
   | number
   | string
@@ -85,9 +87,7 @@ function readValue(reader: Reader, depth: number): CborValue {
     return readBytes(reader, readArgument(reader, info));
   }
   if (major === 3) {
-    return new TextDecoder("utf-8", { fatal: true }).decode(
-      readBytes(reader, readArgument(reader, info)),
-    );
+    return utf8Decoder.decode(readBytes(reader, readArgument(reader, info)));
   }
   if (major === 4) {
     const length = readArgument(reader, info),

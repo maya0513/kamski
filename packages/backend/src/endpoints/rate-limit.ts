@@ -20,6 +20,8 @@ export {
   type RuntimeRateLimit,
 } from "./rate-limit-declaration.ts";
 
+const encoder = new TextEncoder();
+
 export const rateLimitedSchema = v.object({ error: v.literal("rate_limited") });
 
 export interface RateLimitedErrors {
@@ -54,10 +56,7 @@ async function sessionKeyPart(resolved: readonly unknown[], sessionIndex: number
   if (!isObjectLike(session) || typeof session.id !== "string" || session.id.length === 0) {
     throw new Error('rateLimits key "session" resolved without a session id');
   }
-  const digest = await globalThis.crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(session.id),
-  );
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", encoder.encode(session.id));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 

@@ -1,3 +1,5 @@
+const encoder = new TextEncoder();
+
 export type RenderKind = "static" | "server" | "client";
 
 export type NavigationKind = "document" | "swap" | "spa";
@@ -29,7 +31,7 @@ export function clientPageSlug(pattern: string): string {
     .map((segment) => segment.replaceAll(/[^A-Za-z0-9_-]/gu, "_"))
     .join("-");
   let hash = 5381;
-  for (const byte of new TextEncoder().encode(pattern)) {
+  for (const byte of encoder.encode(pattern)) {
     hash = (hash * 33 + byte) % 4_294_967_296;
   }
   return `${base === "" ? "index" : base}-${hash.toString(36)}`;

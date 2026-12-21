@@ -9,6 +9,8 @@ import type {
   StoredObject,
 } from "@kamski-js/core";
 
+const encoder = new TextEncoder();
+
 export function assertObjectKey(key: string): string {
   if (typeof key !== "string") {
     throw new TypeError(
@@ -69,7 +71,7 @@ export function listPage(
 
 export async function bodyBytes(body: ObjectBodyInput): Promise<Uint8Array> {
   if (typeof body === "string") {
-    return new TextEncoder().encode(body);
+    return encoder.encode(body);
   }
   if (body instanceof Uint8Array) {
     return new Uint8Array(body);

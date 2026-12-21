@@ -18,6 +18,8 @@ import {
 } from "./websocket-frame.ts";
 import type { SocketTransport, SocketUpgradeHeaders, SocketUpgradeResult } from "../outputs.ts";
 
+const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+
 export type WebSocketTransport = SocketTransport;
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -129,7 +131,7 @@ function deliverMessage(state: PendingState, transport: WebSocketTransport): voi
   state.inFragment = false;
   const decoded = ((): string | null => {
     try {
-      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return utf8Decoder.decode(bytes);
     } catch {
       return null;
     }

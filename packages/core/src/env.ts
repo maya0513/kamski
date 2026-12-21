@@ -1,3 +1,5 @@
+const encoder = new TextEncoder();
+
 export interface SecretSpec {
   developmentDefault: string;
   name: string;
@@ -15,7 +17,7 @@ export interface Deferred<T> {
 }
 
 export function byteLength(value: string): number {
-  return new TextEncoder().encode(value).length;
+  return encoder.encode(value).length;
 }
 
 export function defineSecret(spec: SecretSpec): SecretSpec {

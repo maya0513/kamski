@@ -1,6 +1,9 @@
 import { base64UrlDecode, base64UrlEncode } from "./auth-state.ts";
 import { decodeCbor, type CborValue } from "./cbor.ts";
 
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
 export interface PasskeyCredential {
   id: string;
   publicKeyJwk: JsonWebKey;
@@ -28,7 +31,7 @@ interface AuthenticatorData {
 }
 
 function parseClientData(bytes: Uint8Array): ClientData {
-  const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+  const parsed: unknown = JSON.parse(decoder.decode(bytes));
   if (typeof parsed !== "object" || parsed === null) {
     throw new TypeError("client data must be an object");
   }
@@ -137,7 +140,7 @@ async function assertCeremony(args: {
     );
   }
   const expectedHash = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(policy.rpId)),
+    await crypto.subtle.digest("SHA-256", encoder.encode(policy.rpId)),
   );
   if (!authData.rpIdHash.every((byte, index) => byte === expectedHash[index])) {
     throw new TypeError("authenticator data rpIdHash does not match the relying party id");

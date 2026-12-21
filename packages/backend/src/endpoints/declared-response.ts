@@ -15,6 +15,8 @@ import {
 } from "./declaration-checks-headers.ts";
 import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
 
+const encoder = new TextEncoder();
+
 interface DeclaredShape {
   headers: NormalizedResponseHeaders;
   isError: boolean;
@@ -172,7 +174,6 @@ export async function csvValueResponse(endpoint: Endpoint, value: unknown): Prom
   }
   const body = await (async (): Promise<string | ReadableStream<Uint8Array> | null> => {
     if (isAsyncIterable(rows)) {
-      const encoder = new TextEncoder();
       const chunks = serializeCsvChunks(output, rows)[Symbol.asyncIterator]();
       const buffered: string[] = [];
       const pullBuffered = async (remaining: number): Promise<void> => {
