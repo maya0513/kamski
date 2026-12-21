@@ -9,7 +9,7 @@ const WARM_UP_MS = 20_000;
 function benchFiles(): { packageName: string; file: string }[] {
   const files: { packageName: string; file: string }[] = [];
   for (const packageName of BENCH_PACKAGES) {
-    const benchDir = join(rootDir, "packages", packageName, "bench");
+    const benchDir = join(rootDir, "packages", packageName, "src");
     for (const file of readdirSync(benchDir).toSorted()) {
       if (file.endsWith(".bench.ts")) {
         files.push({ file, packageName });
@@ -46,8 +46,8 @@ console.log(measurementHeader("mitata, each bench file run directly with node"))
 console.log(`warm-up load: ${WARM_UP_MS} ms in this process before the first bench file`);
 warmUp();
 for (const entry of selected) {
-  console.log(`\n=== packages/${entry.packageName}/bench/${entry.file} ===`);
-  const result = spawnSync(process.execPath, [join("bench", entry.file)], {
+  console.log(`\n=== packages/${entry.packageName}/src/${entry.file} ===`);
+  const result = spawnSync(process.execPath, [join("src", entry.file)], {
     cwd: join(rootDir, "packages", entry.packageName),
     env: { ...process.env, NO_COLOR: "1" },
     stdio: "inherit",
