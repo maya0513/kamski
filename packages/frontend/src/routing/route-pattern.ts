@@ -90,10 +90,14 @@ function decode(part: string): string {
   }
 }
 
-const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/u;
-
 function hasControl(value: string): boolean {
-  return CONTROL_CHARACTER.test(value);
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function matchSegments(

@@ -62,6 +62,7 @@ export default defineConfig({
         "no-control-regex": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
+        "unicorn/prefer-code-point": "off",
       },
     },
     {
