@@ -65,6 +65,7 @@ export function createJobQueueRuntime<Ctx, Payloads extends Record<string, unkno
       createMemoryJobQueue({
         concurrency: transport.concurrency,
         ctx: async () => args.ctx(),
+        deadLetterRetainMs: transport.deadLetterRetainMs,
         jobs: args.jobs as JobsDeclaration<Ctx, Payloads>,
         maxPending: transport.maxPending,
       }),

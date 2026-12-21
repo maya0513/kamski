@@ -25,6 +25,7 @@ import {
   type DeadLetter,
   type PendingJob,
 } from "./job-transitions.ts";
+import { memoryDeadLetterRetainMs } from "./job-transport.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 
 export interface MemoryJobQueue<Payloads extends Record<string, unknown> = Record<string, unknown>>
@@ -242,6 +243,7 @@ function createDeadLetterStore(retainMs: number): {
 export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknown>>(options: {
   concurrency?: number;
   ctx(): Ctx | Promise<Ctx>;
+  deadLetterRetainMs?: number;
   jobs: JobsDeclaration<Ctx, Payloads>;
   maxPending?: number;
 }): MemoryJobQueue<Payloads> {
@@ -253,7 +255,9 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
   }
   assertPositiveInteger("job queue maxPending", maxPending);
   const pending: PendingJob[] = [],
-    deadLetters = createDeadLetterStore(options.jobs.queue.deadLetterRetainMs),
+    deadLetters = createDeadLetterStore(
+      memoryDeadLetterRetainMs(options.jobs.queue, options.deadLetterRetainMs),
+    ),
     waiters: (() => void)[] = [],
     activeJobs = new Set<PendingJob>(),
     completedOccurrences: string[] = [],

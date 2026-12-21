@@ -17,7 +17,6 @@ describe("generated queue consumer config", () => {
           maxConcurrency: 10,
         },
         deadLetterBinding: "JOBS_DLQ",
-        deadLetterRetainMs: 604_800_000,
         maxAttempts: 5,
       },
       name: "app",
@@ -29,9 +28,8 @@ describe("generated queue consumer config", () => {
     expect(source).toContain('\t\t\tJOBS: bindings.queue({ name: "app-jobs" }),');
     expect(source).toContain('\t\t\tOUTBOX: bindings.queue({ name: "app-outbox" }),');
     expect(source).toContain('\t\t\tJOBS_DLQ: bindings.queue({ name: "app-jobs-dlq" }),');
-    expect(source).toContain(
-      "// Dead letter retention is declared as 604800000 ms; apply it to the queue with: wrangler queues update app-jobs-dlq --message-retention-period-secs 604800",
-    );
+    expect(source).not.toContain("Dead letter retention");
+    expect(source).not.toContain("wrangler queues update");
     expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 9 * * 2" }),');
     expect(source).toContain(
       '\t\t\ttriggers.queue({ name: "app-jobs", maxRetries: 4, deadLetterQueue: "app-jobs-dlq", maxBatchSize: 25, maxBatchTimeout: 5, maxConcurrency: 10 }),',
@@ -75,9 +73,8 @@ describe("generated queue consumer config", () => {
       queues: { producers: [{ binding: "OUTBOX", queue: "app-outbox" }] },
     });
     expect(wranglerJsoncSource(producerOnly)).not.toContain("consumers");
-    expect(wranglerJsoncSource(declaration)).toContain(
-      "// Dead letter retention is declared as 604800000 ms; apply it to the queue with: wrangler queues update app-jobs-dlq --message-retention-period-secs 604800",
-    );
+    expect(wranglerJsoncSource(declaration)).not.toContain("Dead letter retention");
+    expect(wranglerJsoncSource(declaration)).not.toContain("wrangler queues update");
     for (const colliding of [
       { kvBindings: ["JOBS_DLQ"] },
       { d1Bindings: ["JOBS_DLQ"] },
@@ -107,7 +104,6 @@ describe("generated dead letter queue config", () => {
           maxConcurrency: null,
         },
         deadLetterBinding: null,
-        deadLetterRetainMs: 345_600_000,
         maxAttempts: 1,
       },
       name: "app",
@@ -128,7 +124,6 @@ describe("generated dead letter queue config", () => {
           maxConcurrency: null,
         },
         deadLetterBinding: "JOBS_DLQ",
-        deadLetterRetainMs: 345_600_000,
         maxAttempts: 1,
       },
       name: "app",
@@ -145,7 +140,6 @@ describe("generated dead letter queue config", () => {
           maxConcurrency: null,
         },
         deadLetterBinding: "JOBS_DLQ",
-        deadLetterRetainMs: 345_600_000,
         maxAttempts: 2,
       },
       name: "app",
@@ -167,7 +161,6 @@ describe("generated dead letter queue config", () => {
             maxConcurrency: null,
           },
           deadLetterBinding: "JOBS_DLQ",
-          deadLetterRetainMs: 345_600_000,
           maxAttempts: 2,
         },
         name: "app",

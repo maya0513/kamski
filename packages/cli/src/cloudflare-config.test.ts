@@ -180,7 +180,6 @@ describe("jobs queue declaration", () => {
         maxConcurrency: null,
       },
       deadLetterBinding: "TASKS_DLQ",
-      deadLetterRetainMs: 345_600_000,
       maxAttempts: 7,
     });
     expect(jobsQueueDeclarationOf(null)).toBeNull();
@@ -202,7 +201,6 @@ describe("jobs queue declaration", () => {
               maxConcurrency: null,
             },
             deadLetterBinding: "JOBS_DLQ",
-            deadLetterRetainMs: 345_600_000,
             maxAttempts,
           },
           name: "app",

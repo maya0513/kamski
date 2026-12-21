@@ -3,6 +3,7 @@ import { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-o
 import type { JobQueue, JobQueueCtx } from "./job-queue.ts";
 import { attachJobQueueProducer, narrowJobQueue } from "./job-runtime.ts";
 import type { DeadLetter } from "./job-transitions.ts";
+import { DEFAULT_DEAD_LETTER_RETAIN_MS } from "./job-transport.ts";
 import { createMemoryJobQueue } from "./jobs-memory.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 
@@ -34,6 +35,7 @@ export function createJobsHarness<
   const queue = createMemoryJobQueue({
       concurrency: options.concurrency ?? memoryDefaults.concurrency,
       ctx: () => harnessCtx as JobsCtx,
+      deadLetterRetainMs: DEFAULT_DEAD_LETTER_RETAIN_MS,
       jobs: options.jobs,
       maxPending: options.maxPending ?? memoryDefaults.maxPending,
     }),

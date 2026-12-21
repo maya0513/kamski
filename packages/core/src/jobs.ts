@@ -283,7 +283,6 @@ export function assertJobsDeclaration(value: unknown): JobsDeclaration<never> {
     !Array.isArray(value.schedules) ||
     !value.schedules.every((schedule) => isResolvedJobSchedule(schedule)) ||
     !isRecord(value.queue) ||
-    typeof value.queue.deadLetterRetainMs !== "number" ||
     !isRecord(value.queue.node) ||
     !isRecord(value.queue.workers) ||
     typeof value.run !== "function" ||

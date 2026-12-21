@@ -1,5 +1,6 @@
 import { v } from "@kamski-js/validation";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { createJobsHarness } from "./jobs-harness.ts";
 import { createMemoryJobQueue, defineJobs } from "./jobs.ts";
 import { handleQueueBatch, type QueueMessageLike } from "./jobs-cloudflare.ts";
 
@@ -18,6 +19,11 @@ function failingJobs(queue?: Parameters<typeof defineJobs>[0]["queue"]) {
   });
 }
 
+const customProducer = () => ({
+  delayPolicy: { maxDelayMs: 0, rounding: "exact" as const },
+  enqueue: async () => ({ effectiveDelayMs: 0, id: "x", kind: "enqueued" as const }),
+});
+
 function message(body: unknown, events: string[], attempts = 1): QueueMessageLike {
   return {
     ack: () => events.push("ack"),
@@ -32,7 +38,7 @@ describe("dead letter retention in the memory queue", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
-      const jobs = failingJobs({ deadLetterRetainMs: 60_000 }),
+      const jobs = failingJobs({ node: { deadLetterRetainMs: 60_000, transport: "memory" } }),
         queue = createMemoryJobQueue({ ctx: () => null, jobs });
       await queue.enqueue("hopeless", null, { id: "one" });
       await queue.drain();
@@ -63,7 +69,7 @@ describe("dead letter retention in the memory queue", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
-      const jobs = failingJobs({ deadLetterRetainMs: 60_000 }),
+      const jobs = failingJobs({ node: { deadLetterRetainMs: 60_000, transport: "memory" } }),
         queue = createMemoryJobQueue({ ctx: () => null, jobs });
       await queue.enqueue("hopeless", null, { id: "old" });
       await queue.drain();
@@ -73,6 +79,54 @@ describe("dead letter retention in the memory queue", () => {
       expect(queue.deadLetters().map((letter) => letter.id)).toEqual(["new"]);
       vi.setSystemTime(new Date("2026-12-21T00:02:00Z"));
       expect(queue.deadLetters()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("dead letter retention source", () => {
+  it("uses the workers memory declaration when node is custom, and the default when neither is memory", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
+      const workersMemory = failingJobs({
+          node: { producer: customProducer, transport: "custom" },
+          workers: { deadLetterRetainMs: 60_000, transport: "memory" },
+        }),
+        workersQueue = createMemoryJobQueue({ ctx: () => null, jobs: workersMemory }),
+        neitherMemory = failingJobs({
+          node: { producer: customProducer, transport: "custom" },
+          workers: { binding: "JOBS", transport: "cloudflare" },
+        }),
+        defaultQueue = createMemoryJobQueue({ ctx: () => null, jobs: neitherMemory });
+      await workersQueue.enqueue("hopeless", null, { id: "workers" });
+      await defaultQueue.enqueue("hopeless", null, { id: "default" });
+      await workersQueue.drain();
+      await defaultQueue.drain();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(workersQueue.deadLetters()).toEqual([]);
+      expect(defaultQueue.deadLetters().map((letter) => letter.id)).toEqual(["default"]);
+      expect(() =>
+        createMemoryJobQueue({ ctx: () => null, deadLetterRetainMs: 59_999, jobs: neitherMemory }),
+      ).toThrow("deadLetterRetainMs must be an integer from 60000 to 1209600000");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps harness dead letters for the internal default retention", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
+      const jobs = failingJobs({
+          node: { deadLetterRetainMs: 60_000, transport: "memory" },
+        }),
+        harness = createJobsHarness({ ctx: {}, jobs });
+      await harness.queue.enqueue("hopeless", null, { id: "harness" });
+      await harness.drain();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(harness.deadLetters().map((letter) => letter.id)).toEqual(["harness"]);
     } finally {
       vi.useRealTimers();
     }

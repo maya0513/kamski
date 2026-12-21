@@ -28,7 +28,12 @@ export type JobProducerFactory<Ctx, Payloads extends Record<string, unknown>> = 
 ) => JobQueue<Payloads>;
 
 export type JobQueueTransportDeclaration<Ctx, Payloads extends Record<string, unknown>> =
-  | { concurrency?: number; maxPending?: number; transport: "memory" }
+  | {
+      concurrency?: number;
+      deadLetterRetainMs?: number;
+      maxPending?: number;
+      transport: "memory";
+    }
   | { binding: string; consumer?: JobQueueConsumerDeclaration; transport: "cloudflare" }
   | {
       binding?: string;
@@ -38,13 +43,17 @@ export type JobQueueTransportDeclaration<Ctx, Payloads extends Record<string, un
     };
 
 export interface JobQueueDeclaration<Ctx, Payloads extends Record<string, unknown>> {
-  deadLetterRetainMs?: number;
   node?: JobQueueTransportDeclaration<Ctx, Payloads>;
   workers?: JobQueueTransportDeclaration<Ctx, Payloads>;
 }
 
 export type ResolvedJobQueueTransport<Ctx, Payloads extends Record<string, unknown>> =
-  | { concurrency: number; maxPending: number; transport: "memory" }
+  | {
+      concurrency: number;
+      deadLetterRetainMs: number;
+      maxPending: number;
+      transport: "memory";
+    }
   | { binding: string; consumer: ResolvedJobQueueConsumer; transport: "cloudflare" }
   | {
       binding: string | null;
@@ -54,13 +63,17 @@ export type ResolvedJobQueueTransport<Ctx, Payloads extends Record<string, unkno
     };
 
 export interface ResolvedJobQueueDeclaration<Ctx, Payloads extends Record<string, unknown>> {
-  deadLetterRetainMs: number;
   node: ResolvedJobQueueTransport<Ctx, Payloads>;
   workers: ResolvedJobQueueTransport<Ctx, Payloads>;
 }
 
 export type AnyResolvedJobQueueTransport =
-  | { concurrency: number; maxPending: number; transport: "memory" }
+  | {
+      concurrency: number;
+      deadLetterRetainMs: number;
+      maxPending: number;
+      transport: "memory";
+    }
   | { binding: string; consumer: ResolvedJobQueueConsumer; transport: "cloudflare" }
   | {
       binding: string | null;
@@ -70,7 +83,6 @@ export type AnyResolvedJobQueueTransport =
     };
 
 export interface AnyResolvedJobQueueDeclaration {
-  deadLetterRetainMs: number;
   node: AnyResolvedJobQueueTransport;
   workers: AnyResolvedJobQueueTransport;
 }
@@ -79,6 +91,8 @@ export const DEFAULT_JOB_QUEUE_BINDING = "JOBS";
 export const DEFAULT_MEMORY_CONCURRENCY = 1;
 export const DEFAULT_MEMORY_MAX_PENDING = 10_000;
 export const DEFAULT_DEAD_LETTER_RETAIN_MS = 345_600_000;
+export const MIN_DEAD_LETTER_RETAIN_MS = 60_000;
+export const MAX_DEAD_LETTER_RETAIN_MS = 1_209_600_000;
 
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
@@ -212,6 +226,7 @@ function resolveTransport<Ctx, Payloads extends Record<string, unknown>>(
     return runtime === "node"
       ? Object.freeze({
           concurrency: DEFAULT_MEMORY_CONCURRENCY,
+          deadLetterRetainMs: DEFAULT_DEAD_LETTER_RETAIN_MS,
           maxPending: DEFAULT_MEMORY_MAX_PENDING,
           transport: "memory" as const,
         })
@@ -225,7 +240,7 @@ function resolveTransport<Ctx, Payloads extends Record<string, unknown>>(
     throw new TypeError(`${where} must declare a transport object such as { transport: "memory" }`);
   }
   if (value.transport === "memory") {
-    assertKnownKeys(value, ["concurrency", "maxPending", "transport"], where);
+    assertKnownKeys(value, ["concurrency", "deadLetterRetainMs", "maxPending", "transport"], where);
     return Object.freeze({
       concurrency:
         value.concurrency === undefined
@@ -235,6 +250,16 @@ function resolveTransport<Ctx, Payloads extends Record<string, unknown>>(
               max: 100,
               min: 1,
               value: value.concurrency,
+              where,
+            }),
+      deadLetterRetainMs:
+        value.deadLetterRetainMs === undefined
+          ? DEFAULT_DEAD_LETTER_RETAIN_MS
+          : assertIntegerRange({
+              field: "deadLetterRetainMs",
+              max: MAX_DEAD_LETTER_RETAIN_MS,
+              min: MIN_DEAD_LETTER_RETAIN_MS,
+              value: value.deadLetterRetainMs,
               where,
             }),
       maxPending:
@@ -300,26 +325,15 @@ export function resolveJobQueueDeclaration<Ctx, Payloads extends Record<string, 
       'defineJobs queue must declare the transports per runtime, such as { node: { transport: "memory" }, workers: { transport: "cloudflare", binding: "JOBS" } }',
     );
   }
-  if (value !== undefined) {
-    assertKnownKeys(value, ["deadLetterRetainMs", "node", "workers"], "defineJobs queue");
-  }
-  const deadLetterRetainMs =
-    value?.deadLetterRetainMs === undefined
-      ? DEFAULT_DEAD_LETTER_RETAIN_MS
-      : assertIntegerRange({
-          field: "deadLetterRetainMs",
-          max: 1_209_600_000,
-          min: 60_000,
-          value: value.deadLetterRetainMs,
-          where: "defineJobs queue",
-        });
-  if (deadLetterRetainMs % 1000 !== 0) {
+  if (value !== undefined && "deadLetterRetainMs" in value) {
     throw new Error(
-      "defineJobs queue deadLetterRetainMs must be a whole number of seconds in milliseconds: Cloudflare queue retention is declared in whole seconds, and the memory queue prunes dead letters on the same declaration",
+      'defineJobs queue deadLetterRetainMs belongs to the memory transport declaration, such as queue: { node: { transport: "memory", deadLetterRetainMs: 604800000 } }: Cloudflare queue retention is a queue-side setting that kamski does not declare, so the cloudflare and custom transports have no deadLetterRetainMs field',
     );
   }
+  if (value !== undefined) {
+    assertKnownKeys(value, ["node", "workers"], "defineJobs queue");
+  }
   return Object.freeze({
-    deadLetterRetainMs,
     node: resolveTransport<Ctx, Payloads>("node", value?.node),
     workers: resolveTransport<Ctx, Payloads>("workers", value?.workers),
   });
@@ -329,7 +343,6 @@ export function jobQueueBindingOf(queue: AnyResolvedJobQueueDeclaration): {
   binding: string;
   consumer: ResolvedJobQueueConsumer;
   deadLetterBinding: string | null;
-  deadLetterRetainMs: number;
 } | null {
   const { workers } = queue;
   if (workers.transport === "cloudflare") {
@@ -338,7 +351,6 @@ export function jobQueueBindingOf(queue: AnyResolvedJobQueueDeclaration): {
       consumer: workers.consumer,
       deadLetterBinding:
         workers.consumer.deadLetterQueue === false ? null : `${workers.binding}_DLQ`,
-      deadLetterRetainMs: queue.deadLetterRetainMs,
     };
   }
   if (workers.transport === "custom" && workers.binding !== null && workers.consumer !== null) {
@@ -347,8 +359,32 @@ export function jobQueueBindingOf(queue: AnyResolvedJobQueueDeclaration): {
       consumer: workers.consumer,
       deadLetterBinding:
         workers.consumer.deadLetterQueue === false ? null : `${workers.binding}_DLQ`,
-      deadLetterRetainMs: queue.deadLetterRetainMs,
     };
   }
   return null;
+}
+
+export function memoryDeadLetterRetainMs(
+  queue: AnyResolvedJobQueueDeclaration,
+  explicit: number | undefined,
+): number {
+  if (explicit !== undefined) {
+    if (
+      !Number.isInteger(explicit) ||
+      explicit < MIN_DEAD_LETTER_RETAIN_MS ||
+      explicit > MAX_DEAD_LETTER_RETAIN_MS
+    ) {
+      throw new Error(
+        `job queue deadLetterRetainMs must be an integer from ${MIN_DEAD_LETTER_RETAIN_MS} to ${MAX_DEAD_LETTER_RETAIN_MS}`,
+      );
+    }
+    return explicit;
+  }
+  if (queue.node.transport === "memory") {
+    return queue.node.deadLetterRetainMs;
+  }
+  if (queue.workers.transport === "memory") {
+    return queue.workers.deadLetterRetainMs;
+  }
+  return DEFAULT_DEAD_LETTER_RETAIN_MS;
 }
