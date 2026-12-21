@@ -4,15 +4,17 @@ export function assertPositiveInteger(subject: string, value: number): void {
   }
 }
 
-export function assertKnownKeys(
-  value: Record<string, unknown>,
-  allowed: readonly string[],
-  where: string,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
+export function assertKnownKeys(args: {
+  allowed: readonly string[];
+  noun?: string;
+  value: object;
+  where: string;
+}): void {
+  const noun = args.noun ?? "field";
+  for (const key of Object.keys(args.value)) {
+    if (!args.allowed.includes(key)) {
       throw new Error(
-        `${where} has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
+        `${args.where} has an unknown ${noun} "${key}": known ${noun}s are ${args.allowed.join(", ")}`,
       );
     }
   }

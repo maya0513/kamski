@@ -1,5 +1,5 @@
 import type { DispatchHooks } from "@kamski-js/core";
-import { isRecord, unknownKeyOf } from "@kamski-js/core/internal";
+import { assertKnownKeys, isRecord } from "@kamski-js/core/internal";
 import type { Middleware } from "./routing/middleware.ts";
 
 export type PluginOptions =
@@ -91,12 +91,7 @@ export function assertPluginKnownKeys(
   value: Record<string, unknown>,
   known: readonly string[],
 ): void {
-  const key = unknownKeyOf(value, known);
-  if (key !== undefined) {
-    throw new Error(
-      `kamski plugin: ${label} has an unknown field "${key}": known fields are ${known.join(", ")}`,
-    );
-  }
+  assertKnownKeys({ allowed: known, value, where: `kamski plugin: ${label}` });
 }
 
 function validateOptions(label: string, value: unknown, seen: Set<object>): PluginOptions {

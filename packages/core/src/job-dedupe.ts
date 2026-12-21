@@ -43,11 +43,11 @@ export function assertJobIdempotencyPolicy(
       `job "${name}" idempotency must declare { scope, retainPendingMs, retainCompletedMs, onPayloadMismatch }`,
     );
   }
-  assertKnownKeys(
+  assertKnownKeys({
+    allowed: ["onPayloadMismatch", "retainCompletedMs", "retainPendingMs", "scope"],
     value,
-    ["onPayloadMismatch", "retainCompletedMs", "retainPendingMs", "scope"],
-    `job "${name}" idempotency`,
-  );
+    where: `job "${name}" idempotency`,
+  });
   if (value.scope !== "job" && value.scope !== "queue") {
     throw new Error(`job "${name}" idempotency scope must be "job" or "queue"`);
   }

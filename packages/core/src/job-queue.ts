@@ -50,7 +50,11 @@ export function resolveEnqueueOptions(
   if (!isRecord(options)) {
     throw new TypeError("enqueue options must be an object");
   }
-  assertKnownKeys(options, ["delayMs", "id", "idempotencyKey"], "enqueue options");
+  assertKnownKeys({
+    allowed: ["delayMs", "id", "idempotencyKey"],
+    value: options,
+    where: "enqueue options",
+  });
   const delayMs = options.delayMs ?? 0;
   if (typeof delayMs !== "number") {
     throw new TypeError("enqueue delayMs must be a non-negative integer");

@@ -1,4 +1,4 @@
-import { unknownKeyOf } from "./error.ts";
+import { assertKnownKeys } from "./assert.ts";
 import { isRecord } from "./record.ts";
 import {
   byteLength,
@@ -50,12 +50,12 @@ type ResolvedEnvVar<T, Options> = Options extends { optional: true } ? T | undef
 const BASE_OPTION_KEYS = ["default", "developmentDefault", "optional"] as const;
 
 function assertKnownOptionKeys(kind: string, options: object, known: readonly string[]): void {
-  const key = unknownKeyOf(options, known);
-  if (key !== undefined) {
-    throw new Error(
-      `env var ${kind} has an unknown option "${key}": known options are ${known.join(", ")}`,
-    );
-  }
+  assertKnownKeys({
+    allowed: known,
+    noun: "option",
+    value: options,
+    where: `env var ${kind}`,
+  });
 }
 
 function fallbackOf<T>(

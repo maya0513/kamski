@@ -1,4 +1,5 @@
 import { paginate, type Paginated } from "@kamski-js/core";
+import { assertKnownKeys } from "@kamski-js/core/internal";
 import { v, type OptionalSchema, type Schema, type StandardSchema } from "@kamski-js/validation";
 
 export interface PaginationEndpointOptions {
@@ -23,13 +24,11 @@ function resolveOptions(options: PaginationEndpointOptions | undefined): {
     if (typeof declared !== "object" || declared === null || Array.isArray(declared)) {
       throw new TypeError("pagination options must declare defaultPerPage and maxPerPage");
     }
-    for (const key of Object.keys(declared)) {
-      if (key !== "defaultPerPage" && key !== "maxPerPage") {
-        throw new Error(
-          `pagination options has an unknown field "${key}": known fields are defaultPerPage, maxPerPage`,
-        );
-      }
-    }
+    assertKnownKeys({
+      allowed: ["defaultPerPage", "maxPerPage"],
+      value: declared,
+      where: "pagination options",
+    });
   }
   const defaultPerPage = options?.defaultPerPage ?? DEFAULT_PER_PAGE;
   const maxPerPage = options?.maxPerPage ?? DEFAULT_MAX_PER_PAGE;

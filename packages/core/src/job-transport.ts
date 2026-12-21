@@ -142,11 +142,11 @@ function resolveConsumer(where: string, value: unknown): ResolvedJobQueueConsume
   if (!isRecord(value)) {
     throw new TypeError(`${where} consumer must be an object`);
   }
-  assertKnownKeys(
+  assertKnownKeys({
+    allowed: ["batchSize", "batchTimeoutMs", "deadLetterQueue", "maxConcurrency"],
     value,
-    ["batchSize", "batchTimeoutMs", "deadLetterQueue", "maxConcurrency"],
-    `${where} consumer`,
-  );
+    where: `${where} consumer`,
+  });
   const batchTimeoutMs =
     value.batchTimeoutMs === undefined
       ? null
@@ -227,7 +227,11 @@ function resolveTransport<Ctx, Payloads extends Record<string, unknown>>(
     throw new TypeError(`${where} must declare a transport object such as { transport: "memory" }`);
   }
   if (value.transport === "memory") {
-    assertKnownKeys(value, ["concurrency", "deadLetterRetainMs", "maxPending", "transport"], where);
+    assertKnownKeys({
+      allowed: ["concurrency", "deadLetterRetainMs", "maxPending", "transport"],
+      value,
+      where,
+    });
     return Object.freeze({
       concurrency:
         value.concurrency === undefined
@@ -268,7 +272,7 @@ function resolveTransport<Ctx, Payloads extends Record<string, unknown>>(
         `${where} transport "cloudflare" runs on Workers only: declare the node transport as "memory" or "custom", and the workers transport as "cloudflare"`,
       );
     }
-    assertKnownKeys(value, ["binding", "consumer", "transport"], where);
+    assertKnownKeys({ allowed: ["binding", "consumer", "transport"], value, where });
     return Object.freeze({
       binding: assertBindingName(where, value.binding),
       consumer: resolveConsumer(where, value.consumer),
@@ -276,7 +280,7 @@ function resolveTransport<Ctx, Payloads extends Record<string, unknown>>(
     });
   }
   if (value.transport === "custom") {
-    assertKnownKeys(value, ["binding", "consumer", "producer", "transport"], where);
+    assertKnownKeys({ allowed: ["binding", "consumer", "producer", "transport"], value, where });
     if (typeof value.producer !== "function") {
       throw new TypeError(
         `${where} transport "custom" must declare producer as a function returning the queue producer`,
@@ -318,7 +322,7 @@ export function resolveJobQueueDeclaration<Ctx, Payloads extends Record<string, 
     );
   }
   if (value !== undefined) {
-    assertKnownKeys(value, ["node", "workers"], "defineJobs queue");
+    assertKnownKeys({ allowed: ["node", "workers"], value, where: "defineJobs queue" });
   }
   return Object.freeze({
     node: resolveTransport<Ctx, Payloads>("node", value?.node),

@@ -16,7 +16,7 @@ export function assertConfigRecord(
 export function assertConfigKnownKeys(
   labelPrefix: string,
   value: Record<string, unknown>,
-  known: ReadonlySet<string>,
+  known: Set<string>,
 ): void {
   const key = unknownKeyOf(value, known);
   if (key !== undefined) {

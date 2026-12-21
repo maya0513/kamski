@@ -4,11 +4,11 @@ export function errorMessage(error: unknown): string {
 
 export function unknownKeyOf(
   value: object,
-  known: ReadonlySet<string> | readonly string[],
+  known: Set<string> | readonly string[],
 ): string | undefined {
-  const knownSet = known instanceof Set ? known : new Set(known);
   for (const key of Object.keys(value)) {
-    if (!knownSet.has(key)) {
+    const isKnown = known instanceof Set ? known.has(key) : known.includes(key);
+    if (!isKnown) {
       return key;
     }
   }

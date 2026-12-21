@@ -171,11 +171,11 @@ function resolveJob<Ctx>(name: string, definition: unknown): ResolvedJob<Ctx> {
       `job "${name}" must declare { payload, handler }: a bare handler has no payload schema to validate against`,
     );
   }
-  assertKnownKeys(
-    definition,
-    ["handler", "idempotency", "maxAttempts", "payload", "retryDelayMs"],
-    `job "${name}"`,
-  );
+  assertKnownKeys({
+    allowed: ["handler", "idempotency", "maxAttempts", "payload", "retryDelayMs"],
+    value: definition,
+    where: `job "${name}"`,
+  });
   const payload = assertPayloadSchema(name, definition.payload);
   if (typeof definition.handler !== "function") {
     throw new TypeError(`job "${name}" handler must be a function`);
@@ -205,7 +205,11 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
   if (!isRecord(options)) {
     throw new TypeError("defineJobs options must be an object");
   }
-  assertKnownKeys(options, ["dedupeStore", "jobs", "queue", "schedules"], "defineJobs options");
+  assertKnownKeys({
+    allowed: ["dedupeStore", "jobs", "queue", "schedules"],
+    value: options,
+    where: "defineJobs options",
+  });
   if (!isRecord(options.jobs)) {
     throw new TypeError("defineJobs jobs must declare at least one job");
   }

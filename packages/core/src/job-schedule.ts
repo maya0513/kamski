@@ -103,11 +103,11 @@ export function resolveJobSchedules<Payloads extends Record<string, unknown>>(ar
     if (!isRecord(schedule)) {
       throw new TypeError("job schedule must be an object");
     }
-    assertKnownKeys(
-      schedule,
-      ["catchUp", "cron", "delivery", "id", "job", "overlap", "payload", "timeZone"],
-      "job schedule",
-    );
+    assertKnownKeys({
+      allowed: ["catchUp", "cron", "delivery", "id", "job", "overlap", "payload", "timeZone"],
+      value: schedule,
+      where: "job schedule",
+    });
     if (typeof schedule.job !== "string") {
       throw new TypeError(
         `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${args.jobNames.join(", ")}`,

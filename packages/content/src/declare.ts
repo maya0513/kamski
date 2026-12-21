@@ -1,5 +1,5 @@
 import { makeSchema, validationMessage, type Schema } from "@kamski-js/validation";
-import { isRecord, normalizeRelativePath, unknownKeyOf } from "@kamski-js/core/internal";
+import { assertKnownKeys, isRecord, normalizeRelativePath } from "@kamski-js/core/internal";
 import type { SearchResult } from "./search.ts";
 
 export type CollectionType = "content" | "data";
@@ -120,7 +120,7 @@ export function isSchemaLike(value: unknown): boolean {
   );
 }
 
-const DEFINITION_KEYS = new Set([
+const DEFINITION_KEYS = [
   "type",
   "runtime",
   "dir",
@@ -129,7 +129,7 @@ const DEFINITION_KEYS = new Set([
   "localized",
   "draft",
   "search",
-]);
+];
 
 function assertSearchFields(where: string, search: unknown): void {
   if (search === undefined) {
@@ -196,12 +196,12 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
   if (!isRecord(value)) {
     throw new TypeError(`kamski content: ${where} must be a collection definition object`);
   }
-  const key = unknownKeyOf(value, DEFINITION_KEYS);
-  if (key !== undefined) {
-    throw new Error(
-      `kamski content: ${where} has an unknown key "${key}": known keys are ${[...DEFINITION_KEYS].join(", ")}`,
-    );
-  }
+  assertKnownKeys({
+    allowed: DEFINITION_KEYS,
+    noun: "key",
+    value,
+    where: `kamski content: ${where}`,
+  });
   if (typeof value.type !== "string") {
     throw new TypeError(
       `kamski content: ${where} type must be "content" or "data": ${JSON.stringify(value.type)}`,
