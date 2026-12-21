@@ -252,53 +252,83 @@ export function addResponsePart(args: {
   );
 }
 
+function singlePartResponse(part: DeclaredResponsePart): Record<string, unknown> {
+  const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  content[part.contentType] = Object.keys(part.schema).length === 0 ? {} : { schema: part.schema };
+  if (part.headers === undefined || Object.keys(part.headers).length === 0) {
+    return { content, description: part.description };
+  }
+  const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
+    string,
+    OpenApiResponseHeader
+  >;
+  Object.assign(headers, part.headers);
+  return { content, description: part.description, headers };
+}
+
+function mergedPartContent(declared: DeclaredResponsePart[]): Record<string, unknown> {
+  const byContentType = new Map<string, { keys: Set<string>; schemas: JsonSchema[] }>();
+  for (const part of declared) {
+    let group = byContentType.get(part.contentType);
+    if (group === undefined) {
+      group = { keys: new Set(), schemas: [] };
+      byContentType.set(part.contentType, group);
+    }
+    const key = JSON.stringify(part.schema);
+    if (!group.keys.has(key)) {
+      group.keys.add(key);
+      group.schemas.push(part.schema);
+    }
+  }
+  const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const [contentType, group] of byContentType) {
+    const only = group.schemas.length === 1 ? group.schemas[0] : undefined;
+    content[contentType] =
+      only !== undefined && Object.keys(only).length === 0
+        ? {}
+        : { schema: only ?? { anyOf: group.schemas } };
+  }
+  return content;
+}
+
+function mergedPartResponse(declared: DeclaredResponsePart[]): Record<string, unknown> {
+  const descriptions = [...new Set(declared.map((part) => part.description))],
+    content = mergedPartContent(declared);
+  const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
+      string,
+      OpenApiResponseHeader
+    >,
+    headerCounts = new Map<string, number>();
+  for (const part of declared) {
+    for (const [name, header] of Object.entries(part.headers ?? {})) {
+      headerCounts.set(name, (headerCounts.get(name) ?? 0) + 1);
+      const existing = headers[name];
+      headers[name] =
+        existing === undefined
+          ? header
+          : { ...existing, required: existing.required && header.required };
+    }
+  }
+  for (const [name, header] of Object.entries(headers)) {
+    if (headerCounts.get(name) !== declared.length) {
+      headers[name] = { ...header, required: false };
+    }
+  }
+  return {
+    content,
+    description: descriptions.join("; "),
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
+  };
+}
+
 export function responsesFromParts(
   parts: Map<number, DeclaredResponsePart[]>,
 ): Record<string, unknown> {
   const responses: Record<string, unknown> = {};
   for (const [status, declared] of [...parts.entries()].toSorted((a, b) => a[0] - b[0])) {
-    const descriptions = [...new Set(declared.map((part) => part.description))],
-      byContentType = new Map<string, JsonSchema[]>();
-    for (const part of declared) {
-      const schemas = byContentType.get(part.contentType) ?? [];
-      if (!schemas.some((schema) => JSON.stringify(schema) === JSON.stringify(part.schema))) {
-        schemas.push(part.schema);
-      }
-      byContentType.set(part.contentType, schemas);
-    }
-    const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const [contentType, schemas] of byContentType) {
-      const only = schemas.length === 1 ? schemas[0] : undefined;
-      content[contentType] =
-        only !== undefined && Object.keys(only).length === 0
-          ? {}
-          : { schema: only ?? { anyOf: schemas } };
-    }
-    const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
-        string,
-        OpenApiResponseHeader
-      >,
-      headerCounts = new Map<string, number>();
-    for (const part of declared) {
-      for (const [name, header] of Object.entries(part.headers ?? {})) {
-        headerCounts.set(name, (headerCounts.get(name) ?? 0) + 1);
-        const existing = headers[name];
-        headers[name] =
-          existing === undefined
-            ? header
-            : { ...existing, required: existing.required && header.required };
-      }
-    }
-    for (const [name, header] of Object.entries(headers)) {
-      if (headerCounts.get(name) !== declared.length) {
-        headers[name] = { ...header, required: false };
-      }
-    }
-    responses[String(status)] = {
-      content,
-      description: descriptions.join("; "),
-      ...(Object.keys(headers).length === 0 ? {} : { headers }),
-    };
+    const onlyPart = declared.length === 1 ? declared[0] : undefined;
+    responses[String(status)] =
+      onlyPart === undefined ? mergedPartResponse(declared) : singlePartResponse(onlyPart);
   }
   return responses;
 }
