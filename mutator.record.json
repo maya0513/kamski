@@ -42,6 +42,19 @@
       "recordedAt": "2026-12-25",
       "score": 1
     },
+    "images": {
+      "acceptedInReport": 14,
+      "acceptedRecords": 14,
+      "commit": "8bf2e8a555d015c44a303c86416d419c1284d292",
+      "counts": {
+        "Killed": 160,
+        "CompileError": 86,
+        "Ignored": 14
+      },
+      "rawKillRate": 0.9195402298850575,
+      "recordedAt": "2026-12-25",
+      "score": 1
+    },
     "validation": {
       "acceptedInReport": 16,
       "acceptedRecords": 16,

@@ -91,6 +91,18 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
     expect((globalThis as { ImageData?: unknown }).ImageData).toBe(before);
     const holder = globalThis as { ImageData?: unknown };
+    const sentinel = function (
+      this: { colorSpace: string; data: Uint8ClampedArray; height: number; width: number },
+      data: Uint8ClampedArray,
+      width: number,
+      height: number,
+    ): void {
+      Object.assign(this, { colorSpace: "srgb", data, height, width });
+    };
+    holder.ImageData = sentinel;
+    await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
+    expect(holder.ImageData).toBe(sentinel);
+    holder.ImageData = before;
     holder.ImageData = undefined;
     const encoded = await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
     expect(typeof holder.ImageData).toBe("function");
