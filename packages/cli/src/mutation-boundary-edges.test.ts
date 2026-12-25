@@ -4,6 +4,7 @@ import {
   clientBoundaryOptions,
   type ClientBoundaryOptions,
 } from "./build/client-boundary.ts";
+import { isNode } from "./build/ast-node.ts";
 import { assertClientModule } from "./build/client-module-check.ts";
 import { boundaryOptions, checkBoundaryImport } from "./boundary.test-helpers.ts";
 
@@ -305,5 +306,65 @@ describe("client module runtime code shapes", () => {
     await expect(checkModule("eval('1');", "Stryker was here!/page.ts")).rejects.toThrow(
       "(eval in Stryker was here!/page.ts)",
     );
+  });
+});
+
+describe("ast node shape", () => {
+  it("requires a string type field", () => {
+    expect(isNode({ type: "Identifier" })).toBe(true);
+    expect(isNode({ type: 1 })).toBe(false);
+    expect(isNode({})).toBe(false);
+    expect(isNode(null)).toBe(false);
+    expect(isNode("Identifier")).toBe(false);
+  });
+});
+
+describe("content alias boundary", () => {
+  it("derives server-only paths from the content entry alias", () => {
+    const derived = clientBoundaryOptions(boundaryOptions, [
+      { find: "@kamski-js/content", replacement: "/fw/content/src/index.ts" },
+    ]);
+    expect(derived.serverOnlyPaths).toContain("/fw/content/src");
+    expect(derived.serverOnlyPaths).toContain("/fw/content/dist");
+    const windows = clientBoundaryOptions(boundaryOptions, [
+      { find: "@kamski-js/content", replacement: "C:/fw/content/src/index.ts" },
+    ]);
+    expect(windows.serverOnlyPaths).toContain("/fw/content/src");
+    expect(() => {
+      assertClientImport({
+        importer: "/app/routes/app.tsx",
+        options: derived,
+        source: "/fw/content/dist/declare.js",
+      });
+    }).toThrow("server-only");
+  });
+});
+
+describe("environment member access", () => {
+  it("allows a computed non-env member of process", async () => {
+    await expect(
+      assertClientModule({
+        code: 'export const argv = process["argv"];',
+        id: "/app/routes/page.tsx",
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("rejects a computed dynamic member of process", async () => {
+    await expect(
+      assertClientModule({
+        code: "export const value = process[key];",
+        id: "/app/routes/page.tsx",
+      }),
+    ).rejects.toThrow("must not read environment values");
+  });
+
+  it("allows a private name member of process", async () => {
+    await expect(
+      assertClientModule({
+        code: "export class Holder { #env = 1; read() { return process.#env; } }",
+        id: "/app/routes/page.tsx",
+      }),
+    ).resolves.toBeUndefined();
   });
 });

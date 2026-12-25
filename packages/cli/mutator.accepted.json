@@ -3,13 +3,21 @@
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
     "where": "src/build/client-boundary.ts:148:52 [] -> [\"Stryker was here!\"]"
   },
-  "10kmedraniv": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:238:3 \"start\" -> \"\""
+  "10j1tm6yuvk": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:22 \"loc\" -> \"\""
+  },
+  "13jtx8b6tb8": {
+    "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
+    "where": "src/build/client-boundary.ts:231:47 \".dev.vars\" -> \"\""
   },
   "13xm682q4g3": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:77:5 node.type === \"ArrayExpression\" -> true"
+  },
+  "144vt54868z": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/client-boundary.ts:21:3 /^@kamski-js\\/(?:i18n|validation)\\/internal(?:\\/.*)?$/u -> /^@kamski-js\\/(?:i18n|validation)\\/internal(?:\\/.*)?$/"
   },
   "14jbbsz739z": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -23,10 +31,6 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:210:5 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./"
   },
-  "1a2zzvm112q": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:238:3 \"end\" -> \"\""
-  },
   "1aj3unbevv7": {
     "reason": "等価: resolved と entry.path が等しいとき stem も等しく、後段の stem 比較が同じ判定を返す",
     "where": "src/build/client-boundary.ts:182:7 resolved === entry.path -> false"
@@ -35,13 +39,9 @@
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:189:41 { return null; } -> {}"
   },
-  "1defd0pkowh": {
-    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-boundary.ts:21:3 /^@kamski-js\\/(?:i18n|validation)\\/internal(?:\\/.*)?$/u -> /^@kamski-js\\/(?:i18n|validation)\\/internal(?:\\/.*)?$/"
-  },
-  "1eismk8gy8n": {
-    "reason": "この条件の置換では到達可能なASTの形で結果が変わらない",
-    "where": "src/build/client-module-check.ts:166:73 name === null -> true"
+  "1dveed13dm4": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/client-boundary.ts:22:3 /^@kamski-js\\/frontend\\/(?:node|cloudflare|internal(?:\\/.*)… -> /^@kamski-js\\/frontend\\/(?:node|cloudflare|internal(?:\\/.*)…"
   },
   "1faefnkagna": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -51,13 +51,9 @@
     "reason": "準備済み境界のキャッシュ保存を消しても再計算されるだけで結果は同じ",
     "where": "src/build/client-boundary.ts:153:5 preparedByOptions.set(options, prepared); -> ;"
   },
-  "1gsrw3e94ie": {
-    "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
-    "where": "src/build/client-boundary.ts:232:47 \".dev.vars\" -> \"\""
-  },
-  "1gujou9vm4h": {
-    "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
-    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[^A-Za-z]:/u"
+  "1ha9q3wqvnm": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/client-boundary.ts:19:3 /^@kamski-js\\/(?:auth|backend|content|images|stores)(?:\\/.*… -> /^@kamski-js\\/(?:auth|backend|content|images|stores)(?:\\/.*…"
   },
   "1jvuhiswaq6": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
@@ -71,21 +67,9 @@
     "reason": "プログラムノード自身のキー名は判定に使われない",
     "where": "src/build/client-module-check.ts:292:28 \"\" -> \"Stryker was here!\""
   },
-  "1runtfalo2g": {
-    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
-    "where": "src/build/client-module-check.ts:166:47 node.computed === true -> true"
-  },
-  "1s3ubxesg7i": {
-    "reason": "後段の禁止パターンが@kamski-js/で始まるため前段の接頭辞判定は等価",
-    "where": "src/build/client-boundary.ts:242:21 \"@kamski-js/\" -> \"\""
-  },
   "1toypsl9ll8": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:73:35 /[\\\\/]/u -> /[\\\\/]/"
-  },
-  "1x1idv9sej9": {
-    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-boundary.ts:22:3 /^@kamski-js\\/frontend\\/(?:node|cloudflare|internal(?:\\/.*)… -> /^@kamski-js\\/frontend\\/(?:node|cloudflare|internal(?:\\/.*)…"
   },
   "1xeb8t97rtx": {
     "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
@@ -99,13 +83,25 @@
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-module-check.ts:283:14 /[\\\\/]/u -> /[\\\\/]/"
   },
-  "23rseaope2c": {
-    "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
-    "where": "src/build/client-boundary.ts:232:22 \".env\" -> \"\""
+  "21nk3t8odf3": {
+    "reason": "等価: src/dist を含まないパスでは変種が元のパスと同一になり、serverOnlyPaths の Set で重複が除かれるため結果は変わらない",
+    "where": "src/build/client-boundary.ts:55:21 { return [boundaryPath(path)]; } -> {}"
+  },
+  "224ne4sftcx": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:9 childKey !== \"loc\" -> true"
+  },
+  "25xfd7g2ykg": {
+    "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
+    "where": "src/build/client-boundary.ts:231:22 \".env\" -> \"\""
   },
   "27bgcg1u8uf": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:73:28 /[\\\\/]/u -> /[\\\\/]/"
+  },
+  "27flw3l64sk": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:9 childKey !== \"loc\" && childKey !== \"start\" && childKey !== … -> true"
   },
   "27p1mjvewy1": {
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
@@ -131,17 +127,17 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:201:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
   },
+  "5f3shxb6q8": {
+    "reason": "等価: FORBIDDEN_SPECIFIERS はすべて @kamski-js/ で始まる形にアンカーされているため、接頭辞の事前判定は結果を変えない",
+    "where": "src/build/client-boundary.ts:241:21 \"@kamski-js/\" -> \"\""
+  },
+  "5wo3zvll3l": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:31 childKey !== \"start\" -> true"
+  },
   "5ygzlabiey": {
     "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
     "where": "src/build/client-module-check.ts:257:53 { version: \"2023-11\" } -> {}"
-  },
-  "7qij7ewzup": {
-    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-boundary.ts:19:3 /^@kamski-js\\/(?:auth|backend|content|images|stores)(?:\\/.*)?$/u -> /^@kamski-js\\/(?:auth|backend|content|images|stores)(?:\\/.*)?$/"
-  },
-  "893d2nwxts": {
-    "reason": "ドライブ文字の置換は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
-    "where": "src/build/client-boundary.ts:8:49 \"\" -> \"Stryker was here!\""
   },
   "8o568xwub6": {
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
@@ -151,25 +147,21 @@
     "reason": "indexが0のときも空文字列のルートはnullになるため等価",
     "where": "src/build/client-boundary.ts:75:16 index <= 0 -> index < 0"
   },
-  "9xwfqhdr2c": {
-    "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
-    "where": "src/build/ast-node.ts:10:5 typeof (value as { type?: unknown }).type === \"string\" -> true"
-  },
-  "a6lfq22psb": {
-    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-boundary.ts:20:3 /^@kamski-js\\/core\\/node(?:\\/.*)?$/u -> /^@kamski-js\\/core\\/node(?:\\/.*)?$/"
+  "9455p8ln57": {
+    "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
+    "where": "src/build/client-boundary.ts:231:8 bare.includes(\".env\") || bare.includes(\".dev.vars\") -> true"
   },
   "b98ltqeavh": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:189:26 \"@kamski-js\" -> \"\""
   },
-  "bcivl120v0": {
-    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+  "ecos1gvq96": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:55 childKey !== \"end\" -> true"
   },
-  "cpasx8bg1v": {
-    "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
-    "where": "src/build/client-boundary.ts:232:8 bare.includes(\".env\") || bare.includes(\".dev.vars\") -> true"
+  "eepis3ls39": {
+    "reason": "等価: src/dist を含まないパスでは変種が元のパスと同一になり、serverOnlyPaths の Set で重複が除かれるため結果は変わらない",
+    "where": "src/build/client-boundary.ts:55:7 index === -1 -> false"
   },
   "enb6pxr8fd": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
@@ -179,13 +171,9 @@
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:210:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//"
   },
-  "hvzjt036bu": {
-    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
-    "where": "src/build/client-module-check.ts:166:47 node.computed === true && name === null -> (node.computed === true || name === null)"
-  },
-  "la1fwkiinu": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:238:3 \"loc\" -> \"\""
+  "fyf6r9v8jo": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:68 \"end\" -> \"\""
   },
   "m8my1ky8ag": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
@@ -195,6 +183,10 @@
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:84:7 pattern.type !== \"ObjectPattern\" -> false"
   },
+  "nkxlo5wqbt": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:44 \"start\" -> \"\""
+  },
   "ovk2kojy5j": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:165:18 /^\\.(?:env|dev\\.vars)(?:\\..*)?$/u -> /^\\.(?:env|dev\\.vars)(?:\\..*)?$/"
@@ -203,9 +195,17 @@
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
     "where": "src/build/client-boundary.ts:148:47 [] -> [\"Stryker was here!\"]"
   },
+  "u6pcrnugqv": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/client-boundary.ts:20:3 /^@kamski-js\\/core\\/node(?:\\/.*)?$/u -> /^@kamski-js\\/core\\/node(?:\\/.*)?$/"
+  },
   "vidauh28oe": {
     "reason": "等価: 境界オプションは固定であり、prepared は決定的に再計算できるためキャッシュの有無は観測できない",
     "where": "src/build/client-boundary.ts:132:7 prepared === undefined -> true"
+  },
+  "wmx30vuarf": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/client-module-check.ts:238:9 childKey !== \"loc\" && childKey !== \"start\" -> true"
   },
   "wxgevzhhcs": {
     "reason": "クエリ除去は末尾アンカーの有無で結果が変わらない",
@@ -214,6 +214,10 @@
   "wy226zhsgm": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-module-check.ts:5:26 /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u -> /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/"
+  },
+  "y8rif2zc79": {
+    "reason": "等価: default の break を外しても switch の直後で関数が終わるため結果は変わらない",
+    "where": "src/build/client-module-check.ts:193:14 { break; } -> {}"
   },
   "zlgqly9zsy": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",

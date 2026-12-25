@@ -1,16 +1,17 @@
 {
   "packages": {
     "cli": {
-      "acceptedInReport": 63,
-      "acceptedRecords": 55,
-      "commit": "e16457395cfb023534892c9768dab29baae8816a",
+      "acceptedInReport": 56,
+      "acceptedRecords": 56,
+      "commit": "ecac83838f76dc3ee065d27e0bc0ecbd5568b5f2",
       "counts": {
-        "Killed": 684,
+        "Killed": 689,
         "CompileError": 167,
-        "Ignored": 63
+        "Ignored": 56,
+        "Timeout": 1
       },
-      "rawKillRate": 0.9156626506024096,
-      "recordedAt": "2026-12-20",
+      "rawKillRate": 0.9248322147651007,
+      "recordedAt": "2026-12-25",
       "score": 1
     },
     "content": {
