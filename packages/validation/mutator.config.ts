@@ -8,5 +8,6 @@ import { defineConfig } from "@mizchi/mutator";
 
 export default defineConfig({
   concurrency: 4,
+  exclude: ["src/validator.bench.ts"],
   include: ["src/**/*.ts"],
 });

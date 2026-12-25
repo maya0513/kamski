@@ -13,6 +13,7 @@ export default defineConfig({
     "src/build/openapi-schema.ts",
     "src/build/openapi.ts",
     "src/endpoints/**/*.ts",
+    "src/pagination.ts",
     "src/routing/**/*.ts",
     "src/socket.ts",
     "src/sse.ts",
