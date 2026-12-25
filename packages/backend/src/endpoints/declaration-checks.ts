@@ -162,7 +162,7 @@ export function bodyFieldShapes(
     const optional = field.kind === "optional",
       inner = optional ? field.inner : field;
     let kind: string = inner.kind,
-      format: "email" | undefined = inner.kind === "string" ? inner.format : undefined;
+      format: "date" | "email" | undefined = inner.kind === "string" ? inner.format : undefined;
     if (inner.kind === "array") {
       const { item } = inner,
         itemInner = item.kind === "optional" ? item.inner : item;

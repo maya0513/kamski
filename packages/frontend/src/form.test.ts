@@ -29,10 +29,17 @@ afterEach(() => {
 });
 
 describe("form binding", () => {
-  it("carries the email format to the field input type", () => {
-    const form = createFormControls<{ email: string; name: string }>({
+  it("carries the email and date formats to the field input type", () => {
+    const form = createFormControls<{ date: string; email: string; name: string }>({
+      date: { format: "date", kind: "string", required: true },
       email: { format: "email", kind: "string", required: true },
       name: { kind: "string", required: true },
+    });
+    expect(form.fields.date).toEqual({
+      errorFor: "date",
+      kind: "string",
+      name: "date",
+      type: "date",
     });
     expect(form.fields.email).toEqual({
       errorFor: "email",

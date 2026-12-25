@@ -1,6 +1,6 @@
 export interface BodyFieldShape {
   array?: boolean;
-  format?: "email";
+  format?: "date" | "email";
   kind?: string;
   required?: boolean;
 }

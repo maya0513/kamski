@@ -79,6 +79,8 @@ export default defineEndpoint(
 
 `v.email()` validates an email address and nothing else: it does not trim, lowercase, or convert internationalized domains, and the value passes through unchanged, so normalization stays an explicit step in app code. The format reaches the generated OpenAPI document as `format: "email"` and the generated form field binding as `type: "email"`, ready for `<input type={fields.email.type}>`. Where a malformed address and an unknown account must answer identically, as in a password reset request, declare a bounded string instead and answer uniformly from the handler; `v.email()` would separate the two cases with a validation error.
 
+`v.date()` validates a calendar date in `YYYY-MM-DD` form, leap-year rules included, so a well-shaped but nonexistent date such as `2027-02-29` is rejected; the value passes through unchanged as a string. The format reaches the generated OpenAPI document as `format: "date"` and the generated form field binding as `type: "date"`, ready for `<input type={fields.date.type}>`.
+
 ## Rate limits
 
 An endpoint declares independent rate limits as a `rateLimits` array, for example one limit per account and one per client IP on a login endpoint:

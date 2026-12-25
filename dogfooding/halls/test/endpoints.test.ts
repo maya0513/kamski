@@ -90,6 +90,23 @@ describe("booking endpoints", () => {
     expect(await clash.json()).toEqual({ error: "slot_taken" });
   });
 
+  it("rejects a booking date that does not exist on the calendar", async () => {
+    const app = makeApp();
+    const { cookie, csrf } = await signIn(app, "ren@halls.example", "cedar-bench");
+    const res = await call(app, "POST", "/api/bookings", {
+      body: { date: "2027-02-29", hallId: "maple", purpose: "Choir practice", slot: "evening" },
+      cookie,
+      csrf,
+    });
+    expect(res.status).toBe(400);
+    const leap = await call(app, "POST", "/api/bookings", {
+      body: { date: "2028-02-29", hallId: "maple", purpose: "Choir practice", slot: "evening" },
+      cookie,
+      csrf,
+    });
+    expect(leap.status).toBe(201);
+  });
+
   it("rejects a booking for an unknown hall", async () => {
     const app = makeApp();
     const { cookie, csrf } = await signIn(app, "mina@halls.example", "willow-branch");

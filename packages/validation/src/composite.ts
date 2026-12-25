@@ -1,3 +1,4 @@
+import { date } from "./date.ts";
 import { email } from "./email.ts";
 import { mediaEssence } from "./media-type.ts";
 import {
@@ -260,6 +261,7 @@ export const v = {
   array,
   boolean,
   coerce,
+  date,
   email,
   file,
   issueFor,

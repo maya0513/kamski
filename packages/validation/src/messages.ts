@@ -4,6 +4,7 @@ export const validationMessageTemplates = {
   array_too_long: "{field} must contain at most {maxLength} items",
   array_too_short: "{field} must contain at least {minLength} items",
   file_too_large: "{field} must be at most {maxSize} bytes",
+  invalid_date: "{field} must be a calendar date in YYYY-MM-DD form",
   invalid_email: "{field} must be an email address",
   invalid_event_name: "{field} must be the name of a declared event",
   invalid_file_type: "{field} must be a file of one of these types: {types}",

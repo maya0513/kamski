@@ -1,5 +1,11 @@
 export type SchemaDescription =
-  | { kind: "string"; minLength?: number; maxLength?: number; pattern?: string; format?: "email" }
+  | {
+      kind: "string";
+      minLength?: number;
+      maxLength?: number;
+      pattern?: string;
+      format?: "date" | "email";
+    }
   | { kind: "number"; int?: boolean; min?: number; max?: number }
   | { kind: "boolean" }
   | { kind: "null" }

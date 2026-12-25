@@ -41,6 +41,7 @@ function looseClient(): LooseClient {
 const routes = [
   {
     bodyFields: {
+      date: { format: "date" as const, kind: "string", required: true },
       email: { format: "email" as const, kind: "string", required: true },
       note: { required: false },
       password: { kind: "password" },
@@ -66,6 +67,12 @@ describe("server client entry", () => {
       kind: "string",
       name: "email",
       type: "email",
+    });
+    expect(form.fields.date).toEqual({
+      errorFor: "date",
+      kind: "string",
+      name: "date",
+      type: "date",
     });
     expect(form.fields.note).toEqual({ errorFor: "note", name: "note", type: "text" });
     expect(form.fields.password).toEqual({

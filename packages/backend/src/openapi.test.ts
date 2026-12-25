@@ -26,6 +26,11 @@ describe("schemaToJsonSchema", () => {
       maxLength: 254,
       type: "string",
     });
+    expect(schemaToJsonSchema(v.date())).toEqual({
+      format: "date",
+      maxLength: 10,
+      type: "string",
+    });
     const ranged = v.number({ int: true, max: 10, min: 1 });
     expect(schemaToJsonSchema(ranged)).toEqual({
       maximum: 10,

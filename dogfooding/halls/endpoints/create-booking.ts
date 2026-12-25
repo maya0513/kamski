@@ -15,7 +15,7 @@ export default defineEndpoint(
     },
     input: {
       body: v.object({
-        date: v.string({ pattern: /^\d{4}-\d{2}-\d{2}$/u }),
+        date: v.date(),
         hallId: v.string({ minLength: 1 }),
         purpose: v.string({ minLength: 1 }),
         slot: v.union([v.literal("morning"), v.literal("afternoon"), v.literal("evening")]),

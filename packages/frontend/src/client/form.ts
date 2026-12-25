@@ -29,7 +29,9 @@ function displayFieldOf(issue: ValidationIssue): string {
   return last === undefined ? "" : String(last);
 }
 
-export interface FormFieldBinding<Type extends "email" | "text" = "email" | "text"> {
+export interface FormFieldBinding<
+  Type extends "date" | "email" | "text" = "date" | "email" | "text",
+> {
   readonly name: string;
   readonly errorFor: string;
   readonly kind?: string;
@@ -338,7 +340,7 @@ export function createFormControls<Values>(
         errorFor: name,
         ...(field.kind === undefined ? {} : { kind: field.kind }),
         name,
-        type: field.format === "email" ? "email" : "text",
+        type: field.format === "email" || field.format === "date" ? field.format : "text",
       };
     }
   }

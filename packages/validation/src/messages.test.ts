@@ -15,6 +15,7 @@ describe("validation message catalog", () => {
       "array_too_long",
       "array_too_short",
       "file_too_large",
+      "invalid_date",
       "invalid_email",
       "invalid_event_name",
       "invalid_file_type",
