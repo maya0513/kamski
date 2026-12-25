@@ -99,6 +99,8 @@ describe("typedSseResponse invalid events", () => {
       ["retry"],
     ]);
     expect(errors[0]?.issues[0]?.message).toContain("event");
+    expect(errors[0]?.issues[0]?.params).toEqual({ field: "event" });
+    expect(errors[1]?.issues[0]?.params).toEqual({ field: "event" });
     expect(errors[2]?.issues[0]?.message).toContain("id");
     expect(errors[3]?.issues[0]?.message).toContain("retry");
   });

@@ -88,3 +88,26 @@ describe("endpoint pagination parts", () => {
     );
   });
 });
+
+describe("pagination exact boundaries", () => {
+  it("accepts one as both bounds and perPage at the maximum", () => {
+    expect(paginationQuery({ defaultPerPage: 1, maxPerPage: 1 })).toBeDefined();
+    expect(paginateQuery([1, 2], { perPage: 50 }, { maxPerPage: 50 }).perPage).toBe(50);
+    expect(() => paginationQuery((() => {}) as never)).toThrow(TypeError);
+    expect(() => paginateQuery([1], (() => {}) as never)).toThrow(TypeError);
+  });
+
+  it("rejects fractional page, perPage, and output counts", () => {
+    const query = v.object({ ...paginationQuery() });
+    expect(query.run({ page: "1.5" }).ok).toBe(false);
+    expect(query.run({ perPage: "1.5" }).ok).toBe(false);
+    const output = paginatedOutput(v.object({ id: v.string() }));
+    const base = { items: [], page: 1, perPage: 20, total: 0, totalPages: 0 };
+    expect(output.run({ ...base, page: 1.5 }).ok).toBe(false);
+    expect(output.run({ ...base, perPage: 1.5 }).ok).toBe(false);
+    expect(output.run({ ...base, total: 0.5 }).ok).toBe(false);
+    expect(output.run({ ...base, totalPages: 0.5 }).ok).toBe(false);
+    expect(output.run({ ...base, total: -1 }).ok).toBe(false);
+    expect(output.run({ ...base, totalPages: -1 }).ok).toBe(false);
+  });
+});

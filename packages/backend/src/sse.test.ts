@@ -13,6 +13,11 @@ import {
   expectTypeError,
 } from "../../../scripts/test-helpers/declaration-errors.ts";
 
+async function* failingTickSource(): AsyncGenerator<{ data: number; event: "tick" }> {
+  yield { data: 1, event: "tick" };
+  throw new Error("source broke");
+}
+
 describe("formatSseEvent", () => {
   it("formats a data-only event", () => {
     expect(formatSseEvent({ data: "hello" })).toBe("data: hello\n\n");
@@ -282,5 +287,29 @@ describe("typedSseResponse without a listener", () => {
       ]),
     );
     await expect(readAll(response)).resolves.toBe("event: tick\ndata: 2\n\n");
+  });
+});
+
+describe("typedSseResponse stream failure", () => {
+  it("reports the failure under the error event name", async () => {
+    const errors: SseEventValidationError[] = [];
+    const response = typedSseResponse({ tick: v.number() }, failingTickSource(), {
+      errorSchema: v.object({ code: v.literal("stream_error"), message: v.string() }),
+      onInvalidEvent: (error) => errors.push(error),
+    });
+    await expect(readAll(response)).resolves.toContain("event: error\n");
+    expect(errors.map((error) => error.event)).toEqual(["error"]);
+  });
+});
+
+describe("typedSseResponse invalid error schema", () => {
+  it("reports the failure under the error event name when the schema rejects it", async () => {
+    const errors: SseEventValidationError[] = [];
+    const response = typedSseResponse({ tick: v.number() }, failingTickSource(), {
+      errorSchema: v.object({ code: v.literal("other"), message: v.string() }),
+      onInvalidEvent: (error) => errors.push(error),
+    });
+    await expect(readAll(response)).resolves.toBe("event: tick\ndata: 1\n\n");
+    expect(errors.map((error) => error.event)).toEqual(["error", "error"]);
   });
 });

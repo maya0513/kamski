@@ -163,3 +163,16 @@ describe("generateOpenApi requirement declarations", () => {
     );
   });
 });
+
+describe("generateOpenApi framework auth responses", () => {
+  it("adds 401 and 403 parts to session endpoints only", () => {
+    const { routes } = makeApp(),
+      doc = documentOf(routes),
+      profile = operationOf(doc, "/profile", "post");
+    expect(profile.responses["401"]?.description).toBe("Unauthorized");
+    expect(profile.responses["403"]?.description).toBe("CSRF verification failed");
+    const health = operationOf(doc, "/health", "get");
+    expect(health.responses).not.toHaveProperty("401");
+    expect(health.responses).not.toHaveProperty("403");
+  });
+});

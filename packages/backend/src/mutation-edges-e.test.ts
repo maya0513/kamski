@@ -373,3 +373,15 @@ describe("socket dispatch hooks", () => {
     expect(errors.map((error) => (error as Error).message)).toEqual(["handler broke"]);
   });
 });
+
+describe("socketResponseFor upgrade requirement", () => {
+  it("answers 426 upgrade_required without an upgrade header", async () => {
+    const response = await socketResponseFor(
+      entryOf(socketEndpoint),
+      new Request("http://x/sock?room=a"),
+      { ctx: {} },
+    );
+    expect(response?.status).toBe(426);
+    await expect(response?.json()).resolves.toEqual({ error: "upgrade_required" });
+  });
+});

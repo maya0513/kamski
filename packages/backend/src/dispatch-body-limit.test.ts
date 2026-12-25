@@ -328,3 +328,31 @@ describe("multipart body size limit", () => {
     expect(body.error).toBe("unsupported_media_type");
   });
 });
+
+describe("body drain failure", () => {
+  it("still answers 413 when the stream errors while draining", async () => {
+    let pulls = 0;
+    const chunk = new TextEncoder().encode(JSON.stringify({ text: "x".repeat(50) }));
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) {
+          controller.enqueue(chunk);
+        } else {
+          controller.error(new Error("stream broke"));
+        }
+      },
+    });
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 10 });
+    const response = await dispatch(
+      new Request("http://localhost/echo", {
+        body: stream,
+        duplex: "half",
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      } as RequestInit),
+    );
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+  });
+});

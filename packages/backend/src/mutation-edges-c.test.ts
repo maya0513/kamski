@@ -20,6 +20,7 @@ import {
 import { resolveRequirements } from "./endpoints/dispatch-shared.ts";
 import { assertDeclaration } from "./endpoints/endpoint-declaration.ts";
 import { defineEndpoint, defineRequirement, raw, socket } from "./index.ts";
+import { readBodyValue } from "./endpoints/body.ts";
 
 const ctx = "endpoint GET /x";
 
@@ -356,5 +357,34 @@ describe("requirement resolution dep values", () => {
     const result = await req.resolve(new Request("http://x/"), {}, []);
     expect(result.ok).toBe(true);
     expect(received).toBeUndefined();
+  });
+});
+
+describe("readBodyValue drain failure", () => {
+  it("still answers 413 when the stream errors while draining", async () => {
+    let pulls = 0;
+    const chunk = new TextEncoder().encode(JSON.stringify({ text: "x".repeat(50) }));
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) {
+          controller.enqueue(chunk);
+        } else {
+          controller.error(new Error("stream broke"));
+        }
+      },
+    });
+    const outcome = await readBodyValue(
+      v.object({ text: v.string() }),
+      new Request("http://x/echo", {
+        body: stream,
+        duplex: "half",
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      } as RequestInit),
+      { arrayKeys: new Set(), maxBodyBytes: 10 },
+    );
+    expect(outcome.response?.status).toBe(413);
+    await expect(outcome.response?.json()).resolves.toEqual({ error: "payload_too_large" });
   });
 });

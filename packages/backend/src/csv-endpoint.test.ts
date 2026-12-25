@@ -38,6 +38,10 @@ async function* invalidFirstRows(): AsyncIterable<Row> {
   yield { actor: "a", count: Number.POSITIVE_INFINITY };
 }
 
+async function* oneRow(): AsyncGenerator<Row> {
+  yield { actor: "a", count: 1 };
+}
+
 async function* emptyRows(): AsyncIterable<Row> {
   yield* [];
 }
@@ -261,5 +265,73 @@ describe("csv endpoint errors", () => {
       content: { "text/csv; charset=utf-8": { schema: { type: "string" } } },
     });
     expect(document.paths["/bare.csv"]?.get.responses["200"]).not.toHaveProperty("headers");
+  });
+});
+
+describe("csv row source shape", () => {
+  const endpoint = defineEndpoint(
+    {
+      auth: "public",
+      method: "GET",
+      output: csv<Row>(columns),
+      path: "/shape.csv",
+    },
+    async () => [{ actor: "a", count: 1 }],
+  );
+
+  it("rejects null and function row sources", async () => {
+    const nullResponse = await csvValueResponse(endpoint, null);
+    expect(nullResponse.status).toBe(500);
+    const functionRows = Object.assign(() => undefined, {
+      *[Symbol.iterator](): Generator<Row> {
+        yield { actor: "a", count: 1 };
+      },
+    });
+    const functionResponse = await csvValueResponse(endpoint, functionRows);
+    expect(functionResponse.status).toBe(500);
+  });
+
+  it("streams a single async row exactly", async () => {
+    const response = await csvValueResponse(endpoint, oneRow());
+    expect(response.status).toBe(200);
+    await expect(response.text()).resolves.toBe("actor_id,count\na,1\n");
+  });
+
+  it("waits for the row iterator to return on cancel", async () => {
+    const gate = Promise.withResolvers<undefined>();
+    let returned = false;
+    const rows: AsyncIterable<Row> = {
+      [Symbol.asyncIterator](): AsyncIterator<Row> {
+        let first = true;
+        return {
+          next: async () => {
+            if (first) {
+              first = false;
+              return { done: false, value: { actor: "a", count: 1 } };
+            }
+            return { done: false, value: { actor: "b", count: 2 } };
+          },
+          return: async () => {
+            await gate.promise;
+            returned = true;
+            return { done: true, value: undefined };
+          },
+        };
+      },
+    };
+    const response = await csvValueResponse(endpoint, rows);
+    const reader = response.body?.getReader();
+    await reader?.read();
+    let cancelled = false;
+    const cancelling = reader?.cancel().then(() => {
+      cancelled = true;
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(cancelled).toBe(false);
+    gate.resolve(undefined);
+    await cancelling;
+    expect(returned).toBe(true);
   });
 });

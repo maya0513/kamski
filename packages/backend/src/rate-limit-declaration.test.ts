@@ -173,3 +173,25 @@ describe("rateLimits declaration checks", () => {
     expect((await throwingHandler(new Request("http://localhost/checked"))).status).toBe(500);
   });
 });
+
+describe("rateLimits declaration exact messages", () => {
+  it("names each invalid field in full", () => {
+    expect(() => declare({ ...valid, limit: "5" })).toThrow(
+      "GET /checked declares rateLimits[0].limit 5: the limit is a positive integer",
+    );
+    expect(() => declare({ ...valid, windowSeconds: "60" })).toThrow(
+      "GET /checked declares rateLimits[0].windowSeconds 60: the window is a positive number of seconds",
+    );
+    expect(() => declare({ ...valid, key: 42 })).toThrow(
+      'GET /checked declares rateLimits[0].key outside "ip", "session", and a key function',
+    );
+    expect(() => declare({ ...valid, count: 42 })).toThrow(
+      'GET /checked declares rateLimits[0].count outside "requests" and "failures"',
+    );
+    expect(() => declare({ ...valid, onMissingIp: 42 })).toThrow(TypeError);
+    expect(() => declare({ ...valid, count: "requests", resetOnSuccess: true })).toThrow(
+      "resetOnSuccess belongs to",
+    );
+    expect(() => declare({ ...valid, count: "failures", resetOnSuccess: true })).not.toThrow();
+  });
+});

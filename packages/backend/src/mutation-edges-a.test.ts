@@ -10,6 +10,15 @@ import {
   type DeclaredResponsePart,
 } from "./build/openapi-access.ts";
 import { schemaToJsonSchema } from "./build/openapi-schema.ts";
+import {
+  assertSocketResponseHeadersDeclaration,
+  normalizedResponseHeaders,
+} from "./endpoints/declaration-checks-headers.ts";
+import {
+  assertDeclaredResponses,
+  assertRequirementOpenApi,
+} from "./endpoints/declaration-checks.ts";
+import { assertDeclaration } from "./endpoints/endpoint-declaration.ts";
 
 describe("openapi response headers", () => {
   it("omits description when undeclared and returns undefined when empty", () => {
@@ -152,5 +161,80 @@ describe("openapi schema conversion", () => {
       minItems: 1,
       type: "array",
     });
+  });
+});
+
+describe("openapi omitted optional fields", () => {
+  it("does not carry undefined description or length fields", () => {
+    const headers = openApiResponseHeaders({ "x-a": { required: true } });
+    expect(Object.hasOwn(headers?.["x-a"] ?? {}, "description")).toBe(false);
+    const array = schemaToJsonSchema(v.array(v.string()));
+    expect(Object.hasOwn(array, "minItems")).toBe(false);
+    expect(Object.hasOwn(array, "maxItems")).toBe(false);
+    const parts = new Map<number, DeclaredResponsePart[]>([
+      [200, [{ contentType: "application/json", description: "OK", headers: {}, schema: {} }]],
+      [
+        201,
+        [
+          { contentType: "application/json", description: "A", headers: {}, schema: {} },
+          { contentType: "application/json", description: "B", headers: {}, schema: {} },
+        ],
+      ],
+    ]);
+    const responses = responsesFromParts(parts);
+    expect(Object.hasOwn(responses["200"] as object, "headers")).toBe(false);
+    expect(Object.hasOwn(responses["201"] as object, "headers")).toBe(false);
+  });
+});
+
+describe("declaration exact messages and shapes", () => {
+  it("omits undeclared header descriptions", () => {
+    const normalized = normalizedResponseHeaders({ "X-A": { required: true } });
+    expect(Object.hasOwn(normalized["x-a"] ?? {}, "description")).toBe(false);
+  });
+
+  it("rejects socket-owned response headers case-insensitively", () => {
+    expect(() => {
+      assertSocketResponseHeadersDeclaration({ Upgrade: "No" }, "GET /sock");
+    }).toThrow('declares responseHeaders with the header "upgrade"');
+  });
+
+  it("names wrapped descriptions and requirement descriptions in full", () => {
+    expect(() => {
+      assertDeclaredResponses(
+        { 404: { description: 42, schema: v.object({ ok: v.boolean() }) } } as never,
+        "declared error",
+        "GET /x",
+      );
+    }).toThrow("GET /x declares declared error for status 404 without a non-empty description");
+    expect(() => {
+      assertRequirementOpenApi({ name: "guard", openapi: { description: 42 } } as never, "GET /x");
+    }).toThrow(
+      'GET /x requirement "guard" declares an OpenAPI description that is not a non-empty string',
+    );
+  });
+
+  it("rejects a function as a typed security scheme", () => {
+    const scheme = Object.assign(() => undefined, { type: "apiKey" });
+    expect(() => {
+      assertRequirementOpenApi(
+        {
+          name: "guard",
+          openapi: { securityScheme: { name: "apiKey", scheme } },
+        } as never,
+        "GET /x",
+      );
+    }).toThrow();
+  });
+
+  it("lists every method in declaration errors", () => {
+    expect(() => {
+      assertDeclaration({ method: "FETCH", output: {}, path: "/x" });
+    }).toThrow("endpoint method must be one of DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT");
+    expect(() => {
+      assertDeclaration({ method: 42, output: {}, path: "/x" });
+    }).toThrow(
+      "endpoint method must be one of DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT: received number",
+    );
   });
 });

@@ -322,3 +322,31 @@ describe("rateLimits failure counting", () => {
     expect((await attempt("boom@example.com", true)).status).toBe(201);
   });
 });
+
+describe("rateLimits settle counting", () => {
+  it("does not record declared failures under request counting", async () => {
+    const inner = createMemoryRateLimitStore();
+    let records = 0;
+    const store: RateLimitStore = {
+      ...inner,
+      record: async (key, options) => {
+        records += 1;
+        await inner.record(key, options);
+      },
+    };
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        errors: { 409: v.object({ error: v.literal("conflict") }) },
+        method: "POST",
+        output: v.object({ ok: v.boolean() }),
+        path: "/settle",
+        rateLimits: [{ count: "requests", key: () => "fixed", limit: 5, store, windowSeconds: 60 }],
+      },
+      async () => json(409, { error: "conflict" }),
+    );
+    const response = await handlerFor(endpoint)(post("/settle", {}));
+    expect(response.status).toBe(409);
+    expect(records).toBe(0);
+  });
+});

@@ -3,6 +3,14 @@
     "reason": "等価: 正規表現はASCIIのみで構成され、uフラグの有無でマッチ結果は変わらない",
     "where": "src/endpoints/body.ts:245:22 /\\S/u -> /\\S/"
   },
+  "14vbwruy2h2": {
+    "reason": "等価:UTF-8長高速判定の等値境界と、iteratorでないobjectのCSV直列化失敗は同じ結果になる",
+    "where": "src/endpoints/declared-response.ts:152:5 typeof (value as { [Symbol.iterator]?: unknown })[Symbol.it… -> true"
+  },
+  "16nb9i69tto": {
+    "reason": "等価:done後にbufferへ入るundefinedはstream pullで空として扱われ、同じCSV本文で閉じる",
+    "where": "src/endpoints/declared-response.ts:185:13 next.done === true -> false"
+  },
   "17s76tlrsuk": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
     "where": "src/endpoints/body.ts:198:7 upperBytes > maxBodyBytes -> true"
@@ -11,13 +19,17 @@
     "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
     "where": "src/routing/route-table.ts:28:10 segment.kind === \"rest\" -> segment.kind !== \"rest\""
   },
-  "19ccdrvh2be": {
-    "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
-    "where": "src/endpoints/dispatch-shared.ts:31:52 req.dependsOn.length > 0 -> req.dependsOn.length >= 0"
+  "1an80pftkj0": {
+    "reason": "等価:ASCII空白正規表現のu flagとUTF-8長高速判定は結果を変えない",
+    "where": "src/endpoints/body.ts:16:8 /\\S/u -> /\\S/"
   },
   "1exedb6w9jz": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
     "where": "src/endpoints/dispatch-index.ts:57:11 first.kind === \"rest\" -> true"
+  },
+  "1hqhqmemysm": {
+    "reason": "等価:改行なしdataをsplit経路で整形しても同じSSE文字列になる",
+    "where": "src/sse.ts:87:7 !LINE_BREAK.test(event.data) -> false"
   },
   "1iwghsmmpt0": {
     "reason": "等価: 正規表現はASCIIのみで構成され、uフラグの有無でマッチ結果は変わらない",
@@ -31,17 +43,21 @@
     "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
     "where": "src/endpoints/body.ts:39:24 { return false; } -> {}"
   },
-  "1z6iggrk4af": {
-    "reason": "等価: async関数のreturnがPromiseを採用するため、awaitを除いても解決値と例外伝播は変わらない",
-    "where": "src/endpoints/socket-dispatch.ts:47:18 await acceptSocket({ entry: found.entry, options, params, r… -> acceptSocket({ entry: found.entry, options, params, request…"
+  "1wbw8vt3c3o": {
+    "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
+    "where": "src/endpoints/declared-response.ts:119:32 a - b -> a + b"
+  },
+  "1ysf5dvevng": {
+    "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
+    "where": "src/endpoints/declared-response.ts:120:35 a - b -> a + b"
   },
   "20iq0dp5z9e": {
     "reason": "等価: mergeByOrder の二つのリストは互いに素なルート集合で order は一意であり、等号が成立することはない",
     "where": "src/endpoints/dispatch-index.ts:23:9 x.order < y.order -> x.order <= y.order"
   },
-  "211v9aqbr2f": {
-    "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
-    "where": "src/endpoints/dispatch-shared.ts:31:52 req.dependsOn.length > 0 -> true"
+  "21t931gld95": {
+    "reason": "等価:cancel失敗時のcatch戻り値はawaitされるだけで観測できない",
+    "where": "src/endpoints/body.ts:72:41 null -> undefined"
   },
   "23ij64h2e5k": {
     "reason": "等価: notifyDispatchErrorとnotifyErrorの両方がonError未定義をガードするため、観測結果は変わらない",
@@ -55,6 +71,14 @@
     "reason": "等価: 正規表現はASCIIのみで構成され、uフラグの有無でマッチ結果は変わらない",
     "where": "src/endpoints/body.ts:237:54 /^[^/]+\\/[^/]+\\+json$/u -> /^[^/]+\\/[^/]+\\+json$/"
   },
+  "29xtgpvtb9t": {
+    "reason": "等価:async関数が返したpromiseを呼出側がawaitするため、内部awaitの有無は観測を変えない",
+    "where": "src/endpoints/socket-dispatch.ts:48:18 await acceptSocket({ entry: found.entry, options, params, r… -> acceptSocket({ entry: found.entry, options, params, request…"
+  },
+  "2bjbxn0utvx": {
+    "reason": "等価:未宣言error statusはschemaなしで常に500になり、isErrorとrawEssencesの値は観測できない",
+    "where": "src/endpoints/declared-response.ts:48:51 [] -> [\"Stryker was here!\"]"
+  },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:103:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
@@ -63,13 +87,37 @@
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
     "where": "src/endpoints/declared-response.ts:120:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
   },
-  "gaojongih0": {
-    "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで defineRequirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
-    "where": "src/endpoints/declaration-checks.ts:85:5 seen.add(req); -> ;"
+  "75orzbu0x2": {
+    "reason": "等価:改行なしdataをsplit経路で整形しても同じSSE文字列になる",
+    "where": "src/sse.ts:87:37 { return `${prefix}data: ${event.data}\\n\\n`; } -> {}"
+  },
+  "i6f26kam3e": {
+    "reason": "等価:ASCII空白正規表現のu flagとUTF-8長高速判定は結果を変えない",
+    "where": "src/endpoints/body.ts:31:33 { return false; } -> {}"
+  },
+  "kixuk2x0yl": {
+    "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
+    "where": "src/build/openapi-access.ts:329:22 declared.length === 1 -> false"
+  },
+  "l7o2lplcm9": {
+    "reason": "等価:UTF-8長高速判定の等値境界と、iteratorでないobjectのCSV直列化失敗は同じ結果になる",
+    "where": "src/endpoints/body.ts:31:7 text.length * 3 <= limit -> text.length * 3 < limit"
+  },
+  "l8a34ieb4y": {
+    "reason": "等価:未宣言error statusはschemaなしで常に500になり、isErrorとrawEssencesの値は観測できない",
+    "where": "src/endpoints/declared-response.ts:48:32 true -> false"
+  },
+  "n9c95qdb70": {
+    "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
+    "where": "src/build/openapi-access.ts:328:76 a[0] - b[0] -> a[0] + b[0]"
   },
   "szrwn6rvry": {
     "reason": "等価: 正規表現はASCIIのみで構成され、uフラグの有無でマッチ結果は変わらない",
     "where": "src/build/openapi.ts:252:43 /\\[(?:\\.\\.\\.)?(?<name>[^\\]]+)\\]/gu -> /\\[(?:\\.\\.\\.)?(?<name>[^\\]]+)\\]/g"
+  },
+  "uu9sq4k6e8": {
+    "reason": "等価:done後にbufferへ入るundefinedはstream pullで空として扱われ、同じCSV本文で閉じる",
+    "where": "src/endpoints/declared-response.ts:185:33 { return; } -> {}"
   },
   "xgf7weny7m": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",

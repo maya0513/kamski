@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { defineEndpoint, json, raw, sse, withResponse, type Endpoint } from "./index.ts";
 import { makeSchema, v } from "@kamski-js/validation";
 import { caller, entryOf, epWith } from "./dispatch.test-helpers.ts";
+import { declaredErrorInfo } from "./endpoints/declared-response.ts";
 
 async function* emptyTick(): AsyncGenerator<never> {}
 
@@ -174,5 +175,22 @@ describe("declared response declaration validation", () => {
         emptyTick as never,
       ),
     ).toThrow("beside sse events");
+  });
+});
+
+describe("declared error info ordering", () => {
+  it("sorts error and raw error statuses ascending", () => {
+    const endpoint = epWith(async () => ({ ok: true }), {
+      errors: {
+        500: v.object({ error: v.string() }),
+        404: raw("text/plain"),
+        409: v.object({ error: v.string() }),
+        400: raw("text/html"),
+      },
+    });
+    expect(declaredErrorInfo(endpoint)).toEqual({
+      errorStatuses: [400, 404, 409, 500],
+      rawErrorStatuses: [400, 404],
+    });
   });
 });

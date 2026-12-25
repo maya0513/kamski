@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { v } from "@kamski-js/validation";
 import { generateOpenApi } from "./build/openapi.ts";
-import { defineEndpoint, defineRequirement, multipart, sse } from "./index.ts";
+import { defineEndpoint, defineRequirement, multipart, socket, sse } from "./index.ts";
 import { entryOf } from "./dispatch.test-helpers.ts";
 import { documentOf, makeApp, operationOf } from "./openapi.test-helpers.ts";
 
@@ -187,5 +187,60 @@ describe("openapi undescribed subjects", () => {
         version: "0",
       }),
     ).toThrow('declares the OpenAPI security scheme "apiKey" with a definition that differs');
+  });
+});
+
+describe("openapi rate limit and socket metadata", () => {
+  it("omits onMissingIp when undeclared", () => {
+    const doc = docOf({
+      rateLimits: [{ count: "requests", keyKind: "custom", limit: 3, windowSeconds: 60 }],
+    }) as unknown as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const limits = doc.paths["/x"]?.get?.["x-kamski-rate-limits"] as Record<string, unknown>[];
+    expect(limits).toHaveLength(1);
+    expect(Object.hasOwn(limits[0] ?? {}, "onMissingIp")).toBe(false);
+  });
+});
+
+describe("openapi socket response media type", () => {
+  it("describes the upgrade response as application/json", () => {
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        method: "GET",
+        output: socket({ receive: v.string(), send: v.string() }),
+        path: "/sock",
+      },
+      () => undefined,
+    );
+    const doc = documentOf([entryOf(endpoint)]) as unknown as {
+      paths: Record<
+        string,
+        Record<string, { responses: Record<string, { content: Record<string, unknown> }> }>
+      >;
+    };
+    expect(Object.keys(doc.paths["/sock"]?.get?.responses["200"]?.content ?? {})).toEqual([
+      "application/json",
+    ]);
+  });
+});
+
+describe("openapi session and csrf framework parts", () => {
+  it("adds 401 and 403 for fabricated session and csrf requirements", () => {
+    const doc = docOf({
+      access: {
+        kind: "required",
+        requires: [
+          { kamskiCookieName: "sid", kamskiKind: "session", name: "session" },
+          { kamskiHeaderName: "x-csrf", kamskiKind: "csrf", name: "csrf" },
+        ],
+      },
+    }) as unknown as {
+      paths: Record<string, Record<string, { responses: Record<string, { description: string }> }>>;
+    };
+    const responses = doc.paths["/x"]?.get?.responses ?? {};
+    expect(responses["401"]?.description).toBe("Unauthorized");
+    expect(responses["403"]?.description).toBe("CSRF verification failed");
   });
 });

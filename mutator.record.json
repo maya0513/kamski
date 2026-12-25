@@ -15,6 +15,20 @@
       "recordedAt": "2026-12-25",
       "score": 1
     },
+    "backend": {
+      "acceptedInReport": 27,
+      "acceptedRecords": 32,
+      "commit": "a84a5647a829d07bda3754f9f526e3198bb4df8a",
+      "counts": {
+        "CompileError": 1768,
+        "Killed": 2377,
+        "Timeout": 88,
+        "Ignored": 27
+      },
+      "rawKillRate": 0.9887687188019967,
+      "recordedAt": "2026-12-25",
+      "score": 1
+    },
     "cli": {
       "acceptedInReport": 56,
       "acceptedRecords": 56,
