@@ -15,7 +15,7 @@ export default defineConfig({
     },
     {
       // 開発サーバのログも表示そのもの。生成バンドルの読み込みは動的境界のため型表明も解く。
-      files: ["src/dev/dev.ts", "src/dev/dev-build.ts"],
+      files: ["src/dev/dev.ts", "src/dev/dev-build.ts", "src/dev/dev-reloader.ts"],
       rules: {
         "no-console": "off",
         "typescript/non-nullable-type-assertion-style": "off",
