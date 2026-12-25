@@ -49,6 +49,8 @@ export {
   type Tracer,
   d1Binding,
   kvBinding,
+  type KvListResultLike,
+  type KvNamespaceLike,
   queueBinding,
   r2Binding,
   defineHealth,
@@ -157,6 +159,11 @@ export {
   prevCronTime,
   parseCron,
   type CronSchedule,
+  type D1AllResult,
+  type D1BatchResult,
+  type D1DatabaseLike,
+  type D1PreparedStatementLike,
+  type D1Value,
 } from "@kamski-js/core";
 export {
   defineFeed,

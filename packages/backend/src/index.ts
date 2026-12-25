@@ -100,6 +100,7 @@ export {
   kvBinding,
   queueBinding,
   r2Binding,
+  type KvListResultLike,
   type KvNamespaceLike,
   setClientIp,
   defineHealth,
