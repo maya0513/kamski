@@ -121,7 +121,7 @@ test("halls spa leaves to static and server pages with a document transition", a
   await expect(page.getByText("Confirmed bookings")).toBeVisible();
 });
 
-test("halls spa shows the dictionary fallback error and retries after a failed load", async ({
+test("halls spa shows the app layout error and retries after a failed load", async ({
   page,
 }) => {
   let failApi = true;
@@ -149,4 +149,51 @@ test("halls spa renders in Japanese under the locale prefix", async ({ page }) =
   await page.getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(`${origins.halls}/app/halls/willow`);
   await expect(page.getByRole("button", { name: "Book this hall" })).toBeVisible();
+});
+
+test("halls mixes swap, document, and spa navigation in one app", async ({ page }) => {
+  await page.goto(`${origins.halls}/`);
+  await expect(page.getByRole("heading", { name: "Community Halls" })).toBeVisible();
+  await page.evaluate(() => {
+    (globalThis as { spaMarker?: string }).spaMarker = "swap";
+  });
+  await page.getByRole("link", { name: "Guide" }).click();
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
+  const swapMarker = await page.evaluate(() => (globalThis as { spaMarker?: string }).spaMarker);
+  expect(swapMarker).toBe("swap");
+  await page.getByRole("link", { name: "Status" }).click();
+  await expect(page.getByText("Confirmed bookings")).toBeVisible();
+  const documentMarker = await page.evaluate(
+    () => (globalThis as { spaMarker?: string }).spaMarker,
+  );
+  expect(documentMarker).toBeUndefined();
+  await page.evaluate(() => {
+    (globalThis as { spaMarker?: string }).spaMarker = "before-spa";
+  });
+  await page.getByRole("link", { name: "Halls" }).first().click();
+  await expect(page.getByRole("link", { name: "Willow Hall" })).toBeVisible();
+  const entryMarker = await page.evaluate(() => (globalThis as { spaMarker?: string }).spaMarker);
+  expect(entryMarker).toBeUndefined();
+  await page.evaluate(() => {
+    (globalThis as { spaMarker?: string }).spaMarker = "inside-spa";
+  });
+  await page.getByRole("link", { name: "Willow Hall" }).click();
+  await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeVisible();
+  const spaMarker = await page.evaluate(() => (globalThis as { spaMarker?: string }).spaMarker);
+  expect(spaMarker).toBe("inside-spa");
+});
+
+test("halls app layout shows its loading state while the spa load is pending", async ({ page }) => {
+  let release = (): void => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/halls", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await page.goto(`${origins.halls}/app/halls`, { waitUntil: "commit" });
+  await expect(page.getByText("Loading…")).toBeVisible();
+  release();
+  await expect(page.getByRole("link", { name: "Willow Hall" })).toBeVisible();
 });

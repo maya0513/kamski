@@ -10,7 +10,7 @@ import { halls } from "../server/data.ts";
 import { createCtx } from "../kamski.server.ts";
 import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
 import ErrorPage, { page as errorPage } from "../routes/_500.tsx";
-import AppLayout from "../routes/app/_layout.tsx";
+import AppLayout, { layout as appLayout } from "../routes/app/_layout.tsx";
 import BookingDetail, { page as bookingPage } from "../routes/app/bookings/[id].tsx";
 import Bookings, { page as bookingsPage } from "../routes/app/bookings/index.tsx";
 import HallDetail, { page as hallPage } from "../routes/app/halls/[id].tsx";
@@ -203,6 +203,17 @@ describe("client page loads", () => {
     expect(enMessages["page.retry"]).toBe("Retry");
     expect(jaMessages["page.notFound"]).toBe("404 — そのホールはありません");
     expect(statusPage.sitemap).toBe(true);
+    expect(statusPage.navigation).toBe("document");
+    const stateProps = { locale: "en", params: {}, pathname: "/app/halls" };
+    expect(renderToString(h(appLayout.loading as never, stateProps as never))).toContain(
+      "Loading…",
+    );
+    expect(
+      renderToString(h(appLayout.error as never, { ...stateProps, error: new Error("x"), retry: () => undefined } as never)),
+    ).toContain("Retry");
+    expect(renderToString(h(appLayout.notFound as never, stateProps as never))).toContain(
+      "404 — no such hall",
+    );
     expect(hallsPage.sitemap).toBe(true);
     expect(hallPage.sitemap).toEqual(["/app/halls/willow", "/app/halls/cedar", "/app/halls/maple"]);
   });

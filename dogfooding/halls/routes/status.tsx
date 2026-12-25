@@ -10,6 +10,7 @@ export const page = definePage({
     hallCount: ctx.halls.length,
     locale,
   }),
+  navigation: "document",
   render: "server",
   sitemap: true,
   title: (props) => t(props.locale, "status"),
