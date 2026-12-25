@@ -117,7 +117,9 @@ describe("createContentAccess", () => {
       createContentAccess({
         posts: [{ id: "a", collection: "posts", data: {}, extra: 1 }],
       }),
-    ).toThrow('kamski content: entry of collection "posts" has an unknown key "extra": known keys are');
+    ).toThrow(
+      'kamski content: entry of collection "posts" has an unknown key "extra": known keys are',
+    );
     expect(() =>
       createContentAccess({ posts: [{ id: "", collection: "posts", data: {} }] }),
     ).toThrow("must have a string id");

@@ -18,6 +18,14 @@ function solidImage(width: number, height: number): DecodedImage {
   return { data, height, width };
 }
 
+function SentinelImageData(
+  this: { colorSpace: string; data: Uint8ClampedArray; height: number; width: number },
+  ...args: [data: Uint8ClampedArray, width: number, height: number]
+): void {
+  const [data, width, height] = args;
+  Object.assign(this, { colorSpace: "srgb", data, height, width });
+}
+
 describe("imageFormatFromPath", () => {
   it("maps extensions to formats, case-insensitively", () => {
     expect(imageFormatFromPath("hero.png")).toBe("png");
@@ -91,17 +99,9 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
     expect((globalThis as { ImageData?: unknown }).ImageData).toBe(before);
     const holder = globalThis as { ImageData?: unknown };
-    const sentinel = function (
-      this: { colorSpace: string; data: Uint8ClampedArray; height: number; width: number },
-      data: Uint8ClampedArray,
-      width: number,
-      height: number,
-    ): void {
-      Object.assign(this, { colorSpace: "srgb", data, height, width });
-    };
-    holder.ImageData = sentinel;
+    holder.ImageData = SentinelImageData;
     await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
-    expect(holder.ImageData).toBe(sentinel);
+    expect(holder.ImageData).toBe(SentinelImageData);
     holder.ImageData = before;
     holder.ImageData = undefined;
     const encoded = await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
