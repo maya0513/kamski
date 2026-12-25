@@ -81,7 +81,7 @@ describe("client page renderer head and errors", () => {
       [{ meta: () => null }, "page /app/items/[id]: meta must be an object"],
       [{ meta: () => [] }, "page /app/items/[id]: meta must be an object"],
       [{ meta: () => "x" }, "page /app/items/[id]: meta must be an object"],
-      [{ meta: { extra: "x" } }, 'page /app/items/[id]: unknown meta field "extra"'],
+      [{ meta: { extra: "x" } }, 'page /app/items/[id]: meta has an unknown field "extra"'],
       [{ meta: { description: 42 } }, "page /app/items/[id]: meta.description must be a string"],
     ];
     await Promise.all(

@@ -230,7 +230,7 @@ describe("page meta and declaration edges", () => {
       description: "d",
     });
     expect(() => assertPageMeta({ bogus: "x" }, "page /p:")).toThrow(
-      'page /p: unknown meta field "bogus": known meta fields are description, image, imageAlt, type, canonical, robots, structuredData, ogImage',
+      'page /p: meta has an unknown field "bogus": known fields are description, image, imageAlt, type, canonical, robots, structuredData, ogImage',
     );
   });
 

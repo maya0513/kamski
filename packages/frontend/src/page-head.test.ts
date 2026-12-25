@@ -59,7 +59,7 @@ describe("resolvePageMeta", () => {
         mod: { meta: () => ({ og: "x" }) as never },
         props: {},
       }),
-    ).toThrow('unknown meta field "og"');
+    ).toThrow('meta has an unknown field "og"');
   });
 });
 
@@ -134,7 +134,7 @@ describe("ogImage meta", () => {
         mod: { meta: () => ({ ogImage: { color: "red" } }) as never },
         props: {},
       }),
-    ).toThrow('unknown meta.ogImage field "color"');
+    ).toThrow('meta.ogImage has an unknown field "color"');
     const cyclic: Record<string, unknown> = { "@type": "Article" };
     cyclic.self = cyclic;
     expect(() =>

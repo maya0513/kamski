@@ -215,7 +215,7 @@ describe("markdownRoute", () => {
       new TypeError("frontmatter: meta must be an object (frontmatter)"),
     );
     expect(() => markdownRoute("---\ntrust: author\nmeta:\n  og: x\n---\n")).toThrow(
-      'unknown meta field "og"',
+      'meta has an unknown field "og"',
     );
     expect(() => markdownRoute("---\ntrust: author\nmeta:\n  description: 3\n---\n")).toThrow(
       "meta.description must be a string",

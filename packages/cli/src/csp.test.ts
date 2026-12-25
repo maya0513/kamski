@@ -218,7 +218,7 @@ describe("validateCspConfig and config integration", () => {
     expect(() => validateCspConfig("strict")).toThrow("csp must be a boolean or an object");
     expect(() => validateCspConfig(null)).toThrow("csp must be a boolean or an object");
     expect(() => validateCspConfig({ reportOnly: true })).toThrow(
-      'unknown key "csp.reportOnly": the only known key is directives',
+      'unknown key "csp.reportOnly": known keys are directives',
     );
     expect(() => validateCspConfig({ directives: [] })).toThrow("csp.directives must be an object");
     expect(() => validateCspConfig({ directives: { "Script Src": [] } })).toThrow(

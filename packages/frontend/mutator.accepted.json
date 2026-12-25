@@ -89,7 +89,7 @@
   },
   "1nftjw6cnxp": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
-    "where": "src/routing/csp.ts:150:62 { for (const name in declared) { if (Object.hasOwn(declared… -> { return false; }"
+    "where": "src/routing/csp.ts:146:62 { for (const name in declared) { if (Object.hasOwn(declared… -> { return false; }"
   },
   "1qabmdpl0q": {
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
@@ -233,7 +233,7 @@
   },
   "owt1lbidgg": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
-    "where": "src/routing/csp.ts:156:10 true -> false"
+    "where": "src/routing/csp.ts:152:10 true -> false"
   },
   "py31qjynsp": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -253,7 +253,7 @@
   },
   "wsktvt5ym5": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
-    "where": "src/routing/csp.ts:152:9 Object.hasOwn(declared, name) -> true"
+    "where": "src/routing/csp.ts:148:9 Object.hasOwn(declared, name) -> true"
   },
   "z773fyymnw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",

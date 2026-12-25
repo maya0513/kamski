@@ -61,7 +61,7 @@ function assertOgImage(
     for (const key of Object.keys(ogImage)) {
       if (key !== "title" && key !== "description") {
         throw new Error(
-          `${context} unknown meta.ogImage field "${key}": known fields are title, description${suffix}`,
+          `${context} meta.ogImage has an unknown field "${key}": known fields are title, description${suffix}`,
         );
       }
     }
@@ -79,7 +79,7 @@ export function assertPageMeta(value: unknown, context: string, suffix = ""): Pa
   for (const key of Object.keys(value)) {
     if (key !== "structuredData" && key !== "ogImage" && !META_STRING_FIELDS.includes(key)) {
       throw new Error(
-        `${context} unknown meta field "${key}": known meta fields are ${META_STRING_FIELDS.join(", ")}, structuredData, ogImage${suffix}`,
+        `${context} meta has an unknown field "${key}": known fields are ${META_STRING_FIELDS.join(", ")}, structuredData, ogImage${suffix}`,
       );
     }
   }
