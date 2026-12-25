@@ -15,8 +15,18 @@ import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpe
 describe("bound worker env at createCtx", () => {
   it("requires SESSION_SECRET, then binds it and the demo password overrides", async () => {
     expect(() => createCtx({})).toThrow("SESSION_SECRET must be set in production");
+    const kvEntries = new Map<string, string>();
     const ctx = createCtx({
       ADMIN_EMAIL: "bound-admin@example.com",
+      AUTH_STATE: {
+        delete: async (key: string): Promise<void> => {
+          kvEntries.delete(key);
+        },
+        get: async (key: string): Promise<string | null> => kvEntries.get(key) ?? null,
+        put: async (key: string, value: string): Promise<void> => {
+          kvEntries.set(key, value);
+        },
+      },
       DEMO_ADMIN_PASSWORD: "bound-override-password",
       ORIGIN: "https://admin-console.example",
       SESSION_SECRET: "bound-worker-secret-that-is-long-enough",

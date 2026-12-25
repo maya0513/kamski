@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createMemoryAuthStateStore } from "./index.ts";
+import { createMemoryAuthStateStore, defineDeferredAuthStateStore } from "./index.ts";
 import { createKvAuthStateStore } from "./kv.ts";
 import { fakeKv } from "./fake-kv.test-helpers.ts";
 
@@ -61,5 +61,35 @@ describe("createKvAuthStateStore", () => {
       store = createKvAuthStateStore<number>(kv, { prefix: "state:" });
     entries.set("state:a", { expirationTtl: 60, value: "not json" });
     await expect(store.take("a")).resolves.toBeNull();
+  });
+});
+
+describe("defineDeferredAuthStateStore", () => {
+  it("initializes from the bound environment and delegates put and take", async () => {
+    const { kv, entries } = fakeKv(),
+      deferred = defineDeferredAuthStateStore<{ n: number }>((env) =>
+        env === undefined
+          ? createMemoryAuthStateStore<{ n: number }>()
+          : createKvAuthStateStore<{ n: number }>((env as { AUTH_STATE: typeof kv }).AUTH_STATE),
+      );
+    deferred.bind(undefined);
+    const env = { AUTH_STATE: kv };
+    deferred.bind(env);
+    deferred.bind(env);
+    await deferred.store.put("a", { n: 1 }, 60);
+    expect(entries.has("auth-state:a")).toBe(true);
+    await expect(deferred.store.take("a")).resolves.toEqual({ n: 1 });
+    await expect(deferred.store.take("a")).resolves.toBeNull();
+  });
+
+  it("initializes a memory store on first use without a bind", async () => {
+    const deferred = defineDeferredAuthStateStore<number>((env) =>
+      env === undefined ? createMemoryAuthStateStore<number>() : createMemoryAuthStateStore(),
+    );
+    await deferred.store.put("a", 1, 60);
+    await expect(deferred.store.take("a")).resolves.toBe(1);
+    expect(() => {
+      deferred.bind({});
+    }).toThrow("bind(env) arrived after get()");
   });
 });

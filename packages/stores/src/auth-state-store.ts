@@ -1,3 +1,4 @@
+import { defineDeferred } from "@kamski-js/core";
 import { assertPositiveInteger } from "@kamski-js/core/internal";
 
 export interface AuthStateStore<T> {
@@ -32,6 +33,28 @@ export function createMemoryAuthStateStore<T>(
         return null;
       }
       return entry.value;
+    },
+  };
+}
+
+export interface DeferredAuthStateStore<T> {
+  bind(env: unknown): void;
+  store: AuthStateStore<T>;
+}
+
+export function defineDeferredAuthStateStore<T>(
+  init: (env: unknown) => AuthStateStore<T>,
+): DeferredAuthStateStore<T> {
+  const deferred = defineDeferred(init);
+  return {
+    bind: (env: unknown): void => {
+      deferred.bind(env);
+    },
+    store: {
+      put: async (id, value, ttlSeconds): Promise<void> => {
+        await deferred.get().put(id, value, ttlSeconds);
+      },
+      take: async (id): Promise<T | null> => deferred.get().take(id),
     },
   };
 }

@@ -27,6 +27,7 @@ import {
   type SessionVersionCtx,
 } from "./server/sessions.ts";
 
+import { bindAuthStateEnv } from "./server/auth-state.ts";
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { jobs, type AdminJobPayloads, type StatsSnapshot } from "./server/jobs.ts";
 import type { StoredPasskey } from "./server/auth-skeleton.ts";
@@ -61,6 +62,7 @@ export type AppCtx = JobQueueCtx<BaseCtx, AdminJobPayloads>;
 export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
   bindAppEnv(env);
+  bindAuthStateEnv(env);
   const ctxUsers = usersWithAdminEmail(lookupEnv("ADMIN_EMAIL", env).value);
   const ctx: BaseCtx = {
     auditLog: mutable<AuditEntry[]>([]),

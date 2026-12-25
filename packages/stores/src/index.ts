@@ -24,7 +24,12 @@ export {
 } from "./page-cache-store.ts";
 export type { PageCacheStoreDeclaration } from "./page-cache-declaration.ts";
 
-export { createMemoryAuthStateStore, type AuthStateStore } from "./auth-state-store.ts";
+export {
+  createMemoryAuthStateStore,
+  defineDeferredAuthStateStore,
+  type AuthStateStore,
+  type DeferredAuthStateStore,
+} from "./auth-state-store.ts";
 export { createMemoryObjectStore } from "./object-store.ts";
 export {
   assertMailOutboxStore,

@@ -1,8 +1,6 @@
-import { createMemoryAuthStateStore } from "@kamski-js/stores";
 import {
   defineOAuthEndpoints,
   definePasskeyEndpoints,
-  type PasskeyChallenge,
   type PasskeyCredential,
 } from "@kamski-js/auth";
 import type { AppCtx } from "../kamski.server.ts";
@@ -14,6 +12,7 @@ import {
   passkeyPolicyFor,
 } from "./auth-config.ts";
 import { csrfRequirement, presentUser, sessionRequirement, userOutput } from "./auth.ts";
+import { oauthStateStore, passkeyChallengeStore } from "./auth-state.ts";
 import type { User } from "./data.ts";
 import { sessionDataFor, sessions, type SessionData } from "./sessions.ts";
 
@@ -61,7 +60,7 @@ export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
   redirectUri: (ctx) => oauthRedirectUri(ctx.site),
   session: sessionDataFor,
   sessions,
-  stateStore: createMemoryAuthStateStore(),
+  stateStore: oauthStateStore,
 });
 
 export const passkeyEndpoints = definePasskeyEndpoints<
@@ -71,7 +70,7 @@ export const passkeyEndpoints = definePasskeyEndpoints<
   { name: string; role: User["role"] },
   { data: SessionData }
 >({
-  challengeStore: createMemoryAuthStateStore<PasskeyChallenge>(),
+  challengeStore: passkeyChallengeStore,
   credentialById: async (id, ctx) => {
     const stored = ctx.passkeys.get(id);
     if (stored === undefined) {
