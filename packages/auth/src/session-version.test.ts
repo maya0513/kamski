@@ -241,3 +241,114 @@ describe("session version ctx contract", () => {
     ).resolves.toMatchObject({ ok: false });
   });
 });
+
+describe("session version store awaiting and remaining ttl", () => {
+  it("does not settle until the delete settles when refresh fails", async () => {
+    const inner = createMemorySessionStore<Data>();
+    const gate = Promise.withResolvers<undefined>();
+    const manager = createSessionManager<Data, Ctx>({
+      secret: SECRET,
+      store: {
+        ...inner,
+        delete: async (id: string) => {
+          await gate.promise;
+          await inner.delete(id);
+        },
+      },
+      version: { current: async () => 2, of: (data) => data.version, refresh: async () => null },
+    });
+    const { setCookie } = await manager.createSession({
+      role: "member",
+      userId: "u-1",
+      version: 1,
+    });
+    const pair = cookiePair(setCookie);
+    let settled = false;
+    const reading = manager
+      .readSession(requestWithCookie(pair), { currentVersion: 2, refreshed: null })
+      .then((value) => {
+        settled = true;
+        return value;
+      });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(settled).toBe(false);
+    gate.resolve(undefined);
+    await expect(reading).resolves.toBeNull();
+  });
+
+  it("passes the remaining ttl in seconds to the update", async () => {
+    const inner = createMemorySessionStore<Data>();
+    let seenTtl: number | undefined;
+    const manager = createSessionManager<Data, Ctx>({
+      secret: SECRET,
+      store: {
+        ...inner,
+        updateIfPresent: async (id, data, options) => {
+          seenTtl = options?.ttlSeconds;
+          return inner.updateIfPresent?.(id, data, options) ?? false;
+        },
+      },
+      ttlSeconds: 3600,
+      version: {
+        current: async () => 2,
+        of: (data) => data.version,
+        refresh: async () => ({ role: "viewer", userId: "u-1", version: 2 }),
+      },
+    });
+    const { setCookie } = await manager.createSession({
+      role: "member",
+      userId: "u-1",
+      version: 1,
+    });
+    const pair = cookiePair(setCookie);
+    const session = await manager.readSession(requestWithCookie(pair), {
+      currentVersion: 2,
+      refreshed: null,
+    });
+    expect(session?.data.role).toBe("viewer");
+    expect(seenTtl).toBeGreaterThan(3500);
+    expect(seenTtl).toBeLessThanOrEqual(3600);
+  });
+});
+
+describe("session version check awaiting", () => {
+  it("does not settle read or require until current settles", async () => {
+    const gate = Promise.withResolvers<number>();
+    const manager = createSessionManager<Data, Ctx>({
+      secret: SECRET,
+      store: createMemorySessionStore<Data>(),
+      version: { current: async () => gate.promise, of: (data) => data.version },
+    });
+    const { setCookie } = await manager.createSession({
+      role: "member",
+      userId: "u-1",
+      version: 1,
+    });
+    const pair = cookiePair(setCookie);
+    const request = requestWithCookie(pair);
+    let readSettled = false;
+    const reading = manager
+      .readSession(request, { currentVersion: 1, refreshed: null })
+      .then((value) => {
+        readSettled = true;
+        return value;
+      });
+    let requireSettled = false;
+    const requiring = manager
+      .requireSession(request, { currentVersion: 1, refreshed: null }, "/login")
+      .then((value) => {
+        requireSettled = true;
+        return value;
+      });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(readSettled).toBe(false);
+    expect(requireSettled).toBe(false);
+    gate.resolve(1);
+    await expect(reading).resolves.toMatchObject({ data: { userId: "u-1" } });
+    await expect(requiring).resolves.toMatchObject({ session: { data: { userId: "u-1" } } });
+  });
+});

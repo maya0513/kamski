@@ -281,3 +281,92 @@ describe("definePasswordResetConfirmEndpoint", () => {
     expect(response.status).toBe(500);
   });
 });
+
+describe("password reset confirm awaiting", () => {
+  it("does not settle until onRedeemed settles", async () => {
+    const ctx = makeCtx();
+    const gate = Promise.withResolvers<undefined>();
+    const handler = makeHandler(
+      ctx,
+      requestOptions(),
+      confirmOptions({ onRedeemed: async () => gate.promise }),
+    );
+    await handler(post("/api/password-reset/request", { email: "mina@example.com" }));
+    const token = await tokenFromOutbox(ctx);
+    let settled = false;
+    const pending = handler(
+      post("/api/password-reset/confirm", { password: "new-password", token }),
+    ).then((value) => {
+      settled = true;
+      return value;
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(settled).toBe(false);
+    gate.resolve(undefined);
+    await expect(pending).resolves.toMatchObject({ status: 200 });
+  });
+});
+
+describe("password reset declaration subjects", () => {
+  it("names the endpoint for a singular rateLimit declaration", () => {
+    expect(() =>
+      definePasswordResetRequestEndpoint({ ...requestOptions(), rateLimit: { limit: 1 } } as never),
+    ).toThrow("password reset request endpoint declares rateLimit");
+    expect(() =>
+      definePasswordResetConfirmEndpoint({ ...confirmOptions(), rateLimit: { limit: 1 } } as never),
+    ).toThrow("password reset confirm endpoint declares rateLimit");
+  });
+});
+
+describe("password reset request key normalization and awaiting", () => {
+  it("counts trimmed lowercased emails together and waits for issuing", async () => {
+    const ctx = makeCtx();
+    const gate = Promise.withResolvers<undefined>();
+    const recorded: string[] = [];
+    const recording: RateLimitStore = {
+      ...ctx.rateLimitStore,
+      consume: async (key, options) => {
+        recorded.push(key);
+        return ctx.rateLimitStore.consume(key, options);
+      },
+    };
+    const handler = makeHandler(
+      ctx,
+      requestOptions({
+        rateLimits: [{ limit: 3, store: () => recording, windowSeconds: 900 }],
+        store: () => ({
+          ...ctx.reset,
+          issueReplacingPreviousAndEnqueueingMailAtomically: async (input) => {
+            await gate.promise;
+            await ctx.reset.issueReplacingPreviousAndEnqueueingMailAtomically(input);
+          },
+        }),
+      }),
+    );
+    let settled = false;
+    const first = handler(post("/api/password-reset/request", { email: "mina@example.com" })).then(
+      (value) => {
+        settled = true;
+        return value;
+      },
+    );
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(settled).toBe(false);
+    gate.resolve(undefined);
+    await expect(first).resolves.toMatchObject({ status: 200 });
+    for (const email of [" Nobody@Example.com ", "nobody@example.com", "NOBODY@EXAMPLE.COM"]) {
+      const response = await handler(post("/api/password-reset/request", { email }));
+      expect(response.status).toBe(200);
+    }
+    const blocked = await handler(
+      post("/api/password-reset/request", { email: " nobody@example.com" }),
+    );
+    expect(blocked.status).toBe(429);
+    expect(recorded.some((key) => key.endsWith("nobody@example.com"))).toBe(true);
+    expect(recorded.some((key) => key.includes("NOBODY"))).toBe(false);
+  });
+});

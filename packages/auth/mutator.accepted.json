@@ -15,17 +15,21 @@
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:178:7 signCache.clear(); -> ;"
   },
-  "17n4epzof3b": {
-    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:206:20 await revalidateData({ ...args, ...call }) -> revalidateData({ ...args, ...call })"
+  "17do89793zd": {
+    "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
+    "where": "src/password-reset-endpoints.ts:167:11 \"password reset request endpoint requires a site base URL: … -> \"\""
   },
   "18ep6fbyocz": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
+    "reason": "等価:署名cacheを毎回clearしても同じ署名を再計算する性能のみの差",
     "where": "src/session-cookies.ts:177:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
   },
   "18mf6hjlwm9": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
+    "reason": "等価:署名cacheの再計算・clear時期・単一signer短絡はいずれも同じ署名と検証結果を返す性能のみの差",
     "where": "src/session-cookies.ts:171:31 { return cached; } -> {}"
+  },
+  "1daudhp65qr": {
+    "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
+    "where": "src/password-hasher.ts:62:23 index < right.length -> index <= right.length"
   },
   "1eggos3mskm": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -47,13 +51,9 @@
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
     "where": "src/session.ts:178:18 await args.issueSession(args.data) -> args.issueSession(args.data)"
   },
-  "1nxxlx0gedv": {
-    "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
-    "where": "src/session-cookies.ts:228:9 pending === undefined -> true"
-  },
-  "1plxno9sfl8": {
-    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/session-version.ts:55:63 (expiresAt - Date.now()) / 1000 -> (expiresAt - Date.now()) * 1000"
+  "1oiyd073sye": {
+    "reason": "等価:eqがsegment末尾と一致することはなく、等値境界は到達しない",
+    "where": "src/session-cookies.ts:123:22 eq < end -> eq <= end"
   },
   "1posbqkl3ma": {
     "reason": "等価: パターンは ASCII の数字だけからなり、u フラグの有無は照合結果を変えない",
@@ -63,13 +63,13 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/passkey.ts:309:5 args.credential.signCount !== 0 -> true"
   },
-  "1qj40gjizlf": {
-    "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
-    "where": "src/session-cookies.ts:230:7 verifiedIds.set(request, pending); -> ;"
-  },
   "1qjkqev7rk5": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
     "where": "src/session-cookies.ts:216:9 dot === -1 -> false"
+  },
+  "1tmdwrph3t2": {
+    "reason": "等価:async関数が返したpromiseを呼出側がawaitするため、内部awaitの有無は完了・拒否の観測を変えない",
+    "where": "src/session.ts:332:22 await requireSessionWith({ ctx, readSession, redirectTo, re… -> requireSessionWith({ ctx, readSession, redirectTo, request …"
   },
   "1v2hkv6jsrl": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
@@ -79,49 +79,45 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/auth-state.ts:14:8 /^[A-Za-z0-9_-]*$/u -> /^[A-Za-z0-9_-]*$/"
   },
-  "20alo96rdxj": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:180:5 signCache.set(payload, result); -> ;"
-  },
   "2185x0huily": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
     "where": "src/passkey.ts:279:9 false -> true"
   },
-  "23mdrt0wmwv": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:177:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size > SIGN_CACHE_LIMIT"
-  },
   "269a0jnuhf6": {
-    "reason": "等価: importKey の extractable フラグはクロージャ内の鍵にのみ作用し、鍵は外部に公開されない。署名結果は変わらず観測できない",
-    "where": "src/session-cookies.ts:147:7 false -> true"
+    "reason": "等価:importKeyのextractable flagは外部に露出せず署名結果を変えない",
+    "where": "src/session-cookies.ts:165:7 false -> true"
   },
   "269xml5so3s": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
     "where": "src/session-requirements.ts:46:24 await resolve(request, ctx, session) -> resolve(request, ctx, session)"
   },
-  "28g06umyepn": {
-    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session-version.ts:52:5 await store.delete(id) -> store.delete(id)"
+  "27yf0xy4ti": {
+    "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
+    "where": "src/password-hasher.ts:113:35 storedIterations > MAX_ITERATIONS -> storedIterations >= MAX_ITERATIONS"
+  },
+  "29e57kf1ta9": {
+    "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
+    "where": "src/password-reset-endpoints.ts:194:15 { return { ok: true as const }; } -> {}"
+  },
+  "29grq637nus": {
+    "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
+    "where": "src/password-reset-endpoints.ts:149:8 /^\\/[^/?#][^?#]*$/u -> /^\\/[^/?#][^?#]*$/"
   },
   "2bu6xj3fxjx": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/session-cookies.ts:220:10 /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}… -> /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}…"
   },
   "2d5zue712zq": {
-    "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
+    "reason": "等価:署名cacheの再計算・clear時期・単一signer短絡はいずれも同じ署名と検証結果を返す性能のみの差",
     "where": "src/session-cookies.ts:194:7 signers.length === 1 -> false"
   },
   "2fhalcpqbyf": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
     "where": "src/auth-state.ts:24:25 index < binary.length -> index <= binary.length"
   },
-  "6z1neii8nh": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:177:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
-  },
-  "8945iyayiw": {
-    "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
-    "where": "src/session-cookies.ts:123:22 eq < end -> true"
+  "94dqq0xz3k": {
+    "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
+    "where": "src/passkey.ts:229:25 end > signature.length -> false"
   },
   "ak8bgxbrbz": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -143,10 +139,6 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/session-sliding.ts:68:8 /^\\d+$/u -> /^\\d+/u"
   },
-  "gnobx88k1s": {
-    "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
-    "where": "src/session-sliding.ts:72:45 createdAt > 0 -> createdAt >= 0"
-  },
   "gz17mgvtu2": {
     "reason": "等価: ちょうど55バイトでは credential id と COSE が欠けて後段で失敗するため、境界の等号は成功可否を変えない",
     "where": "src/passkey.ts:105:9 bytes.length < 55 -> bytes.length <= 55"
@@ -163,48 +155,52 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/cbor.ts:115:7 major === 7 -> true"
   },
+  "l3youp289": {
+    "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
+    "where": "src/passkey.ts:236:9 bytes.length > 1 -> bytes.length >= 1"
+  },
   "ltjgf44h6m": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
+    "reason": "等価:署名cacheの再計算・clear時期・単一signer短絡はいずれも同じ署名と検証結果を返す性能のみの差",
     "where": "src/session-cookies.ts:177:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
   },
-  "n7aq6zqpcb": {
-    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/passkey.ts:300:3 await assertCeremony({ authData, challenge: args.challenge,… -> assertCeremony({ authData, challenge: args.challenge, clien…"
-  },
-  "pdjy9wk7bu": {
-    "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
-    "where": "src/session-cookies.ts:123:22 eq < end -> eq <= end"
+  "mpfalwlnk2": {
+    "reason": "等価:async関数が返したpromiseを呼出側がawaitするため、内部awaitの有無は完了・拒否の観測を変えない",
+    "where": "src/session.ts:206:20 await revalidateData({ ...args, ...call }) -> revalidateData({ ...args, ...call })"
   },
   "q1hcmmh89e": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
     "where": "src/session.ts:316:22 await destroySessionWith({ cookies, destroySessionById, req… -> destroySessionWith({ cookies, destroySessionById, request, …"
   },
-  "so5z1yx0mg": {
-    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/session-version.ts:55:64 expiresAt - Date.now() -> expiresAt + Date.now()"
+  "qlk4hud18s": {
+    "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
+    "where": "src/password-reset-endpoints.ts:99:37 { error: v.literal(\"invalid_token\") } -> {}"
+  },
+  "qsij7idmx3": {
+    "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
+    "where": "src/passkey.ts:219:7 signature.length < 8 -> false"
   },
   "t613h7hxm6": {
     "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
     "where": "src/session-cookies.ts:194:29 { return timingSafeEqual(presented, await signers[0](payloa… -> {}"
   },
+  "v6resumkp3": {
+    "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
+    "where": "src/passkey.ts:236:9 bytes.length > 1 -> true"
+  },
   "wo2rhqgy3j": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
     "where": "src/session-sliding.ts:64:7 dot <= 0 -> dot < 0"
-  },
-  "yyolqu99zf": {
-    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:332:22 await requireSessionWith({ ctx, readSession, redirectTo, request }) -> requireSessionWith({ ctx, readSession, redirectTo, request })"
   },
   "z6sq4yrklp": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
     "where": "src/session.ts:273:11 current === undefined || sessionEntryExpired(current) -> false"
   },
+  "zplrcm9s0i": {
+    "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
+    "where": "src/password-hasher.ts:112:32 /^[0-9]+$/u -> /^[0-9]+$/"
+  },
   "ztktbnhtj7": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
     "where": "src/auth-state.ts:20:45 \"=\" -> \"\""
-  },
-  "zwcje9jxhb": {
-    "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
-    "where": "src/session-sliding.ts:72:45 createdAt > 0 -> true"
   }
 }

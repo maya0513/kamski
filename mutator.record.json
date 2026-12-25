@@ -1,5 +1,20 @@
 {
   "packages": {
+    "auth": {
+      "acceptedInReport": 47,
+      "acceptedRecords": 51,
+      "commit": "078356281251342f1aaabef1cd31d976aeff8ce2",
+      "counts": {
+        "Killed": 1141,
+        "CompileError": 623,
+        "Timeout": 15,
+        "Ignored": 47,
+        "RuntimeError": 1
+      },
+      "rawKillRate": 0.9604377104377104,
+      "recordedAt": "2026-12-25",
+      "score": 1
+    },
     "cli": {
       "acceptedInReport": 56,
       "acceptedRecords": 56,

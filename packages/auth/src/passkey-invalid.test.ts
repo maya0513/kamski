@@ -342,3 +342,26 @@ describe("passkey DER signatures", () => {
     ).rejects.toThrow("DER encoded ECDSA signature");
   });
 });
+
+describe("passkey DER integer length", () => {
+  it("rejects a zero-length DER integer as malformed", async () => {
+    const auth = await makeAuthenticator();
+    const credential = await verifyPasskeyRegistration({
+      challenge: "challenge-1",
+      policy,
+      response: await registration(auth, "challenge-1"),
+    });
+    const good = await assertion(auth, "challenge-2");
+    await expect(
+      verifyPasskeyAssertion({
+        challenge: "challenge-2",
+        credential,
+        policy,
+        response: {
+          ...good,
+          signature: base64UrlEncode(new Uint8Array([0x30, 7, 2, 0, 2, 3, 1, 1, 1])),
+        },
+      }),
+    ).rejects.toThrow("assertion signature must be a DER encoded ECDSA signature");
+  });
+});

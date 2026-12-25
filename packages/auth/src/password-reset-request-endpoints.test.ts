@@ -283,3 +283,116 @@ describe("definePasswordResetRequestEndpoint", () => {
     expect(await ctx.outbox.list()).toEqual([]);
   });
 });
+
+describe("password reset endpoint boundaries", () => {
+  it("names the endpoint in rate limit declaration errors", () => {
+    expect(() =>
+      definePasswordResetRequestEndpoint(requestOptions({ rateLimits: [] as never })),
+    ).toThrow("password reset request endpoint must declare at least one rate limit");
+    expect(() =>
+      definePasswordResetRequestEndpoint(requestOptions({ rateLimits: "x" as never })),
+    ).toThrow("password reset request endpoint must declare at least one rate limit");
+    expect(() =>
+      definePasswordResetConfirmEndpoint(confirmOptions({ rateLimits: [] as never })),
+    ).toThrow("password reset confirm endpoint must declare at least one rate limit");
+    expect(() =>
+      definePasswordResetConfirmEndpoint(confirmOptions({ rateLimits: "x" as never })),
+    ).toThrow("password reset confirm endpoint must declare at least one rate limit");
+    expect(() =>
+      definePasswordResetConfirmEndpoint(
+        confirmOptions({ passwordPolicy: { maxLength: 1, minLength: 1 } }),
+      ),
+    ).not.toThrow();
+  });
+
+  it("enforces email and token length bounds", async () => {
+    const ctx = makeCtx(),
+      handler = makeHandler(ctx);
+    for (const email of ["ab", `${"a".repeat(251)}@x.co`]) {
+      const response = await handler(post("/api/password-reset/request", { email }));
+      expect(response.status).toBe(400);
+    }
+    for (const token of ["", "t".repeat(513)]) {
+      const response = await handler(
+        post("/api/password-reset/confirm", { password: "new-password", token }),
+      );
+      expect(response.status).toBe(400);
+      await expect(response.json()).resolves.not.toEqual({ error: "invalid_token" });
+    }
+  });
+
+  it("rate limits by the trimmed lowercased email", async () => {
+    const ctx = makeCtx(),
+      handler = makeHandler(ctx);
+    for (const email of [" Nobody@Example.com ", "nobody@example.com", "NOBODY@EXAMPLE.COM"]) {
+      const response = await handler(post("/api/password-reset/request", { email }));
+      expect(response.status).toBe(200);
+    }
+    const blocked = await handler(
+      post("/api/password-reset/request", { email: " nobody@example.com" }),
+    );
+    expect(blocked.status).toBe(429);
+  });
+
+  it("counts confirm failures under the default key", async () => {
+    const ctx = makeCtx();
+    const recorded: string[] = [];
+    const recording: RateLimitStore = {
+      ...ctx.rateLimitStore,
+      record: async (key, options) => {
+        recorded.push(key);
+        await ctx.rateLimitStore.record(key, options);
+      },
+    };
+    const handler = makeHandler(
+      ctx,
+      requestOptions(),
+      confirmOptions({
+        rateLimits: [{ limit: 10, store: () => recording, windowSeconds: 900 }],
+      }),
+    );
+    const response = await handler(
+      post("/api/password-reset/confirm", { password: "new-password", token: "missing" }),
+    );
+    expect(response.status).toBe(400);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.endsWith("password-reset-confirm")).toBe(true);
+  });
+
+  it("does not settle until issuing and afterIssue settle", async () => {
+    const ctx = makeCtx();
+    const issueGate = Promise.withResolvers<undefined>();
+    const afterGate = Promise.withResolvers<undefined>();
+    const handler = makeHandler(
+      ctx,
+      requestOptions({
+        afterIssue: async () => afterGate.promise,
+        store: () => ({
+          ...ctx.reset,
+          issueReplacingPreviousAndEnqueueingMailAtomically: async (input) => {
+            await issueGate.promise;
+            await ctx.reset.issueReplacingPreviousAndEnqueueingMailAtomically(input);
+          },
+        }),
+      }),
+    );
+    let settled = false;
+    const pending = handler(
+      post("/api/password-reset/request", { email: "mina@example.com" }),
+    ).then((value) => {
+      settled = true;
+      return value;
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(settled).toBe(false);
+    issueGate.resolve(undefined);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(settled).toBe(false);
+    afterGate.resolve(undefined);
+    await expect(pending).resolves.toMatchObject({ status: 200 });
+  });
+});

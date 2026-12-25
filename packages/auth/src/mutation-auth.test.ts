@@ -14,7 +14,9 @@ import {
 } from "./index.ts";
 import { CSRF_REQUIREMENT_OPENAPI, SESSION_REQUIREMENT_OPENAPI } from "./session-requirements.ts";
 import { capRemainingMs, resolveSlidingExpiration } from "./session-sliding.ts";
+import { cookieHeaderValue } from "./session-cookies.ts";
 import { assertSessionVersion } from "./session-version.ts";
+import { cookiePair, requestWithCookie } from "./session.test-helpers.ts";
 import {
   assertion,
   cborEncode,
@@ -287,5 +289,76 @@ describe("session declarations", () => {
     expect(() => createSessionManager({ secret, store, ttlSeconds: Number.NaN })).toThrow(
       "ttlSeconds must be a positive finite number",
     );
+  });
+});
+
+describe("passkey DER signature shape", () => {
+  it("names malformed DER and lets well-formed small integers reach verification", async () => {
+    const auth = await makeAuthenticator();
+    const credential = await verifyPasskeyRegistration({
+      challenge: "challenge-1",
+      policy,
+      response: await registration(auth, "challenge-1"),
+    });
+    const good = await assertion(auth, "challenge-2");
+    const withSignature = (bytes: number[]) => ({
+      challenge: "challenge-2",
+      credential,
+      policy,
+      response: { ...good, signature: base64UrlEncode(new Uint8Array(bytes)) },
+    });
+    const malformed = "assertion signature must be a DER encoded ECDSA signature";
+    const valid = base64UrlDecode(good.signature) ?? new Uint8Array();
+    const cases: [number[], string][] = [
+      [[0x31, ...valid.slice(1)], malformed],
+      [[0x30, Number(valid[1]) + 1, ...valid.slice(2)], malformed],
+      [[0x30, 7, 2, 0, 2, 3, 1, 1, 1], malformed],
+      [[0x30, 6, 2, 1, 1, 2, 1, 1], "does not verify"],
+      [[0x30, 7, 2, 2, 0, 0x80, 2, 1, 1], "does not verify"],
+    ];
+    await Promise.all(
+      cases.map(async ([bytes, message]) => {
+        await expect(verifyPasskeyAssertion(withSignature(bytes))).rejects.toThrow(message);
+      }),
+    );
+  });
+});
+
+describe("cookie header parsing", () => {
+  it("does not match a name spanning a semicolon", () => {
+    expect(cookieHeaderValue("a;b=1", "a;b")).toBeUndefined();
+    expect(cookieHeaderValue("a=1; b=2", "b")).toBe("2");
+  });
+});
+
+describe("session version awaiting", () => {
+  it("does not settle read or require until the version check settles", async () => {
+    const gate = Promise.withResolvers<number>();
+    const manager = createSessionManager<{ userId: string; version: number }, object>({
+      secret: "session-secret-that-is-long-enough-1234",
+      store: createMemorySessionStore(),
+      version: { current: async () => gate.promise, of: (data) => data.version },
+    });
+    const { setCookie } = await manager.createSession({ userId: "u-1", version: 1 });
+    const pair = cookiePair(setCookie);
+    const request = requestWithCookie(pair);
+    let readSettled = false;
+    const reading = manager.readSession(request, {}).then((value) => {
+      readSettled = true;
+      return value;
+    });
+    let requireSettled = false;
+    const requiring = manager.requireSession(request, {}, "/login").then((value) => {
+      requireSettled = true;
+      return value;
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(readSettled).toBe(false);
+    expect(requireSettled).toBe(false);
+    gate.resolve(1);
+    await expect(reading).resolves.toMatchObject({ data: { userId: "u-1" } });
+    await expect(requiring).resolves.toMatchObject({ session: { data: { userId: "u-1" } } });
   });
 });
