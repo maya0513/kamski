@@ -28,6 +28,20 @@
       "recordedAt": "2026-12-25",
       "score": 1
     },
+    "i18n": {
+      "acceptedInReport": 66,
+      "acceptedRecords": 66,
+      "commit": "c05a94f85035467ae2bb16808d763b2983c0e6a3",
+      "counts": {
+        "Killed": 697,
+        "Ignored": 66,
+        "CompileError": 393,
+        "Timeout": 13
+      },
+      "rawKillRate": 0.9134993446920052,
+      "recordedAt": "2026-12-25",
+      "score": 1
+    },
     "validation": {
       "acceptedInReport": 16,
       "acceptedRecords": 16,

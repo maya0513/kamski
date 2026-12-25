@@ -192,6 +192,20 @@ describe("mutation edge cases", () => {
   });
 });
 
+describe("icu parser end positions", () => {
+  it("reports the end of the source for an unclosed nested message", () => {
+    expect(() => parseIcuMessage("{n, plural, other {x")).toThrow(
+      "invalid message at character 20: unclosed {",
+    );
+    expect(() => parseIcuMessage("{n, plural, other {'{x}")).toThrow(
+      "invalid message at character 23: unclosed {",
+    );
+    expect(() => parseIcuMessage("{k, select, offset:1 other {y}}")).toThrow(
+      'option "offset:1" of k must start with {',
+    );
+  });
+});
+
 describe("mutation selection anchors", () => {
   it("anchors split, select offset, and simple-format checks", async () => {
     const { splitLocalePath } = await import("./config.ts");
