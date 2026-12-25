@@ -10,6 +10,9 @@ describe("v.email", () => {
       "ren@xn--bcher-kva.example",
       "れん@例え.テスト",
       "a@b.co",
+      `${"a".repeat(64)}@example.com`,
+      `ren@${"b".repeat(63)}.com`,
+      `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}`,
     ]) {
       expect(v.email().run(value)).toEqual({ ok: true, value });
     }
@@ -37,6 +40,7 @@ describe("v.email", () => {
     for (const value of [
       "",
       "ren",
+      "ren.example.com",
       "ren@",
       "@example.com",
       "ren@@example.com",

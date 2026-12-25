@@ -12,6 +12,19 @@
       "rawKillRate": 0.9156626506024096,
       "recordedAt": "2026-12-20",
       "score": 1
+    },
+    "validation": {
+      "acceptedInReport": 16,
+      "acceptedRecords": 16,
+      "commit": "ab171338da554bbbb1b540590e9d5787ee74a049",
+      "counts": {
+        "CompileError": 415,
+        "Killed": 544,
+        "Ignored": 16
+      },
+      "rawKillRate": 0.9714285714285714,
+      "recordedAt": "2026-12-25",
+      "score": 1
     }
   }
 }
