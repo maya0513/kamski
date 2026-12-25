@@ -43,6 +43,10 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/cron.ts:26:8 /^\\d+$/u -> /^\\d+/u"
   },
+  "1bzc8vqudm7": {
+    "reason": "等価: 配列の正準な index キーは長さ未満であり、数値化すると長さ以上になるキーは非正準な綴りのため String(index) !== key の判定で捕まる",
+    "where": "src/job-payload.ts:113:50 index >= value.length -> false"
+  },
   "1c6of8u3aj2": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/client-ip.ts:74:19 -1 -> +1"
@@ -67,6 +71,14 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:51:7 url === undefined -> true"
   },
+  "1g3p3wfa7yd": {
+    "reason": "等価: 配列の正準な index キーは長さ未満であり、数値化すると長さ以上になるキーは非正準な綴りのため String(index) !== key の判定で捕まる",
+    "where": "src/job-payload.ts:113:50 index >= value.length -> index > value.length"
+  },
+  "1gtveagxtvh": {
+    "reason": "等価: guard は安全上限で、一致するスケジュールは日・月単位の跳躍により上限のはるか手前で一致し、一致しないスケジュールはどちらでも例外になるため、1 回の追加反復は結果を変えない",
+    "where": "src/cron.ts:188:23 guard < 600_000 -> guard <= 600_000"
+  },
   "1hgn28jwjec": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/cron.ts:112:39 /\\s+/gu -> /\\s+/g"
@@ -83,6 +95,10 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/outputs.ts:176:5 typeof value === \"object\" -> true"
   },
+  "1jrk0nux7gs": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/csv.ts:58:28 /[\"\\r\\n/\\\\]/u -> /[\"\\r\\n/\\\\]/"
+  },
   "1jsypylma0f": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:127:28 response.headers.get(REQUEST_ID_HEADER) === snapshot.reques… -> false"
@@ -95,9 +111,9 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/http-token.ts:1:20 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
   },
-  "1m2c4ntpoid": {
-    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/env-declaration.ts:106:25 \"string\" -> \"\""
+  "1ljajr3i9ih": {
+    "reason": "等価: コロンを含まない文字列は parseIpv6 が必ず undefined を返す（単独のグループや IPv4 形式では 8 グループにならない）ため、コロン判定を外しても ip がそのまま返る",
+    "where": "src/client-ip.ts:144:18 ip.includes(\":\") -> true"
   },
   "1mxt4t2939d": {
     "reason": "等価: 追加反復では codePointAt が undefined となり制御文字判定は偽になるため、hasControl の結果は変わらない",
@@ -126,6 +142,10 @@
   "1q8o7diozki": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:17:37 { return segment; } -> {}"
+  },
+  "1swq5ik7ne0": {
+    "reason": "等価: 時刻の後退を分刻みにしても到達する一致時刻は同じで、歩数だけが増える。日・月の不一致は日単位で跳ぶため guard には届かない",
+    "where": "src/cron.ts:176:7 schedule.hours.has(candidate.getUTCHours()) -> true"
   },
   "1syd7sxr58j": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -183,10 +203,6 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/outputs.ts:110:5 typeof value === \"object\" -> true"
   },
-  "20908lc0f5z": {
-    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/env-declaration.ts:50:87 \", \" -> \"\""
-  },
   "20f18vov30z": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/env-declaration.ts:262:18 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
@@ -219,6 +235,10 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:58:46 url.password !== \"\" -> false"
   },
+  "244a4yfel3k": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/csv.ts:111:23 /^\\s*[=+\\-@\\t\\r]/u -> /^\\s*[=+\\-@\\t\\r]/"
+  },
   "24ouhqbpl3f": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:62:11 SENSITIVE_QUERY_KEY.test(key) -> true"
@@ -227,13 +247,17 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/env-declaration.ts:278:7 typeof declaration.parse !== \"function\" -> false"
   },
+  "25di9mdvq8i": {
+    "reason": "等価: 追加で検査する文字は slash 自身であり、? # バックスラッシュのいずれでもないため authorityClean は変わらない",
+    "where": "src/routing/match.ts:141:52 i < slash -> i <= slash"
+  },
+  "263lc5xvo93": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/csv.ts:112:10 /[\",\\n\\r]/u -> /[\",\\n\\r]/"
+  },
   "26d04xol72s": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:180:36 { return; } -> {}"
-  },
-  "279ukeeslvz": {
-    "reason": "等価: rest セグメントは最終位置でなければならず、後続セグメントの解析前に parsePath が例外を投げるため、この names.add が重複検出に使われることはない",
-    "where": "src/routing/path.ts:21:5 names.add(name); -> ;"
   },
   "27nzb0nzgbb": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -291,6 +315,10 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:68:7 !hasUserInfo -> hasUserInfo"
   },
+  "2fpyd15vryt": {
+    "reason": "等価: ブランドシンボルは非公開で csv() が作るオブジェクトにしか付かないため、object でない値がブランドを持つことはなく、typeof 判定を外しても結果は変わらない",
+    "where": "src/csv.ts:78:5 typeof value === \"object\" -> true"
+  },
   "2fr71f7on1a": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:58:40 \"\" -> \"Stryker was here!\""
@@ -298,6 +326,10 @@
   "2gs5ijclts": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:120:55 performance.now() - start -> performance.now() + start"
+  },
+  "2jltv39fnf": {
+    "reason": "等価: コロンを含まない文字列は parseIpv6 が必ず undefined を返す（単独のグループや IPv4 形式では 8 グループにならない）ため、コロン判定を外しても ip がそのまま返る",
+    "where": "src/client-ip.ts:144:30 \":\" -> \"\""
   },
   "2pdzxzlnu9": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -347,6 +379,14 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:47:29 /token|secret|password|key|auth|session/iu -> /token|secret|password|key|auth|session/u"
   },
+  "a4i4ekcyvw": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/csv.ts:142:7 /^[\\u0020-\\u007E]+$/u -> /^[\\u0020-\\u007E]+$/"
+  },
+  "aie4ncvn1v": {
+    "reason": "等価: hash と question は異なる文字の位置であり、同じ index になることはない",
+    "where": "src/routing/match.ts:148:46 hash < question -> hash <= question"
+  },
   "bextyw5d2i": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/routing/path.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*/u"
@@ -366,6 +406,10 @@
   "fikyltr5ju": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:94:3 headers.set(REQUEST_ID_HEADER, requestId); -> ;"
+  },
+  "fsmt96jusq": {
+    "reason": "等価: JSON.stringify(-0) は 0 を返すため、0 への正規化を外しても正準形は変わらない",
+    "where": "src/job-payload.ts:73:27 value === 0 -> false"
   },
   "g6bho8edzr": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -387,6 +431,10 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/cron.ts:26:8 /^\\d+$/u -> /\\d+$/u"
   },
+  "ixe0e2zv0": {
+    "reason": "等価: index が文字列長に達した追加反復では codePointAt が undefined を返し、すべての比較が偽になるため結果は変わらない",
+    "where": "src/job-payload.ts:31:23 index < text.length -> index <= text.length"
+  },
   "kwr2bgfecb": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/env-declaration.ts:327:100 \"\\n\" -> \"\""
@@ -406,6 +454,10 @@
   "r72pk3qc3w": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/observability.ts:266:17 { ...sample.labels } -> {}"
+  },
+  "rywglnotk9": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/csv.ts:145:40 /[^\\u0020-\\u007E]/gu -> /[^\\u0020-\\u007E]/g"
   },
   "sjk0yaeawh": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
