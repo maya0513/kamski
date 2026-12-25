@@ -84,7 +84,7 @@ function recordRun(packageName: string): void {
 
 function main(): number {
   const [packageName, ...rest] = process.argv.slice(2);
-  if (packageName === undefined || !/^[a-z][a-z-]*$/u.test(packageName)) {
+  if (packageName === undefined || !/^[a-z][a-z0-9-]*$/u.test(packageName)) {
     console.error("usage: node scripts/run-mutator.ts <package> [-- <mutator args>]");
     return 2;
   }
