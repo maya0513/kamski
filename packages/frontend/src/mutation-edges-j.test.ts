@@ -69,3 +69,85 @@ describe("serializer encoded forms", () => {
     expect(decoded.when).toBeInstanceOf(Date);
   });
 });
+
+import { cacheKeyFor } from "./routing/page-cache.ts";
+import { matchSegments, parsePattern } from "./routing/route-pattern.ts";
+import { createStaticHitCache } from "./server/static-cache.ts";
+
+const hit = (size: number) => ({ body: new Uint8Array(size) });
+
+describe("static hit cache order", () => {
+  it("moves a re-stored entry to the newest position", () => {
+    const cache = createStaticHitCache(25);
+    cache.store("/a", hit(10));
+    cache.store("/b", hit(10));
+    cache.store("/a", hit(10));
+    cache.store("/c", hit(10));
+    expect(cache.get("/a")).toBeDefined();
+    expect(cache.get("/b")).toBeUndefined();
+    expect(cache.get("/c")).toBeDefined();
+  });
+
+  it("moves a touched entry to the newest position", () => {
+    const cache = createStaticHitCache(25),
+      a = hit(10);
+    cache.store("/a", a);
+    cache.store("/b", hit(10));
+    cache.touch("/a", a);
+    expect(cache.get("/a")).toBe(a);
+    cache.store("/c", hit(10));
+    expect(cache.get("/a")).toBe(a);
+    expect(cache.get("/b")).toBeUndefined();
+    expect(cache.get("/c")).toBeDefined();
+  });
+});
+
+describe("page cache key query handling", () => {
+  const declaration = { tags: [], ttlMs: 1000, varyHeaders: [], varyQuery: ["q"] };
+
+  it("does not read query values out of a query-less path", () => {
+    expect(cacheKeyFor("base", new Request("http://localhost/a&q=1"), declaration)).toBe("base\n0");
+    expect(cacheKeyFor("base", new Request("http://localhost/a?q=1"), declaration)).toBe(
+      "base\n1\n1:1",
+    );
+  });
+
+  it("treats a missing query as no values for any vary name", () => {
+    const odd = { ...declaration, varyQuery: ["Stryker was here!"] };
+    expect(cacheKeyFor("base", new Request("http://localhost/a"), odd)).toBe("base\n0");
+  });
+});
+
+describe("route param control characters", () => {
+  it("rejects a param containing DEL", () => {
+    expect(matchSegments(parsePattern("/x/[id]"), ["x", "a\u007Fb"])).toBeNull();
+    expect(matchSegments(parsePattern("/x/[id]"), ["x", "ab"])).toEqual({ id: "ab" });
+    expect(matchSegments(parsePattern("/x/[...rest]"), ["x", "a\u007F"])).toBeNull();
+  });
+});
+
+describe("managed header memo", () => {
+  it("keeps the managed set from the first use of a rules array", () => {
+    const rule: { detach: string[]; headers: [string, string][]; pattern: string } = {
+        detach: [],
+        headers: [],
+        pattern: "/only",
+      },
+      rules = [rule],
+      first = applyStaticHeaders({
+        csp: undefined,
+        pathname: "/only",
+        response: new Response("x", { headers: { "content-type": "text/html" } }),
+        rules,
+      });
+    expect(first.headers.get("x-content-type-options")).toBe("nosniff");
+    rule.headers.push(["x-content-type-options", "custom"]);
+    const second = applyStaticHeaders({
+      csp: undefined,
+      pathname: "/other",
+      response: new Response("x", { headers: { "content-type": "text/html" } }),
+      rules,
+    });
+    expect(second.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
