@@ -15,6 +15,8 @@ import {
   type PageCacheSetOptions,
   type PageCacheStore,
   PAGE_CACHE_SELECT_SQL,
+  PAGE_CACHE_UPSERT_SQL,
+  PAGE_CACHE_TAGS_INSERT_SQL,
   PAGE_CACHE_DELETE_SQL,
   PAGE_CACHE_TAGS_DELETE_SQL,
   PAGE_CACHE_SWEEP_SQL,
@@ -48,12 +50,10 @@ export function createSqlitePageCacheStore(
   const driver = openMigratedSqliteDriver(options.path, "page_cache", PAGE_CACHE_MIGRATIONS);
   driver.exec(PAGE_CACHE_TAGS_PRUNE_SQL);
   const select = driver.prepare(PAGE_CACHE_SELECT_SQL),
-    upsert = driver.prepare(
-      "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",
-    ),
+    upsert = driver.prepare(PAGE_CACHE_UPSERT_SQL),
     removeEntry = driver.prepare(PAGE_CACHE_DELETE_SQL),
     removeTags = driver.prepare(PAGE_CACHE_TAGS_DELETE_SQL),
-    insertTag = driver.prepare("INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)"),
+    insertTag = driver.prepare(PAGE_CACHE_TAGS_INSERT_SQL),
     sweepEntries = driver.prepare(PAGE_CACHE_SWEEP_SQL),
     sweepExpiredTags = driver.prepare(PAGE_CACHE_TAGS_SWEEP_SQL),
     removeEntriesWithTag = driver.prepare(PAGE_CACHE_DELETE_TAGGED_SQL),

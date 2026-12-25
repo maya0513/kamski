@@ -60,8 +60,49 @@ const TOKEN_DDL: AccountSqlStatement[] = [
 const ENTRY_COLUMNS =
   "id, idempotency_key AS idempotencyKey, recipient, subject, body, status, attempts, last_error AS lastError, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt";
 
+const OUTBOX_STATUSES: ReadonlySet<string> = new Set(["cancelled", "dead", "pending", "sent"]);
+
+function corruptRow(subject: string, field: string): Error {
+  return new Error(`${subject} row is corrupt: ${field} does not match the table schema`);
+}
+
+function fieldOf(
+  subject: string,
+  row: Record<string, unknown>,
+  field: string,
+  matches: (value: unknown) => boolean,
+): unknown {
+  const value = row[field];
+  if (!matches(value)) {
+    throw corruptRow(subject, field);
+  }
+  return value;
+}
+
+const isString = (value: unknown): boolean => typeof value === "string";
+const isNullableString = (value: unknown): boolean => value === null || typeof value === "string";
+const isNumber = (value: unknown): boolean => typeof value === "number";
+const isNullableNumber = (value: unknown): boolean => value === null || typeof value === "number";
+const isOutboxStatus = (value: unknown): boolean =>
+  typeof value === "string" && OUTBOX_STATUSES.has(value);
+
 function entryOf(row: Record<string, unknown>): MailOutboxEntry {
-  return row as unknown as MailOutboxEntry;
+  const field = (name: string, matches: (value: unknown) => boolean): unknown =>
+    fieldOf("mail outbox", row, name, matches);
+  return {
+    attempts: field("attempts", isNumber) as number,
+    body: field("body", isNullableString) as string | null,
+    createdAt: field("createdAt", isNumber) as number,
+    id: field("id", isString) as string,
+    idempotencyKey: field("idempotencyKey", isString) as string,
+    lastError: field("lastError", isNullableString) as string | null,
+    leaseExpiresAt: field("leaseExpiresAt", isNullableNumber) as number | null,
+    nextAttemptAt: field("nextAttemptAt", isNullableNumber) as number | null,
+    recipient: field("recipient", isString) as string,
+    sentAt: field("sentAt", isNullableNumber) as number | null,
+    status: field("status", isOutboxStatus) as MailOutboxStatus,
+    subject: field("subject", isString) as string,
+  };
 }
 
 function schemaGate(executor: AccountSqlExecutor, ddl: AccountSqlStatement[]): () => Promise<void> {
@@ -155,8 +196,12 @@ export function createSqlMailOutboxStore(executor: AccountSqlExecutor): MailOutb
       for (const [index, rows] of results.entries()) {
         const [row] = rows;
         if (row !== undefined) {
+          const entry = entryOf(row);
+          if (entry.body === null) {
+            throw corruptRow("mail outbox", "body");
+          }
           claimed.push({
-            entry: entryOf(row) as MailOutboxEntry & { body: string },
+            entry: entry as MailOutboxEntry & { body: string },
             leaseToken: leaseTokens[index] as string,
           });
         }
@@ -187,11 +232,12 @@ export function createSqlMailOutboxStore(executor: AccountSqlExecutor): MailOutb
       if ((inserted as Record<string, unknown>[]).length > 0) {
         return { id, kind: "inserted" };
       }
-      const row = (existing as Record<string, unknown>[])[0] as {
-        id: string;
-        status: MailOutboxStatus;
+      const row = (existing as Record<string, unknown>[])[0] ?? {};
+      return {
+        id: fieldOf("mail outbox", row, "id", isString) as string,
+        kind: "duplicate",
+        status: fieldOf("mail outbox", row, "status", isOutboxStatus) as MailOutboxStatus,
       };
-      return { id: row.id, kind: "duplicate", status: row.status };
     },
     list: async (): Promise<MailOutboxEntry[]> => {
       await ensure();
@@ -264,13 +310,15 @@ export function createSqlPasswordResetStore(
             params: [input.passwordHash, credentials.initialEpoch + 1, claim, input.passwordHash],
             sql: `INSERT INTO ${credentials.table} (${credentials.userIdColumn}, ${credentials.passwordHashColumn}, ${credentials.epochColumn}) SELECT user_id, ?, ? FROM ${TOKEN_TABLE} WHERE redeemed_claim = ? ON CONFLICT(${credentials.userIdColumn}) DO UPDATE SET ${credentials.passwordHashColumn} = ?, ${credentials.epochColumn} = ${credentials.table}.${credentials.epochColumn} + 1 RETURNING ${credentials.userIdColumn} AS userId, ${credentials.epochColumn} AS epoch`,
           },
-        ]),
-        row = (results[2] as Record<string, unknown>[])[0] as
-          | { epoch: number; userId: string }
-          | undefined;
+        ]);
+      const [row] = results[2] as Record<string, unknown>[];
       return row === undefined
         ? { kind: "invalid" }
-        : { epoch: row.epoch, kind: "redeemed", userId: row.userId };
+        : {
+            epoch: fieldOf("password reset", row, "epoch", isNumber) as number,
+            kind: "redeemed",
+            userId: fieldOf("password reset", row, "userId", isString) as string,
+          };
     },
   };
 }

@@ -309,7 +309,7 @@
   },
   "n0nb5feup1": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/session-store-d1.ts:95:7 tracker.observe(expiresAt); -> ;"
+    "where": "src/session-store-d1.ts:92:7 tracker.observe(expiresAt); -> ;"
   },
   "reazkjg1ep": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",

@@ -211,6 +211,9 @@ export const SESSION_SELECT_SQL = "SELECT data, expires_at FROM sessions WHERE i
 export const SESSION_UPSERT_SQL =
   "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at";
 export const SESSION_DELETE_SQL = "DELETE FROM sessions WHERE id = ?";
+export const SESSION_UPDATE_SQL =
+  "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)";
+export const SESSION_UPDATE_RETURNING_SQL = `${SESSION_UPDATE_SQL} RETURNING id`;
 export const SESSION_DELETE_EXPIRED_SQL =
   "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?";
 export const SESSION_SWEEP_SQL =

@@ -14,6 +14,7 @@ import {
   SESSION_DELETE_SQL,
   SESSION_DELETE_EXPIRED_SQL,
   SESSION_SWEEP_SQL,
+  SESSION_UPDATE_SQL,
 } from "./session-store.ts";
 
 export interface SqliteSessionStoreOptions {
@@ -33,9 +34,7 @@ export function createSqliteSessionStore<T>(
   const select = driver.prepare(SESSION_SELECT_SQL),
     upsert = driver.prepare(SESSION_UPSERT_SQL),
     remove = driver.prepare(SESSION_DELETE_SQL),
-    updatePresent = driver.prepare(
-      "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)",
-    ),
+    updatePresent = driver.prepare(SESSION_UPDATE_SQL),
     removeExpired = driver.prepare(SESSION_DELETE_EXPIRED_SQL),
     sweep = driver.prepare(SESSION_SWEEP_SQL),
     earliestExpiry = driver.prepare(SESSION_EARLIEST_SQL);

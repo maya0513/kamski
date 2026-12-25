@@ -358,6 +358,10 @@ export const PAGE_CACHE_MIGRATIONS: readonly (readonly string[])[] = [
 ];
 
 export const PAGE_CACHE_SELECT_SQL = "SELECT value, expires_at FROM page_cache WHERE key = ?";
+export const PAGE_CACHE_UPSERT_SQL =
+  "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at";
+export const PAGE_CACHE_TAGS_INSERT_SQL =
+  "INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)";
 export const PAGE_CACHE_DELETE_SQL = "DELETE FROM page_cache WHERE key = ?";
 export const PAGE_CACHE_TAGS_DELETE_SQL = "DELETE FROM page_cache_tags WHERE key = ?";
 export const PAGE_CACHE_SWEEP_SQL = "DELETE FROM page_cache WHERE expires_at <= ?";

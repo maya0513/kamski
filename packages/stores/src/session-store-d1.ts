@@ -15,6 +15,7 @@ import {
   SESSION_DELETE_SQL,
   SESSION_DELETE_EXPIRED_SQL,
   SESSION_SWEEP_SQL,
+  SESSION_UPDATE_RETURNING_SQL,
 } from "./session-store.ts";
 
 export function createD1SessionStore<T>(
@@ -82,11 +83,7 @@ export function createD1SessionStore<T>(
         expiresAt = sessionExpiresAt(now, setOptions),
         encoded = await codec.encode(JSON.stringify(data), id),
         results = await db.batch([
-          db
-            .prepare(
-              "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id",
-            )
-            .bind(encoded, expiresAt ?? null, id, now),
+          db.prepare(SESSION_UPDATE_RETURNING_SQL).bind(encoded, expiresAt ?? null, id, now),
           db.prepare(SESSION_DELETE_EXPIRED_SQL).bind(id, now),
         ]);
       if (results[0] === undefined || results[0].results.length === 0) {
