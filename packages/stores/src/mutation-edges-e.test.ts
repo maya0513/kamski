@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -219,5 +220,30 @@ describe("memory rate limit sweep scheduling", () => {
     await expect(
       store.peek("d", { limit: 10, now: 200_000, windowMs: 1000 }),
     ).resolves.toMatchObject({ remaining: 9 });
+  });
+});
+
+describe("sqlite page cache generation bound", () => {
+  it("does not reset the epoch for a tracked tag at the bound", async () => {
+    const path = join(await tempDir(), "cache.db");
+    const seed = createSqlitePageCacheStore({ path });
+    await seed.invalidateTags(["tracked"]);
+    seed.close();
+    const raw = new DatabaseSync(path);
+    raw.exec("BEGIN");
+    const insert = raw.prepare(
+      "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1)",
+    );
+    for (let index = 0; index < 4094; index += 1) {
+      insert.run(`filler:${index}`);
+    }
+    raw.exec("COMMIT");
+    raw.close();
+    const store = createSqlitePageCacheStore({ path });
+    await store.invalidateTags(["tracked", "a", "b"]);
+    await expect(store.tagGenerations?.(["tracked", "a", "b"])).resolves.toEqual([
+      4_294_967_296, 4_294_967_296, 4_294_967_297,
+    ]);
+    store.close();
   });
 });

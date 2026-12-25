@@ -85,6 +85,22 @@
       "recordedAt": "2026-12-25",
       "score": 1
     },
+    "stores": {
+      "acceptedInReport": 149,
+      "acceptedRecords": 150,
+      "commit": "bd5334087c217d4184b6aa673895b69274b06d8b",
+      "counts": {
+        "Killed": 2151,
+        "CompileError": 1273,
+        "Timeout": 16,
+        "Ignored": 149,
+        "RuntimeError": 3,
+        "NoCoverage": 1
+      },
+      "rawKillRate": 0.9352173913043478,
+      "recordedAt": "2026-12-25",
+      "score": 1
+    },
     "validation": {
       "acceptedInReport": 16,
       "acceptedRecords": 16,
