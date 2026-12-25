@@ -1,4 +1,5 @@
-import { createDispatcher, defineRoute, setClientIp, type Endpoint } from "@kamski-js/backend";
+import { createDispatcher, setClientIp } from "@kamski-js/backend";
+import { entryOf } from "./dispatch.test-helpers.ts";
 import {
   createMemoryRateLimitStore,
   type MailOutboxStore,
@@ -108,21 +109,11 @@ function confirmOptions(
   };
 }
 
-function route(endpoint: Endpoint) {
-  return defineRoute({
-    auth: endpoint.access.kind,
-    endpoint,
-    method: endpoint.method,
-    path: endpoint.path,
-    segments: endpoint.segments,
-  });
-}
-
 function makeHandler(ctx: Ctx, request = requestOptions(), confirm = confirmOptions()) {
   return createDispatcher(
     [
-      route(definePasswordResetRequestEndpoint(request)),
-      route(definePasswordResetConfirmEndpoint(confirm)),
+      entryOf(definePasswordResetRequestEndpoint(request)),
+      entryOf(definePasswordResetConfirmEndpoint(confirm)),
     ],
     ctx,
   );

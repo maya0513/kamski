@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createDispatcher, setClientIp, defineRoute, type Endpoint } from "@kamski-js/backend";
+import { createDispatcher, setClientIp } from "@kamski-js/backend";
+import { entryOf } from "./dispatch.test-helpers.ts";
 import { defineLoginEndpoint, defineLogoutEndpoint, defineRoleRequirement } from "./index.ts";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
@@ -8,16 +9,6 @@ import { cookiePair, manager, type SessionData } from "./session.test-helpers.ts
 interface Ctx {
   events: string[];
   rateLimitStore: RateLimitStore;
-}
-
-function route(endpoint: Endpoint) {
-  return defineRoute({
-    auth: endpoint.access.kind,
-    endpoint,
-    method: endpoint.method,
-    path: endpoint.path,
-    segments: endpoint.segments,
-  });
 }
 
 function loginRequest(email: string, password: string): Request {
@@ -48,7 +39,7 @@ describe("defineLoginEndpoint", () => {
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      handler = createDispatcher([route(endpoint)], ctx);
+      handler = createDispatcher([entryOf(endpoint)], ctx);
     expect(endpoint.method).toBe("POST");
     expect(endpoint.path).toBe("/api/login");
     expect(Object.keys(endpoint.errors)).toEqual(["401"]);
@@ -97,7 +88,7 @@ describe("defineLoginEndpoint", () => {
           session: (principal): SessionData => ({ userId: principal.id }),
           sessions,
         }),
-        handler = createDispatcher([route(endpoint)], ctx);
+        handler = createDispatcher([entryOf(endpoint)], ctx);
       expect(Object.keys(endpoint.errors)).toEqual(["401", "429"]);
       expect((await handler(loginRequest("Mina@Example.com", "wrong"))).status).toBe(401);
       expect((await handler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
@@ -138,7 +129,7 @@ describe("defineLoginEndpoint", () => {
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      ipHandler = createDispatcher([route(byIp)], {
+      ipHandler = createDispatcher([entryOf(byIp)], {
         events: [],
         rateLimitStore: createMemoryRateLimitStore(),
       } satisfies Ctx),
@@ -164,7 +155,7 @@ describe("defineLoginEndpoint", () => {
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      customHandler = createDispatcher([route(custom)], {
+      customHandler = createDispatcher([entryOf(custom)], {
         events: [],
         rateLimitStore: createMemoryRateLimitStore(),
       } satisfies Ctx);
@@ -195,7 +186,7 @@ describe("defineLoginEndpoint rate limits", () => {
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      handler = createDispatcher([route(endpoint)], {
+      handler = createDispatcher([entryOf(endpoint)], {
         events: [],
         rateLimitStore: store,
       } satisfies Ctx),
@@ -248,7 +239,7 @@ describe("defineLogoutEndpoint", () => {
         },
         sessionRequirement,
       }),
-      handler = createDispatcher([route(endpoint)], ctx),
+      handler = createDispatcher([entryOf(endpoint)], ctx),
       { session, setCookie } = await sessions.createSession({ userId: "u-1" }),
       token = await sessions.issueCsrfToken(session.id);
     expect(endpoint.path).toBe("/api/logout");
@@ -275,7 +266,7 @@ describe("defineLogoutEndpoint", () => {
         path: "/sign-out",
         sessionRequirement,
       }),
-      handler = createDispatcher([route(endpoint)], {}),
+      handler = createDispatcher([entryOf(endpoint)], {}),
       { session, setCookie } = await sessions.createSession({ userId: "u-1" }),
       token = await sessions.issueCsrfToken(session.id),
       response = await handler(

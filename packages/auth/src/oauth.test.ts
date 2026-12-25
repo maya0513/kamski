@@ -6,7 +6,8 @@ import { createMemoryAuthStateStore } from "@kamski-js/stores";
 import { base64UrlDecode } from "./auth-state.ts";
 import { decodeCbor } from "./cbor.ts";
 import { cookiePair, manager, type SessionData } from "./session.test-helpers.ts";
-import { route, type Ctx } from "./passkey.test-helpers.ts";
+import type { Ctx } from "./passkey.test-helpers.ts";
+import { entryOf } from "./dispatch.test-helpers.ts";
 
 function nestedCbor(depth: number): Uint8Array {
   return new Uint8Array([...Array.from({ length: depth }, () => 0x81), 0x01]);
@@ -114,7 +115,7 @@ function oauthSetup(exchangeResult: { id: string } | null | Error) {
       sessions: manager(),
       stateStore: createMemoryAuthStateStore(),
     }),
-    handler = createDispatcher([route(endpoints.authorize), route(endpoints.callback)], ctx);
+    handler = createDispatcher([entryOf(endpoints.authorize), entryOf(endpoints.callback)], ctx);
   return { ctx, endpoints, handler };
 }
 
@@ -301,7 +302,7 @@ describe("oauth declaration variants", () => {
         sessions: manager(),
         stateStore: createMemoryAuthStateStore(),
       }),
-      handler = createDispatcher([route(endpoints.authorize), route(endpoints.callback)], ctx),
+      handler = createDispatcher([entryOf(endpoints.authorize), entryOf(endpoints.callback)], ctx),
       start = await handler(
         new Request("http://localhost/auth/start?returnTo=https://evil.example"),
       ),

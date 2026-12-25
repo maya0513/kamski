@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { entryOf } from "./test-helpers.ts";
+import { entryOf } from "./dispatch.test-helpers.ts";
 import type { RouteEntry } from "./endpoints/dispatch.ts";
 import { defineEndpoint, multipart } from "./endpoints/endpoint.ts";
 import { generateOpenApi } from "./build/openapi.ts";

@@ -33,8 +33,7 @@ async function walk(dir: string): Promise<string[]> {
           !entry.name.includes(".test-helpers.") &&
           !entry.name.includes(".test-contract.") &&
           !entry.name.includes(".bench.") &&
-          !entry.name.includes(".tla.") &&
-          entry.name !== "test-helpers.ts"
+          !entry.name.includes(".tla.")
           ? [join(dir, entry.name)]
           : [];
       }),

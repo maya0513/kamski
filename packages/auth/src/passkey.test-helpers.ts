@@ -1,16 +1,5 @@
-import { defineRoute, type Endpoint } from "@kamski-js/backend";
 import type { PasskeyCredential } from "./index.ts";
 import { base64UrlDecode, base64UrlEncode } from "./auth-state.ts";
-
-export function route(endpoint: Endpoint): ReturnType<typeof defineRoute> {
-  return defineRoute({
-    auth: endpoint.access.kind,
-    endpoint,
-    method: endpoint.method,
-    path: endpoint.path,
-    segments: endpoint.segments,
-  });
-}
 
 export interface Ctx {
   credentials: Map<string, PasskeyCredential>;

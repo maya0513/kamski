@@ -14,9 +14,9 @@ import {
   makeAuthenticator,
   policy,
   registration,
-  route,
   type Ctx,
 } from "./passkey.test-helpers.ts";
+import { entryOf } from "./dispatch.test-helpers.ts";
 
 describe("passkey verification", () => {
   it("registers and authenticates an ES256 credential", async () => {
@@ -154,10 +154,10 @@ describe("passkey endpoints", () => {
       }),
       handler = createDispatcher(
         [
-          route(endpoints.registerOptions),
-          route(endpoints.registerVerify),
-          route(endpoints.authenticateOptions),
-          route(endpoints.authenticateVerify),
+          entryOf(endpoints.registerOptions),
+          entryOf(endpoints.registerVerify),
+          entryOf(endpoints.authenticateOptions),
+          entryOf(endpoints.authenticateVerify),
         ],
         ctx,
       ),
@@ -247,10 +247,10 @@ describe("passkey endpoint failures", () => {
       }),
       handler = createDispatcher(
         [
-          route(endpoints.registerOptions),
-          route(endpoints.registerVerify),
-          route(endpoints.authenticateOptions),
-          route(endpoints.authenticateVerify),
+          entryOf(endpoints.registerOptions),
+          entryOf(endpoints.registerVerify),
+          entryOf(endpoints.authenticateOptions),
+          entryOf(endpoints.authenticateVerify),
         ],
         ctx,
       ),

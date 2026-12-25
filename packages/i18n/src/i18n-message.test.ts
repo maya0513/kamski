@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { baseI18nConfig } from "./config-helpers.ts";
+import { baseI18nConfig } from "./config.test-helpers.ts";
 import { validateI18nConfig } from "./config.ts";
 import { formatIcuMessage, parseIcuMessage } from "./icu.ts";
 import {

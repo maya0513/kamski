@@ -73,8 +73,7 @@ export function sharedLint(overrides: LintOverrides): LintConfig {
       {
         // テストと bench は検証対象を素直に書くため、unsafe 系と明示型の規律を緩める。
         files: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*.test-helpers.ts",
-      "src/test-helpers.ts", "src/**/*.test-helpers.tsx",
-      "src/test-helpers.tsx", "src/**/*.test-contract.ts", "src/**/*.bench.ts", "src/**/*.tla.ts", "src/global.test-setup.ts"],
+      "src/**/*.test-helpers.tsx", "src/**/*.test-contract.ts", "src/**/*.bench.ts", "src/**/*.tla.ts", "src/global.test-setup.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/no-unsafe-argument": "off",
@@ -120,9 +119,7 @@ export function sharedCoverage(include: string[], exclude: string[]): CoverageCo
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
       "src/**/*.test-helpers.ts",
-      "src/test-helpers.ts",
       "src/**/*.test-helpers.tsx",
-      "src/test-helpers.tsx",
       "src/**/*.test-contract.ts",
       "src/**/*.bench.ts",
       "src/**/*.tla.ts",

@@ -12,13 +12,8 @@ import {
 } from "./index.ts";
 import { base64UrlEncode } from "./auth-state.ts";
 import { manager, type SessionData } from "./session.test-helpers.ts";
-import {
-  assertion,
-  makeAuthenticator,
-  policy,
-  registration,
-  route,
-} from "./passkey.test-helpers.ts";
+import { assertion, makeAuthenticator, policy, registration } from "./passkey.test-helpers.ts";
+import { entryOf } from "./dispatch.test-helpers.ts";
 
 interface Ctx {
   authorizationUrl: string;
@@ -109,10 +104,10 @@ function passkeySetup(
   const endpoints = passkeyEndpoints(rateLimits),
     handler = createDispatcher(
       [
-        route(endpoints.registerOptions),
-        route(endpoints.registerVerify),
-        route(endpoints.authenticateOptions),
-        route(endpoints.authenticateVerify),
+        entryOf(endpoints.registerOptions),
+        entryOf(endpoints.registerVerify),
+        entryOf(endpoints.authenticateOptions),
+        entryOf(endpoints.authenticateVerify),
       ],
       ctx,
     ),
@@ -131,7 +126,7 @@ describe("oauth provider function", () => {
   it("resolves the provider from ctx on every authorize request", async () => {
     const ctx = makeCtx(),
       endpoints = oauthEndpoints(),
-      handler = createDispatcher([route(endpoints.authorize), route(endpoints.callback)], ctx);
+      handler = createDispatcher([entryOf(endpoints.authorize), entryOf(endpoints.callback)], ctx);
     const first = await handler(new Request("http://localhost/api/auth/oauth")),
       firstLocation = new URL(String(first.headers.get("location")));
     expect(first.status).toBe(302);
@@ -149,7 +144,7 @@ describe("oauth provider function", () => {
   it("rejects an invalid resolved provider instead of redirecting", async () => {
     const ctx = makeCtx(),
       endpoints = oauthEndpoints(),
-      handler = createDispatcher([route(endpoints.authorize), route(endpoints.callback)], ctx);
+      handler = createDispatcher([entryOf(endpoints.authorize), entryOf(endpoints.callback)], ctx);
     ctx.authorizationUrl = "http://provider.example/authorize";
     const insecure = await handler(new Request("http://localhost/api/auth/oauth"));
     expect(insecure.status).toBe(500);
@@ -198,7 +193,7 @@ describe("oauth callback rate limit", () => {
           windowSeconds: 60,
         },
       ]),
-      handler = createDispatcher([route(endpoints.authorize), route(endpoints.callback)], ctx),
+      handler = createDispatcher([entryOf(endpoints.authorize), entryOf(endpoints.callback)], ctx),
       callback = async (state: string): Promise<Response> =>
         handler(new Request(`http://localhost/api/auth/oauth/callback?code=abc&state=${state}`));
     expect(Object.keys(endpoints.authorize.errors)).toEqual(["302"]);
