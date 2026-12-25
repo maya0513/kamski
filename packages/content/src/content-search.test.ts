@@ -280,6 +280,18 @@ describe("search ranking across terms", () => {
     expect(results.map((result) => result.entry.id)).toContain("repeated");
   });
 
+  it("ranks an entry matching every term over one matching a single term in one field", () => {
+    const results = searchEntries(
+      [
+        { id: "one", collection: "posts", data: { title: "oak" }, body: "" },
+        { id: "every", collection: "posts", data: { title: "river oak" }, body: "" },
+      ],
+      "oak river",
+      ["title"],
+    );
+    expect(results.map((result) => result.entry.id)).toEqual(["every", "one"]);
+  });
+
   it("keeps single-term results in score order", () => {
     const results = searchEntries(entries, "oak", ["title", "body"]);
     expect(results.map((result) => result.entry.id)).toEqual([

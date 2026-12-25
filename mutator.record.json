@@ -13,6 +13,21 @@
       "recordedAt": "2026-12-20",
       "score": 1
     },
+    "content": {
+      "acceptedInReport": 19,
+      "acceptedRecords": 19,
+      "commit": "054e22ea0b50df1f446a66563447ff4fb054a68c",
+      "counts": {
+        "Killed": 437,
+        "CompileError": 277,
+        "Ignored": 19,
+        "RuntimeError": 1,
+        "Timeout": 7
+      },
+      "rawKillRate": 0.9583333333333334,
+      "recordedAt": "2026-12-25",
+      "score": 1
+    },
     "validation": {
       "acceptedInReport": 16,
       "acceptedRecords": 16,

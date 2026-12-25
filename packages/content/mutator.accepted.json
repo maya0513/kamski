@@ -3,6 +3,10 @@
     "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
     "where": "src/search.ts:62:7 terms.length === 0 || fields.length === 0 -> (terms.length === 0 && fields.length === 0)"
   },
+  "1cz42l079r4": {
+    "reason": "等価: 単一語でも phrase はその語自体になり、得点が付く entry では必ず phraseMatch が真になり、matchedTerms も1になるため順位は変わらない",
+    "where": "src/search.ts:65:18 terms.length === 1 -> false"
+  },
   "1gwpbc6og02": {
     "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
     "where": "src/search.ts:30:5 normalizedFieldCache.set(entry, byField); -> ;"
@@ -26,6 +30,10 @@
   "1yw6a7cytfo": {
     "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
     "where": "src/search.ts:62:7 terms.length === 0 || fields.length === 0 -> false"
+  },
+  "211l6dt35ln": {
+    "reason": "等価: 単一語のとき phrase は !single の判定で使われないため初期文字列は観測できない",
+    "where": "src/search.ts:66:27 \"\" -> \"Stryker was here!\""
   },
   "26irm3wr28w": {
     "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
@@ -54,6 +62,14 @@
   "fzlzmk6rc6": {
     "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
     "where": "src/search.ts:62:29 fields.length === 0 -> false"
+  },
+  "h71foiu8kf": {
+    "reason": "等価: 単一語では全 entry の phraseMatch が一様に変わるだけで、比較では差が付かず順位は変わらない",
+    "where": "src/search.ts:71:21 single -> false"
+  },
+  "wzdxm594al": {
+    "reason": "等価: 単一語で phrase がその語自体になっても、得点が付く entry では phraseMatch が真になるため順位は変わらない",
+    "where": "src/search.ts:66:18 single -> false"
   },
   "y812ukneii": {
     "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",

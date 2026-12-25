@@ -102,7 +102,7 @@ describe("defineCollection", () => {
         schema,
         extra: 1,
       }),
-    ).toThrow('unknown key "extra": known keys are');
+    ).toThrow('kamski content: collection has an unknown key "extra": known keys are');
     expect(() =>
       assertCollectionDefinition("collection", { type: "page", dir: "x", schema }),
     ).toThrow('type must be "content" or "data"');
