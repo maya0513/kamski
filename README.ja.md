@@ -162,7 +162,20 @@ getStaticPaths() {
 
 ## パスワード再設定とメール outbox
 
-パスワード再設定は、2つの store 契約の上に立つ一対のエンドポイント宣言です。フレームワークが不変条件を持ち、ユーザーモデル、パスワードのハッシュ化、パスワードポリシー、メールの文面はアプリが持ちます。
+パスワード再設定は、2つの store 契約の上に立つ一対のエンドポイント宣言です。フレームワークが不変条件を持ち、ユーザーモデル、パスワードポリシー、メールの文面はアプリが持ちます。パスワードのハッシュ化は宣言です。
+
+```ts
+// server/passwords.ts
+import { definePasswordHasher } from "@kamski-js/auth";
+
+export const passwordHasher = definePasswordHasher({
+  algorithm: "pbkdf2-sha256",
+  iterations: 100_000,
+  saltBytes: 16,
+});
+```
+
+`passwordHasher.hash(password)` は毎回新しいランダム salt で `pbkdf2-sha256$<iterations>$<salt>$<hash>` を保存します。`passwordHasher.verify(password, stored)` はパラメータを保存文字列から読み戻すので、宣言を変えた後も古いパラメータで書かれたハッシュは検証でき、壊れた保存値は例外ではなく `false` を返します。`passwordHasher.verifyDummy(password)` は同じ導出を行って常に `false` を返し、実在しないアカウントでも実在する場合と同じコストにすべき経路で使います。反復回数のデフォルトは 100,000 です。Workers で動かさないアプリはより多く宣言できます。
 
 ```ts
 // endpoints/password-reset-request.ts
@@ -192,7 +205,7 @@ export default definePasswordResetRequestEndpoint<AppCtx, User>({
 import { definePasswordResetConfirmEndpoint } from "@kamski-js/auth";
 
 export default definePasswordResetConfirmEndpoint<AppCtx>({
-  hashPassword: (password) => hashPassword(password),
+  hashPassword: (password) => passwordHasher.hash(password),
   passwordPolicy: { maxLength: 128, minLength: 8 },
   rateLimits: [
     { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
@@ -201,7 +214,7 @@ export default definePasswordResetConfirmEndpoint<AppCtx>({
 });
 ```
 
-どちらのヘルパーも、宣言されたレート制限を少なくとも1つ必須とします。リクエスト側はリクエスト数を数え、キーはカスタムキーが宣言されていなければ trim して小文字化したメールアドレスです。確認側は失敗数を数え、成功でウィンドウをリセットし、トークンをキー関数に渡すことはありません。リクエスト側は既知・未知・不正な形式のメールアドレスのいずれにも `{ ok: true }` と答え、メールが作られるのは既知のアカウントだけです。`site(ctx)` が基底URLを返さない場合、すべてのリクエストはアカウント検索の前に拒否されるので、再設定リンクがリクエストの Host から組み立てられることはありません。確認側は未知・期限切れ・置き換え済み・再利用のトークンのいずれにも同じ `400 { error: "invalid_token" }` を返します。パスワードポリシーはアプリが `passwordPolicy` として宣言し、フレームワークが入力スキーマで強制するので、拒否されたパスワードでトークンが消費されることはありません。新しいパスワードのハッシュ化は `hashPassword` を通じてアプリ側に残ります。
+どちらのヘルパーも、宣言されたレート制限を少なくとも1つ必須とします。リクエスト側はリクエスト数を数え、キーはカスタムキーが宣言されていなければ trim して小文字化したメールアドレスです。確認側は失敗数を数え、成功でウィンドウをリセットし、トークンをキー関数に渡すことはありません。リクエスト側は既知・未知・不正な形式のメールアドレスのいずれにも `{ ok: true }` と答え、メールが作られるのは既知のアカウントだけです。`site(ctx)` が基底URLを返さない場合、すべてのリクエストはアカウント検索の前に拒否されるので、再設定リンクがリクエストの Host から組み立てられることはありません。確認側は未知・期限切れ・置き換え済み・再利用のトークンのいずれにも同じ `400 { error: "invalid_token" }` を返します。パスワードポリシーはアプリが `passwordPolicy` として宣言し、フレームワークが入力スキーマで強制するので、拒否されたパスワードでトークンが消費されることはありません。新しいパスワードのハッシュ化は、宣言した hasher の `hash` を通ります。
 
 store 契約は、要求する原子性を名前で明示します。パスワード再設定 store は `atomicity: "transactional"` を宣言し、`issueReplacingPreviousAndEnqueueingMailAtomically` と `redeemClaimingTokenUpdatingPasswordAndEpochAtomically` を提供します。これらを原子的にできない store は、単一プロセスのメモリ store を含め、黙って弱められるのではなく拒否されます。発行は、そのユーザーの以前のトークンをすべて無効化し、新しいトークンを記録し、メールを outbox に挿入するまでを1つのトランザクションで行います。引き換えは、トークンの claim、そのユーザーの他のトークンの無効化、新しいパスワードハッシュの書き込み、credential epoch の増加を1つのトランザクションで行うので、引き換えに勝つのはちょうど1つだけで、既存セッションは古いバージョンを見ることになります。トークンはプラットフォームの CSPRNG による32バイトで、単回使用・期限付きであり、保存されるのは SHA-256 ハッシュだけです。credential テーブルはアプリのもののままです。store 宣言はそのテーブル名と、ユーザーID・パスワードハッシュ・epoch の各カラム、そして最初の再設定前に credential が持つ epoch を名指しします。
 

@@ -11,7 +11,7 @@ import { type JobQueueCtx } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./server/data.ts";
 import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender } from "./server/account-policy.ts";
-import { verifyCredentialPassword, verifyPassword } from "./server/passwords.ts";
+import { passwordHasher, verifyCredentialPassword } from "./server/passwords.ts";
 import type { SessionVersionCtx } from "./server/session-version.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 import { createShopDb, type ShopDb } from "./server/shop-db.ts";
@@ -52,7 +52,7 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
       if (user !== undefined) {
         const credential = await db.credentialFor(user.id);
         if (credential !== undefined) {
-          return verifyPassword(password, credential.passwordHash);
+          return passwordHasher.verify(password, credential.passwordHash);
         }
       }
       return verifyCredentialPassword(user, password, env);

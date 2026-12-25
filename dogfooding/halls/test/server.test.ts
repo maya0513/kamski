@@ -13,7 +13,7 @@ import {
 } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
-import { verifyPassword, verifyUserPassword } from "../server/passwords.ts";
+import { passwordHasher, verifyUserPassword } from "../server/passwords.ts";
 
 describe("app config", () => {
   it("declares i18n, swap navigation, CSP and OpenAPI", () => {
@@ -114,19 +114,19 @@ describe("passwords", () => {
     if (mina === undefined) {
       throw new Error("expected a user");
     }
-    expect(await verifyPassword("willow-branch", mina.passwordHash)).toBe(true);
-    expect(await verifyPassword("cedar-bench", mina.passwordHash)).toBe(false);
+    expect(await passwordHasher.verify("willow-branch", mina.passwordHash)).toBe(true);
+    expect(await passwordHasher.verify("cedar-bench", mina.passwordHash)).toBe(false);
     expect(await verifyUserPassword(mina.passwordHash, "willow-branch")).toBe(true);
     expect(await verifyUserPassword(undefined, "willow-branch")).toBe(false);
   });
 
   it("rejects malformed stored hashes", async () => {
-    expect(await verifyPassword("x", "plain")).toBe(false);
-    expect(await verifyPassword("x", "bcrypt$100000$c2FsdA$aGFzaA")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$0$c2FsdA$aGFzaA")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$1.5$c2FsdA$aGFzaA")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$1000$!!!$aGFzaA")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$1000$$aGFzaA")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$1000$c2FsdA$")).toBe(false);
+    expect(await passwordHasher.verify("x", "plain")).toBe(false);
+    expect(await passwordHasher.verify("x", "bcrypt$100000$c2FsdA$aGFzaA")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$0$c2FsdA$aGFzaA")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$1.5$c2FsdA$aGFzaA")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$!!!$aGFzaA")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$$aGFzaA")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$c2FsdA$")).toBe(false);
   });
 });

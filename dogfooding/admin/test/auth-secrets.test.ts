@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { users } from "../server/data.ts";
 import { createCtx } from "../kamski.server.ts";
 import {
-  constantTimeEqual,
-  hashPassword,
+  passwordHasher,
   verifyCredentialPassword,
-  verifyPassword,
 } from "../server/passwords.ts";
 import { sessionSecretSpec, storeEncryptionSecretSpec } from "../server/secrets.ts";
 import { call, makeApp } from "./test-helpers.ts";
@@ -255,28 +253,22 @@ describe("defineDeferredSessionManager", () => {
 
 describe("password hashing", () => {
   it("hashes with PBKDF2 and verifies in constant time", async () => {
-    const encoded = await hashPassword("correct horse");
+    const encoded = await passwordHasher.hash("correct horse");
     expect(encoded).toMatch(/^pbkdf2-sha256\$100000\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/);
-    expect(await verifyPassword("correct horse", encoded)).toBe(true);
-    expect(await verifyPassword("wrong horse", encoded)).toBe(false);
-    expect(await hashPassword("correct horse")).not.toBe(encoded);
+    expect(await passwordHasher.verify("correct horse", encoded)).toBe(true);
+    expect(await passwordHasher.verify("wrong horse", encoded)).toBe(false);
+    expect(await passwordHasher.hash("correct horse")).not.toBe(encoded);
   });
 
   it("rejects malformed stored hashes", async () => {
-    expect(await verifyPassword("x", "not-a-hash")).toBe(false);
-    expect(await verifyPassword("x", "argon2$100000$AAAA$BBBB")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$abc$AAAA$BBBB")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$0$AAAA$BBBB")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$1000$!!!$BBBB")).toBe(false);
-    expect(await verifyPassword("x", "pbkdf2-sha256$1000$$")).toBe(false);
+    expect(await passwordHasher.verify("x", "not-a-hash")).toBe(false);
+    expect(await passwordHasher.verify("x", "argon2$100000$AAAA$BBBB")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$abc$AAAA$BBBB")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$0$AAAA$BBBB")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$!!!$BBBB")).toBe(false);
+    expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$$")).toBe(false);
   });
 
-  it("compares byte arrays of equal and different lengths", () => {
-    expect(constantTimeEqual(new Uint8Array([1, 2]), new Uint8Array([1, 2]))).toBe(true);
-    expect(constantTimeEqual(new Uint8Array([1, 2]), new Uint8Array([1, 3]))).toBe(false);
-    expect(constantTimeEqual(new Uint8Array([1]), new Uint8Array([1, 0]))).toBe(false);
-    expect(constantTimeEqual(new Uint8Array([1, 0]), new Uint8Array([1]))).toBe(false);
-  });
 
   it("stores the demo passwords as hashes that verify the published defaults", async () => {
     const defaults = new Map([
@@ -287,7 +279,7 @@ describe("password hashing", () => {
     for (const user of users) {
       expect(user).not.toHaveProperty("password");
       expect(user.passwordHash).toMatch(/^pbkdf2-sha256\$100000\$/);
-      expect(await verifyPassword(defaults.get(user.email) as string, user.passwordHash)).toBe(
+      expect(await passwordHasher.verify(defaults.get(user.email) as string, user.passwordHash)).toBe(
         true,
       );
     }
@@ -300,7 +292,7 @@ describe("verifyCredentialPassword", () => {
     vi.stubEnv("NODE_ENV", "development");
     const credential = {
       passwordEnv: "DEMO_ADMIN_PASSWORD",
-      passwordHash: await hashPassword("stored"),
+      passwordHash: await passwordHasher.hash("stored"),
     };
     expect(await verifyCredentialPassword(credential, "stored", undefined)).toBe(true);
     expect(await verifyCredentialPassword(credential, "wrong", undefined)).toBe(false);
@@ -310,7 +302,7 @@ describe("verifyCredentialPassword", () => {
   it("verifies against the environment override when one is set", async () => {
     const credential = {
       passwordEnv: "DEMO_ADMIN_PASSWORD",
-      passwordHash: await hashPassword("stored"),
+      passwordHash: await passwordHasher.hash("stored"),
     };
     const env = { DEMO_ADMIN_PASSWORD: "override" };
     expect(await verifyCredentialPassword(credential, "override", env)).toBe(true);
@@ -322,7 +314,7 @@ describe("verifyCredentialPassword", () => {
   it("requires the password env var in production", async () => {
     const credential = {
       passwordEnv: "DEMO_ADMIN_PASSWORD",
-      passwordHash: await hashPassword("stored"),
+      passwordHash: await passwordHasher.hash("stored"),
     };
     await expect(verifyCredentialPassword(credential, "stored", {})).rejects.toThrow(
       "DEMO_ADMIN_PASSWORD must be set in production",

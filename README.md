@@ -162,7 +162,20 @@ The contract is a total and a slice. A list backed by a store or database counts
 
 ## Password reset and the mail outbox
 
-Password reset is a pair of endpoint declarations over two store contracts. The framework owns the invariants; the app owns the user model, the password hashing, the password policy, and the mail copy.
+Password reset is a pair of endpoint declarations over two store contracts. The framework owns the invariants; the app owns the user model, the password policy, and the mail copy. Password hashing is a declaration:
+
+```ts
+// server/passwords.ts
+import { definePasswordHasher } from "@kamski-js/auth";
+
+export const passwordHasher = definePasswordHasher({
+  algorithm: "pbkdf2-sha256",
+  iterations: 100_000,
+  saltBytes: 16,
+});
+```
+
+`passwordHasher.hash(password)` stores `pbkdf2-sha256$<iterations>$<salt>$<hash>` with a fresh random salt; `passwordHasher.verify(password, stored)` reads the parameters back out of the stored string, so hashes written under older parameters keep verifying after the declaration changes, and malformed stored values answer `false` instead of throwing. `passwordHasher.verifyDummy(password)` performs the same derivation and always answers `false`, for the unknown-account path that must cost the same as a real verification. The default iteration count is 100,000; an app that never runs on Workers can declare more.
 
 ```ts
 // endpoints/password-reset-request.ts
@@ -192,7 +205,7 @@ export default definePasswordResetRequestEndpoint<AppCtx, User>({
 import { definePasswordResetConfirmEndpoint } from "@kamski-js/auth";
 
 export default definePasswordResetConfirmEndpoint<AppCtx>({
-  hashPassword: (password) => hashPassword(password),
+  hashPassword: (password) => passwordHasher.hash(password),
   passwordPolicy: { maxLength: 128, minLength: 8 },
   rateLimits: [
     { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
@@ -201,7 +214,7 @@ export default definePasswordResetConfirmEndpoint<AppCtx>({
 });
 ```
 
-Both helpers require at least one declared rate limit. The request endpoint counts requests, keyed by the trimmed, lowercased email unless a custom key is declared; the confirm endpoint counts failures, resets the window on success, and never hands the token to a key function. The request endpoint answers `{ ok: true }` for known, unknown, and malformed emails alike, and only a known account produces mail. When `site(ctx)` returns no base URL, every request is refused before the account lookup, so a reset link is never built from the request host. The confirm endpoint answers one `400 { error: "invalid_token" }` for unknown, expired, superseded, and reused tokens. The app declares the password policy as `passwordPolicy`; the framework enforces it in the input schema, so a rejected password does not burn the token. Hashing the new password stays in app code through `hashPassword`.
+Both helpers require at least one declared rate limit. The request endpoint counts requests, keyed by the trimmed, lowercased email unless a custom key is declared; the confirm endpoint counts failures, resets the window on success, and never hands the token to a key function. The request endpoint answers `{ ok: true }` for known, unknown, and malformed emails alike, and only a known account produces mail. When `site(ctx)` returns no base URL, every request is refused before the account lookup, so a reset link is never built from the request host. The confirm endpoint answers one `400 { error: "invalid_token" }` for unknown, expired, superseded, and reused tokens. The app declares the password policy as `passwordPolicy`; the framework enforces it in the input schema, so a rejected password does not burn the token. Hashing the new password goes through the declared hasher's `hash`.
 
 The store contract names the atomicity it requires. A password reset store declares `atomicity: "transactional"` and provides `issueReplacingPreviousAndEnqueueingMailAtomically` and `redeemClaimingTokenUpdatingPasswordAndEpochAtomically`; a store that cannot make those steps atomic, including a single-process memory store, is rejected instead of being silently weakened. Issuing invalidates every earlier token for the user, records the new token, and inserts the mail into the outbox in one transaction. Redeeming claims the token, invalidates the user's other tokens, writes the new password hash, and increments the credential epoch in one transaction, so exactly one redemption wins and existing sessions see a stale version. Tokens are 32 bytes from the platform CSPRNG, are single-use and expiring, and only their SHA-256 hash is stored. The credential table stays the app's: the store declaration names its table and its user id, password hash, and epoch columns, plus the epoch a credential starts at before its first reset.
 

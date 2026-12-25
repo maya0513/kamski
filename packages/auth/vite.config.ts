@@ -35,6 +35,7 @@ export default defineConfig({
         "src/passkey-endpoints.ts",
         "src/oauth-endpoints.ts",
         "src/auth-state.ts",
+        "src/password-hasher.ts",
         "src/oauth-passkey.test.ts",
         "src/passkey.test-helpers.ts",
         "src/oauth.test.ts",

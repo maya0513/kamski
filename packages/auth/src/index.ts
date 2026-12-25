@@ -60,6 +60,12 @@ export {
 } from "./session-cookies.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export {
+  definePasswordHasher,
+  type PasswordHashAlgorithm,
+  type PasswordHasher,
+  type PasswordHasherOptions,
+} from "./password-hasher.ts";
+export {
   definePasswordResetConfirmEndpoint,
   definePasswordResetRequestEndpoint,
   type PasswordPolicy,
