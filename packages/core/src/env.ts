@@ -94,16 +94,24 @@ export function resolvePreviousSecrets(spec: SecretSpec, env: unknown): string[]
 }
 
 export function defineDeferred<T>(init: (env: unknown) => T): Deferred<T> {
-  let state: { value: T } | null = null;
+  let state: { env: unknown; value: T } | null = null;
   const initialize = (env?: unknown): T => {
-    state ??= { value: init(env) };
+    state ??= { env, value: init(env) };
     return state.value;
   };
   return {
     bind: (env: unknown): void => {
-      if (env !== undefined) {
-        initialize(env);
+      if (env === undefined) {
+        return;
       }
+      if (state !== null && !Object.is(state.env, env)) {
+        throw new Error(
+          state.env === undefined
+            ? "defineDeferred bind(env) arrived after get() had already initialized the value without an environment, so the bound environment would be ignored and its secrets and bindings would silently fall back to development defaults; call bind(env) before the first get(), for example from bindEnv, and do not read the deferred value during module initialization"
+            : "defineDeferred bind(env) received a different environment object than the one the value was initialized with, so the new environment would be ignored and its secrets and bindings would silently not take effect; pass the same env object to every bind call for one deferred value",
+        );
+      }
+      initialize(env);
     },
     get: (): T => initialize(),
   };

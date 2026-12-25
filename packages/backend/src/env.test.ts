@@ -81,8 +81,12 @@ describe("defineDeferred", () => {
       calls += 1;
       return { greeting: (env as { GREETING?: string } | undefined)?.GREETING ?? "hello" };
     });
-    deferred.bind({ GREETING: "hi" });
-    deferred.bind({ GREETING: "again" });
+    const env = { GREETING: "hi" };
+    deferred.bind(env);
+    deferred.bind(env);
+    expect(() => {
+      deferred.bind({ GREETING: "again" });
+    }).toThrow("different environment object");
     expect(deferred.get()).toEqual({ greeting: "hi" });
     expect(calls).toBe(1);
   });

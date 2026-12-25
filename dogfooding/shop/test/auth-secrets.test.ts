@@ -132,24 +132,30 @@ describe("defineDeferredSessionManager", () => {
     expect(await deferred.sessions.readSession(cookieRequest(secondCookie))).toBeNull();
   });
 
-  it("binds the secret from a worker env and keeps the first binding", async () => {
+  it("binds the secret from a worker env and rejects a different env object", async () => {
     const deferred = makeDeferred();
     expect(() => deferred.bind({})).toThrow("SESSION_SECRET must be set in production");
-    deferred.bind({ SESSION_SECRET: "first-worker-secret-that-is-long-enough" });
-    deferred.bind({ SESSION_SECRET: "second-worker-secret-that-is-long-enough" });
+    const workerEnv = { SESSION_SECRET: "first-worker-secret-that-is-long-enough" };
+    deferred.bind(workerEnv);
+    deferred.bind(workerEnv);
+    expect(() => {
+      deferred.bind({ SESSION_SECRET: "second-worker-secret-that-is-long-enough" });
+    }).toThrow("different environment object");
     const { setCookie } = await deferred.sessions.createSession({ name: "Rin" });
     const cookie = setCookie.split(";")[0] as string;
     expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
-    deferred.bind({ SESSION_SECRET: "third-worker-secret-that-is-long-enough" });
+    deferred.bind(workerEnv);
     expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
   });
 
-  it("ignores a bind after the manager was created lazily", async () => {
+  it("rejects a bind after the manager was created lazily", async () => {
     vi.stubEnv("SESSION_SECRET", "");
     vi.stubEnv("NODE_ENV", "development");
     const deferred = makeDeferred();
     const { setCookie } = await deferred.sessions.createSession({ name: "Rin" });
-    deferred.bind({ SESSION_SECRET: "late-worker-secret-that-is-long-enough" });
+    expect(() => {
+      deferred.bind({ SESSION_SECRET: "late-worker-secret-that-is-long-enough" });
+    }).toThrow("bind(env) arrived after get()");
     const cookie = setCookie.split(";")[0] as string;
     expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
   });

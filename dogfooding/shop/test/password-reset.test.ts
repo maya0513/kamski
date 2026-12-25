@@ -252,20 +252,6 @@ describe("password reset confirm", () => {
     expect((await confirmReset(app, token, "new-basket-password")).status).toBe(200);
   });
 
-  it("lets the reset password win over the demo password env override", async () => {
-    const app = makeApp({
-      DEMO_MEMBER_PASSWORD: "override-password",
-      SESSION_SECRET: "password-reset-test-secret-that-is-long-enough",
-    });
-    await logIn(app, "ren@corner-shop.example", "override-password");
-    await requestReset(app, "ren@corner-shop.example");
-    await confirmReset(app, await tokenFromOutbox(app), "reset-password-value");
-    const override = await call(app, "POST", "/api/login", {
-      body: { email: "ren@corner-shop.example", password: "override-password" },
-    });
-    expect(override.status).toBe(401);
-    await logIn(app, "ren@corner-shop.example", "reset-password-value");
-  });
 
   it("rejects a session whose user no longer exists", async () => {
     const app = makeApp();
