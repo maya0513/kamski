@@ -1,5 +1,9 @@
 import { d1Binding, type D1DatabaseLike, type D1Value } from "@kamski-js/backend";
-import { createD1MailOutboxStore, createD1PasswordResetStore } from "@kamski-js/stores/d1";
+import {
+  createD1MailOutboxStore,
+  createD1PasswordChangeStore,
+  createD1PasswordResetStore,
+} from "@kamski-js/stores/d1";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
 import {
   createShopDbCore,
@@ -36,6 +40,9 @@ export function createShopDb(env?: unknown): ShopDatabase {
   bound = {
     db: createShopDbCore(drizzle(d1Executor(database))),
     mailOutbox: createD1MailOutboxStore(database),
+    passwordChange: createD1PasswordChangeStore(database, {
+      credentials: shopCredentialTable,
+    }),
     passwordReset: createD1PasswordResetStore(database, {
       credentials: shopCredentialTable,
     }),

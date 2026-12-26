@@ -2,6 +2,7 @@ import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
 import {
   type MailOutboxStore,
   type MailSender,
+  type PasswordChangeStore,
   type PasswordResetStore,
   type RateLimitStore,
 } from "@kamski-js/stores";
@@ -25,6 +26,7 @@ export interface BaseCtx {
   db: ShopDb;
   mailOutbox: MailOutboxStore;
   paymentWebhookSecret: string;
+  passwordChange: PasswordChangeStore;
   passwordReset: PasswordResetStore;
   idempotencyStore: EndpointIdempotencyStore;
   rateLimitStore: RateLimitStore;
@@ -42,12 +44,13 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
   bindRateLimitEnv(env);
   bindIdempotencyEnv(env);
-  const { db, mailOutbox, passwordReset } = createShopDb(env);
+  const { db, mailOutbox, passwordChange, passwordReset } = createShopDb(env);
   const ctx: BaseCtx = {
     counters: mutable({ noticeVisitors: 0 }),
     db,
     mailOutbox,
     paymentWebhookSecret: resolveSecret(paymentWebhookSecretSpec, env),
+    passwordChange,
     passwordReset,
     idempotencyStore: createIdempotencyStore(),
     rateLimitStore: createRateLimitStore(),

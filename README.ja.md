@@ -12,7 +12,7 @@ kamski は開発中の pre-1.0 ソフトウェアです。
 - **遷移** — 通常のドキュメント遷移、HTML の差し替え遷移、SPA 遷移をページごとに宣言します。
 - **エンドポイント** — 検証される入力と出力、明示的な認証、生成される型付きクライアントとフォーム、OpenAPI 生成を備えたバックエンド API を宣言します。
 - **コンテンツ** — 型付き参照を持つ Markdown とデータのコレクション、画像最適化、サイトマップと RSS の生成、国際化に対応します。
-- **サーバー機能** — セッション、CSRF 対策、パスワード再設定、メール outbox、レート制限、ページキャッシュ、ストリーミング描画、型付き SSE、WebSocket、バックグラウンドジョブ、ファイルストレージ、ログやメトリクスのためのフックを用意します。
+- **サーバー機能** — セッション、CSRF 対策、パスワード再設定と変更、メール outbox、レート制限、ページキャッシュ、ストリーミング描画、型付き SSE、WebSocket、バックグラウンドジョブ、ファイルストレージ、ログやメトリクスのためのフックを用意します。
 - **デプロイ** — Node.js ランタイムと、生成される Cloudflare Workers 向け出力に対応します。ストアにはメモリ、SQLite、D1、Workers KV を使えます。
 
 ## ページ
@@ -241,7 +241,7 @@ getStaticPaths() {
 
 契約は総数と切片です。store やデータベースに裏付けられたリストは総数を数え、たとえば limit と offset で切片を取得し、同じ `Paginated<T>` の形を組み立てます。`paginate` はその契約のメモリ上の形で、コンテンツコレクションや絞り込み済みの配列に使います。kamski はページネーションの UI コンポーネントを提供しません。リンクやボタンは `page` と `totalPages` から組み立てるアプリ側のマークアップです。
 
-## パスワード再設定とメール outbox
+## パスワード再設定、パスワード変更、メール outbox
 
 パスワード再設定は、2つの store 契約の上に立つ一対のエンドポイント宣言です。フレームワークが不変条件を持ち、ユーザーモデル、パスワードポリシー、メールの文面はアプリが持ちます。パスワードのハッシュ化は宣言です。
 
@@ -298,6 +298,43 @@ export default definePasswordResetConfirmEndpoint<AppCtx>({
 
 どちらのヘルパーも、宣言されたレート制限を少なくとも1つ必須とします。リクエスト側はリクエスト数を数え、キーはカスタムキーが宣言されていなければ trim して小文字化したメールアドレスです。確認側は失敗数を数え、成功でウィンドウをリセットし、トークンをキー関数に渡すことはありません。リクエスト側は既知・未知・不正な形式のメールアドレスのいずれにも `{ ok: true }` と答え、メールが作られるのは既知のアカウントだけです。`site(ctx)` が基底URLを返さない場合、すべてのリクエストはアカウント検索の前に拒否されるので、再設定リンクがリクエストの Host から組み立てられることはありません。確認側は未知・期限切れ・置き換え済み・再利用のトークンのいずれにも同じ `400 { error: "invalid_token" }` を返します。パスワードポリシーはアプリが `passwordPolicy` として宣言し、フレームワークが入力スキーマで強制するので、拒否されたパスワードでトークンが消費されることはありません。新しいパスワードのハッシュ化は、宣言した hasher の `hash` を通ります。
 
+
+ログイン中のユーザーのパスワード変更も同じ形です。`definePasswordChangeEndpoint` はセッション要件と CSRF 要件を必須とし、現在のパスワードをアプリ経由で検証し、同じ credential テーブル宣言の上のパスワード変更 store を通してパスワードを変更します。
+
+```ts
+// endpoints/password-change.ts
+import { definePasswordChangeEndpoint } from "@kamski-js/auth";
+
+export default definePasswordChangeEndpoint<AppCtx, SessionData>({
+  csrfRequirement,
+  hashPassword: (password) => passwordHasher.hash(password),
+  onChanged: async (changed, session, ctx) => {
+    await ctx.sessions.updateSession(session.id, { ...session.data, version: changed.epoch });
+  },
+  passwordPolicy: { maxLength: 128, minLength: 8 },
+  rateLimits: [
+    { key: "session", limit: 5, store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+    { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  ],
+  sessionRequirement,
+  store: (ctx) => ctx.passwordChange,
+  userId: (session) => session.data.userId,
+  verifyCurrentPassword: async (userId, password, ctx) => {
+    const credential = await ctx.db.credentialFor(userId);
+    if (credential === undefined) {
+      return (await ctx.verifySeedPassword(userId, password))
+        ? { expectedPasswordHash: null }
+        : null;
+    }
+    return (await passwordHasher.verify(password, credential.passwordHash))
+      ? { expectedPasswordHash: credential.passwordHash }
+      : null;
+  },
+});
+```
+
+`verifyCurrentPassword` は、現在のパスワードが一致しない場合は `null` を返し、一致する場合は変更時にまだ存在しなければならない保存済みハッシュを名指しします。credential 行がまだ無い場合は `expectedPasswordHash` として `null` を返すので、パスワードがまだ credential テーブルの外にあるアカウントは、最初の変更でその行を実体化します。store 契約は `atomicity: "transactional"` の下の `changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically` です。1つのトランザクションで、期待するハッシュを確認し、新しいハッシュを書き、credential epoch を増やし、そのユーザーの未使用の再設定トークンを無効化します。現在のパスワードが一致しない場合と、リクエストの途中で credential が変わった場合は、同じ `400 { error: "invalid_current_password" }` を返します。レート制限は必須で、失敗数を数え、成功でリセットし、別のキーが宣言されていなければセッションをキーとします。epoch の増加によりそのユーザーの他のセッションはサインアウトされます。現在のセッションがサインインしたままになるのは、上記のように `onChanged` がそれを新しい epoch へ移した場合だけであり、その宣言が無ければ現在のセッションも他と一緒にサインアウトされます。登録とメール確認はフレームワークの一部ではありません。アカウント作成はアプリ側のコードのままであり、作成されたアカウントが行き着く先が credential テーブルです。
+
 store 契約は、要求する原子性を名前で明示します。パスワード再設定 store は `atomicity: "transactional"` を宣言し、`issueReplacingPreviousAndEnqueueingMailAtomically` と `redeemClaimingTokenUpdatingPasswordAndEpochAtomically` を提供します。これらを原子的にできない store は、単一プロセスのメモリ store を含め、黙って弱められるのではなく拒否されます。発行は、そのユーザーの以前のトークンをすべて無効化し、新しいトークンを記録し、メールを outbox に挿入するまでを1つのトランザクションで行います。引き換えは、トークンの claim、そのユーザーの他のトークンの無効化、新しいパスワードハッシュの書き込み、credential epoch の増加を1つのトランザクションで行うので、引き換えに勝つのはちょうど1つだけで、既存セッションは古いバージョンを見ることになります。トークンはプラットフォームの CSPRNG による32バイトで、単回使用・期限付きであり、保存されるのは SHA-256 ハッシュだけです。credential テーブルはアプリのもののままです。store 宣言はそのテーブル名と、ユーザーID・パスワードハッシュ・epoch の各カラム、そして最初の再設定前に credential が持つ epoch を名指しします。
 
 メール outbox は、再設定を除いた同じ契約です。`insertIfAbsent` は呼び出し側が選んだ冪等キーの下にメッセージを記録し、同じキーを再び挿入すると2つ目ではなく既存のエントリが返ります。メールの原因となった業務更新と同一トランザクションで outbox 行を挿入することがこのパターンの要点です。両方がコミットされるか、どちらもされず、配送は後から relay が行います。store は `atomicity: "transactional"` か `"single-process"` を宣言します。メモリ store は単一プロセスのもので、原子的に claim できない store は拒否されます。
@@ -320,7 +357,7 @@ await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
 
 relay は期限の来たエントリを lease の下で claim するので、lease が生きている間は2つの relay が同じエントリを送ることはなく、結果を記録できるのは lease の保持者だけです。失敗した試行は試行ごとに倍になる `backoffBaseMs`（上限 `backoffMaxMs`）だけ待ち、試行回数の予算を使い切るとエントリは dead letter になります。dead letter は本文が保存されている間、同じ冪等キーで再投入できます。送信者はメッセージと一緒に冪等キーを受け取ります。配送は at-least-once だからです。遅い送信の途中で lease が切れたり、送信後・記録前にプロセスが死んだりすると、relay は再び送ります。メールプロバイダが重複排除できる場合はキーを渡してください。`bodyRetention` は保存された本文の扱いを宣言します。`"clear-on-terminal"` は送信・dead・キャンセルの時点で消し、`"clear-on-sent"` は調査のために dead letter とキャンセルでは残し、`"retain"` は常時残します。再設定リンクのような秘密を含むメールは `"clear-on-terminal"` を宣言します。relay の guard は、後の変更に置き換えられたメールについて、claim したエントリを送信せずキャンセルできます。期限が来ていてフィールドがテーブルスキーマに合わない行は配送失敗ではなく壊れた行です。`claimDue` はその行を、行を特定するエラーを `last_error` に記録した dead letter として隔離し、読める claim 済みエントリを壊れた行のメッセージと一緒に返します。relay は claim の残りを配送してから、隔離した各行を id・冪等キー・rowid で名指しし、直すか削除すべきテーブルを示す例外を投げます。そのため毒行1つで relay 全体や後続のメールが止まることはなく、次の relay は進みます。壊れた行自体を読む場合、たとえば `list` 経由では、その行を直すか削除するまで行を特定する例外が投げられます。パスワード再設定の引き換えが読み戻す壊れた credential 行も、同じく行を特定する形で名指しされます。
 
-SQLite と D1 の実装は `@kamski-js/stores/sqlite` と `@kamski-js/stores/d1` に `createSqliteMailOutboxStore`、`createSqlitePasswordResetStore`、`createD1MailOutboxStore`、`createD1PasswordResetStore` として入っています。SQLite store は `path` か、包むデータベースがメモリ上（`"process"`）かこのマシンのファイル（`"host"`）かを宣言する `createSqliteDriver(db, scope)` による共有 `driver` を取るので、outbox、再設定トークン、アプリの credential テーブルを1つのデータベースファイルと1つのトランザクションに置けます。D1 では原子的な操作はそれぞれ1つの `batch` であり、D1 はそれを isolate をまたいで単一トランザクションとして実行します。フレームワークのテーブルは `kamski_mail_outbox` と `kamski_password_reset_tokens` で、無ければ作られます。
+SQLite と D1 の実装は `@kamski-js/stores/sqlite` と `@kamski-js/stores/d1` に `createSqliteMailOutboxStore`、`createSqlitePasswordResetStore`、`createSqlitePasswordChangeStore`、`createD1MailOutboxStore`、`createD1PasswordResetStore`、`createD1PasswordChangeStore` として入っています。SQLite store は `path` か、包むデータベースがメモリ上（`"process"`）かこのマシンのファイル（`"host"`）かを宣言する `createSqliteDriver(db, scope)` による共有 `driver` を取るので、outbox、再設定トークン、アプリの credential テーブルを1つのデータベースファイルと1つのトランザクションに置けます。D1 では原子的な操作はそれぞれ1つの `batch` であり、D1 はそれを isolate をまたいで単一トランザクションとして実行します。フレームワークのテーブルは `kamski_mail_outbox` と `kamski_password_reset_tokens` で、無ければ作られます。
 
 ## バックグラウンドジョブ
 
@@ -460,11 +497,11 @@ Markdown エントリは `body` を一度だけ格納します。`html` は初�
 | `@kamski-js/cli` | `kamski` コマンド、新規アプリ作成、ビルド、開発サーバー |
 | `@kamski-js/frontend` | ページ、アイランド、遷移、描画、生成クライアント |
 | `@kamski-js/backend` | エンドポイント宣言、リクエスト処理、SSE、WebSocket、OpenAPI |
-| `@kamski-js/auth` | セッション、CSRF 対策、パスワード再設定エンドポイント、認証機能 |
+| `@kamski-js/auth` | セッション、CSRF 対策、パスワード再設定と変更のエンドポイント、認証機能 |
 | `@kamski-js/content` | コンテンツコレクションと検索 |
 | `@kamski-js/i18n` | ロケール、メッセージ、書式設定 |
 | `@kamski-js/images` | 画像変換とレスポンシブ画像生成 |
-| `@kamski-js/stores` | セッション、ページキャッシュ、レート制限、メール outbox、パスワード再設定、オブジェクトストア |
+| `@kamski-js/stores` | セッション、ページキャッシュ、レート制限、メール outbox、パスワード再設定と変更、オブジェクトストア |
 | `@kamski-js/validation` | スキーマ宣言と検証 |
 | `@kamski-js/core` | 共通ランタイム |
 

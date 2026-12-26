@@ -3,7 +3,8 @@ import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { coupons, products, type Order, type OrderLine } from "./data.ts";
 import type {
   MailOutboxStore,
-  PasswordResetCredentialTable,
+  PasswordChangeStore,
+  PasswordCredentialTable,
   PasswordResetStore,
 } from "@kamski-js/stores";
 import {
@@ -20,7 +21,7 @@ export interface StoredCredential {
   userId: string;
 }
 
-export const shopCredentialTable: PasswordResetCredentialTable = {
+export const shopCredentialTable: PasswordCredentialTable = {
   epochColumn: "auth_version",
   initialEpoch: 1,
   passwordHashColumn: "password_hash",
@@ -31,6 +32,7 @@ export const shopCredentialTable: PasswordResetCredentialTable = {
 export interface ShopDatabase {
   db: ShopDb;
   mailOutbox: MailOutboxStore;
+  passwordChange: PasswordChangeStore;
   passwordReset: PasswordResetStore;
 }
 

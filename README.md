@@ -12,7 +12,7 @@ kamski is pre-1.0 software under active development.
 - **Navigation** — Document loads, HTML swap navigation, and SPA transitions, declared per page.
 - **Endpoints** — Backend APIs declared with validated input and output, explicit authentication, a generated typed client, generated forms, and OpenAPI generation.
 - **Content** — Markdown and data collections with typed references, image optimization, sitemap and RSS generation, and internationalization.
-- **Server features** — Sessions, CSRF protection, password reset, a mail outbox, rate limiting, page caching, streaming rendering, typed SSE, WebSockets, background jobs, file storage, and observability hooks.
+- **Server features** — Sessions, CSRF protection, password reset and change, a mail outbox, rate limiting, page caching, streaming rendering, typed SSE, WebSockets, background jobs, file storage, and observability hooks.
 - **Deployment** — A Node.js runtime and generated Cloudflare Workers output, with memory, SQLite, D1, and Workers KV stores.
 
 ## A page
@@ -183,7 +183,7 @@ A session manager can declare a version check that runs on every read: `version.
 
 ## Store scope
 
-Every store contract — session, rate limit, endpoint idempotency, page cache, auth state, mail outbox, password reset, object, and job dedupe — carries a `scope` declaration naming how widely its state is shared: `"process"` for state inside one process, such as a memory store; `"host"` for state on one machine, such as a SQLite file or a file object store; and `"shared"` for state shared across machines, such as D1, KV, or R2. The scope is a property of the implementation, declared by the store itself, not an option the app picks: a SQLite store opened on `:memory:` declares `"process"`, the same store on a file declares `"host"`, and a custom store without a scope declaration is rejected where the framework receives it. A deferred store declares its scope up front, as in `defineDeferredSessionStore(init, { scope: "shared" })`, and the store `init` returns must declare the same scope.
+Every store contract — session, rate limit, endpoint idempotency, page cache, auth state, mail outbox, password reset, password change, object, and job dedupe — carries a `scope` declaration naming how widely its state is shared: `"process"` for state inside one process, such as a memory store; `"host"` for state on one machine, such as a SQLite file or a file object store; and `"shared"` for state shared across machines, such as D1, KV, or R2. The scope is a property of the implementation, declared by the store itself, not an option the app picks: a SQLite store opened on `:memory:` declares `"process"`, the same store on a file declares `"host"`, and a custom store without a scope declaration is rejected where the framework receives it. A deferred store declares its scope up front, as in `defineDeferredSessionStore(init, { scope: "shared" })`, and the store `init` returns must declare the same scope.
 
 The declaration exists so a store cannot silently weaken a guarantee when the deployment changes. On Cloudflare Workers each isolate would keep its own copy of a `"process"` store, so a rate limit counter would split per isolate and a session written by one isolate would be invisible to another. A worker therefore refuses to start when a rate limit, endpoint idempotency, or session store declares `"process"`, naming the endpoint or session manager that uses it; use a `"shared"` store on Workers, such as the D1 implementation, or run the app as a single Node process.
 
@@ -241,7 +241,7 @@ A server-rendered page declares its own answer in its load: clamp to the last pa
 
 The contract is a total and a slice. A list backed by a store or database counts the total and fetches the slice, for example with a limit and an offset, and assembles the same `Paginated<T>` shape; `paginate` is the in-memory form of that contract, for content collections and filtered arrays. kamski does not ship a pagination UI component: the links and buttons are app markup built from `page` and `totalPages`.
 
-## Password reset and the mail outbox
+## Password reset, password change, and the mail outbox
 
 Password reset is a pair of endpoint declarations over two store contracts. The framework owns the invariants; the app owns the user model, the password policy, and the mail copy. Password hashing is a declaration:
 
@@ -298,6 +298,43 @@ export default definePasswordResetConfirmEndpoint<AppCtx>({
 
 Both helpers require at least one declared rate limit. The request endpoint counts requests, keyed by the trimmed, lowercased email unless a custom key is declared; the confirm endpoint counts failures, resets the window on success, and never hands the token to a key function. The request endpoint answers `{ ok: true }` for known, unknown, and malformed emails alike, and only a known account produces mail. When `site(ctx)` returns no base URL, every request is refused before the account lookup, so a reset link is never built from the request host. The confirm endpoint answers one `400 { error: "invalid_token" }` for unknown, expired, superseded, and reused tokens. The app declares the password policy as `passwordPolicy`; the framework enforces it in the input schema, so a rejected password does not burn the token. Hashing the new password goes through the declared hasher's `hash`.
 
+
+Password change for a signed-in user is the same shape. `definePasswordChangeEndpoint` requires the session and CSRF requirements, verifies the current password through the app, and changes the password through a password change store over the same credential table declaration:
+
+```ts
+// endpoints/password-change.ts
+import { definePasswordChangeEndpoint } from "@kamski-js/auth";
+
+export default definePasswordChangeEndpoint<AppCtx, SessionData>({
+  csrfRequirement,
+  hashPassword: (password) => passwordHasher.hash(password),
+  onChanged: async (changed, session, ctx) => {
+    await ctx.sessions.updateSession(session.id, { ...session.data, version: changed.epoch });
+  },
+  passwordPolicy: { maxLength: 128, minLength: 8 },
+  rateLimits: [
+    { key: "session", limit: 5, store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+    { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  ],
+  sessionRequirement,
+  store: (ctx) => ctx.passwordChange,
+  userId: (session) => session.data.userId,
+  verifyCurrentPassword: async (userId, password, ctx) => {
+    const credential = await ctx.db.credentialFor(userId);
+    if (credential === undefined) {
+      return (await ctx.verifySeedPassword(userId, password))
+        ? { expectedPasswordHash: null }
+        : null;
+    }
+    return (await passwordHasher.verify(password, credential.passwordHash))
+      ? { expectedPasswordHash: credential.passwordHash }
+      : null;
+  },
+});
+```
+
+`verifyCurrentPassword` answers `null` when the current password does not match, and otherwise names the stored hash the change must still find, or `null` as `expectedPasswordHash` when no credential row exists yet, so an account whose password still lives outside the credential table materializes its row on the first change. The store contract is `changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically` under `atomicity: "transactional"`: one transaction checks the expected hash, writes the new hash, increments the credential epoch, and invalidates the user's unused reset tokens. A current password that does not match and a credential that changed underneath the request answer the same `400 { error: "invalid_current_password" }`. Rate limits are required, count failures, reset on success, and key by the session unless another key is declared. The epoch increment signs out the user's other sessions; the current session stays signed in only when `onChanged` moves it to the new epoch, as above, and without that declaration it is signed out with the rest. Registration and email verification are not part of the framework: account creation stays app code, and the credential table is where a created account lands.
+
 The store contract names the atomicity it requires. A password reset store declares `atomicity: "transactional"` and provides `issueReplacingPreviousAndEnqueueingMailAtomically` and `redeemClaimingTokenUpdatingPasswordAndEpochAtomically`; a store that cannot make those steps atomic, including a single-process memory store, is rejected instead of being silently weakened. Issuing invalidates every earlier token for the user, records the new token, and inserts the mail into the outbox in one transaction. Redeeming claims the token, invalidates the user's other tokens, writes the new password hash, and increments the credential epoch in one transaction, so exactly one redemption wins and existing sessions see a stale version. Tokens are 32 bytes from the platform CSPRNG, are single-use and expiring, and only their SHA-256 hash is stored. The credential table stays the app's: the store declaration names its table and its user id, password hash, and epoch columns, plus the epoch a credential starts at before its first reset.
 
 The mail outbox is the same contract without the reset. `insertIfAbsent` records a message under a caller-chosen idempotency key, and inserting the same key again returns the existing entry instead of a second copy. Inserting the outbox row in the same transaction as the business update that caused the mail is the point of the pattern: either both commit or neither does, and a relay delivers the mail afterwards. A store declares `atomicity: "transactional"` or `"single-process"`; the memory store is the single-process one, and a store that cannot claim atomically is rejected.
@@ -320,7 +357,7 @@ await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
 
 The relay claims due entries under a lease, so two relays do not send the same entry while a lease is live, and only the lease holder can record the outcome. A failed attempt waits `backoffBaseMs` doubled per attempt, capped at `backoffMaxMs`, and the entry becomes a dead letter when the attempt budget is spent; a dead letter can be requeued under the same idempotency key while its body is still stored. The sender receives the idempotency key with the message, because delivery is at-least-once: a lease can expire during a slow send, or a process can die after sending and before recording it, and the relay will send again. Pass the key to the mail provider when it can deduplicate. `bodyRetention` declares what happens to the stored body: `"clear-on-terminal"` clears it when the entry is sent, dead, or cancelled, `"clear-on-sent"` keeps it on dead letters and cancellations for inspection, and `"retain"` keeps it always. Mail carrying a secret, such as a reset link, declares `"clear-on-terminal"`. A relay guard can cancel a claimed entry instead of sending it, for mail that a later change has superseded. A due row whose fields do not match the table schema is a corrupt row, not a delivery failure: `claimDue` quarantines it as a dead letter with the identifying error recorded in `last_error`, returns the readable claimed entries beside the corrupt-row messages, and the relay delivers the rest of the claim before throwing an error naming each quarantined row by id, idempotency key, and rowid, with the table to fix or delete it in. One poison row therefore does not stop the relay or block later mail, and the next relay proceeds; reading the corrupt row itself, for example through `list`, still throws the identifying error until the row is fixed or deleted. The same identifying form names a corrupt credential row a password reset redemption reads back.
 
-SQLite and D1 implementations ship in `@kamski-js/stores/sqlite` and `@kamski-js/stores/d1` as `createSqliteMailOutboxStore`, `createSqlitePasswordResetStore`, `createD1MailOutboxStore`, and `createD1PasswordResetStore`. The SQLite stores take a `path` or a shared `driver` from `createSqliteDriver(db, scope)`, which declares whether the wrapped database is in memory (`"process"`) or a file on this machine (`"host"`), so the outbox, the reset tokens, and the app's credential table can live in one database file and one transaction. On D1 each atomic operation is one `batch`, which D1 runs as a single transaction across isolates. The framework tables are `kamski_mail_outbox` and `kamski_password_reset_tokens`, created when absent.
+SQLite and D1 implementations ship in `@kamski-js/stores/sqlite` and `@kamski-js/stores/d1` as `createSqliteMailOutboxStore`, `createSqlitePasswordResetStore`, `createSqlitePasswordChangeStore`, `createD1MailOutboxStore`, `createD1PasswordResetStore`, and `createD1PasswordChangeStore`. The SQLite stores take a `path` or a shared `driver` from `createSqliteDriver(db, scope)`, which declares whether the wrapped database is in memory (`"process"`) or a file on this machine (`"host"`), so the outbox, the reset tokens, and the app's credential table can live in one database file and one transaction. On D1 each atomic operation is one `batch`, which D1 runs as a single transaction across isolates. The framework tables are `kamski_mail_outbox` and `kamski_password_reset_tokens`, created when absent.
 
 ## Background jobs
 
@@ -460,11 +497,11 @@ The [`dogfooding/`](dogfooding/) directory contains working sample applications:
 | `@kamski-js/cli` | The `kamski` command, new-app creation, build, and development server |
 | `@kamski-js/frontend` | Pages, islands, navigation, rendering, and the generated client |
 | `@kamski-js/backend` | Endpoint declarations, request handling, SSE, WebSockets, and OpenAPI |
-| `@kamski-js/auth` | Sessions, CSRF protection, password reset endpoints, and authentication |
+| `@kamski-js/auth` | Sessions, CSRF protection, password reset and change endpoints, and authentication |
 | `@kamski-js/content` | Content collections and search |
 | `@kamski-js/i18n` | Locales, messages, and formatting |
 | `@kamski-js/images` | Image conversion and responsive image generation |
-| `@kamski-js/stores` | Session, page-cache, rate-limit, mail outbox, password reset, and object stores |
+| `@kamski-js/stores` | Session, page-cache, rate-limit, mail outbox, password reset and change, and object stores |
 | `@kamski-js/validation` | Schema declaration and validation |
 | `@kamski-js/core` | Shared runtime code |
 

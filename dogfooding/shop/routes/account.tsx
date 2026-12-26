@@ -1,4 +1,5 @@
 import { definePage, type LoadContext, type PageProps, redirect } from "@kamski-js/frontend";
+import PasswordChangeForm from "../islands/PasswordChangeForm.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
@@ -21,6 +22,10 @@ export default function Account(props: PageProps<typeof page>) {
       <p>
         Signed in as {props.name} ({props.role}).
       </p>
+      <section>
+        <h2>Change your password</h2>
+        <PasswordChangeForm />
+      </section>
       <section>
         <h2>Your orders</h2>
         {props.orders.length === 0 ? (

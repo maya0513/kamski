@@ -20,6 +20,7 @@ import orderDetail from "../endpoints/order-detail.ts";
 import orders from "../endpoints/orders.ts";
 import paymentWebhook from "../endpoints/payment-webhook.ts";
 import passwordResetConfirm from "../endpoints/password-reset-confirm.ts";
+import passwordChange from "../endpoints/password-change.ts";
 import passwordResetRequest from "../endpoints/password-reset-request.ts";
 import { INITIAL_AUTH_VERSION, sessionDataFor } from "../server/session-version.ts";
 import { jobs } from "../server/jobs.ts";
@@ -38,6 +39,7 @@ const declarations = [
   adminInvalidate,
   passwordResetRequest,
   passwordResetConfirm,
+  passwordChange,
   paymentWebhook,
 ];
 

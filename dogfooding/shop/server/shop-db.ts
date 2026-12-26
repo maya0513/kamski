@@ -1,6 +1,7 @@
 import {
   createSqliteDriver,
   createSqliteMailOutboxStore,
+  createSqlitePasswordChangeStore,
   createSqlitePasswordResetStore,
 } from "@kamski-js/stores/sqlite";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
@@ -29,6 +30,10 @@ export function createShopDb(_env?: unknown): ShopDatabase {
   return {
     db: createShopDbCore(drizzle(nodeSqliteExecutor(client))),
     mailOutbox: createSqliteMailOutboxStore({ driver }),
+    passwordChange: createSqlitePasswordChangeStore({
+      credentials: shopCredentialTable,
+      driver,
+    }),
     passwordReset: createSqlitePasswordResetStore({
       credentials: shopCredentialTable,
       driver,
