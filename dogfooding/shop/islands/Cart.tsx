@@ -20,6 +20,7 @@ export function Cart() {
   const [signedIn] = useState(() => readCsrfToken() !== null);
   const [couponCode, setCouponCode] = useState("");
   const couponRef = useRef("");
+  const checkoutKeyRef = useRef<{ key: string; payload: string } | null>(null);
   const fields = formControls.fields;
 
   const loadQuote = async (): Promise<void> => {
@@ -75,14 +76,21 @@ export function Cart() {
       onSubmit: async (values) => {
         const items = cartLines.value.map((line) => ({ qty: line.qty, slug: line.slug }));
         const code = couponRef.current.trim();
+        const body = {
+          address: values.address,
+          ...(code === "" ? {} : { couponCode: code }),
+          items,
+          name: values.name,
+        };
+        const payload = JSON.stringify(body);
+        if (checkoutKeyRef.current?.payload !== payload) {
+          checkoutKeyRef.current = { key: crypto.randomUUID(), payload };
+        }
         const order = await apiClient().request("POST /api/orders", {
-          body: {
-            address: values.address,
-            ...(code === "" ? {} : { couponCode: code }),
-            items,
-            name: values.name,
-          },
+          body,
+          idempotencyKey: checkoutKeyRef.current.key,
         });
+        checkoutKeyRef.current = null;
         clearCart();
         setPlaced(order);
         setQuote({ couponCode: null, discount: 0, lines: [], subtotal: 0, total: 0 });

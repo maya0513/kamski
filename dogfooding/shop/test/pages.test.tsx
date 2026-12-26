@@ -183,11 +183,13 @@ describe("account page", () => {
       },
       cookie: mina.cookie,
       csrf: mina.csrf,
+      idempotencyKey: "account-order-1",
     });
     await call(app, "POST", "/api/orders", {
       body: { address: "1 Corner Lane", items: [{ qty: 1, slug: "enamel-mug" }], name: "Mina" },
       cookie: mina.cookie,
       csrf: mina.csrf,
+      idempotencyKey: "account-order-2",
     });
     const result = loadProps(
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) })),

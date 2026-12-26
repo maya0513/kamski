@@ -10,6 +10,13 @@ export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
     errors: cartErrors,
+    idempotency: {
+      maxStoredResponseBytes: 65_536,
+      principal: (_input, _ctx, [session]) => session.data.userId,
+      retainCompletedMs: 86_400_000,
+      retainPendingMs: 60_000,
+      store: (ctx: Readonly<AppCtx>) => ctx.idempotencyStore,
+    },
     input: {
       body: v.object({
         address: v.string({ minLength: 1 }),

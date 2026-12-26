@@ -235,6 +235,7 @@ describe("checkout and order history", () => {
       body: { address: "1 Corner Lane", items: [{ qty: 1, slug: "invisible-ink" }], name: "Mina" },
       cookie,
       csrf,
+      idempotencyKey: "unknown-product",
     });
     expect(unknown.status).toBe(400);
     expect(await unknown.json()).toEqual({ error: "unknown_product", slug: "invisible-ink" });
@@ -246,6 +247,7 @@ describe("checkout and order history", () => {
       },
       cookie,
       csrf,
+      idempotencyKey: "over-stock",
     });
     expect(over.status).toBe(409);
     expect(await over.json()).toEqual({ error: "insufficient_stock", slug: "workshop-ticket" });
@@ -260,6 +262,7 @@ describe("checkout and order history", () => {
       },
       cookie,
       csrf,
+      idempotencyKey: "cumulative-stock",
     });
     expect(cumulative.status).toBe(409);
   });
@@ -271,6 +274,7 @@ describe("checkout and order history", () => {
       body: { address: "1 Corner Lane", items: [{ qty: 2, slug: "canvas-tote" }], name: "Mina" },
       cookie: mina.cookie,
       csrf: mina.csrf,
+      idempotencyKey: "placed-order",
     });
     expect(placed.status).toBe(200);
     const order = (await placed.json()) as { id: string; total: number };

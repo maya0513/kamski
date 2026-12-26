@@ -31,14 +31,19 @@ curl -s -X POST "$BASE/api/cart/quote" -H "content-type: application/json" \
   -d '{"couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' | grep -qF '"total":2160'
 report $? "cart quote applies the WELCOME10 coupon"
 body_has '"id":"order-1"' /api/orders -b "$JAR" -X POST \
-  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H "idempotency-key: smoke-order-1" \
   -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}'
+curl -s -D - -o /dev/null -b "$JAR" -X POST "$BASE/api/orders" \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H "idempotency-key: smoke-order-1" \
+  -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' \
+  | grep -qi "^idempotency-replayed: true"
+report $? "repeating the checkout with the same key replays order-1"
 body_has "order-1" /account -b "$JAR"
 body_has '"total":1' "/api/orders?page=1&perPage=10" -b "$JAR"
 body_has '"status":"placed"' /api/orders/order-1 -b "$JAR"
 body_has "13 available" /products/canvas-tote
 body_has '"id":"order-2"' /api/orders -b "$JAR" -X POST \
-  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H "idempotency-key: smoke-order-2" \
   -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"enamel-mug","qty":1}]}'
 body_has '"status":"cancelled"' /api/orders/order-2/cancel -b "$JAR" -X POST \
   -H "x-csrf-token: $CSRF"

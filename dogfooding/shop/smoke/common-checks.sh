@@ -22,9 +22,15 @@ curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
 report $? "D1 session identifies the admin"
 curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -H "x-csrf-token: $CSRF" \
+  -H "idempotency-key: smoke-order-1" \
   -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' \
   "$BASE/api/orders" | grep -qF '"id":"order-1"'
 report $? "checkout with a coupon places order-1"
+curl -s --max-time 15 -D - -o /dev/null -b "$JAR" -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
+  -H "x-csrf-token: $CSRF" -H "idempotency-key: smoke-order-1" \
+  -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' \
+  "$BASE/api/orders" | grep -qi "^idempotency-replayed: true"
+report $? "repeating the checkout with the same key replays order-1"
 curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"discount":240'
 report $? "order detail shows the coupon discount"
 curl -s --max-time 15 "$BASE/products/canvas-tote" | grep -qF "13 available"

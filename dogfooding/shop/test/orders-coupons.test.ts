@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { call, directSession, logIn, makeApp } from "./test-helpers.ts";
 
+let checkoutCount = 0;
+
 async function checkout(
   app: ReturnType<typeof makeApp>,
   session: { cookie: string; csrf: string },
   body: Record<string, unknown>,
 ): Promise<Response> {
-  return call(app, "POST", "/api/orders", { body, cookie: session.cookie, csrf: session.csrf });
+  checkoutCount += 1;
+  return call(app, "POST", "/api/orders", {
+    body,
+    cookie: session.cookie,
+    csrf: session.csrf,
+    idempotencyKey: `checkout-${checkoutCount}`,
+  });
 }
 
 describe("coupons", () => {

@@ -6,7 +6,7 @@ import {
   type RateLimitStore,
 } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
-import { type JobQueueCtx } from "@kamski-js/backend";
+import { type EndpointIdempotencyStore, type JobQueueCtx } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./server/data.ts";
 import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender } from "./server/account-policy.ts";
@@ -17,12 +17,14 @@ import { createShopDb, type ShopDb } from "./server/shop-db.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-store.ts";
+import { bindIdempotencyEnv, createIdempotencyStore } from "./server/idempotency-store.ts";
 
 export interface BaseCtx {
   counters: { noticeVisitors: number };
   db: ShopDb;
   mailOutbox: MailOutboxStore;
   passwordReset: PasswordResetStore;
+  idempotencyStore: EndpointIdempotencyStore;
   rateLimitStore: RateLimitStore;
   products: Product[];
   sendMail: MailSender;
@@ -37,12 +39,14 @@ export type AppCtx = JobQueueCtx<BaseCtx, ShopJobPayloads>;
 export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
   bindRateLimitEnv(env);
+  bindIdempotencyEnv(env);
   const { db, mailOutbox, passwordReset } = createShopDb(env);
   const ctx: BaseCtx = {
     counters: mutable({ noticeVisitors: 0 }),
     db,
     mailOutbox,
     passwordReset,
+    idempotencyStore: createIdempotencyStore(),
     rateLimitStore: createRateLimitStore(),
     products: mutable(products.map((product) => ({ ...product }))),
     sendMail: unconfiguredMailSender,
