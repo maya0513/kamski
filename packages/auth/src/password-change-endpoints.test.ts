@@ -115,6 +115,21 @@ describe("definePasswordChangeEndpoint", () => {
     expect(ctx.events).toEqual(["changed:u-1:2:u-1"]);
   });
 
+  it("changes without an onChanged hook or a declared clock", async () => {
+    const sessions = manager(),
+      ctx = makeCtx(),
+      endpoint = definePasswordChangeEndpoint(
+        options(sessions, { now: undefined, onChanged: undefined }),
+      ),
+      handler = createDispatcher([entryOf(endpoint)], ctx),
+      auth = await signedIn(sessions),
+      response = await handler(
+        changeRequest({ currentPassword: "current-password", newPassword: "new-password" }, auth),
+      );
+    expect(response.status).toBe(200);
+    expect(ctx.events).toEqual([]);
+  });
+
   it("reports a concurrent change as an invalid current password", async () => {
     const sessions = manager(),
       ctx = makeCtx(),
