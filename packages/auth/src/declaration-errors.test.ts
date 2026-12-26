@@ -1,5 +1,6 @@
+import { markWorkersRuntime, resetStoreScopeGuard } from "@kamski-js/core/internal";
 import { createMemorySessionStore } from "@kamski-js/stores";
-import { describe, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import {
   expectPlainError,
   expectTypeError,
@@ -44,5 +45,25 @@ describe("declaration error kinds", () => {
         ttlSeconds: 3600,
       }),
     );
+  });
+});
+
+describe("workers session store scope guard", () => {
+  it("refuses a process scope session store once the worker started", () => {
+    resetStoreScopeGuard();
+    try {
+      markWorkersRuntime();
+      expect(() =>
+        createSessionManager({
+          cookieName: "app_session",
+          secret,
+          store: createMemorySessionStore(),
+        }),
+      ).toThrow(
+        'this worker cannot start: session manager with cookie "app_session" uses a session store with scope "process"',
+      );
+    } finally {
+      resetStoreScopeGuard();
+    }
   });
 });

@@ -6,6 +6,7 @@ import {
   sse,
   type Endpoint,
 } from "./index.ts";
+import { markWorkersRuntime, resetStoreScopeGuard } from "@kamski-js/core/internal";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch.test-helpers.ts";
@@ -199,5 +200,46 @@ describe("rateLimits declaration exact messages", () => {
       "resetOnSuccess belongs to",
     );
     expect(() => declare({ ...valid, count: "failures", resetOnSuccess: true })).not.toThrow();
+  });
+});
+
+describe("workers rate limit store scope guard", () => {
+  it("refuses to start a worker whose endpoint rate limit store is process scope", () => {
+    resetStoreScopeGuard();
+    try {
+      declare({ ...valid, store: createMemoryRateLimitStore() });
+      expect(() => {
+        markWorkersRuntime();
+      }).toThrow(
+        'this worker cannot start: endpoint GET /checked rateLimits[0] uses a rate limit store with scope "process"',
+      );
+    } finally {
+      resetStoreScopeGuard();
+    }
+  });
+
+  it("refuses a process scope store resolved from ctx after the worker started", async () => {
+    resetStoreScopeGuard();
+    try {
+      markWorkersRuntime();
+      const handler = createDispatcher(
+        [
+          entryOf(
+            endpointWith([
+              {
+                ...validBase,
+                key: () => "a",
+                store: () => createMemoryRateLimitStore(),
+              },
+            ]),
+          ),
+        ],
+        {},
+      );
+      const response = await handler(new Request("http://localhost/checked"));
+      expect(response.status).toBe(500);
+    } finally {
+      resetStoreScopeGuard();
+    }
   });
 });

@@ -1,6 +1,10 @@
 import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
-import { clientIpRateLimitKey, requestClientIp } from "@kamski-js/core/internal";
+import {
+  clientIpRateLimitKey,
+  registerGuardedStore,
+  requestClientIp,
+} from "@kamski-js/core/internal";
 import type { RateLimitDecision, RateLimitStore } from "@kamski-js/stores";
 import type { EndpointInput } from "./endpoint.ts";
 import {
@@ -114,6 +118,11 @@ export async function prepareRateLimit(args: {
       `${args.context} rateLimits[${args.rateLimit.index}] store must resolve to a rate limit store with consume, peek, record, and reset methods, declaring scope "process", "host", or "shared" naming how widely its state is shared`,
     );
   }
+  registerGuardedStore(
+    "rate limit store",
+    `${args.context} rateLimits[${args.rateLimit.index}]`,
+    store.scope,
+  );
   return {
     key: `${args.context}\u0000${args.rateLimit.index}\u0000${args.rateLimit.keyKind}\u0000${rawKey}`,
     kind: "ready",

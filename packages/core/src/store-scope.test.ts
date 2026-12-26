@@ -10,6 +10,9 @@ import {
   assertStoreScope,
   declaredStoreScope,
   isStoreScope,
+  markWorkersRuntime,
+  registerGuardedStore,
+  resetStoreScopeGuard,
 } from "./store-scope.ts";
 
 describe("store scope declaration", () => {
@@ -85,5 +88,55 @@ describe("store scope declaration", () => {
     );
     expect(assertJobDedupeStore(createMemoryJobDedupeStore())?.scope).toBe("process");
     expect(assertJobDedupeStore(undefined)).toBeNull();
+  });
+});
+
+describe("workers store scope guard", () => {
+  it("refuses process scope rate limit and session stores when the worker starts", () => {
+    try {
+      registerGuardedStore("rate limit store", "endpoint POST /api/login rateLimits[0]", "process");
+      registerGuardedStore("session store", 'session manager with cookie "session"', "process");
+      registerGuardedStore("rate limit store", "endpoint POST /api/items rateLimits[0]", "shared");
+      expect(() => {
+        markWorkersRuntime();
+      }).toThrow(
+        'this worker cannot start: endpoint POST /api/login rateLimits[0] uses a rate limit store; session manager with cookie "session" uses a session store with scope "process"',
+      );
+    } finally {
+      resetStoreScopeGuard();
+    }
+  });
+
+  it("refuses a process scope store registered after the worker started", () => {
+    try {
+      registerGuardedStore("session store", 'session manager with cookie "session"', "shared");
+      registerGuardedStore("rate limit store", "endpoint POST /api/items rateLimits[0]", "host");
+      expect(() => {
+        markWorkersRuntime();
+      }).not.toThrow();
+      expect(() => {
+        registerGuardedStore(
+          "rate limit store",
+          "endpoint POST /api/login rateLimits[0]",
+          "process",
+        );
+      }).toThrow(
+        'this worker cannot start: endpoint POST /api/login rateLimits[0] uses a rate limit store with scope "process"',
+      );
+      expect(() => {
+        registerGuardedStore("session store", 'session manager with cookie "other"', "shared");
+      }).not.toThrow();
+    } finally {
+      resetStoreScopeGuard();
+    }
+  });
+
+  it("starts clean after a reset", () => {
+    registerGuardedStore("session store", 'session manager with cookie "session"', "process");
+    resetStoreScopeGuard();
+    expect(() => {
+      markWorkersRuntime();
+    }).not.toThrow();
+    resetStoreScopeGuard();
   });
 });

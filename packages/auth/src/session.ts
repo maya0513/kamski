@@ -3,6 +3,7 @@ import { createSessionRequirements } from "./session-requirements.ts";
 import {
   isSafeReturnPath,
   queueResponseSetCookie,
+  registerGuardedStore,
   requestUrlParts,
   withReturnPath,
 } from "@kamski-js/core/internal";
@@ -220,8 +221,13 @@ export function createSessionManager<T, Ctx = unknown>(
 ): SessionManager<T, Ctx, boolean> {
   assertSessionOptions(options);
   const { store } = options,
-    { cookieName, csrfCookieName, sameSite, secure } = resolveSessionCookieOptions(options),
-    sliding = resolveSlidingExpiration(options.slidingExpiration, options.ttlSeconds),
+    { cookieName, csrfCookieName, sameSite, secure } = resolveSessionCookieOptions(options);
+  registerGuardedStore(
+    "session store",
+    `session manager with cookie ${JSON.stringify(cookieName)}`,
+    store.scope,
+  );
+  const sliding = resolveSlidingExpiration(options.slidingExpiration, options.ttlSeconds),
     maxLifetimeMs = sliding?.maxLifetimeMs,
     { sign, verifySigners } = createSessionSigners(options.secret, options.previousSecrets),
     renewedRequests = new WeakSet<Request>();

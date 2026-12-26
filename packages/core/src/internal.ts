@@ -99,5 +99,9 @@ export {
   assertStoreScope,
   declaredStoreScope,
   isStoreScope,
+  markWorkersRuntime,
+  registerGuardedStore,
+  resetStoreScopeGuard,
+  type GuardedStoreKind,
   type StoreScope,
 } from "./store-scope.ts";

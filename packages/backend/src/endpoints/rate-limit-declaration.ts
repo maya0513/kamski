@@ -1,5 +1,5 @@
 import type { RateLimitStore } from "@kamski-js/stores";
-import { isStoreScope } from "@kamski-js/core/internal";
+import { isStoreScope, registerGuardedStore } from "@kamski-js/core/internal";
 import type { InputOf, InputSpec } from "./endpoint.ts";
 
 export interface RateLimitKeyInfo {
@@ -204,6 +204,9 @@ function assertRateLimitDeclaration(
     throw new TypeError(
       `${context} declares ${subject(index)}.store outside a rate limit store declaring scope "process", "host", or "shared" and a function returning one from ctx`,
     );
+  }
+  if (typeof store !== "function") {
+    registerGuardedStore("rate limit store", `${context} ${subject(index)}`, store.scope);
   }
   return Object.freeze({
     count,

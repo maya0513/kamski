@@ -31,3 +31,47 @@ export function assertResolvedStoreScope(
     );
   }
 }
+
+export type GuardedStoreKind = "rate limit store" | "session store";
+
+interface GuardedStore {
+  kind: GuardedStoreKind;
+  label: string;
+  scope: StoreScope;
+}
+
+const guardedStores = new Map<string, GuardedStore>();
+
+let workersRuntime = false;
+
+function workersStoreError(stores: readonly GuardedStore[]): Error {
+  const named = stores.map((store) => `${store.label} uses a ${store.kind}`).join("; ");
+  return new Error(
+    `this worker cannot start: ${named} with scope "process", so each Workers isolate would keep its own state and the declared behavior would silently weaken; use a "shared" store on Workers, such as the D1 implementation, or run this app as a single Node process`,
+  );
+}
+
+export function registerGuardedStore(
+  kind: GuardedStoreKind,
+  label: string,
+  scope: StoreScope,
+): void {
+  const store: GuardedStore = { kind, label, scope };
+  guardedStores.set(`${kind}\0${label}`, store);
+  if (workersRuntime && scope === "process") {
+    throw workersStoreError([store]);
+  }
+}
+
+export function markWorkersRuntime(): void {
+  workersRuntime = true;
+  const offenders = [...guardedStores.values()].filter((store) => store.scope === "process");
+  if (offenders.length > 0) {
+    throw workersStoreError(offenders);
+  }
+}
+
+export function resetStoreScopeGuard(): void {
+  guardedStores.clear();
+  workersRuntime = false;
+}

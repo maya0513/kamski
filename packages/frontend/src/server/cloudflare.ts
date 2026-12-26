@@ -9,6 +9,7 @@ import {
   clientIpFromHeaderValue,
   isRecord,
   jobQueueBindingOf,
+  markWorkersRuntime,
   setClientIp,
 } from "@kamski-js/core/internal";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
@@ -129,6 +130,7 @@ export function createWorker(app: WorkerApp): Worker {
       `endpoint(s) ${missingIpEndpoints.join(", ")} declare a rate limit with key "ip" and onMissingIp: "reject", but this worker has no client ip source: declare trustedClientIpHeader in kamski.config.ts naming the header the trusted edge sets, such as "cf-connecting-ip", or declare onMissingIp: "shared"`,
     );
   }
+  markWorkersRuntime();
   const runtimeApp = createRuntimeApp(app);
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver(undefined, runtimeApp));
