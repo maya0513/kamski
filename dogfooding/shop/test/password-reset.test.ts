@@ -326,6 +326,7 @@ describe("email outbox", () => {
       expect(result).toEqual({
         attempted: 1,
         cancelled: 0,
+        corrupt: 0,
         dead: attempt === mailOutboxPolicy.maxAttempts ? 1 : 0,
         failed: attempt === mailOutboxPolicy.maxAttempts ? 0 : 1,
         leaseLost: 0,
