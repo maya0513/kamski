@@ -58,7 +58,7 @@ export default defineIsland(Counter, { trigger: "load" });
 
 ## An endpoint
 
-Each API endpoint declares its method, path, input, output, and authentication. The typed client is generated from the same declaration.
+Each API endpoint declares its method, path, input, output, and authentication. The typed client is generated from the same declaration. Endpoints are discovered by scanning the `.ts` modules in the endpoints directory (`endpoints` by default). A declaration elsewhere must be imported and re-exported from a module there; a declaration that discovery cannot reach is a build error instead of silently going unregistered.
 
 ```ts
 // endpoints/echo.ts

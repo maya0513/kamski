@@ -20,6 +20,7 @@ import {
   type FrameworkAlias,
   type FrameworkEntries,
 } from "./framework-paths.ts";
+import { assertNoOrphanEndpointDeclarations } from "./endpoint-orphans.ts";
 import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { generateImages, type GeneratedImages } from "./image-generation.ts";
 import { loadVite } from "./lazy-vite.ts";
@@ -126,6 +127,11 @@ export async function prepareBuildInputs(args: {
       }
     }
   }
+  await assertNoOrphanEndpointDeclarations({
+    config,
+    endpointsFiles: backendInputs.endpointsFiles,
+    root,
+  });
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();

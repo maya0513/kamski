@@ -24,7 +24,11 @@ export default defineConfig({
     },
     {
       // 走査は決定的な順序のため逐次。発見用エントリの形は生成側で固定される。
-      files: ["src/build/build-helpers.ts", "src/build/client-module.ts"],
+      files: [
+        "src/build/build-helpers.ts",
+        "src/build/client-module.ts",
+        "src/build/endpoint-orphans.ts",
+      ],
       rules: {
         "no-await-in-loop": "off",
         "typescript/no-unsafe-type-assertion": "off",
@@ -32,11 +36,17 @@ export default defineConfig({
     },
     {
       // Babel の AST は型を持たない動的境界であり、ノードの形は検査側で確かめる。
-      files: ["src/build/client-module-check.ts", "src/dev/dev-refresh.ts"],
+      files: [
+        "src/build/client-module-check.ts",
+        "src/build/endpoint-orphans.ts",
+        "src/dev/dev-refresh.ts",
+      ],
       rules: {
         "require-await": "off",
         "typescript/require-await": "off",
         "typescript/no-unsafe-type-assertion": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
       },
     },
     {
