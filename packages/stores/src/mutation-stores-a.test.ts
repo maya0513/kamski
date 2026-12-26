@@ -62,7 +62,7 @@ describe("sql mail outbox validation", () => {
   it("rejects an invalid time in every method", async () => {
     const { executor, gate } = gatedExecutor();
     gate.resolve(undefined);
-    const store = createSqlMailOutboxStore(executor);
+    const store = createSqlMailOutboxStore(executor, { scope: "host" });
     await expect(store.cancelPending("key-1", false, -1)).rejects.toThrow(
       "mail outbox time must be a non-negative integer",
     );
@@ -77,7 +77,7 @@ describe("sql mail outbox validation", () => {
   it("rejects invalid claim limits with exact messages", async () => {
     const { executor, gate } = gatedExecutor();
     gate.resolve(undefined);
-    const store = createSqlMailOutboxStore(executor);
+    const store = createSqlMailOutboxStore(executor, { scope: "host" });
     await expect(store.claimDue(1000, 0, 1000)).rejects.toThrow(
       "mail outbox claim limit must be a positive integer",
     );
@@ -89,7 +89,7 @@ describe("sql mail outbox validation", () => {
   it("rejects an invalid message on insert", async () => {
     const { executor, gate } = gatedExecutor();
     gate.resolve(undefined);
-    const store = createSqlMailOutboxStore(executor);
+    const store = createSqlMailOutboxStore(executor, { scope: "host" });
     await expect(store.insertIfAbsent({ ...message, body: "" }, 1000)).rejects.toThrow(
       "mail outbox message body must be a non-empty string",
     );
@@ -120,7 +120,7 @@ describe("sql mail outbox validation", () => {
     await Promise.all(
       calls.map(async (call) => {
         const { executor, gate, statements, wasEnsured } = gatedExecutor([[validRow]]);
-        const pending = call(createSqlMailOutboxStore(executor));
+        const pending = call(createSqlMailOutboxStore(executor, { scope: "host" }));
         await tick();
         expect(wasEnsured()).toBe(true);
         expect(statements).toEqual([]);
@@ -134,7 +134,7 @@ describe("sql mail outbox validation", () => {
   it("passes the clearBody flag through on cancel", async () => {
     const { executor, gate, statements } = gatedExecutor([[{ id: "entry-1" }]]);
     gate.resolve(undefined);
-    const store = createSqlMailOutboxStore(executor);
+    const store = createSqlMailOutboxStore(executor, { scope: "host" });
     await expect(store.cancelPending("key-1", false, 1000)).resolves.toBe(true);
     expect(statements[0]?.[0]?.params).toEqual([0, "key-1", 1000]);
     await store.cancelPending("key-1", true, 1000);
@@ -154,7 +154,7 @@ describe("sql password reset validation", () => {
   it("rejects invalid issue and redeem inputs", async () => {
     const { executor, gate } = gatedExecutor();
     gate.resolve(undefined);
-    const store = createSqlPasswordResetStore(executor, credentials);
+    const store = createSqlPasswordResetStore(executor, credentials, { scope: "host" });
     await expect(
       store.issueReplacingPreviousAndEnqueueingMailAtomically({ ...issue, userId: 123 } as never),
     ).rejects.toThrow("password reset userId must be a non-empty string");
@@ -169,10 +169,9 @@ describe("sql password reset validation", () => {
 
   it("waits for schema creation before transacting", async () => {
     const first = gatedExecutor();
-    const pendingIssue = createSqlPasswordResetStore(
-      first.executor,
-      credentials,
-    ).issueReplacingPreviousAndEnqueueingMailAtomically(issue);
+    const pendingIssue = createSqlPasswordResetStore(first.executor, credentials, {
+      scope: "host",
+    }).issueReplacingPreviousAndEnqueueingMailAtomically(issue);
     await tick();
     expect(first.statements).toEqual([]);
     first.gate.resolve(undefined);
@@ -180,10 +179,9 @@ describe("sql password reset validation", () => {
     expect(first.statements).toHaveLength(1);
 
     const second = gatedExecutor([[], [], []]);
-    const pendingRedeem = createSqlPasswordResetStore(
-      second.executor,
-      credentials,
-    ).redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
+    const pendingRedeem = createSqlPasswordResetStore(second.executor, credentials, {
+      scope: "host",
+    }).redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
       now: 1000,
       passwordHash: "pw-hash",
       tokenHash: "hash",
@@ -201,7 +199,7 @@ describe("sql password reset validation", () => {
       [{ epoch: "one", userId: "user-1" }],
     ]);
     gate.resolve(undefined);
-    const store = createSqlPasswordResetStore(executor, credentials);
+    const store = createSqlPasswordResetStore(executor, credentials, { scope: "host" });
     await expect(
       store.redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
         now: 1000,
@@ -214,10 +212,9 @@ describe("sql password reset validation", () => {
     const corruptUser = gatedExecutor([[{ user_id: "user-1" }], [], [{ epoch: 1, userId: 7 }]]);
     corruptUser.gate.resolve(undefined);
     await expect(
-      createSqlPasswordResetStore(
-        corruptUser.executor,
-        credentials,
-      ).redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
+      createSqlPasswordResetStore(corruptUser.executor, credentials, {
+        scope: "host",
+      }).redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
         now: 1000,
         passwordHash: "pw-hash",
         tokenHash: "hash",
@@ -333,7 +330,7 @@ describe("mail outbox relay guard", () => {
 });
 
 describe("deferred mail outbox store", () => {
-  it("accepts a transactional declaration, binds, and forwards results", async () => {
+  it("accepts a matching declaration, binds, and forwards results", async () => {
     const inner = createMemoryMailOutboxStore(),
       env = { marker: "env" };
     let seen: unknown;
@@ -342,7 +339,7 @@ describe("deferred mail outbox store", () => {
         seen = bound;
         return inner;
       },
-      { atomicity: "transactional" },
+      { atomicity: "single-process", scope: "process" },
     );
     deferred.bind(env);
     await expect(deferred.store.cancelPending("missing", false, 1000)).resolves.toBe(false);
@@ -377,10 +374,14 @@ describe("memory auth state store", () => {
 
   it("waits for the underlying put", async () => {
     const gate = Promise.withResolvers<undefined>(),
-      deferred = defineDeferredAuthStateStore<string>(() => ({
-        put: async () => gate.promise,
-        take: async () => null,
-      }));
+      deferred = defineDeferredAuthStateStore<string>(
+        () => ({
+          scope: "process",
+          put: async () => gate.promise,
+          take: async () => null,
+        }),
+        { scope: "process" },
+      );
     deferred.bind({});
     let settled = false;
     const pending = deferred.store.put("a", "a", 60).then(() => {

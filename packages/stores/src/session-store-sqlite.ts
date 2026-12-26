@@ -1,6 +1,7 @@
 import { createExpiryTracker } from "./expiry-tracker.ts";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
+import { sqliteStoreScope } from "./sqlite-scope.ts";
 import {
   decodeSessionRow,
   sessionExpiresAt,
@@ -41,6 +42,7 @@ export function createSqliteSessionStore<T>(
   const tracker = createExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   return {
+    scope: sqliteStoreScope(options.path),
     close: (): void => {
       driver.close();
     },

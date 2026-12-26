@@ -1,3 +1,5 @@
+import { assertResolvedStoreScope, declaredStoreScope } from "@kamski-js/core/internal";
+import type { StoreScope } from "@kamski-js/core";
 import {
   defineDeferred,
   resolvePreviousSecrets,
@@ -37,9 +39,16 @@ export interface DeferredSessionStore<T> {
 
 export function defineDeferredSessionStore<T>(
   init: (env: unknown) => SessionStore<T>,
+  options: { scope: StoreScope },
 ): DeferredSessionStore<T> {
-  const deferred = defineDeferred(init);
+  const scope = declaredStoreScope(options, "defineDeferredSessionStore");
+  const deferred = defineDeferred((env) => {
+    const resolved = init(env);
+    assertResolvedStoreScope("defineDeferredSessionStore", scope, resolved);
+    return resolved;
+  });
   const store: SessionStore<T> = {
+    scope,
     delete: async (id: string): Promise<void> => {
       await deferred.get().delete(id);
     },
@@ -47,8 +56,8 @@ export function defineDeferredSessionStore<T>(
       const entry = await deferred.get().get(id);
       return entry;
     },
-    set: async (id, data, options): Promise<void> => {
-      await deferred.get().set(id, data, options);
+    set: async (id, data, setOptions): Promise<void> => {
+      await deferred.get().set(id, data, setOptions);
     },
     get updateIfPresent() {
       const bound = deferred.get();
@@ -57,9 +66,9 @@ export function defineDeferredSessionStore<T>(
         : async (
             id: string,
             data: T,
-            options?: { ttlSeconds?: number | undefined },
+            setOptions?: { ttlSeconds?: number | undefined },
           ): Promise<boolean> => {
-            const updated = await bound.updateIfPresent?.(id, data, options);
+            const updated = await bound.updateIfPresent?.(id, data, setOptions);
             return updated ?? false;
           };
     },

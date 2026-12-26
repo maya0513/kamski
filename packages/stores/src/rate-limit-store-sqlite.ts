@@ -1,5 +1,6 @@
 import { createExpiryTracker } from "./expiry-tracker.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
+import { sqliteStoreScope } from "./sqlite-scope.ts";
 import {
   assertRateLimitRecordOptions,
   assertRateLimitStoreKey,
@@ -64,6 +65,7 @@ export function createSqliteRateLimitStore(
     return outcome[0] as T;
   };
   return {
+    scope: sqliteStoreScope(options.path),
     close: (): void => {
       driver.close();
     },

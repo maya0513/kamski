@@ -1,4 +1,5 @@
-import { assertPositiveInteger, errorMessage } from "@kamski-js/core/internal";
+import type { StoreScope } from "@kamski-js/core";
+import { assertPositiveInteger, errorMessage, isStoreScope } from "@kamski-js/core/internal";
 
 export type MailOutboxAtomicity = "single-process" | "transactional";
 
@@ -44,6 +45,7 @@ export type MailOutboxClaimOutcome =
 
 export interface MailOutboxStore {
   readonly atomicity: MailOutboxAtomicity;
+  readonly scope: StoreScope;
   cancelPending(idempotencyKey: string, clearBody: boolean, now: number): Promise<boolean>;
   claimDue(now: number, limit: number, leaseMs: number): Promise<ClaimedMailOutboxEntry[]>;
   completeClaim(
@@ -96,10 +98,11 @@ export function assertMailOutboxStore(value: unknown): MailOutboxStore {
     store === null ||
     typeof store !== "object" ||
     (store.atomicity !== "transactional" && store.atomicity !== "single-process") ||
+    !isStoreScope(store.scope) ||
     STORE_METHODS.some((method) => typeof store[method] !== "function")
   ) {
     throw new TypeError(
-      'mail outbox store must declare atomicity "transactional" or "single-process" and provide cancelPending, claimDue, completeClaim, insertIfAbsent, list, and requeue; a store that cannot claim atomically is not accepted',
+      'mail outbox store must declare atomicity "transactional" or "single-process" and scope "process", "host", or "shared", and provide cancelPending, claimDue, completeClaim, insertIfAbsent, list, and requeue; a store that cannot claim atomically is not accepted',
     );
   }
   return store as MailOutboxStore;
@@ -270,6 +273,7 @@ export function createMemoryMailOutboxStore(
     entries.find((entry) => entry.idempotencyKey === key);
   return {
     atomicity: "single-process",
+    scope: "process",
     cancelPending: async (idempotencyKey, clearBody, now): Promise<boolean> => {
       assertMailOutboxNow(now);
       const entry = byKey(idempotencyKey);

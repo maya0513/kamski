@@ -1,3 +1,4 @@
+import type { StoreScope } from "@kamski-js/core";
 import {
   assertPositiveInteger,
   clearOrderLog,
@@ -255,6 +256,7 @@ export interface PageCacheSetOptions {
 }
 
 export interface PageCacheStore {
+  readonly scope: StoreScope;
   get(key: string): Promise<CachedPage | undefined>;
   set(key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void>;
   invalidateTags(tags: readonly string[]): Promise<void>;
@@ -281,6 +283,7 @@ export function createMemoryPageCacheStore(
     typeof value === "string" ? value.length : cachedPageBytes(value),
   );
   return {
+    scope: "process",
     get: async (key: string): Promise<CachedPage | undefined> => {
       const stored = cache.get(key, Date.now());
       if (!codec.encrypted) {

@@ -38,7 +38,7 @@ function executorReturning(results: Record<string, unknown>[][]): AccountSqlExec
 
 describe("account sql row decoding", () => {
   it("lists a well-formed outbox row as declared", async () => {
-    const outbox = createSqlMailOutboxStore(executorReturning([[validRow]]));
+    const outbox = createSqlMailOutboxStore(executorReturning([[validRow]]), { scope: "host" });
     expect(await outbox.list()).toEqual([validRow]);
   });
 
@@ -49,14 +49,21 @@ describe("account sql row decoding", () => {
     ["nextAttemptAt", "soon"],
     ["status", "queued"],
   ])("rejects an outbox row whose %s is corrupt", async (field, value) => {
-    const outbox = createSqlMailOutboxStore(executorReturning([[{ ...validRow, [field]: value }]]));
+    const outbox = createSqlMailOutboxStore(
+      executorReturning([[{ ...validRow, [field]: value }]]),
+      {
+        scope: "host",
+      },
+    );
     await expect(outbox.list()).rejects.toThrow(
       `mail outbox row is corrupt: ${field} does not match the table schema`,
     );
   });
 
   it("rejects a claimed outbox row without a body", async () => {
-    const outbox = createSqlMailOutboxStore(executorReturning([[{ ...validRow, body: null }]]));
+    const outbox = createSqlMailOutboxStore(executorReturning([[{ ...validRow, body: null }]]), {
+      scope: "host",
+    });
     await expect(outbox.claimDue(1000, 1, 5000)).rejects.toThrow(
       "mail outbox row is corrupt: body does not match the table schema",
     );
@@ -65,6 +72,7 @@ describe("account sql row decoding", () => {
   it("rejects a duplicate outbox row whose status is corrupt", async () => {
     const outbox = createSqlMailOutboxStore(
       executorReturning([[], [{ id: "entry-1", status: "queued" }]]),
+      { scope: "host" },
     );
     await expect(
       outbox.insertIfAbsent(
@@ -80,7 +88,7 @@ describe("account sql row decoding", () => {
   });
 
   it("rejects a duplicate outbox answer without the existing row", async () => {
-    const outbox = createSqlMailOutboxStore(executorReturning([[], []]));
+    const outbox = createSqlMailOutboxStore(executorReturning([[], []]), { scope: "host" });
     await expect(
       outbox.insertIfAbsent(
         {
@@ -98,6 +106,7 @@ describe("account sql row decoding", () => {
     const reset = createSqlPasswordResetStore(
       executorReturning([[], [], [{ epoch: "2", userId: "u-1" }]]),
       credentials,
+      { scope: "host" },
     );
     await expect(
       reset.redeemClaimingTokenUpdatingPasswordAndEpochAtomically({

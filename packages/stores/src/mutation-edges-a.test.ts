@@ -121,6 +121,7 @@ describe("object store edges", () => {
 
 describe("page cache declaration edges", () => {
   const store = {
+    scope: "process",
     get: async (): Promise<undefined> => undefined,
     invalidateTags: async (): Promise<void> => undefined,
     set: async (): Promise<void> => undefined,
@@ -128,16 +129,17 @@ describe("page cache declaration edges", () => {
 
   it("rejects declarations missing any single method", () => {
     for (const partial of [
-      { invalidateTags: store.invalidateTags, set: store.set },
-      { get: store.get, invalidateTags: store.invalidateTags },
-      { get: store.get, set: store.set },
-      { get: 1, invalidateTags: store.invalidateTags, set: store.set },
+      { invalidateTags: store.invalidateTags, scope: store.scope, set: store.set },
+      { get: store.get, invalidateTags: store.invalidateTags, scope: store.scope },
+      { get: store.get, scope: store.scope, set: store.set },
+      { get: 1, invalidateTags: store.invalidateTags, scope: store.scope, set: store.set },
+      { get: store.get, invalidateTags: store.invalidateTags, set: store.set, scope: "global" },
       "store",
       42,
       null,
     ]) {
       expect(() => resolvePageCacheStore(partial, {})).toThrow(
-        "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+        'kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags, declaring scope "process", "host", or "shared") or a function returning one',
       );
     }
   });

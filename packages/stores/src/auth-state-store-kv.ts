@@ -7,6 +7,7 @@ export function createKvAuthStateStore<T>(
 ): AuthStateStore<T> {
   const prefix = options.prefix ?? "auth-state:";
   return {
+    scope: "shared",
     put: async (id, value, ttlSeconds): Promise<void> => {
       await kv.put(`${prefix}${id}`, JSON.stringify(value), {
         expirationTtl: Math.max(60, ttlSeconds),

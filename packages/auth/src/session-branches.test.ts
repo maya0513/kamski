@@ -13,6 +13,7 @@ describe("sliding renewal re-read", () => {
     const inner = createMemorySessionStore<Data>();
     let reads = 0;
     const store: SessionStore<Data> = {
+      scope: "process",
       delete: async (id) => inner.delete(id),
       get: async (id) => {
         reads += 1;

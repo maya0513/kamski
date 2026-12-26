@@ -118,6 +118,7 @@ describe("rateLimits declaration", () => {
       store = createMemoryRateLimitStore(),
       seenKeys: string[] = [],
       recordingStore: RateLimitStore = {
+        scope: "process",
         consume: async (key, options) => {
           seenKeys.push(key);
           return store.consume(key, options);

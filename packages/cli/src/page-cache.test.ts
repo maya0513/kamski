@@ -298,6 +298,7 @@ describe("prefixed page cache store", () => {
     const seen: string[] = [];
     const backing = createMemoryPageCacheStore();
     const recording = {
+      scope: "process" as const,
       get: async (key: string) => {
         seen.push(`get ${key}`);
         const hit = await backing.get(key);

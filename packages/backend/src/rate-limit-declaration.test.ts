@@ -130,6 +130,7 @@ describe("rateLimits declaration checks", () => {
     );
     expect((await badStore(new Request("http://localhost/checked"))).status).toBe(500);
     const malformed: RateLimitStore = {
+      scope: "process",
       consume: async () => ({ allowed: true }) as never,
       peek: async () => ({ allowed: true }) as never,
       record: async () => {},
@@ -141,6 +142,7 @@ describe("rateLimits declaration checks", () => {
     );
     expect((await malformedHandler(new Request("http://localhost/checked"))).status).toBe(500);
     const throwing: RateLimitStore = {
+      scope: "process",
       consume: async () => {
         throw new Error("store unavailable");
       },

@@ -1,5 +1,7 @@
 export { storeEncryption, type StoreEncryption } from "./store-encryption.ts";
+export type { StoreScope } from "@kamski-js/core";
 export {
+  assertSessionStore,
   createMemorySessionStore,
   type SessionStore,
   type SessionStoreEntry,
@@ -25,6 +27,7 @@ export {
 export type { PageCacheStoreDeclaration } from "./page-cache-declaration.ts";
 
 export {
+  assertAuthStateStore,
   createMemoryAuthStateStore,
   defineDeferredAuthStateStore,
   type AuthStateStore,

@@ -362,6 +362,7 @@ describe("defineDeferredMailOutboxStore", () => {
     const inner = createMemoryMailOutboxStore();
     const deferred = defineDeferredMailOutboxStore(() => inner, {
       atomicity: "single-process",
+      scope: "process",
     });
     deferred.bind(undefined);
     deferred.bind({});
@@ -385,7 +386,10 @@ describe("defineDeferredMailOutboxStore", () => {
     expect(await store.requeue("a", 300)).toBe(true);
     expect(await store.cancelPending("a", true, 400)).toBe(true);
     expect(() =>
-      defineDeferredMailOutboxStore(() => inner, { atomicity: "best-effort" as never }),
+      defineDeferredMailOutboxStore(() => inner, {
+        atomicity: "best-effort" as never,
+        scope: "process",
+      }),
     ).toThrow("must declare atomicity");
     expect(() => defineDeferredMailOutboxStore(() => inner, undefined as never)).toThrow(
       "must declare atomicity",

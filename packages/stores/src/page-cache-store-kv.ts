@@ -126,6 +126,7 @@ export function createKvPageCacheStore(
   const countKey = `${prefix}generation-count`;
 
   return {
+    scope: "shared",
     get: async (key: string): Promise<CachedPage | undefined> => {
       const envelope = await readEnvelope(kv, entryKey(key), codec.encrypted);
       if (envelope === undefined || !codec.encrypted) {

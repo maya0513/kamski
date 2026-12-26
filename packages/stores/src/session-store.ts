@@ -1,4 +1,5 @@
-import { assertPositiveInteger } from "@kamski-js/core/internal";
+import type { StoreScope } from "@kamski-js/core";
+import { assertPositiveInteger, isRecord, isStoreScope } from "@kamski-js/core/internal";
 import { createExpiryTracker } from "./expiry-tracker.ts";
 import {
   liveSessionEntry,
@@ -24,6 +25,7 @@ export interface SessionStoreEntry<T> {
 }
 
 export interface SessionStore<T> {
+  readonly scope: StoreScope;
   get(id: string): Promise<SessionStoreEntry<T> | undefined>;
   set(id: string, data: T, options?: SessionStoreSetOptions): Promise<void>;
   delete(id: string): Promise<void>;
@@ -99,6 +101,7 @@ export function createMemorySessionStore<T>(storeOptions?: {
   const sessions = new Map<string, { data: T | string; expiresAt: number | undefined }>();
   const tracker = createExpiryTracker();
   return {
+    scope: "process",
     delete: async (id: string): Promise<void> => {
       sessions.delete(id);
     },
@@ -218,3 +221,18 @@ export const SESSION_DELETE_EXPIRED_SQL =
   "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?";
 export const SESSION_SWEEP_SQL =
   "DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?";
+
+export function assertSessionStore<T>(value: unknown, subject: string): SessionStore<T> {
+  if (
+    !isRecord(value) ||
+    typeof value.get !== "function" ||
+    typeof value.set !== "function" ||
+    typeof value.delete !== "function" ||
+    !isStoreScope(value.scope)
+  ) {
+    throw new TypeError(
+      `${subject} must be a session store with get, set, and delete, declaring scope "process", "host", or "shared" naming how widely its state is shared`,
+    );
+  }
+  return value as unknown as SessionStore<T>;
+}

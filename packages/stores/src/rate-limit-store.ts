@@ -1,6 +1,10 @@
 import { createExpiryTracker } from "./expiry-tracker.ts";
-import { defineDeferred } from "@kamski-js/core";
-import { assertPositiveInteger } from "@kamski-js/core/internal";
+import { defineDeferred, type StoreScope } from "@kamski-js/core";
+import {
+  assertPositiveInteger,
+  assertResolvedStoreScope,
+  declaredStoreScope,
+} from "@kamski-js/core/internal";
 import {
   consumeRateLimitWindow,
   earliestExpiry,
@@ -27,6 +31,7 @@ export {
 } from "./rate-limit-window.ts";
 
 export interface RateLimitStore {
+  readonly scope: StoreScope;
   consume(key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision>;
   peek(key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision>;
   record(key: string, options: RateLimitRecordOptions): Promise<void>;
@@ -105,6 +110,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
     tracker.observe(expiresAt);
   };
   return {
+    scope: "process",
     consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
       assertStoreKey(key);
       assertRateLimitWindowOptions(options);
@@ -154,19 +160,30 @@ export interface DeferredRateLimitStore {
 
 export function defineDeferredRateLimitStore(
   init: (env: unknown) => RateLimitStore,
+  options: { scope: StoreScope },
 ): DeferredRateLimitStore {
-  const deferred = defineDeferred(init);
+  const scope = declaredStoreScope(options, "defineDeferredRateLimitStore");
+  const deferred = defineDeferred((env) => {
+    const resolved = init(env);
+    assertResolvedStoreScope("defineDeferredRateLimitStore", scope, resolved);
+    return resolved;
+  });
   return {
     bind: (env: unknown): void => {
       deferred.bind(env);
     },
     store: {
-      consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> =>
-        deferred.get().consume(key, options),
-      peek: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> =>
-        deferred.get().peek(key, options),
-      record: async (key: string, options: RateLimitRecordOptions): Promise<void> => {
-        await deferred.get().record(key, options);
+      scope,
+      consume: async (
+        key: string,
+        windowOptions: RateLimitWindowOptions,
+      ): Promise<RateLimitDecision> => deferred.get().consume(key, windowOptions),
+      peek: async (
+        key: string,
+        windowOptions: RateLimitWindowOptions,
+      ): Promise<RateLimitDecision> => deferred.get().peek(key, windowOptions),
+      record: async (key: string, recordOptions: RateLimitRecordOptions): Promise<void> => {
+        await deferred.get().record(key, recordOptions);
       },
       reset: async (key: string): Promise<void> => {
         await deferred.get().reset(key);

@@ -276,6 +276,7 @@ describe("security hardening coverage branches", () => {
     const sessions = manager({
       slidingExpiration: { renewWithinSeconds: 3599 },
       store: {
+        scope: "process",
         delete: async (id) => inner.delete(id),
         get: async (id) => {
           gets += 1;

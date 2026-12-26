@@ -11,6 +11,7 @@ import {
 
 const store: PasswordResetStore = {
   atomicity: "transactional",
+  scope: "host",
   issueReplacingPreviousAndEnqueueingMailAtomically: async () => {},
   redeemClaimingTokenUpdatingPasswordAndEpochAtomically: async () => ({ kind: "invalid" }),
 };
@@ -23,6 +24,8 @@ describe("password reset store declaration", () => {
       "store",
       { ...store, atomicity: undefined },
       { ...store, atomicity: "single-process" },
+      { ...store, scope: undefined },
+      { ...store, scope: "global" },
       { ...store, issueReplacingPreviousAndEnqueueingMailAtomically: undefined },
       { ...store, redeemClaimingTokenUpdatingPasswordAndEpochAtomically: undefined },
     ]) {

@@ -21,6 +21,7 @@ function countingStore(): { store: SessionStore<Data>; writes(): number } {
   let writes = 0;
   return {
     store: {
+      scope: "process",
       delete: async (id: string): Promise<void> => inner.delete(id),
       get: async (id: string) => inner.get(id),
       set: async (id: string, data: Data, options): Promise<void> => {
@@ -351,6 +352,7 @@ describe("sliding expiration opt-in boundaries", () => {
   it("does not resurrect an already expired entry", async () => {
     let writes = 0;
     const store: SessionStore<Data> = {
+        scope: "process",
         delete: async (): Promise<void> => {},
         get: async () => ({ data: { userId: "9" }, expiresAt: T0 }),
         set: async (): Promise<void> => {

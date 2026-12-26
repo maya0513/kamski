@@ -36,6 +36,7 @@ describe("page cache tag generations in the prefixed store", () => {
 
   it("stays unimplemented when the inner store has no generations", () => {
     const inner: PageCacheStore = {
+        scope: "process",
         get: async () => undefined,
         invalidateTags: async (): Promise<void> => {},
         set: async (): Promise<void> => {},

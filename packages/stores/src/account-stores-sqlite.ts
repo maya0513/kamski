@@ -47,7 +47,7 @@ export function createSqliteMailOutboxStore(
 ): SqliteMailOutboxStore {
   const driver = driverOf(options);
   return {
-    ...createSqlMailOutboxStore(executorOf(driver)),
+    ...createSqlMailOutboxStore(executorOf(driver), { scope: driver.scope }),
     close: (): void => {
       driver.close();
     },
@@ -59,7 +59,9 @@ export function createSqlitePasswordResetStore(
 ): SqlitePasswordResetStore {
   const driver = driverOf(options);
   return {
-    ...createSqlPasswordResetStore(executorOf(driver), options.credentials),
+    ...createSqlPasswordResetStore(executorOf(driver), options.credentials, {
+      scope: driver.scope,
+    }),
     close: (): void => {
       driver.close();
     },

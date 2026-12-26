@@ -54,6 +54,7 @@ export function recordingDriver(
   const execs: string[] = [];
   return {
     driver: {
+      scope: "process",
       close: (): void => {},
       exec: (sql: string): void => {
         execs.push(sql);

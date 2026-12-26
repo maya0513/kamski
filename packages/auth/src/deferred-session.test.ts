@@ -132,12 +132,15 @@ describe("defineDeferredSessionManager", () => {
 describe("defineDeferredSessionStore", () => {
   it("binds the store from the environment and delegates every method", async () => {
     const inner = createMemorySessionStore<Data>();
-    const deferred = defineDeferredSessionStore<Data>((env) => {
-      if ((env as { DB?: unknown } | undefined)?.DB === undefined) {
-        throw new Error("DB binding is required");
-      }
-      return inner;
-    });
+    const deferred = defineDeferredSessionStore<Data>(
+      (env) => {
+        if ((env as { DB?: unknown } | undefined)?.DB === undefined) {
+          throw new Error("DB binding is required");
+        }
+        return inner;
+      },
+      { scope: "process" },
+    );
     deferred.bind(undefined);
     expect(() => {
       deferred.bind({});
@@ -157,11 +160,12 @@ describe("defineDeferredSessionStore", () => {
 
   it("reports updateIfPresent only when the bound store provides it", async () => {
     const plain: SessionStore<Data> = {
+      scope: "process",
       delete: async (): Promise<void> => {},
       get: async () => undefined,
       set: async (): Promise<void> => {},
     };
-    const deferred = defineDeferredSessionStore<Data>(() => plain);
+    const deferred = defineDeferredSessionStore<Data>(() => plain, { scope: "process" });
     deferred.bind(undefined);
     expect(deferred.store.updateIfPresent).toBeUndefined();
     await expect(deferred.store.get("x")).resolves.toBeUndefined();

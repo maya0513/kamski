@@ -23,6 +23,7 @@ export function createCtx(): AppCtx {
 function pageCacheStore(): PageCacheStore {
   const backing = state();
   return {
+    scope: "process",
     get: async (key: string) => backing.entries.get(key)?.value as CachedPage | undefined,
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       for (const [key, entry] of backing.entries) {

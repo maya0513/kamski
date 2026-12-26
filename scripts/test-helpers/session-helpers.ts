@@ -83,6 +83,7 @@ function gatedStoreWith<Endpoint>(deps: SessionHelperDeps<Endpoint>): GatedStore
       open = null;
     },
     store: {
+      scope: "process",
       delete: async (id: string): Promise<void> => {
         await wait();
         await inner.delete(id);

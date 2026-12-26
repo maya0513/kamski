@@ -31,7 +31,7 @@ interface Stores {
 
 function sqliteStores(): Stores {
   const db = new DatabaseSync(":memory:"),
-    driver = createSqliteDriver(db);
+    driver = createSqliteDriver(db, "process");
   return {
     close: () => {
       db.close();
@@ -367,7 +367,7 @@ describe("sqlite account store options", () => {
 
   it("closes a supplied driver", () => {
     const db = new DatabaseSync(":memory:"),
-      outbox = createSqliteMailOutboxStore({ driver: createSqliteDriver(db) });
+      outbox = createSqliteMailOutboxStore({ driver: createSqliteDriver(db, "process") });
     outbox.close();
     expect(() => db.prepare("SELECT 1")).toThrow();
   });

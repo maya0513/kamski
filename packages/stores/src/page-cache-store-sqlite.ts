@@ -32,6 +32,7 @@ import {
   TAG_GENERATION_EPOCH_UPSERT_SQL,
 } from "./page-cache-store.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
+import { sqliteStoreScope } from "./sqlite-scope.ts";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 export interface SqlitePageCacheStoreOptions {
@@ -77,6 +78,7 @@ export function createSqlitePageCacheStore(
     });
   };
   return {
+    scope: sqliteStoreScope(options.path),
     close: (): void => {
       driver.close();
     },

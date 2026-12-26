@@ -1,3 +1,5 @@
+import type { StoreScope } from "@kamski-js/core";
+import { isStoreScope } from "@kamski-js/core/internal";
 import {
   assertMailOutboxMessage,
   assertMailOutboxNow,
@@ -26,6 +28,7 @@ export type RedeemPasswordResetResult =
 
 export interface PasswordResetStore {
   readonly atomicity: "transactional";
+  readonly scope: StoreScope;
   issueReplacingPreviousAndEnqueueingMailAtomically(input: IssuePasswordResetInput): Promise<void>;
   redeemClaimingTokenUpdatingPasswordAndEpochAtomically(
     input: RedeemPasswordResetInput,
@@ -51,10 +54,11 @@ export function assertPasswordResetStore(value: unknown): PasswordResetStore {
     store === null ||
     typeof store !== "object" ||
     store.atomicity !== "transactional" ||
+    !isStoreScope(store.scope) ||
     STORE_METHODS.some((method) => typeof store[method] !== "function")
   ) {
     throw new TypeError(
-      'password reset store must declare atomicity "transactional" and provide issueReplacingPreviousAndEnqueueingMailAtomically and redeemClaimingTokenUpdatingPasswordAndEpochAtomically; a store that cannot issue and redeem atomically is not accepted',
+      'password reset store must declare atomicity "transactional" and scope "process", "host", or "shared", and provide issueReplacingPreviousAndEnqueueingMailAtomically and redeemClaimingTokenUpdatingPasswordAndEpochAtomically; a store that cannot issue and redeem atomically is not accepted',
     );
   }
   return store as PasswordResetStore;

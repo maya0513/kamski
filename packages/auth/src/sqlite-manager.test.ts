@@ -131,6 +131,7 @@ describe("the session manager on the sqlite store", () => {
     const temp = tempStore();
     let reads = 0;
     const counting: SessionStore<Data> = {
+        scope: "process",
         delete: async (id: string): Promise<void> => temp.store.delete(id),
         get: async (id: string) => {
           reads += 1;

@@ -67,10 +67,12 @@ describe("createKvAuthStateStore", () => {
 describe("defineDeferredAuthStateStore", () => {
   it("initializes from the bound environment and delegates put and take", async () => {
     const { kv, entries } = fakeKv(),
-      deferred = defineDeferredAuthStateStore<{ n: number }>((env) =>
-        env === undefined
-          ? createMemoryAuthStateStore<{ n: number }>()
-          : createKvAuthStateStore<{ n: number }>((env as { AUTH_STATE: typeof kv }).AUTH_STATE),
+      deferred = defineDeferredAuthStateStore<{ n: number }>(
+        (env) =>
+          env === undefined
+            ? createMemoryAuthStateStore<{ n: number }>()
+            : createKvAuthStateStore<{ n: number }>((env as { AUTH_STATE: typeof kv }).AUTH_STATE),
+        { scope: "shared" },
       );
     deferred.bind(undefined);
     const env = { AUTH_STATE: kv };
@@ -83,8 +85,10 @@ describe("defineDeferredAuthStateStore", () => {
   });
 
   it("initializes a memory store on first use without a bind", async () => {
-    const deferred = defineDeferredAuthStateStore<number>((env) =>
-      env === undefined ? createMemoryAuthStateStore<number>() : createMemoryAuthStateStore(),
+    const deferred = defineDeferredAuthStateStore<number>(
+      (env) =>
+        env === undefined ? createMemoryAuthStateStore<number>() : createMemoryAuthStateStore(),
+      { scope: "process" },
     );
     await deferred.store.put("a", 1, 60);
     await expect(deferred.store.take("a")).resolves.toBe(1);

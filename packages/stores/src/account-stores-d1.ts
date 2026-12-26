@@ -27,12 +27,12 @@ function executorOf(db: D1DatabaseLike): AccountSqlExecutor {
 }
 
 export function createD1MailOutboxStore(db: D1DatabaseLike): MailOutboxStore {
-  return createSqlMailOutboxStore(executorOf(db));
+  return createSqlMailOutboxStore(executorOf(db), { scope: "shared" });
 }
 
 export function createD1PasswordResetStore(
   db: D1DatabaseLike,
   options: { credentials: PasswordResetCredentialTable },
 ): PasswordResetStore {
-  return createSqlPasswordResetStore(executorOf(db), options.credentials);
+  return createSqlPasswordResetStore(executorOf(db), options.credentials, { scope: "shared" });
 }

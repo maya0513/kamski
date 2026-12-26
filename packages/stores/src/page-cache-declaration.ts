@@ -1,3 +1,4 @@
+import { assertStoreScope, isStoreScope } from "@kamski-js/core/internal";
 import type { CachedPage, PageCacheSetOptions, PageCacheStore } from "./page-cache-store.ts";
 
 export type PageCacheStoreDeclaration = PageCacheStore | ((env: unknown) => PageCacheStore);
@@ -10,7 +11,8 @@ function isPageCacheStore(value: unknown): value is PageCacheStore {
   return (
     typeof candidate.get === "function" &&
     typeof candidate.set === "function" &&
-    typeof candidate.invalidateTags === "function"
+    typeof candidate.invalidateTags === "function" &&
+    isStoreScope(candidate.scope)
   );
 }
 
@@ -19,7 +21,7 @@ export function assertPageCacheStoreDeclaration(declaration: unknown): void {
     return;
   }
   throw new TypeError(
-    "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+    'kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags, declaring scope "process", "host", or "shared") or a function returning one',
   );
 }
 
@@ -31,7 +33,7 @@ export function resolvePageCacheStore(declaration: unknown, env: unknown): PageC
       : declaration;
   if (!isPageCacheStore(store)) {
     throw new TypeError(
-      "kamski server file pageCacheStore must resolve to a page cache store (get/set/invalidateTags)",
+      'kamski server file pageCacheStore must resolve to a page cache store (get/set/invalidateTags, declaring scope "process", "host", or "shared")',
     );
   }
   return store;
@@ -43,6 +45,7 @@ export function createPrefixedPageCacheStore(
 ): PageCacheStore {
   const innerTagGenerations = store.tagGenerations;
   return {
+    scope: assertStoreScope(store.scope, "createPrefixedPageCacheStore store"),
     get: async (key: string): Promise<CachedPage | undefined> => store.get(`${prefix}${key}`),
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       await store.invalidateTags(tags.map((tag) => `${prefix}${tag}`));

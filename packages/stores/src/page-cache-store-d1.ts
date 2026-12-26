@@ -130,6 +130,7 @@ export function createD1PageCacheStore(
     ]);
   };
   return {
+    scope: "shared",
     get: async (key: string): Promise<CachedPage | undefined> => {
       await ensureSchema();
       const row = await db

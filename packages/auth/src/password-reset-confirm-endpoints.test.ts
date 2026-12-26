@@ -36,7 +36,7 @@ interface Ctx {
 }
 
 function makeCtx(site: string | null = "https://example.com"): Ctx {
-  const driver = createSqliteDriver(new DatabaseSync(":memory:"));
+  const driver = createSqliteDriver(new DatabaseSync(":memory:"), "process");
   return {
     events: [],
     outbox: createSqliteMailOutboxStore({ driver }),

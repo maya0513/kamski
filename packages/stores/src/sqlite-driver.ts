@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { sqliteStoreScope } from "./sqlite-scope.ts";
 
 export type SqliteParam = string | number | null;
 
@@ -11,6 +12,7 @@ export interface SqliteStatement {
 }
 
 export interface SqliteDriver {
+  readonly scope: "host" | "process";
   close(): void;
   exec(sql: string): void;
   prepare(sql: string): SqliteStatement;
@@ -47,11 +49,18 @@ export function openSqliteDriver(path: string): SqliteDriver {
     db.close();
     throw error;
   }
-  return createSqliteDriver(db);
+  return createSqliteDriver(db, sqliteStoreScope(path));
 }
 
-export function createSqliteDriver(db: DatabaseSync): SqliteDriver {
+export function createSqliteDriver(db: DatabaseSync, scope: "host" | "process"): SqliteDriver {
+  const declared: unknown = scope;
+  if (declared !== "host" && declared !== "process") {
+    throw new TypeError(
+      'createSqliteDriver must declare scope "process" for an in-memory database or "host" for a database file on this machine, matching the database it wraps',
+    );
+  }
   return {
+    scope,
     close: (): void => {
       db.close();
     },

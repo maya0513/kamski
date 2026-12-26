@@ -88,10 +88,12 @@ describe("createMemoryRateLimitStore bounds", () => {
 
 describe("defineDeferredRateLimitStore", () => {
   it("delegates to the store built from the bound env", async () => {
-    const deferred = defineDeferredRateLimitStore((env) =>
-      createMemoryRateLimitStore({
-        maxEntries: (env as { maxEntries: number }).maxEntries,
-      }),
+    const deferred = defineDeferredRateLimitStore(
+      (env) =>
+        createMemoryRateLimitStore({
+          maxEntries: (env as { maxEntries: number }).maxEntries,
+        }),
+      { scope: "process" },
     );
     deferred.bind(undefined);
     deferred.bind({ maxEntries: 10 });

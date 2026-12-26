@@ -1,4 +1,5 @@
-import { assertPositiveInteger } from "@kamski-js/core/internal";
+import type { StoreScope } from "@kamski-js/core";
+import { assertPositiveInteger, declaredStoreScope } from "@kamski-js/core/internal";
 import {
   assertMailOutboxMessage,
   assertMailOutboxNow,
@@ -165,10 +166,15 @@ function completeStatement(
   };
 }
 
-export function createSqlMailOutboxStore(executor: AccountSqlExecutor): MailOutboxStore {
+export function createSqlMailOutboxStore(
+  executor: AccountSqlExecutor,
+  options: { scope: StoreScope },
+): MailOutboxStore {
+  const scope = declaredStoreScope(options, "createSqlMailOutboxStore");
   const ensure = schemaGate(executor, OUTBOX_DDL);
   return {
     atomicity: "transactional",
+    scope,
     cancelPending: async (idempotencyKey, clearBody, now): Promise<boolean> => {
       assertMailOutboxNow(now);
       await ensure();
@@ -264,7 +270,9 @@ export function createSqlMailOutboxStore(executor: AccountSqlExecutor): MailOutb
 export function createSqlPasswordResetStore(
   executor: AccountSqlExecutor,
   credentialsValue: PasswordResetCredentialTable,
+  options: { scope: StoreScope },
 ): PasswordResetStore {
+  const scope = declaredStoreScope(options, "createSqlPasswordResetStore");
   const credentials = assertPasswordResetCredentialTable(credentialsValue),
     ensure = schemaGate(executor, [
       ...TOKEN_DDL,
@@ -276,6 +284,7 @@ export function createSqlPasswordResetStore(
     ]);
   return {
     atomicity: "transactional",
+    scope,
     issueReplacingPreviousAndEnqueueingMailAtomically: async (input): Promise<void> => {
       assertIssuePasswordResetInput(input);
       await ensure();

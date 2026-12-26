@@ -49,7 +49,7 @@ describe("openSqliteDriver", () => {
 describe("createSqliteDriver", () => {
   it("wraps an existing connection so stores share one database", () => {
     const db = new DatabaseSync(":memory:"),
-      driver = createSqliteDriver(db);
+      driver = createSqliteDriver(db, "process");
     driver.exec("CREATE TABLE items (name TEXT)");
     driver.prepare("INSERT INTO items (name) VALUES (?)").run("shared");
     expect(db.prepare("SELECT name FROM items").get()).toEqual({ name: "shared" });

@@ -110,6 +110,7 @@ describe("memory rate limit eviction", () => {
 
   it("propagates deferred record and reset failures", async () => {
     const inner: RateLimitStore = {
+      scope: "process",
       consume: async () => ({ allowed: true, remaining: 0, resetAt: null, retryAfterMs: 0 }),
       peek: async () => ({ allowed: true, remaining: 0, resetAt: null, retryAfterMs: 0 }),
       record: async (): Promise<void> => {
@@ -119,7 +120,7 @@ describe("memory rate limit eviction", () => {
         throw new Error("reset failed");
       },
     };
-    const deferred = defineDeferredRateLimitStore(() => inner);
+    const deferred = defineDeferredRateLimitStore(() => inner, { scope: "process" });
     deferred.bind({});
     await expect(deferred.store.record("k", { now: 0, windowMs: 1000 })).rejects.toThrow(
       "record failed",

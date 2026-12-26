@@ -53,6 +53,7 @@ export function createD1RateLimitStore(db: D1DatabaseLike): RateLimitStore {
     return results.map((result) => result.results);
   };
   return {
+    scope: "shared",
     consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
       assertRateLimitStoreKey(key);
       assertRateLimitWindowOptions(options);

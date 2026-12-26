@@ -128,6 +128,7 @@ describe("createSessionManager", () => {
 
   it("returns null when the store reports an already expired entry", async () => {
     const store: SessionStore<Data> = {
+        scope: "process",
         delete: async (): Promise<void> => {},
         get: async () => ({ data: { userId: "9" }, expiresAt: 1000 }),
         set: async (): Promise<void> => {},
@@ -176,6 +177,7 @@ describe("createSessionManager updates", () => {
     let gets = 0;
     const sessions = manager({
         store: {
+          scope: "process",
           delete: async (id): Promise<void> => {
             await backing.delete(id);
           },

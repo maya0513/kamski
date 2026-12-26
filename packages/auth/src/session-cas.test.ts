@@ -15,6 +15,7 @@ function deletingOnUpdateStore(): { inner: SessionStore<Data>; store: SessionSto
   return {
     inner,
     store: {
+      scope: "process",
       delete: async (id: string): Promise<void> => inner.delete(id),
       get: async (id: string) => inner.get(id),
       set: async (id: string, data: Data, options): Promise<void> => inner.set(id, data, options),
@@ -71,6 +72,7 @@ describe("sliding renewal against a racing delete", () => {
     const inner = createMemorySessionStore<Data>();
     let reads = 0;
     const store: SessionStore<Data> = {
+        scope: "process",
         delete: async (id: string): Promise<void> => inner.delete(id),
         get: async (id: string) => {
           reads += 1;
@@ -95,6 +97,7 @@ describe("sliding renewal against a racing delete", () => {
   it("keeps a missing session missing through updateSession on a store without the capability", async () => {
     const inner = createMemorySessionStore<Data>(),
       store: SessionStore<Data> = {
+        scope: "process",
         delete: async (id: string): Promise<void> => inner.delete(id),
         get: async (id: string) => inner.get(id),
         set: async (id: string, data: Data, options): Promise<void> => inner.set(id, data, options),
@@ -109,6 +112,7 @@ describe("sliding renewal against a racing delete", () => {
   it("keeps an expired session expired through updateSession on a store without the capability", async () => {
     let writes = 0;
     const store: SessionStore<Data> = {
+        scope: "process",
         delete: async (): Promise<void> => {},
         get: async () => ({ data: { userId: "7" }, expiresAt: Date.now() - 1 }),
         set: async (): Promise<void> => {

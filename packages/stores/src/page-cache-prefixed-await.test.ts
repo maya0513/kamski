@@ -30,6 +30,7 @@ function gatedStore(): { store: PageCacheStore; arm(): void; release(): void } {
       open = null;
     },
     store: {
+      scope: "process",
       get: async (key: string) => inner.get(key),
       invalidateTags: async (tags: readonly string[]): Promise<void> => {
         await wait();

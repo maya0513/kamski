@@ -313,6 +313,7 @@ describe("sliding expiration cap id shape", () => {
     let sets = 0,
       deletes = 0;
     const store: SessionStore<Data> = {
+        scope: "process",
         delete: async (id: string): Promise<void> => {
           deletes += 1;
           await inner.delete(id);

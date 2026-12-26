@@ -35,6 +35,7 @@ export function createD1SessionStore<T>(
     await db.prepare(SESSION_DELETE_SQL).bind(id).run();
   };
   return {
+    scope: "shared",
     delete: async (id: string): Promise<void> => {
       await ensureSchema();
       await remove(id);
