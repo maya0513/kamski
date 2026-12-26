@@ -1,8 +1,14 @@
-import { readBodyValue } from "./body.ts";
+import { readBodyValue, readWebhookBodyValue } from "./body.ts";
 import { csvValueResponse, declaredResponse, isAsyncIterable } from "./declared-response.ts";
 import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
-import { isWithResponse, json, type Endpoint, type SseOutput } from "./endpoint.ts";
+import {
+  isMultipartBody,
+  isWithResponse,
+  json,
+  type Endpoint,
+  type SseOutput,
+} from "./endpoint.ts";
 import { appendIssues } from "@kamski-js/validation/internal";
 import {
   applyQueuedSetCookies,
@@ -127,7 +133,18 @@ async function runEndpointChecked(
       query: () => raw.query,
     });
   let { issues } = parts;
-  const bodyOutcome = await readBodyValue(spec.body, raw.request, run);
+  const bodyOutcome =
+    endpoint.webhook !== undefined && spec.body !== undefined && !isMultipartBody(spec.body)
+      ? await readWebhookBodyValue(spec.body, raw.request, {
+          arrayKeys: run.arrayKeys,
+          ctx: run.ctx,
+          maxBodyBytes: run.maxBodyBytes,
+          notifyVerifyError: (error: unknown): void => {
+            notifyDispatchError(run, error);
+          },
+          webhook: endpoint.webhook,
+        })
+      : await readBodyValue(spec.body, raw.request, run);
   if (bodyOutcome.response !== undefined) {
     return bodyOutcome.response;
   }

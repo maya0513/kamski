@@ -58,10 +58,17 @@ export function declarationState(endpoint: Endpoint): DeclarationState {
   } else {
     outputSchema = endpoint.output;
   }
+  let bodyArrayKeys: ReadonlySet<string> = EMPTY_KEYS;
+  if (isMultipartBody(endpoint.input.body)) {
+    bodyArrayKeys = arrayFieldKeys(endpoint.input.body.schema);
+  } else if (
+    endpoint.webhook?.contentType === "application/x-www-form-urlencoded" &&
+    endpoint.input.body !== undefined
+  ) {
+    bodyArrayKeys = arrayFieldKeys(endpoint.input.body);
+  }
   const state: DeclarationState = {
-    bodyArrayKeys: isMultipartBody(endpoint.input.body)
-      ? arrayFieldKeys(endpoint.input.body.schema)
-      : EMPTY_KEYS,
+    bodyArrayKeys,
     hasDeps: requires.some((req) => req.dependsOn.length > 0),
     headerNames:
       endpoint.input.headers === undefined ? [] : headerFieldNames(endpoint.input.headers),

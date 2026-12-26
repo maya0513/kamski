@@ -1,6 +1,7 @@
 import { isMultipartBody, json, type RuntimeInputSpec } from "./endpoint.ts";
 import { issueFor, mediaEssence, setOwn } from "@kamski-js/validation/internal";
 import type { Issue, Result, Schema } from "@kamski-js/validation";
+import type { RuntimeWebhook } from "./webhook-declaration.ts";
 
 export interface BodyOutcome {
   value?: unknown;
@@ -252,6 +253,10 @@ function jsonBodyOutcome(spec: Schema<unknown>, text: string, maxBodyBytes: numb
   if (utf8LengthExceeds(text, maxBodyBytes)) {
     return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
+  return parsedJsonBodyOutcome(spec, text);
+}
+
+function parsedJsonBodyOutcome(spec: Schema<unknown>, text: string): BodyOutcome {
   const parsed = parseJsonText(text);
   if (!parsed.ok) {
     return {
@@ -264,4 +269,105 @@ function jsonBodyOutcome(spec: Schema<unknown>, text: string, maxBodyBytes: numb
     return { issues: NO_ISSUES, value: result.value };
   }
   return { issues: result.issues };
+}
+
+export interface WebhookBodyLimits extends BodyLimits {
+  ctx: unknown;
+  notifyVerifyError(error: unknown): void;
+  webhook: RuntimeWebhook;
+}
+
+function signatureFailure(): BodyOutcome {
+  return { issues: NO_ISSUES, response: json(400, { error: "webhook_signature_invalid" }) };
+}
+
+function formBodyOutcome(
+  spec: Schema<unknown>,
+  text: string,
+  arrayKeys: ReadonlySet<string>,
+): BodyOutcome {
+  const record: Record<string, unknown> = {};
+  for (const [name, value] of new URLSearchParams(text)) {
+    const existing = record[name];
+    if (arrayKeys.has(name)) {
+      if (Array.isArray(existing)) {
+        existing.push(value);
+      } else {
+        setOwn(record, name, [value]);
+      }
+    } else if (Array.isArray(existing)) {
+      existing.push(value);
+    } else if (Object.hasOwn(record, name)) {
+      setOwn(record, name, [existing, value]);
+    } else {
+      setOwn(record, name, value);
+    }
+  }
+  const result = spec.runAt(record, BODY_PATH);
+  return result.ok ? { issues: NO_ISSUES, value: result.value } : { issues: result.issues };
+}
+
+async function verifySignature(args: {
+  bytes: Uint8Array;
+  limits: WebhookBodyLimits;
+  request: Request;
+  signature: string;
+}): Promise<unknown> {
+  const verify = args.limits.webhook.verify as (verifyArgs: {
+    ctx: unknown;
+    headers: Headers;
+    rawBody: Uint8Array;
+    signature: string;
+  }) => unknown;
+  try {
+    return await verify({
+      ctx: args.limits.ctx,
+      headers: new Headers(args.request.headers),
+      rawBody: new Uint8Array(args.bytes),
+      signature: args.signature,
+    });
+  } catch (error) {
+    args.limits.notifyVerifyError(error);
+    return null;
+  }
+}
+
+export async function readWebhookBodyValue(
+  spec: Schema<unknown>,
+  request: Request,
+  limits: WebhookBodyLimits,
+): Promise<BodyOutcome> {
+  const { maxBodyBytes, webhook } = limits;
+  if (contentLengthExceeds(request, maxBodyBytes)) {
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
+  }
+  const capped = await readBodyCapped(request, maxBodyBytes);
+  if (capped.kind === "exceeded") {
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
+  }
+  const bytes =
+    capped.kind === "bytes" ? capped.bytes : new Uint8Array(await request.arrayBuffer());
+  if (bytes.byteLength > maxBodyBytes) {
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
+  }
+  const signature = request.headers.get(webhook.signatureHeader);
+  if (signature === null || signature === "") {
+    return signatureFailure();
+  }
+  const verified = await verifySignature({ bytes, limits, request, signature });
+  if (verified !== true) {
+    return signatureFailure();
+  }
+  if (mediaEssence(request.headers.get("content-type")) !== webhook.contentType) {
+    return { issues: NO_ISSUES, response: unsupportedMediaType() };
+  }
+  const text = bodyDecoder.decode(bytes);
+  if (webhook.contentType === "application/x-www-form-urlencoded") {
+    return formBodyOutcome(spec, text, limits.arrayKeys);
+  }
+  if (webhook.contentType === "text/plain") {
+    const result = spec.runAt(text, BODY_PATH);
+    return result.ok ? { issues: NO_ISSUES, value: result.value } : { issues: result.issues };
+  }
+  return parsedJsonBodyOutcome(spec, text);
 }

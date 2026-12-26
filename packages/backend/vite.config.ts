@@ -57,6 +57,7 @@ export default defineConfig({
       files: ["src/endpoints/body.ts"],
       rules: {
         "no-await-in-loop": "off",
+        "typescript/no-unsafe-type-assertion": "off",
       },
     },
     {
