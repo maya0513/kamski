@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, defineEndpoint, defineRequirement, type Endpoint } from "./index.ts";
+import {
+  createDispatcher,
+  createMemoryEndpointIdempotencyStore,
+  defineEndpoint,
+  defineRequirement,
+  type Endpoint,
+} from "./index.ts";
+import { applyCorsActualHeaders } from "./endpoints/cors.ts";
 import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch.test-helpers.ts";
 
@@ -283,5 +290,62 @@ describe("cors actual requests", () => {
       request("/api/plain", { headers: { origin: PARTNER }, method: "OPTIONS" }),
     );
     expect(actualOptions.status).toBe(200);
+  });
+});
+
+describe("cors coverage edges", () => {
+  it("derives the idempotency key header and notifies hooks for preflight", async () => {
+    const store = createMemoryEndpointIdempotencyStore();
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        cors: { origins: [PARTNER] },
+        idempotency: {
+          maxStoredResponseBytes: 65_536,
+          principal: () => "user-1",
+          retainCompletedMs: 86_400_000,
+          retainPendingMs: 60_000,
+          store: () => store,
+        },
+        input: { body: v.object({ name: v.string() }) },
+        method: "POST",
+        output: v.object({ ok: v.boolean() }),
+        path: "/api/orders",
+      },
+      async () => ({ ok: true }),
+    );
+    const seen: string[] = [];
+    const dispatch = createDispatcher([entryOf(endpoint)], null, {
+      hooks: {
+        onRequest: () => seen.push("request"),
+        onResponse: () => seen.push("response"),
+      },
+    });
+    const response = await dispatch(
+      preflight("/api/orders", {
+        headers: { "access-control-request-headers": "content-type, idempotency-key" },
+        method: "POST",
+        origin: PARTNER,
+      }),
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-headers")).toBe(
+      "content-type, idempotency-key",
+    );
+    expect(seen).toEqual(["request", "response"]);
+  });
+
+  it("merges into an existing Vary header without duplicating Origin", () => {
+    const endpoint = productsEndpoint();
+    const requestWithOrigin = request("/api/products", { headers: { origin: PARTNER } });
+    const merged = new Headers({ vary: "Accept-Encoding" });
+    applyCorsActualHeaders(merged, endpoint, requestWithOrigin);
+    expect(merged.get("vary")).toBe("Accept-Encoding, Origin");
+    const present = new Headers({ vary: "origin" });
+    applyCorsActualHeaders(present, endpoint, requestWithOrigin);
+    expect(present.get("vary")).toBe("origin");
+    const star = new Headers({ vary: "*" });
+    applyCorsActualHeaders(star, endpoint, requestWithOrigin);
+    expect(star.get("vary")).toBe("*");
   });
 });

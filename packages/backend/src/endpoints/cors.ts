@@ -30,9 +30,6 @@ export function corsAllowHeaders(endpoint: Endpoint): string[] {
   }
   if (endpoint.access.kind === "required") {
     for (const req of endpoint.access.requires) {
-      if (req.kamskiHeaderName !== undefined) {
-        add(req.kamskiHeaderName);
-      }
       if (req.openapi?.headerParameter !== undefined) {
         add(req.openapi.headerParameter.name);
       }
