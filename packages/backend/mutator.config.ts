@@ -10,6 +10,7 @@ export default defineConfig({
   concurrency: 4,
   include: [
     "src/build/openapi-access.ts",
+    "src/build/openapi-decorations.ts",
     "src/build/openapi-schema.ts",
     "src/build/openapi.ts",
     "src/endpoints/**/*.ts",
