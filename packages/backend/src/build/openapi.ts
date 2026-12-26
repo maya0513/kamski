@@ -22,6 +22,7 @@ import {
   type DeclaredResponsePart,
 } from "./openapi-access.ts";
 import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
+import { decorateIdempotency, decorateWebhook } from "./openapi-decorations.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 
@@ -96,13 +97,16 @@ function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
 interface SchemeState {
   securitySchemes: Record<string, Record<string, unknown>>;
   schemeNameByCookie: Map<string, string>;
+  schemeNameByWebhookHeader: Map<string, string>;
 }
 
-function securityFor(
-  access: AccessDescription,
-  state: SchemeState,
-  context: string,
-): Record<string, string[]> {
+function securityFor(args: {
+  access: AccessDescription;
+  state: SchemeState;
+  context: string;
+  webhookHeader: string | undefined;
+}): Record<string, string[]> {
+  const { access, context, state, webhookHeader } = args;
   const security: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   for (const cookieName of access.sessionCookies) {
     let schemeName = state.schemeNameByCookie.get(cookieName);
@@ -113,6 +117,18 @@ function securityFor(
           : `sessionCookie${state.schemeNameByCookie.size + 1}`;
       state.schemeNameByCookie.set(cookieName, schemeName);
       state.securitySchemes[schemeName] = { in: "cookie", name: cookieName, type: "apiKey" };
+    }
+    security[schemeName] = [];
+  }
+  if (webhookHeader !== undefined) {
+    let schemeName = state.schemeNameByWebhookHeader.get(webhookHeader);
+    if (schemeName === undefined) {
+      schemeName =
+        state.schemeNameByWebhookHeader.size === 0
+          ? "webhookSignature"
+          : `webhookSignature${state.schemeNameByWebhookHeader.size + 1}`;
+      state.schemeNameByWebhookHeader.set(webhookHeader, schemeName);
+      state.securitySchemes[schemeName] = { in: "header", name: webhookHeader, type: "apiKey" };
     }
     security[schemeName] = [];
   }
@@ -234,43 +250,39 @@ function addFrameworkParts(args: {
   });
 }
 
-function decorateIdempotency(args: {
-  endpoint: RouteEntry["endpoint"];
-  operation: Record<string, unknown>;
-  parameters: Record<string, unknown>[];
-  parts: Map<number, DeclaredResponsePart[]>;
-}): void {
-  const { endpoint, operation, parameters, parts } = args;
-  if (endpoint.idempotency === undefined) {
-    return;
+function operationDescription(
+  access: AccessDescription,
+  endpoint: RouteEntry["endpoint"],
+): string | undefined {
+  const descriptions = [...access.descriptions];
+  if (endpoint.webhook !== undefined) {
+    descriptions.push(
+      `Signed webhook: the ${endpoint.webhook.signatureHeader} header must carry a signature over the exact raw request body, verified before the body is parsed; a missing or invalid signature answers the same 400.`,
+    );
   }
-  operation["x-kamski-idempotency"] = {
-    maxStoredResponseBytes: endpoint.idempotency.maxStoredResponseBytes,
-    retainCompletedMs: endpoint.idempotency.retainCompletedMs,
-    retainPendingMs: endpoint.idempotency.retainPendingMs,
-  };
-  parameters.push({
-    description:
-      "One key per logical operation, scoped to the authenticated principal. Repeating the same request with the same key replays the completed response instead of executing again; the same key with a different payload is refused, and a duplicate while the first request is in progress answers 409.",
-    in: "header",
-    name: "idempotency-key",
-    required: true,
-    schema: { maxLength: 512, pattern: "^[!-~]+$", type: "string" },
-  });
-  operation.parameters = parameters;
-  for (const declared of parts.values()) {
-    for (const part of declared) {
-      part.headers = {
-        ...part.headers,
-        "idempotency-replayed": {
-          description:
-            "Present as true when this response is the stored response of the first request with the same Idempotency-Key, replayed without executing the handler again.",
-          required: false,
-          schema: { const: "true", type: "string" },
-        },
-      };
-    }
+  return descriptions.length === 0 ? undefined : descriptions.join(" ");
+}
+
+function requestBodyOf(
+  endpoint: RouteEntry["endpoint"],
+  context: string,
+): Record<string, unknown> | undefined {
+  const { body } = endpoint.input;
+  if (body === undefined) {
+    return undefined;
   }
+  const multipart = isMultipartBody(body);
+  let media = "application/json",
+    subject = "its JSON body schema";
+  if (multipart) {
+    media = "multipart/form-data";
+    subject = "its multipart body schema";
+  } else if (endpoint.webhook !== undefined) {
+    media = endpoint.webhook.contentType;
+    subject = "its webhook body schema";
+  }
+  const schema = schemaToJsonSchema(multipart ? body.schema : body, subject, context);
+  return { content: { [media]: { schema } }, required: true };
 }
 
 export function generateOpenApi(
@@ -285,7 +297,8 @@ export function generateOpenApi(
       string,
       Record<string, unknown>
     >,
-    schemeNameByCookie = new Map<string, string>();
+    schemeNameByCookie = new Map<string, string>(),
+    schemeNameByWebhookHeader = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
     const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}"),
@@ -299,9 +312,10 @@ export function generateOpenApi(
         ...parametersFrom(endpoint.input.query, "query", context),
         ...headerParametersOf(access, parametersFrom(endpoint.input.headers, "header", context)),
       ];
-    const operation: Record<string, unknown> = {};
-    if (access.descriptions.length > 0) {
-      operation.description = access.descriptions.join(" ");
+    const operation: Record<string, unknown> = {},
+      description = operationDescription(access, endpoint);
+    if (description !== undefined) {
+      operation.description = description;
     }
     if (access.requirementNames.length > 0) {
       operation["x-kamski-requirements"] = access.requirementNames;
@@ -318,18 +332,17 @@ export function generateOpenApi(
     if (parameters.length > 0) {
       operation.parameters = parameters;
     }
-    const { body } = endpoint.input;
-    if (body !== undefined) {
-      const multipart = isMultipartBody(body),
-        media = multipart ? "multipart/form-data" : "application/json",
-        schema = schemaToJsonSchema(
-          multipart ? body.schema : body,
-          multipart ? "its multipart body schema" : "its JSON body schema",
-          context,
-        );
-      operation.requestBody = { content: { [media]: { schema } }, required: true };
+    const { body } = endpoint.input,
+      requestBody = requestBodyOf(endpoint, context);
+    if (requestBody !== undefined) {
+      operation.requestBody = requestBody;
     }
-    const security = securityFor(access, { schemeNameByCookie, securitySchemes }, context);
+    const security = securityFor({
+      access,
+      context,
+      state: { schemeNameByCookie, schemeNameByWebhookHeader, securitySchemes },
+      webhookHeader: endpoint.webhook?.signatureHeader,
+    });
     if (Object.keys(security).length > 0) {
       operation.security = [security];
     }
@@ -346,6 +359,7 @@ export function generateOpenApi(
       }),
     );
     decorateIdempotency({ endpoint, operation, parameters, parts });
+    decorateWebhook({ endpoint, operation, parameters, parts });
     mergeResponseParts(parts, access.responseParts);
     addFrameworkParts({
       access,
