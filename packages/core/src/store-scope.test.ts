@@ -131,6 +131,23 @@ describe("workers store scope guard", () => {
     }
   });
 
+  it("refuses a process scope endpoint idempotency store when the worker starts", () => {
+    try {
+      registerGuardedStore(
+        "endpoint idempotency store",
+        "endpoint POST /api/orders idempotency",
+        "process",
+      );
+      expect(() => {
+        markWorkersRuntime();
+      }).toThrow(
+        'this worker cannot start: endpoint POST /api/orders idempotency uses an endpoint idempotency store with scope "process"',
+      );
+    } finally {
+      resetStoreScopeGuard();
+    }
+  });
+
   it("starts clean after a reset", () => {
     registerGuardedStore("session store", 'session manager with cookie "session"', "process");
     resetStoreScopeGuard();
