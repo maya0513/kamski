@@ -124,6 +124,31 @@ idempotency: {
 
 保証はストアの宣言したスコープの幅ちょうどであり、exactly-once 実行ではありません。実行中の保持はリースです。ハンドラが `retainPendingMs` より長く走ると、重複がキーをクレームして並行実行できるため、実行中の保持はハンドラの実行時間より長く宣言してください。再生は、完了保持が切れたとき、エントリ上限で追い出されたとき、応答が `maxStoredResponseBytes` を超えたとき、またはハンドラ実行後に完了の記録がストアで失敗したときに早く終わります。最後の場合、応答はそのまま返され、失敗は `onError` で報告されます。クレームを記録できない場合はリクエストを `500` で拒否し、ハンドラは実行されません。エンドポイントが無防備に実行されることはありません。ハンドラが既に行った副作用が再生で巻き戻ることは決してありません。この宣言はリクエストを重複排除するもので、ハンドラ自身の書き込みには通常のトランザクション上の配慮が引き続き必要です。
 
+## 署名付き webhook
+
+raw ボディへの署名で認証されるプロバイダの配信は `webhook` を宣言します。ペイロードのスキーマは `input.body` に置いたまま、シームはメディアタイプ、署名ヘッダ、そしてアプリが所有する検証を宣言します。署名方式はプロバイダごとに違うためです。
+
+```ts
+{
+  auth: "public",
+  input: { body: v.object({ amount: v.number(), orderId: v.string() }) },
+  method: "POST",
+  output: v.object({ ok: v.boolean() }),
+  path: "/api/webhooks/payment",
+  webhook: {
+    contentType: "application/json",
+    signatureHeader: "x-payment-signature",
+    verify: ({ rawBody, signature, ctx }) =>
+      verifyHmac(ctx.paymentWebhookSecret, rawBody, signature),
+  },
+}
+```
+
+順序はフレームワークが所有します。他のボディと同じ `maxBodyBytes` 上限の中で raw バイトを読み、正確なバイト、署名ヘッダの値、ヘッダのコピー、ctx を渡して `verify` を呼び、その後にだけボディをパースして `input.body` へ検証し、ハンドラを実行します。`verify` が `true` 以外を返した場合、例外を投げた場合、署名ヘッダが無いか空の場合はいずれも同じ `400`（`webhook_signature_invalid`）を返し、ハンドラは実行されません。署名が無い場合と、形式が不正な場合や一致しない場合を応答で区別しません。投げられた検証エラーは `onError` で報告されます。上限を超えるボディは検証前に `413`、宣言と異なるメディアタイプは有効な署名の後に `415` を返します。宣言できるメディアタイプは `application/json`、`+json` メディアタイプ、`application/x-www-form-urlencoded`（multipart ボディと同様に `v.coerce` と配列フィールドが使えます）、`text/plain` です。
+
+署名が認証そのものなので、webhook エンドポイントは `auth: "public"` を宣言し、セッションや CSRF の requirement がその代わりになることはありません。その組み合わせ、安全なメソッド、multipart ボディ、ストリームや CSV の出力、署名ヘッダを `input.headers` に再宣言することは宣言時に弾かれます。`idempotency` は `webhook` と併用できません。プロバイダは `Idempotency-Key` を送らないためです。配信の重複排除はプロバイダのイベント識別子か、状態遷移そのもので行ってください。shop の例では、繰り返された決済配信が注文を既に支払済みとして見つけます。レート制限は署名検証と入力検証の後に適用されるため、制限するのはハンドラであり、検証の作業ではありません。生成される OpenAPI ドキュメントには、必須の署名ヘッダパラメータ、その `apiKey` セキュリティスキーム、宣言されたリクエストメディアタイプ、一様な `400`、`x-kamski-webhook` 拡張が出力されます。生成クライアントはエンドポイントに印を付け、呼び出しとフォーム生成を拒否します。署名の秘密はサーバ側のものだからです。
+
+
 ## セッション
 
 セッションマネージャは読み取りのたびに走るバージョン検査を宣言できます。`version.of(data)` がセッションに保存されたバージョンを取り出し、`version.current(data, ctx)` がアプリの ctx からそのセッションの現在のバージョンを返し、任意の `version.refresh(data, ctx)` が古くなったセッションデータを再構築するか、`null` を返して失効させます。`refresh` が宣言されていない場合、古くなったセッションは次の読み取り時に遅延失効します。検査に ctx が必要なため、バージョン付きマネージャは `readSession(request, ctx)` と `requireSession(request, ctx, redirectTo)` で ctx を必須とします。バージョン宣言のないマネージャは ctx を取りません。セッション requirement は dispatch の ctx をそのまま渡すので、エンドポイントハンドラに追加の配線は要りません。

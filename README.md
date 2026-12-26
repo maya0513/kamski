@@ -124,6 +124,31 @@ Keys are scoped to the endpoint and to the principal the declaration returns, so
 
 The guarantee is exactly as wide as the store's declared scope, and it is not exactly-once execution. The pending retention is a lease: a handler that runs longer than `retainPendingMs` lets a duplicate claim the key and execute concurrently, so declare a pending retention longer than the handler can run. Replay ends early when the completed retention expires, when the entry cap evicts the entry, when the response exceeds `maxStoredResponseBytes`, or when recording the completion in the store fails after the handler ran; in that last case the response is still returned and the failure is reported through `onError`. A claim that cannot be recorded refuses the request with `500` and the handler does not run, so the endpoint never executes unguarded. Side effects the handler already performed are never rolled back by a replay: the declaration deduplicates requests, and the handler's own writes still need their usual transactional care.
 
+## Signed webhooks
+
+A provider delivery that is authenticated by a signature over the raw body declares `webhook`. The payload schema stays in `input.body`; the seam declares the media type, the signature header, and the verification the app owns, because the signature scheme differs per provider:
+
+```ts
+{
+  auth: "public",
+  input: { body: v.object({ amount: v.number(), orderId: v.string() }) },
+  method: "POST",
+  output: v.object({ ok: v.boolean() }),
+  path: "/api/webhooks/payment",
+  webhook: {
+    contentType: "application/json",
+    signatureHeader: "x-payment-signature",
+    verify: ({ rawBody, signature, ctx }) =>
+      verifyHmac(ctx.paymentWebhookSecret, rawBody, signature),
+  },
+}
+```
+
+The framework owns the order: it reads the raw bytes under the same `maxBodyBytes` cap as every other body, calls `verify` with the exact bytes, the signature header value, a copy of the headers, and the ctx, and only then parses and validates the body into `input.body` and runs the handler. `verify` returning anything but `true`, throwing, or a missing or empty signature header all answer the same `400` (`webhook_signature_invalid`) without running the handler, so the response does not separate a missing signature from a malformed or mismatched one; a thrown verification error is still reported through `onError`. A body over the cap answers `413` before verification, and a media type other than the declared one answers `415` after a valid signature. The declared media type is `application/json`, a `+json` media type, `application/x-www-form-urlencoded` (where `v.coerce` and array fields work as they do in a multipart body), or `text/plain`.
+
+The signature is the authentication, so a webhook endpoint declares `auth: "public"` and no session or CSRF requirement stands in for it; that combination, a safe method, a multipart body, a streamed or CSV output, and declaring the signature header again in `input.headers` are rejected at declaration time. `idempotency` cannot be declared beside `webhook`, because the provider does not send an `Idempotency-Key`; deduplicate deliveries on the provider event identity or on the state transition itself, as the shop example does when a repeated payment delivery finds the order already paid. Rate limits still apply, after verification and validation, so they bound the handler and not the verification work. The generated OpenAPI document carries the required signature header parameter, an `apiKey` security scheme for it, the declared request media type, the uniform `400`, and the `x-kamski-webhook` extension. The generated client marks the endpoint and refuses to call it or build a form for it, because the signing secret belongs on the server.
+
+
 ## Sessions
 
 A session manager can declare a version check that runs on every read: `version.of(data)` extracts the version stored in the session, `version.current(data, ctx)` returns the current version for that session from the app ctx, and the optional `version.refresh(data, ctx)` rebuilds stale session data or answers `null` to revoke it. When no `refresh` is declared, a stale session is revoked lazily at the next read. Because the check needs the ctx, a versioned manager requires it in `readSession(request, ctx)` and `requireSession(request, ctx, redirectTo)`; a manager without a version declaration takes no ctx. The session requirement passes the dispatch ctx through, so endpoint handlers need no extra wiring.
