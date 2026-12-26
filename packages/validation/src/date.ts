@@ -24,7 +24,7 @@ function isCalendarDate(value: string): boolean {
   const year = Number(value.slice(0, 4)),
     month = Number(value.slice(5, 7)),
     day = Number(value.slice(8, 10));
-  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
+  return year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 }
 
 export function date(): Schema<string> {
