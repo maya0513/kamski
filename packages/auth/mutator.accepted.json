@@ -37,7 +37,7 @@
   },
   "1j4k8g6dqr1": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:247:66 { return null; } -> {}"
+    "where": "src/session.ts:254:66 { return null; } -> {}"
   },
   "1llvlheb7te": {
     "reason": "等価: dot が見つからない場合も id 全体が UUID 形式に一致しなければ null になり、一致する場合は署名検証で落ちるため結果は変わらない",
@@ -69,7 +69,7 @@
   },
   "1tmdwrph3t2": {
     "reason": "等価:async関数が返したpromiseを呼出側がawaitするため、内部awaitの有無は完了・拒否の観測を変えない",
-    "where": "src/session.ts:332:22 await requireSessionWith({ ctx, readSession, redirectTo, re… -> requireSessionWith({ ctx, readSession, redirectTo, request …"
+    "where": "src/session.ts:339:22 await requireSessionWith({ ctx, readSession, redirectTo, re… -> requireSessionWith({ ctx, readSession, redirectTo, request …"
   },
   "1v2hkv6jsrl": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
@@ -149,7 +149,7 @@
   },
   "j0k9osfspq": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:336:22 await rotateSessionWith({ data, issueSession, request, stor… -> rotateSessionWith({ data, issueSession, request, store, ver…"
+    "where": "src/session.ts:343:22 await rotateSessionWith({ data, issueSession, request, stor… -> rotateSessionWith({ data, issueSession, request, store, ver…"
   },
   "kthcdjcs7f": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -169,7 +169,7 @@
   },
   "q1hcmmh89e": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/session.ts:316:22 await destroySessionWith({ cookies, destroySessionById, req… -> destroySessionWith({ cookies, destroySessionById, request, …"
+    "where": "src/session.ts:323:22 await destroySessionWith({ cookies, destroySessionById, req… -> destroySessionWith({ cookies, destroySessionById, request, …"
   },
   "qlk4hud18s": {
     "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
@@ -193,7 +193,7 @@
   },
   "z6sq4yrklp": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:273:11 current === undefined || sessionEntryExpired(current) -> false"
+    "where": "src/session.ts:280:11 current === undefined || sessionEntryExpired(current) -> false"
   },
   "zplrcm9s0i": {
     "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
