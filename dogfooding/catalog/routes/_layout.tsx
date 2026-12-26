@@ -9,7 +9,7 @@ export default function SiteLayout(props: LayoutProps) {
           <strong>Product Catalog</strong>
         </p>
         <nav>
-          <a href="/">Home</a> <a href="/products">Products</a>
+          <a href="/">Home</a> <a href="/products">Products</a> <a href="/browse">Browse</a>
         </nav>
       </header>
       {props.children}

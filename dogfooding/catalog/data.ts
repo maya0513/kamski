@@ -246,3 +246,68 @@ export type ProductPage = Paginated<Product>;
 export function categoryPage(catalog: Product[], slug: string, page: number): ProductPage {
   return paginate(productsInCategory(catalog, slug), { page, perPage: CATEGORY_PER_PAGE });
 }
+
+export interface BrowseNode {
+  entry: CategoryEntry;
+  href: string;
+  count: number;
+}
+
+export interface BrowseTrail {
+  segments: string[];
+  trail: CategoryEntry[];
+  nodes: BrowseNode[];
+  products: Product[];
+  total: number;
+}
+
+export function browsePaths(): string[][] {
+  const paths: string[][] = [[]];
+  const all = sortedCategories();
+  for (const entry of all.filter((candidate) => candidate.data.parent === undefined)) {
+    paths.push([entry.id]);
+    for (const child of all.filter((candidate) => candidate.data.parent?.id === entry.id)) {
+      paths.push([entry.id, child.id]);
+    }
+  }
+  return paths;
+}
+
+export function browseTrail(catalog: Product[], path: string): BrowseTrail | undefined {
+  const segments = path === "" ? [] : path.split("/");
+  if (segments.length > 2) {
+    return undefined;
+  }
+  const trail: CategoryEntry[] = [];
+  for (const [index, segment] of segments.entries()) {
+    const entry = categoryById.get(segment);
+    if (entry === undefined) {
+      return undefined;
+    }
+    const parent = trail[index - 1];
+    if (index === 0 && entry.data.parent !== undefined) {
+      return undefined;
+    }
+    if (index === 1 && entry.data.parent?.id !== parent?.id) {
+      return undefined;
+    }
+    trail.push(entry);
+  }
+  const current = trail.at(-1);
+  const children =
+    current === undefined
+      ? sortedCategories().filter((entry) => entry.data.parent === undefined)
+      : sortedCategories().filter((entry) => entry.data.parent?.id === current.id);
+  const inScope = current === undefined ? catalog : productsInCategory(catalog, current.id);
+  return {
+    nodes: children.map((entry) => ({
+      count: productsInCategory(catalog, entry.id).length,
+      entry,
+      href: `/browse/${[...segments, entry.id].join("/")}`,
+    })),
+    products: inScope.slice(0, 6),
+    segments,
+    total: inScope.length,
+    trail,
+  };
+}

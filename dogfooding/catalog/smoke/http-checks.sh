@@ -54,6 +54,16 @@ status_is 200 /categories/tableware
 body_has "Ceramic dinner plate" /categories/tableware
 body_has "644 products in this category" /categories/tableware
 status_is 404 /categories/outdoor
+status_is 200 /browse
+body_has "Browse the catalog" /browse
+body_has 'href="/browse/kitchen"' /browse
+status_is 200 /browse/kitchen
+body_has 'href="/browse/kitchen/cookware"' /browse/kitchen
+status_is 200 /browse/kitchen/cookware
+body_has "Kitchen / Cookware" /browse/kitchen/cookware
+status_is 404 /browse/cookware
+status_is 404 /browse/kitchen/tables
+status_is 404 /browse/kitchen/cookware/deeper
 body_has '"total":644' "/api/products?subcategory=tableware"
 body_has '"total":1010' "/api/products?priceBand=under-5000"
 body_has '"total":811' "/api/products?priceBand=20000-plus"

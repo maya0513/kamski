@@ -37,6 +37,8 @@ export default function Home(props: PageProps<typeof page>) {
 }
 ```
 
+A route segment in brackets binds one path segment, as in `routes/articles/[slug].tsx`. A rest segment binds the remaining segments, as in `routes/browse/[...path].tsx` for a hierarchy of unbounded depth: `load` receives the rest as one string joined with `/`, empty when no segment remains, and a static page enumerates each concrete hierarchy level in `getStaticPaths` as an array of segments. The joined string does not preserve segment boundaries for a segment that itself contains an encoded slash, so a hierarchy whose names can contain `/` declares its own encoding in the segment values.
+
 Interactive parts of a page are islands in an islands architecture. Each island declares when it hydrates.
 
 ```tsx

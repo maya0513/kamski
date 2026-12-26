@@ -10,3 +10,14 @@ test("catalog filter island hydrates and queries through the typed client", asyn
   await expect(page.getByRole("link", { name: "Oak desk lamp" })).toHaveCount(0);
   await expect(page.getByText(/^\d+ products? found, \d+ shown$/)).toBeVisible();
 });
+
+test("catalog browse hierarchy navigates through the rest route", async ({ page }) => {
+  await page.goto(`${origins.catalog}/browse`);
+  await expect(page.getByRole("heading", { name: "Browse the catalog" })).toBeVisible();
+  await page.getByRole("link", { name: "Kitchen", exact: true }).click();
+  await expect(page).toHaveURL(`${origins.catalog}/browse/kitchen`);
+  await page.getByRole("link", { name: "Cookware", exact: true }).click();
+  await expect(page).toHaveURL(`${origins.catalog}/browse/kitchen/cookware`);
+  await expect(page.getByRole("heading", { name: "Cookware" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "See every product in Cookware" })).toBeVisible();
+});
