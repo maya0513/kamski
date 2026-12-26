@@ -106,6 +106,12 @@ rateLimits: [
 
 セッションマネージャは読み取りのたびに走るバージョン検査を宣言できます。`version.of(data)` がセッションに保存されたバージョンを取り出し、`version.current(data, ctx)` がアプリの ctx からそのセッションの現在のバージョンを返し、任意の `version.refresh(data, ctx)` が古くなったセッションデータを再構築するか、`null` を返して失効させます。`refresh` が宣言されていない場合、古くなったセッションは次の読み取り時に遅延失効します。検査に ctx が必要なため、バージョン付きマネージャは `readSession(request, ctx)` と `requireSession(request, ctx, redirectTo)` で ctx を必須とします。バージョン宣言のないマネージャは ctx を取りません。セッション requirement は dispatch の ctx をそのまま渡すので、エンドポイントハンドラに追加の配線は要りません。
 
+## ストアのスコープ
+
+セッション、レート制限、ページキャッシュ、認証状態、メール outbox、パスワード再設定、オブジェクト、ジョブ重複排除の各ストア契約は、状態がどこまで共有されるかを示す `scope` 宣言を持ちます。`"process"` はメモリストアのように1プロセス内の状態、`"host"` は SQLite ファイルやファイルオブジェクトストアのように1台のマシン上の状態、`"shared"` は D1、KV、R2 のようにマシン間で共有される状態です。スコープはアプリが選ぶオプションではなく、実装自身の性質としてストアが宣言します。`:memory:` で開いた SQLite ストアは `"process"`、ファイル上の同じストアは `"host"` と宣言し、スコープ宣言のないカスタムストアはフレームワークが受け取る場所で弾かれます。遅延ストアは `defineDeferredSessionStore(init, { scope: "shared" })` のようにスコープを事前に宣言し、`init` が返すストアも同じスコープを宣言しなければなりません。
+
+この宣言は、デプロイ先が変わったときにストアが保証を黙って緩めないためのものです。Cloudflare Workers では isolate ごとに `"process"` ストアのコピーが分かれるため、レート制限のカウンタは isolate ごとに分裂し、ある isolate が書いたセッションは別の isolate から見えません。そのため Workers では、レート制限ストアやセッションストアが `"process"` を宣言していると、それを使うエンドポイントやセッションマネージャを名指しして起動を拒否します。Workers では D1 実装のような `"shared"` ストアを使うか、アプリを単一の Node プロセスで実行してください。
+
 ## サイトの基底URL
 
 `kamski.config.ts` の `site` 宣言は、アプリが配信されるオリジンです。たとえば `https://example.com` と書きます。パス接頭辞の下での配信は未対応のため、`https://example.com/blog` のようにパスを持つ値は宣言時にエラーになります。オリジンだけを宣言してください。サイトマップ、canonical リンク、Open Graph URL、hreflang の代替リンクはこの値から組み立てられ、同じ値がサーバー側のコードにも届きます。`createCtx` は第2引数の `server.site` として受け取るので、アプリはそれを ctx に持てます。
@@ -238,7 +244,7 @@ await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
 
 relay は期限の来たエントリを lease の下で claim するので、lease が生きている間は2つの relay が同じエントリを送ることはなく、結果を記録できるのは lease の保持者だけです。失敗した試行は試行ごとに倍になる `backoffBaseMs`（上限 `backoffMaxMs`）だけ待ち、試行回数の予算を使い切るとエントリは dead letter になります。dead letter は本文が保存されている間、同じ冪等キーで再投入できます。送信者はメッセージと一緒に冪等キーを受け取ります。配送は at-least-once だからです。遅い送信の途中で lease が切れたり、送信後・記録前にプロセスが死んだりすると、relay は再び送ります。メールプロバイダが重複排除できる場合はキーを渡してください。`bodyRetention` は保存された本文の扱いを宣言します。`"clear-on-terminal"` は送信・dead・キャンセルの時点で消し、`"clear-on-sent"` は調査のために dead letter とキャンセルでは残し、`"retain"` は常時残します。再設定リンクのような秘密を含むメールは `"clear-on-terminal"` を宣言します。relay の guard は、後の変更に置き換えられたメールについて、claim したエントリを送信せずキャンセルできます。
 
-SQLite と D1 の実装は `@kamski-js/stores/sqlite` と `@kamski-js/stores/d1` に `createSqliteMailOutboxStore`、`createSqlitePasswordResetStore`、`createD1MailOutboxStore`、`createD1PasswordResetStore` として入っています。SQLite store は `path` か、`createSqliteDriver` による共有 `driver` を取るので、outbox、再設定トークン、アプリの credential テーブルを1つのデータベースファイルと1つのトランザクションに置けます。D1 では原子的な操作はそれぞれ1つの `batch` であり、D1 はそれを isolate をまたいで単一トランザクションとして実行します。フレームワークのテーブルは `kamski_mail_outbox` と `kamski_password_reset_tokens` で、無ければ作られます。
+SQLite と D1 の実装は `@kamski-js/stores/sqlite` と `@kamski-js/stores/d1` に `createSqliteMailOutboxStore`、`createSqlitePasswordResetStore`、`createD1MailOutboxStore`、`createD1PasswordResetStore` として入っています。SQLite store は `path` か、包むデータベースがメモリ上（`"process"`）かこのマシンのファイル（`"host"`）かを宣言する `createSqliteDriver(db, scope)` による共有 `driver` を取るので、outbox、再設定トークン、アプリの credential テーブルを1つのデータベースファイルと1つのトランザクションに置けます。D1 では原子的な操作はそれぞれ1つの `batch` であり、D1 はそれを isolate をまたいで単一トランザクションとして実行します。フレームワークのテーブルは `kamski_mail_outbox` と `kamski_password_reset_tokens` で、無ければ作られます。
 
 ## バックグラウンドジョブ
 
