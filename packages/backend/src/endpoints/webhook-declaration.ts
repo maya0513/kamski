@@ -4,7 +4,7 @@ import { mediaEssence } from "@kamski-js/validation/internal";
 export interface WebhookVerifyArgs<Ctx> {
   ctx: Readonly<Ctx>;
   headers: Headers;
-  rawBody: Uint8Array;
+  rawBody: Uint8Array<ArrayBuffer>;
   signature: string;
 }
 
