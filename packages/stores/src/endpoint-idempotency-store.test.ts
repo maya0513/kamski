@@ -110,6 +110,20 @@ describe("createD1EndpointIdempotencyStore", () => {
         )
         .run();
       await expect(store.peek("k", 0)).rejects.toThrow("record is corrupted");
+      for (const headers of ["{}", '["name"]', '[[1, "value"]]', '[[\"name\", 1]]']) {
+        compat.raw
+          .prepare(
+            "UPDATE endpoint_idempotency_keys SET response_headers = ?, response_body = 'x' WHERE key = 'k'",
+          )
+          .run(headers);
+        await expect(store.peek("k", 0)).rejects.toThrow("record is corrupted");
+      }
+      compat.raw
+        .prepare(
+          "UPDATE endpoint_idempotency_keys SET response_headers = NULL, response_body = 'x' WHERE key = 'k'",
+        )
+        .run();
+      await expect(store.peek("k", 0)).rejects.toThrow("record is corrupted");
     } finally {
       compat.close();
     }
