@@ -1,3 +1,10 @@
+shop_payment_webhook() {
+  PAYMENT_BODY='{"amount":2160,"eventId":"evt-smoke-1","orderId":"order-1","type":"payment.succeeded"}'
+  PAYMENT_SIGNATURE="$(BODY="$PAYMENT_BODY" SECRET="$1" node -e 'const c=require("crypto");process.stdout.write("sha256="+c.createHmac("sha256",process.env.SECRET).update(process.env.BODY).digest("hex"))')"
+  curl -s --max-time 15 -X POST -H "content-type: application/json" -H "x-payment-signature: $PAYMENT_SIGNATURE" \
+    -d "$PAYMENT_BODY" "$BASE/api/webhooks/payment" | grep -qF '"status":"paid"'
+  report $? "signed payment webhook marks order-1 paid"
+}
 body_has "Corner Shop" /
 body_has "Canvas tote bag" /products
 body_has "14 available" /products/canvas-tote
@@ -41,6 +48,8 @@ report $? "repeating the checkout with the same key replays order-1"
 body_has "order-1" /account -b "$JAR"
 body_has '"total":1' "/api/orders?page=1&perPage=10" -b "$JAR"
 body_has '"status":"placed"' /api/orders/order-1 -b "$JAR"
+shop_payment_webhook "corner-shop-development-payment-webhook-secret"
+body_has '"status":"paid"' /api/orders/order-1 -b "$JAR"
 body_has "13 available" /products/canvas-tote
 body_has '"id":"order-2"' /api/orders -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H "idempotency-key: smoke-order-2" \

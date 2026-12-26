@@ -61,7 +61,11 @@ export type PlaceOrderResult =
 
 export type CancelOrderResult =
   | { ok: true; order: Order }
-  | { ok: false; error: "already_cancelled" | "order_not_found" };
+  | { ok: false; error: "already_cancelled" | "already_paid" | "order_not_found" };
+
+export type MarkOrderPaidResult =
+  | { duplicate: boolean; ok: true; order: Order }
+  | { ok: false; error: "amount_mismatch" | "order_cancelled" | "order_not_found" };
 
 export interface ShopDb {
   credentialFor(userId: string): Promise<StoredCredential | undefined>;
@@ -75,6 +79,7 @@ export interface ShopDb {
     page: number,
     perPage: number,
   ): Promise<{ orders: Order[]; total: number }>;
+  markOrderPaid(orderId: string, amount: number): Promise<MarkOrderPaidResult>;
   placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult>;
   stockLevels(): Promise<Record<string, number>>;
 }
@@ -255,6 +260,9 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
       if (row.status === "cancelled") {
         return { error: "already_cancelled", ok: false };
       }
+      if (row.status === "paid") {
+        return { error: "already_paid", ok: false };
+      }
       await db
         .update(ordersTable)
         .set({ status: "cancelled" })
@@ -269,6 +277,32 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
           .where(eq(couponsTable.code, row.couponCode));
       }
       return { ok: true, order: toOrder({ ...row, status: "cancelled" }, lines) };
+    });
+
+  const markOrderPaid = (orderId: string, amount: number): Promise<MarkOrderPaidResult> =>
+    serialize(async (): Promise<MarkOrderPaidResult> => {
+      await ensure();
+      const rows = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      const row = rows[0];
+      if (row === undefined) {
+        return { error: "order_not_found", ok: false };
+      }
+      if (row.total !== amount) {
+        return { error: "amount_mismatch", ok: false };
+      }
+      if (row.status === "cancelled") {
+        return { error: "order_cancelled", ok: false };
+      }
+      const grouped = await linesFor([orderId]);
+      const lines = grouped.get(orderId) as OrderLine[];
+      if (row.status === "paid") {
+        return { duplicate: true, ok: true, order: toOrder(row, lines) };
+      }
+      await db
+        .update(ordersTable)
+        .set({ status: "paid" })
+        .where(and(eq(ordersTable.id, orderId), eq(ordersTable.status, "placed")));
+      return { duplicate: false, ok: true, order: toOrder({ ...row, status: "paid" }, lines) };
     });
 
   return {
@@ -321,6 +355,7 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
         total,
       };
     },
+    markOrderPaid,
     placeOrder,
     stockLevels: async () => {
       await ensure();

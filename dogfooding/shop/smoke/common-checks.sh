@@ -7,6 +7,13 @@ shop_invalidate() {
     "$BASE/api/admin/cache/invalidate" | grep -qF '"ok":true'
   report $? "admin invalidates the shop-notice tag"
 }
+shop_payment_webhook() {
+  PAYMENT_BODY='{"amount":2160,"eventId":"evt-smoke-1","orderId":"order-1","type":"payment.succeeded"}'
+  PAYMENT_SIGNATURE="$(BODY="$PAYMENT_BODY" SECRET="$1" node -e 'const c=require("crypto");process.stdout.write("sha256="+c.createHmac("sha256",process.env.SECRET).update(process.env.BODY).digest("hex"))')"
+  curl -s --max-time 15 -X POST -H "content-type: application/json" -H "x-payment-signature: $PAYMENT_SIGNATURE" \
+    -d "$PAYMENT_BODY" "$BASE/api/webhooks/payment" | grep -qF '"status":"paid"'
+  report $? "signed payment webhook marks order-1 paid"
+}
 body_has "Corner Shop" /
 body_has "Canvas tote bag" /products
 body_has "14 available" /products/canvas-tote
@@ -31,6 +38,9 @@ curl -s --max-time 15 -D - -o /dev/null -b "$JAR" -X POST -H "content-type: appl
   -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' \
   "$BASE/api/orders" | grep -qi "^idempotency-replayed: true"
 report $? "repeating the checkout with the same key replays order-1"
+shop_payment_webhook "smoke-payment-webhook-secret-0123456789"
+curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"status":"paid"'
+report $? "order detail shows the paid status"
 curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"discount":240'
 report $? "order detail shows the coupon discount"
 curl -s --max-time 15 "$BASE/products/canvas-tote" | grep -qF "13 available"

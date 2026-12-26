@@ -5,3 +5,8 @@ export const sessionSecretSpec = defineSecret({
   name: "SESSION_SECRET",
   previousName: "SESSION_SECRET_PREVIOUS",
 });
+
+export const paymentWebhookSecretSpec = defineSecret({
+  developmentDefault: "corner-shop-development-payment-webhook-secret",
+  name: "PAYMENT_WEBHOOK_SECRET",
+});

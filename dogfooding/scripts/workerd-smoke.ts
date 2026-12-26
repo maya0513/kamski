@@ -101,6 +101,7 @@ export const smokeEnv: Record<string, string> = {
   DEMO_LIBRARIAN_PASSWORD: "smoke-librarian-password",
   DEMO_MEMBER_PASSWORD: "smoke-member-password",
   ORIGIN: "http://127.0.0.1",
+  PAYMENT_WEBHOOK_SECRET: "smoke-payment-webhook-secret-0123456789",
   SESSION_SECRET: "smoke-development-session-secret-0123456789",
   STORE_ENCRYPTION_SECRET: "smoke-development-store-encryption-secret-01",
 };

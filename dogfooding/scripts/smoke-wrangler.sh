@@ -47,6 +47,7 @@ if [ -n "$CRON" ]; then
   ../../../node_modules/.bin/wrangler dev --test-scheduled --port "$PORT" --config wrangler.jsonc \
     --var SESSION_SECRET:smoke-session-secret-value-0123456789abcdef \
     --var STORE_ENCRYPTION_SECRET:smoke-store-encryption-secret-0123456789 \
+    --var PAYMENT_WEBHOOK_SECRET:smoke-payment-webhook-secret-0123456789 \
     --var ORIGIN:"$BASE" \
     --var DEMO_ADMIN_PASSWORD:smoke-admin-password \
     --var DEMO_MEMBER_PASSWORD:smoke-member-password \

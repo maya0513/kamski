@@ -26,6 +26,7 @@ describe("password reset with a bound worker env", () => {
   it("lets the reset password win over the demo password env override", async () => {
     const app = makeApp({
       DEMO_MEMBER_PASSWORD: "override-password",
+      PAYMENT_WEBHOOK_SECRET: "password-reset-payment-secret-that-is-long",
       SESSION_SECRET: "password-reset-test-secret-that-is-long-enough",
     });
     await logIn(app, "ren@corner-shop.example", "override-password");

@@ -34,7 +34,7 @@ export interface Order {
   id: string;
   lines: OrderLine[];
   placedAt: string;
-  status: "cancelled" | "placed";
+  status: "cancelled" | "paid" | "placed";
   subtotal: number;
   total: number;
   userId: string;

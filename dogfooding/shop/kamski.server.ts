@@ -6,7 +6,7 @@ import {
   type RateLimitStore,
 } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
-import { type EndpointIdempotencyStore, type JobQueueCtx } from "@kamski-js/backend";
+import { resolveSecret, type EndpointIdempotencyStore, type JobQueueCtx } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./server/data.ts";
 import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender } from "./server/account-policy.ts";
@@ -14,6 +14,7 @@ import { passwordHasher, verifyCredentialPassword } from "./server/passwords.ts"
 import type { SessionVersionCtx } from "./server/session-version.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 import { createShopDb, type ShopDb } from "./server/shop-db.ts";
+import { paymentWebhookSecretSpec } from "./server/secrets.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-store.ts";
@@ -23,6 +24,7 @@ export interface BaseCtx {
   counters: { noticeVisitors: number };
   db: ShopDb;
   mailOutbox: MailOutboxStore;
+  paymentWebhookSecret: string;
   passwordReset: PasswordResetStore;
   idempotencyStore: EndpointIdempotencyStore;
   rateLimitStore: RateLimitStore;
@@ -45,6 +47,7 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
     counters: mutable({ noticeVisitors: 0 }),
     db,
     mailOutbox,
+    paymentWebhookSecret: resolveSecret(paymentWebhookSecretSpec, env),
     passwordReset,
     idempotencyStore: createIdempotencyStore(),
     rateLimitStore: createRateLimitStore(),

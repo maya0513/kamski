@@ -15,6 +15,7 @@ describe("bound worker env at createCtx", () => {
     expect(() => createCtx({})).toThrow("SESSION_SECRET must be set in production");
     const ctx = createCtx({
       DEMO_ADMIN_PASSWORD: "bound-override-password",
+      PAYMENT_WEBHOOK_SECRET: "bound-payment-webhook-secret-that-is-long",
       SESSION_SECRET: "bound-worker-secret-that-is-long-enough",
     });
     const user = ctx.users.find((entry) => entry.email === "mina@corner-shop.example");

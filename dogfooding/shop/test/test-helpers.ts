@@ -18,6 +18,7 @@ import coupons from "../endpoints/coupons.ts";
 import orderCancel from "../endpoints/order-cancel.ts";
 import orderDetail from "../endpoints/order-detail.ts";
 import orders from "../endpoints/orders.ts";
+import paymentWebhook from "../endpoints/payment-webhook.ts";
 import passwordResetConfirm from "../endpoints/password-reset-confirm.ts";
 import passwordResetRequest from "../endpoints/password-reset-request.ts";
 import { INITIAL_AUTH_VERSION, sessionDataFor } from "../server/session-version.ts";
@@ -37,6 +38,7 @@ const declarations = [
   adminInvalidate,
   passwordResetRequest,
   passwordResetConfirm,
+  paymentWebhook,
 ];
 
 export interface TestApp {

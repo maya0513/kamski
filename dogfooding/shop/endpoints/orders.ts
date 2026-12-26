@@ -17,7 +17,7 @@ export const orderOutput = v.object({
   id: v.string(),
   lines: v.array(orderLineOutput),
   placedAt: v.string(),
-  status: v.union([v.literal("cancelled"), v.literal("placed")]),
+  status: v.union([v.literal("cancelled"), v.literal("paid"), v.literal("placed")]),
   subtotal: v.number(),
   total: v.number(),
   userName: v.string(),
