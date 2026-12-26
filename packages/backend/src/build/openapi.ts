@@ -22,7 +22,14 @@ import {
   type DeclaredResponsePart,
 } from "./openapi-access.ts";
 import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
-import { decorateIdempotency, decorateWebhook } from "./openapi-decorations.ts";
+import {
+  applyCorsPreflightOperations,
+  decorateCors,
+  decorateIdempotency,
+  decorateWebhook,
+  openApiPathKey,
+  operationDescription,
+} from "./openapi-decorations.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 
@@ -250,19 +257,6 @@ function addFrameworkParts(args: {
   });
 }
 
-function operationDescription(
-  access: AccessDescription,
-  endpoint: RouteEntry["endpoint"],
-): string | undefined {
-  const descriptions = [...access.descriptions];
-  if (endpoint.webhook !== undefined) {
-    descriptions.push(
-      `Signed webhook: the ${endpoint.webhook.signatureHeader} header must carry a signature over the exact raw request body, verified before the body is parsed; a missing or invalid signature answers the same 400.`,
-    );
-  }
-  return descriptions.length === 0 ? undefined : descriptions.join(" ");
-}
-
 function requestBodyOf(
   endpoint: RouteEntry["endpoint"],
   context: string,
@@ -301,7 +295,7 @@ export function generateOpenApi(
     schemeNameByWebhookHeader = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
-    const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}"),
+    const pathKey = openApiPathKey(entry.path),
       context = endpointContext(entry.method, entry.path),
       access =
         endpoint.access.kind === "required"
@@ -360,6 +354,12 @@ export function generateOpenApi(
     );
     decorateIdempotency({ endpoint, operation, parameters, parts });
     decorateWebhook({ endpoint, operation, parameters, parts });
+    decorateCors({
+      endpoint,
+      operation,
+      parts,
+      siblings: routes.filter((s) => s.path === entry.path),
+    });
     mergeResponseParts(parts, access.responseParts);
     addFrameworkParts({
       access,
@@ -379,6 +379,7 @@ export function generateOpenApi(
     }
     item[entry.method.toLowerCase()] = operation;
   }
+  applyCorsPreflightOperations(paths, routes);
   return {
     ...(Object.keys(securitySchemes).length === 0 ? {} : { components: { securitySchemes } }),
     info: { title: options.title, version: options.version },
