@@ -9,6 +9,6 @@ export default defineConfig({
   trustedClientIpHeader: "cf-connecting-ip",
   cloudflare: { d1Bindings: ["DB"], r2Bindings: ["PHOTOS"] },
   csp: false,
-  images: { quality: 80, widths: [320, 640, 960] },
+  images: { quality: 80, transformer: "./lib/image-transformer.ts", widths: [320, 640, 960] },
   maxBodyBytes: 10_000_000,
 });

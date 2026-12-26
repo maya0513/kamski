@@ -29,7 +29,11 @@ function batchForm(photos: File[]): FormData {
 describe("app config", () => {
   it("disables CSP and declares image variants", () => {
     expect(config.csp).toBe(false);
-    expect(config.images).toEqual({ quality: 80, widths: [320, 640, 960] });
+    expect(config.images).toEqual({
+      quality: 80,
+      transformer: "lib/image-transformer.ts",
+      widths: [320, 640, 960],
+    });
     expect(config.cloudflare).toEqual({ d1Bindings: ["DB"], r2Bindings: ["PHOTOS"] });
   });
 });
