@@ -72,7 +72,7 @@ describe("home page", () => {
     expect(html).toContain('href="/articles.xml"');
     expect(html).toContain('href="/search"');
     expect(html).toContain('href="/tags/winter"');
-    expect(html).toContain("Written by Aoi, Mei, Ren, Sora");
+    expect(html).toContain("Written by Aoi, Mei, Ren, and Sora");
     expect(html).toContain("Field note of the week");
   });
 });
@@ -209,7 +209,7 @@ describe("japanese pages", () => {
     expect(html).toContain("最新の記事");
     expect(html).toContain('href="/ja/articles/the-orchard-in-winter"');
     expect(html).toContain("12 件の記事");
-    expect(html).toContain("著者：あおい, そら, めい, れん");
+    expect(html).toContain("著者：あおい、そら、めい、れん");
   });
 
   it("renders an article and the shell pages in Japanese", () => {

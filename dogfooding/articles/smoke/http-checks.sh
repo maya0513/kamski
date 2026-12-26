@@ -1,5 +1,7 @@
 status_is 200 /
 body_has "Field Notes" /
+body_has "Written by Aoi, Mei, Ren, and Sora" /
+body_has "著者：あおい、そら、めい、れん" /ja
 body_has "The orchard in winter" /
 body_has "/images/cover" /
 body_has "srcset" /

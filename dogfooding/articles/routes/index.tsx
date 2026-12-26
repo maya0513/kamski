@@ -2,10 +2,12 @@ import { definePage, Image, Slot, type LoadContext, type PageProps } from "@kams
 import {
   allTags,
   articleDate,
+  authorNames,
   articlePath,
   authorPath,
   authorSummaries,
   sortedArticles,
+  tagCount,
   tagPath,
 } from "../data.ts";
 import { localizedPath, t, type Locale } from "#kamski/i18n";
@@ -62,13 +64,16 @@ export default function Home(props: PageProps<typeof page>) {
             {t(locale, "tagsLabel")}{" "}
             {props.tags.map((summary) => (
               <span key={summary.tag}>
-                <a href={tagPath(summary.tag, locale)}>#{summary.tag}</a> ({summary.count}){" "}
+                <a href={tagPath(summary.tag, locale)}>#{summary.tag}</a> ({tagCount(summary.count, locale)}){" "}
               </span>
             ))}
           </p>
           <p>
             {t(locale, "writtenBy", {
-              names: props.authors.map((summary) => summary.author.data.name).join(", "),
+              names: authorNames(
+                props.authors.map((summary) => summary.author.data.name),
+                locale,
+              ),
             })}{" "}
             <a href={localizedPath("/authors", locale)}>{t(locale, "authors")}</a>
           </p>

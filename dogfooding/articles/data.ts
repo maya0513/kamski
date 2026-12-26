@@ -1,7 +1,7 @@
 import { paginate } from "@kamski-js/core";
 import type { RouteParams } from "@kamski-js/frontend/routes";
 import { getCollection, searchCollection, type Entry } from "#kamski/content";
-import { localizedPath, type Locale } from "#kamski/i18n";
+import { formatters, localizedPath, type Locale } from "#kamski/i18n";
 
 export type Article = Entry<"articles">;
 export type Author = Entry<"authors">;
@@ -118,7 +118,16 @@ export function relatedArticles(article: Article, locale: Locale = "en"): Articl
 }
 
 export function articleDate(article: Article, locale: Locale = "en"): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${article.data.date}T00:00:00Z`),
-  );
+  return formatters(locale).date(new Date(`${article.data.date}T00:00:00Z`), {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+}
+
+export function authorNames(names: readonly string[], locale: Locale = "en"): string {
+  return formatters(locale).list(names);
+}
+
+export function tagCount(count: number, locale: Locale = "en"): string {
+  return formatters(locale).number(count);
 }

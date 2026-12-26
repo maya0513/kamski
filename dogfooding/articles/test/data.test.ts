@@ -7,6 +7,7 @@ import {
   articlePath,
   articlesByAuthor,
   articlesByTag,
+  authorNames,
   authorPath,
   authorSummaries,
   PAGE_SIZE,
@@ -15,6 +16,7 @@ import {
   siteUrl,
   sortedArticles,
   sortedAuthors,
+  tagCount,
   tagPath,
   totalPages,
   type Article,
@@ -265,6 +267,10 @@ describe("japanese data", () => {
     expect(relatedArticles(sortedArticles("ja")[0] as Article, "ja").length).toBeGreaterThan(0);
     expect(articleDate(sortedArticles("ja")[0] as Article, "ja")).toContain("2026");
     expect(articleDate(sortedArticles()[0] as Article)).toContain("2026");
+    expect(authorNames(["Aoi", "Mei", "Ren"])).toBe("Aoi, Mei, and Ren");
+    expect(authorNames(["あおい", "めい", "れん"], "ja")).toBe("あおい、めい、れん");
+    expect(tagCount(1234)).toBe("1,234");
+    expect(tagCount(1234, "ja")).toBe("1,234");
   });
 
   it("lists Japanese feed items with localized links", async () => {
