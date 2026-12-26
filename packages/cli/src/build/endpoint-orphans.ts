@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, posix } from "node:path";
-import { isRecord } from "@kamski-js/core/internal";
+import { errorMessage, isRecord } from "@kamski-js/core/internal";
 import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
 import { isNode, type AstNode } from "./ast-node.ts";
 import { isSkippedScanDirectory, scanFilesSkipping } from "./build-helpers.ts";
@@ -163,19 +163,32 @@ const loadParse = lazy(async (): Promise<Parse> => {
   return parser.parse as unknown as Parse;
 });
 
-async function parseModule(source: string): Promise<ModuleInfo | null> {
-  const parse = await loadParse();
-  try {
-    const parsed = parse(source, {
-      plugins: ["typescript", "jsx", ["decorators", { version: "2023-11" }]],
-      sourceType: "module",
-    });
-    const info = emptyInfo();
-    walk(parsed.program, info);
-    return info;
-  } catch {
-    return null;
+const JSX_FILE = /\.(?:tsx|jsx)$/u;
+const JSX_PLUGINS: readonly unknown[] = [
+  "typescript",
+  "jsx",
+  ["decorators", { version: "2023-11" }],
+];
+const TS_PLUGINS: readonly unknown[] = ["typescript", ["decorators", { version: "2023-11" }]];
+
+async function parseModule(file: string, source: string, reason: string): Promise<ModuleInfo> {
+  const parse = await loadParse(),
+    pluginSets = JSX_FILE.test(file) ? [JSX_PLUGINS, TS_PLUGINS] : [TS_PLUGINS, JSX_PLUGINS];
+  let failure: unknown = null;
+  for (const plugins of pluginSets) {
+    try {
+      const parsed = parse(source, { plugins, sourceType: "module" }),
+        info = emptyInfo();
+      walk(parsed.program, info);
+      return info;
+    } catch (error) {
+      failure ??= error;
+    }
   }
+  throw new Error(
+    `kamski build: the endpoint orphan check cannot parse "${file}" (${reason}): ${errorMessage(failure)}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/" if it is a fixture or template that is not meant to be built`,
+    { cause: failure },
+  );
 }
 
 function declarationsCalled(info: ModuleInfo): string[] {
@@ -311,7 +324,9 @@ export async function assertNoOrphanEndpointDeclarations(args: {
     return pending;
   };
   const infoOf = async (file: string): Promise<ModuleInfo | null> =>
-    CODE_FILE.test(file) ? parseModule(await sourceOf(file)) : null;
+    CODE_FILE.test(file)
+      ? parseModule(file, await sourceOf(file), "reachable from a registered endpoint module")
+      : null;
   const reachable = new Set<string>(registered);
   let frontier = [...registered];
   while (frontier.length > 0) {
@@ -344,8 +359,8 @@ export async function assertNoOrphanEndpointDeclarations(args: {
       if (!DECLARATION_NAMES.some((name) => source.includes(name))) {
         return null;
       }
-      const info = await infoOf(file);
-      const called = info === null ? [] : declarationsCalled(info);
+      const info = await parseModule(file, source, "mentions an endpoint declaration name"),
+        called = declarationsCalled(info);
       return called.length === 0 ? null : { called, file };
     }),
   );

@@ -226,3 +226,58 @@ describe("assertNoOrphanEndpointDeclarations reachability", () => {
     await expect(buildApp(root)).rejects.toThrow('"server/echo.ts" (defineEndpoint)');
   });
 });
+
+describe("assertNoOrphanEndpointDeclarations parse failures", () => {
+  it("rejects an unparseable module that mentions a declaration name", async () => {
+    await expect(
+      check({
+        "server/echo.ts":
+          'import { defineEndpoint } from "@kamski-js/backend";\nexport default defineEndpoint(;\n',
+      }),
+    ).rejects.toThrow(
+      'the endpoint orphan check cannot parse "server/echo.ts" (mentions an endpoint declaration name): Unexpected token (2:30); fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/"',
+    );
+  });
+
+  it("rejects an unparseable module reachable from a registered endpoint", async () => {
+    await expect(
+      check(
+        {
+          "endpoints/echo.ts": 'import "../server/helper.ts";\n',
+          "server/helper.ts": "export const helper = ;\n",
+        },
+        ["echo.ts"],
+      ),
+    ).rejects.toThrow(
+      'the endpoint orphan check cannot parse "server/helper.ts" (reachable from a registered endpoint module): Unexpected token (1:22); fix the syntax error',
+    );
+    await expect(check({ "endpoints/echo.ts": "export default ;\n" }, ["echo.ts"])).rejects.toThrow(
+      'the endpoint orphan check cannot parse "endpoints/echo.ts" (reachable from a registered endpoint module)',
+    );
+  });
+
+  it("parses generic arrows in plain TypeScript modules", async () => {
+    await check(
+      {
+        "endpoints/echo.ts": 'import "../server/helper.ts";\n',
+        "server/decl.ts": DECLARATION,
+        "server/helper.ts": [
+          'import "./decl.ts";',
+          "export const serialize = <T>(work: () => Promise<T>): Promise<T> => work();",
+          "",
+        ].join("\n"),
+      },
+      ["echo.ts"],
+    );
+    await expect(
+      check({
+        "server/echo.ts": [
+          'import { defineEndpoint } from "@kamski-js/backend";',
+          "export const serialize = <T>(work: () => Promise<T>): Promise<T> => work();",
+          "export default defineEndpoint({}, () => ({}));",
+          "",
+        ].join("\n"),
+      }),
+    ).rejects.toThrow('"server/echo.ts" (defineEndpoint)');
+  });
+});

@@ -83,10 +83,9 @@ describe("endpoint orphan detection limits", () => {
     });
   });
 
-  it("does not flag an unparseable module", async () => {
+  it("does not reject an unparseable module that mentions no declaration name", async () => {
     await check({
-      "server/echo.ts":
-        'import { defineEndpoint } from "@kamski-js/backend";\nexport default defineEndpoint(;\n',
+      "server/broken.ts": "export const value = ;\n",
     });
   });
 });
