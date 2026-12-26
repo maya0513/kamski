@@ -254,6 +254,10 @@ export {
 } from "./pagination.ts";
 
 export type {
+  IdempotencyDeclaration,
+  IdempotencyErrors,
+} from "./endpoints/idempotency-declaration.ts";
+export type {
   RateLimitDeclaration,
   RateLimitKey,
   RateLimitKeyInfo,

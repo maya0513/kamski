@@ -16,7 +16,13 @@ import {
   assertResponseHeadersDeclaration,
   assertSocketResponseHeadersDeclaration,
   assertSseDeclaration,
+  headerFieldNames,
 } from "./declaration-checks-headers.ts";
+import {
+  assertIdempotencyDeclaration,
+  mergeIdempotencyErrors,
+  type RuntimeIdempotency,
+} from "./idempotency-declaration.ts";
 import {
   assertCoercePlacement,
   assertFilePlacement,
@@ -105,6 +111,60 @@ export function assertInputDeclarations(options: AnyEndpointOptions, context: st
   }
 }
 
+function assertIdempotencyPlacement(
+  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
+  context: string,
+): void {
+  if (isSocketOutput(options.output) || isSseOutput(options.output)) {
+    throw new Error(
+      `${context} declares idempotency beside a ${isSocketOutput(options.output) ? "socket" : "sse"} output: a streamed connection has no completed response to replay, so idempotency belongs to schema outputs`,
+    );
+  }
+  if (isCsvOutput(options.output)) {
+    throw new Error(
+      `${context} declares idempotency beside a csv output: a streamed csv body has no bounded completed response to store and replay, so idempotency belongs to schema outputs`,
+    );
+  }
+  if (isRawOutput(options.output)) {
+    throw new Error(
+      `${context} declares idempotency beside a raw output: a raw body is not a declared JSON response the store can replay honestly, so idempotency belongs to schema outputs`,
+    );
+  }
+  if (["GET", "HEAD", "OPTIONS"].includes(options.method)) {
+    throw new Error(
+      `${context} declares idempotency on a safe method: ${options.method} requests must not change state, so the declaration would promise deduplication the method already forbids needing; declare idempotency on the state-changing endpoint instead`,
+    );
+  }
+  if (isMultipartBody(options.input?.body)) {
+    throw new Error(
+      `${context} declares idempotency beside a multipart body: file parts have no canonical payload fingerprint, so a reused key could not be checked against the same upload; accept the upload on a non-idempotent endpoint or send the operation as JSON`,
+    );
+  }
+  if (
+    options.input?.headers !== undefined &&
+    headerFieldNames(options.input.headers).some((name) => name.toLowerCase() === "idempotency-key")
+  ) {
+    throw new Error(
+      `${context} declares idempotency and also declares the idempotency-key header in input.headers: the declaration owns the header, so remove it from input.headers`,
+    );
+  }
+}
+
+function frameworkErrors(args: {
+  context: string;
+  declaredErrors: DeclaredResponses | undefined;
+  declaredIdempotency: RuntimeIdempotency | undefined;
+  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
+}): DeclaredResponses | undefined {
+  const withIdempotencyErrors =
+    args.declaredIdempotency === undefined
+      ? args.declaredErrors
+      : mergeIdempotencyErrors(args.declaredErrors, args.context);
+  return args.declaredRateLimits === undefined
+    ? withIdempotencyErrors
+    : { ...withIdempotencyErrors, 429: rateLimitedErrorDeclaration() };
+}
+
 function assertSocketDeclaration(args: {
   method: string;
   output: SocketOutput;
@@ -150,6 +210,7 @@ export function assertOutputAndResponses(
   options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
   context: string,
 ): {
+  declaredIdempotency: RuntimeIdempotency | undefined;
   declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
   declaredStatus: number | undefined;
   declaredErrors: DeclaredResponses | undefined;
@@ -158,7 +219,14 @@ export function assertOutputAndResponses(
   const declaredStatus = "status" in options ? options.status : undefined,
     declaredErrors = "errors" in options ? options.errors : undefined,
     declaredResponseHeaders = "responseHeaders" in options ? options.responseHeaders : undefined,
-    declaredRateLimits = declaredRateLimitsOf(options, context);
+    declaredRateLimits = declaredRateLimitsOf(options, context),
+    declaredIdempotency = assertIdempotencyDeclaration(
+      "idempotency" in options ? options.idempotency : undefined,
+      context,
+    );
+  if (declaredIdempotency !== undefined) {
+    assertIdempotencyPlacement(options, context);
+  }
   if (isSocketOutput(options.output)) {
     assertSocketDeclaration({
       context,
@@ -198,10 +266,13 @@ export function assertOutputAndResponses(
     );
   }
   return {
-    declaredErrors:
-      declaredRateLimits === undefined
-        ? declaredErrors
-        : { ...declaredErrors, 429: rateLimitedErrorDeclaration() },
+    declaredErrors: frameworkErrors({
+      context,
+      declaredErrors,
+      declaredIdempotency,
+      declaredRateLimits,
+    }),
+    declaredIdempotency,
     declaredRateLimits,
     declaredResponseHeaders,
     declaredStatus,

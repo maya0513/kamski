@@ -36,10 +36,19 @@ import type {
   AnyEndpointOptions,
   CsvEndpointOptions,
   EndpointOptions,
+  SchemaEndpointHandler,
   SocketEndpointOptions,
   SseEndpointOptions,
 } from "./endpoint-options.ts";
-import type { RateLimitDeclaration, RateLimitedErrors, RuntimeRateLimit } from "./rate-limit.ts";
+import type { RateLimitDeclaration, RuntimeRateLimit } from "./rate-limit.ts";
+import type {
+  IdempotencyDeclaration,
+  RuntimeIdempotency,
+  WithIdempotencyErrors,
+  WithRateLimitErrors,
+} from "./idempotency-declaration.ts";
+
+export type { IdempotencyDeclaration, IdempotencyErrors } from "./idempotency-declaration.ts";
 
 export type {
   AnyEndpointOptions,
@@ -176,9 +185,10 @@ export interface Endpoint<
   O = unknown,
   Err extends DeclaredResponses = DeclaredResponses,
   H extends ResponseHeadersDeclaration = ResponseHeadersDeclaration,
+  Idem extends boolean = boolean,
 > {
   readonly [endpointBrand]: true;
-  readonly __types?: { input: S; output: O; errors: Err; responseHeaders: H };
+  readonly __types?: { input: S; output: O; errors: Err; responseHeaders: H; idempotency: Idem };
   readonly method: Method;
   readonly path: string;
   readonly segments: readonly Segment[];
@@ -187,6 +197,7 @@ export interface Endpoint<
   readonly status: number;
   readonly errors: DeclaredResponses;
   readonly rateLimits: readonly RuntimeRateLimit[] | undefined;
+  readonly idempotency: RuntimeIdempotency | undefined;
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
   readonly handler: EndpointHandler;
@@ -284,24 +295,19 @@ export function defineEndpoint<
   const R extends readonly Requirement<unknown, Ctx>[],
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
+  const Idem extends IdempotencyDeclaration<S, Ctx, R> | undefined = undefined,
 >(
   options: EndpointOptions<S, O, R, Err, H, Ctx> & {
     rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
+    idempotency?: Idem;
   },
-  handler: (
-    input: InputOf<S>,
-    ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
-  ) =>
-    | Promise<O | Response | WithResponse<O, keyof NoInfer<H> & string>>
-    | O
-    | Response
-    | WithResponse<O, keyof NoInfer<H> & string>,
+  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
 ): Endpoint<
   S,
   O,
-  { [K in keyof Err | 429]: K extends 429 ? RateLimitedErrors[429] : Err[K & keyof Err] },
-  H
+  WithRateLimitErrors<WithIdempotencyErrors<Err, Idem>>,
+  H,
+  Idem extends { principal: unknown } ? true : false
 >;
 export function defineEndpoint<
   S extends InputSpec,
@@ -310,18 +316,20 @@ export function defineEndpoint<
   const R extends readonly Requirement<unknown, Ctx>[],
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
+  const Idem extends IdempotencyDeclaration<S, Ctx, R> | undefined = undefined,
 >(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & { rateLimits?: undefined },
-  handler: (
-    input: InputOf<S>,
-    ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
-  ) =>
-    | Promise<O | Response | WithResponse<O, keyof NoInfer<H> & string>>
-    | O
-    | Response
-    | WithResponse<O, keyof NoInfer<H> & string>,
-): Endpoint<S, O, Err, H>;
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
+    rateLimits?: undefined;
+    idempotency?: Idem;
+  },
+  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
+): Endpoint<
+  S,
+  O,
+  WithIdempotencyErrors<Err, Idem>,
+  H,
+  Idem extends { principal: unknown } ? true : false
+>;
 export function defineEndpoint(
   options: AnyEndpointOptions,
   handler: (...args: never[]) => unknown,
@@ -330,8 +338,13 @@ export function defineEndpoint(
   assertDeclaration(options);
   const context = endpointContext(options.method, options.path);
   assertInputDeclarations(options, context);
-  const { declaredRateLimits, declaredStatus, declaredErrors, declaredResponseHeaders } =
-      assertOutputAndResponses(options, context),
+  const {
+      declaredIdempotency,
+      declaredRateLimits,
+      declaredStatus,
+      declaredErrors,
+      declaredResponseHeaders,
+    } = assertOutputAndResponses(options, context),
     segments = parsePath(options.path);
   assertParamsDeclaration(segments, options.input?.params, context);
   const access: RuntimeAccess =
@@ -368,6 +381,7 @@ export function defineEndpoint(
     handler: callHandler,
     input: Object.freeze({ ...options.input }),
     errors: Object.freeze({ ...declaredErrors }),
+    idempotency: declaredIdempotency,
     rateLimits,
     responseHeaders: normalizedResponseHeaders(declaredResponseHeaders),
     method: options.method,

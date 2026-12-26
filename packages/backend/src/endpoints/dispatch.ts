@@ -27,6 +27,7 @@ import {
   applySuppliedResponseHeaders,
   suppliedResponseHeaders,
 } from "./declaration-checks-headers.ts";
+import { invokeWithIdempotency } from "./idempotency.ts";
 import { invokeWithRateLimits } from "./rate-limit.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
 import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
@@ -142,16 +143,30 @@ async function runEndpointChecked(
     params: parts.params,
     query: parts.query,
   };
-  return invokeWithRateLimits({
-    context: endpointContext(endpoint.method, endpoint.path),
+  const context = endpointContext(endpoint.method, endpoint.path);
+  return invokeWithIdempotency({
+    context,
     ctx: run.ctx,
+    declaredHeaderNames: declarations.headerNames,
+    endpoint,
     input,
-    invoke: async (): Promise<Response> =>
-      valueResponse(endpoint, await endpoint.handler(input, run.ctx, resolved), run),
-    rateLimits: endpoint.rateLimits,
+    invoke: (): Promise<Response> =>
+      invokeWithRateLimits({
+        context,
+        ctx: run.ctx,
+        input,
+        invoke: async (): Promise<Response> =>
+          valueResponse(endpoint, await endpoint.handler(input, run.ctx, resolved), run),
+        rateLimits: endpoint.rateLimits,
+        request: raw.request,
+        resolved,
+        successStatus: endpoint.status,
+      }),
+    notifyStoreError: (error: unknown): void => {
+      notifyDispatchError(run, error);
+    },
     request: raw.request,
     resolved,
-    successStatus: endpoint.status,
   });
 }
 

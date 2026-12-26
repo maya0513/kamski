@@ -1,8 +1,21 @@
-import type { CsvOutput, RawOutput, SocketOutput, SseErrorData, SseOutput } from "@kamski-js/core";
+import type {
+  CsvOutput,
+  RawOutput,
+  SocketOutput,
+  SseErrorData,
+  SseOutput,
+  WithResponse,
+} from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
-import type { InputSpec, Method } from "./endpoint.ts";
+import type { InputOf, InputSpec, Method } from "./endpoint.ts";
+import type { IdempotencyDeclaration } from "./idempotency-declaration.ts";
 import type { RateLimitDeclaration } from "./rate-limit.ts";
-import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
+import type {
+  DeclaredResponses,
+  Requirement,
+  ResolvedValues,
+  ResponseHeadersDeclaration,
+} from "./requirements.ts";
 
 export interface EndpointOptions<
   S extends InputSpec,
@@ -20,6 +33,7 @@ export interface EndpointOptions<
   errors?: Err;
   responseHeaders?: H;
   rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
+  idempotency?: IdempotencyDeclaration<S, Ctx, R> | undefined;
   auth: "public" | { requires: R };
 }
 
@@ -39,6 +53,7 @@ export interface CsvEndpointOptions<
   errors?: Err;
   responseHeaders?: H;
   rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
+  idempotency?: never;
   auth: "public" | { requires: R };
 }
 
@@ -57,6 +72,7 @@ export interface SseEndpointOptions<
   errors?: never;
   responseHeaders?: H;
   rateLimits?: never;
+  idempotency?: never;
   auth: "public" | { requires: R };
 }
 
@@ -75,6 +91,7 @@ export interface SocketEndpointOptions<
   errors?: never;
   responseHeaders?: H;
   rateLimits?: never;
+  idempotency?: never;
   auth: "public" | { requires: R };
 }
 
@@ -98,3 +115,19 @@ export type AnyEndpointOptions<
       Schema<SseErrorData> | undefined,
       H
     >;
+
+export type SchemaEndpointHandler<
+  S extends InputSpec,
+  O,
+  Ctx,
+  R extends readonly Requirement<unknown, never>[],
+  H extends ResponseHeadersDeclaration,
+> = (
+  input: InputOf<S>,
+  ctx: Readonly<Ctx>,
+  resolved: ResolvedValues<R>,
+) =>
+  | Promise<O | Response | WithResponse<O, keyof NoInfer<H> & string>>
+  | O
+  | Response
+  | WithResponse<O, keyof NoInfer<H> & string>;

@@ -81,7 +81,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/endpoints/rate-limit.ts"],
+      files: ["src/endpoints/rate-limit.ts", "src/endpoints/idempotency.ts"],
       rules: {
         "no-await-in-loop": "off",
         "require-await": "off",
@@ -124,6 +124,14 @@ export default defineConfig({
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
+        "typescript/promise-function-async": "off",
+        "no-await-in-loop": "off",
+      },
+    },
+    {
+      // Sequential requests are the subject: a duplicate must arrive after the first claim.
+      files: ["src/idempotency.test.ts", "src/idempotency-edges.test.ts"],
+      rules: {
         "no-await-in-loop": "off",
       },
     },

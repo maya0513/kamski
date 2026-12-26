@@ -22,6 +22,7 @@ export interface TestRequestOptions {
   csrf?: string;
   formData?: FormData;
   headers?: Record<string, string>;
+  idempotencyKey?: string;
 }
 
 export interface TestClient {
@@ -106,6 +107,9 @@ export function createTestClient(
       }
       if (requestOptions.csrf !== undefined) {
         headers.set("x-csrf-token", requestOptions.csrf);
+      }
+      if (requestOptions.idempotencyKey !== undefined) {
+        headers.set("idempotency-key", requestOptions.idempotencyKey);
       }
       if (requestOptions.cookie !== undefined) {
         headers.set("cookie", requestOptions.cookie);
