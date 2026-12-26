@@ -6,8 +6,8 @@ describe("resolveConfig site", () => {
     expect(resolveConfig().site).toBeUndefined();
     expect(resolveConfig({ site: "https://example.com" }).site).toBe("https://example.com");
     expect(resolveConfig({ site: "https://example.com/" }).site).toBe("https://example.com");
-    expect(resolveConfig({ site: "https://example.com/blog//" }).site).toBe(
-      "https://example.com/blog",
+    expect(() => resolveConfig({ site: "https://example.com/blog" })).toThrow(
+      'kamski config: site must be an origin without a path prefix such as "https://example.com": serving under a path prefix is not supported, so remove "/blog" from kamski config: site',
     );
     expect(resolveConfig({ site: "http://localhost:8080" }).site).toBe("http://localhost:8080");
     expect(() => resolveConfig({ site: "example.com" })).toThrow(

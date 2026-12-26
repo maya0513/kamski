@@ -35,7 +35,7 @@ interface Ctx {
   users: User[];
 }
 
-function makeCtx(site: string | null = "https://example.com/blog"): Ctx {
+function makeCtx(site: string | null = "https://example.com"): Ctx {
   const driver = createSqliteDriver(new DatabaseSync(":memory:"));
   return {
     events: [],
@@ -142,7 +142,7 @@ async function tokenFromOutbox(ctx: Ctx): Promise<string> {
 }
 
 describe("definePasswordResetRequestEndpoint", () => {
-  it("answers uniformly and only mails a known account, keeping the site prefix", async () => {
+  it("answers uniformly and only mails a known account", async () => {
     const ctx = makeCtx(),
       handler = makeHandler(ctx);
     const known = await handler(
@@ -154,7 +154,7 @@ describe("definePasswordResetRequestEndpoint", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.recipient).toBe("mina@example.com");
     expect(entries[0]?.subject).toBe("Reset your password");
-    expect(entries[0]?.body).toContain("https://example.com/blog/reset-password?token=");
+    expect(entries[0]?.body).toContain("https://example.com/reset-password?token=");
     expect(entries[0]?.idempotencyKey).toMatch(/^password-reset:/u);
     expect(ctx.events).toEqual(["afterIssue"]);
     for (const email of ["nobody@example.com", "not-an-email"]) {
@@ -197,7 +197,7 @@ describe("definePasswordResetRequestEndpoint", () => {
     const response = await handler(post("/api/reset", { email: "mina@example.com" }));
     expect(response.status).toBe(200);
     const entries = await ctx.outbox.list();
-    expect(entries[0]?.body).toContain("https://example.com/blog/account/reset?token=");
+    expect(entries[0]?.body).toContain("https://example.com/account/reset?token=");
     expect(entries[0]?.createdAt).toBe(5000);
     const token = await tokenFromOutbox(ctx);
     const late = await handler(

@@ -29,7 +29,12 @@ export function normalizeSiteUrl(value: unknown, label: string): string {
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
     throw new Error(`${label} must not contain credentials, query, or fragment`);
   }
-  return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
+  if (url.pathname.replace(/\/+$/u, "") !== "") {
+    throw new Error(
+      `${label} must be an origin without a path prefix such as "https://example.com": serving under a path prefix is not supported, so remove ${JSON.stringify(url.pathname)} from ${label}`,
+    );
+  }
+  return url.origin;
 }
 
 export function assertSiteOverrideEnvName(value: unknown, label: string): string {

@@ -14,19 +14,19 @@ describe("renderSitemapXml", () => {
   });
 
   it("joins the site base and each path into absolute URLs in order", () => {
-    const xml = renderSitemapXml("https://example.com/base", ["/", "/about", "/blog/one"]);
+    const xml = renderSitemapXml("https://example.com", ["/", "/about", "/blog/one"]);
     expect(xml).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
         "  <url>",
-        "    <loc>https://example.com/base/</loc>",
+        "    <loc>https://example.com/</loc>",
         "  </url>",
         "  <url>",
-        "    <loc>https://example.com/base/about</loc>",
+        "    <loc>https://example.com/about</loc>",
         "  </url>",
         "  <url>",
-        "    <loc>https://example.com/base/blog/one</loc>",
+        "    <loc>https://example.com/blog/one</loc>",
         "  </url>",
         "</urlset>",
         "",

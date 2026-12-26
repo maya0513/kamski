@@ -26,12 +26,12 @@ describe("serverEntrySource site wiring", () => {
     const source = serverEntryWith({
       pages: [{ pattern: "/", file: "index.tsx" }],
       serverFile: "/app/kamski.server.ts",
-      site: "https://example.com/blog",
+      site: "https://example.com",
       siteOverrideEnv: "SITE_URL",
     });
     expect(source).toContain("  resolveSite,");
     expect(source).toContain(
-      'const siteDeclaration = { site: "https://example.com/blog", siteOverrideEnv: "SITE_URL" };',
+      'const siteDeclaration = { site: "https://example.com", siteOverrideEnv: "SITE_URL" };',
     );
     expect(source).toContain("{ site: resolveSite(siteDeclaration, workerEnv) },");
   });

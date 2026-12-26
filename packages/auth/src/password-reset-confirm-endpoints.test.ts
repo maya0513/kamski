@@ -35,7 +35,7 @@ interface Ctx {
   users: User[];
 }
 
-function makeCtx(site: string | null = "https://example.com/blog"): Ctx {
+function makeCtx(site: string | null = "https://example.com"): Ctx {
   const driver = createSqliteDriver(new DatabaseSync(":memory:"));
   return {
     events: [],

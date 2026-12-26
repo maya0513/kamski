@@ -283,7 +283,7 @@ describe("buildApp site declaration", () => {
       [
         'import { defineConfig } from "@kamski-js/frontend";',
         "",
-        'export default defineConfig({ site: "https://example.com/blog", siteOverrideEnv: "MINI_SITE_URL", title: "mini-full" });',
+        'export default defineConfig({ site: "https://example.com", siteOverrideEnv: "MINI_SITE_URL", title: "mini-full" });',
         "",
       ].join("\n"),
     );
@@ -312,7 +312,7 @@ describe("buildApp site declaration", () => {
     );
     await buildApp(app);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
-    expect(home).toContain("full home: https://example.com/blog");
+    expect(home).toContain("full home: https://example.com");
     const config = await loadAppConfig(app);
     const manifest = buildRouteManifest(await scanFiles(join(app, config.routesDir)));
     const entry = (await import(
@@ -330,11 +330,11 @@ describe("buildApp site declaration", () => {
     };
     const health = await worker.fetch(new Request("http://localhost/api/health"), {
       ASSETS: assets,
-      MINI_SITE_URL: "https://preview.example/app/",
+      MINI_SITE_URL: "https://preview.example/",
     });
     expect(health.status).toBe(200);
     expect(await health.json()).toEqual({
-      greeting: "https://preview.example/app",
+      greeting: "https://preview.example",
       status: "ok",
     });
   }, 60_000);

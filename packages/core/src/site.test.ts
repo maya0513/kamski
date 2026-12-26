@@ -7,11 +7,23 @@ import {
 } from "./site.ts";
 
 describe("normalizeSiteUrl", () => {
-  it("keeps the origin and path prefix and drops trailing slashes", () => {
+  it("keeps the origin and drops trailing slashes", () => {
     expect(normalizeSiteUrl("https://example.com", "site")).toBe("https://example.com");
     expect(normalizeSiteUrl("https://example.com/", "site")).toBe("https://example.com");
-    expect(normalizeSiteUrl("https://example.com/blog//", "site")).toBe("https://example.com/blog");
-    expect(normalizeSiteUrl("http://localhost:8080/app", "site")).toBe("http://localhost:8080/app");
+    expect(normalizeSiteUrl("https://example.com///", "site")).toBe("https://example.com");
+    expect(normalizeSiteUrl("http://localhost:8080/", "site")).toBe("http://localhost:8080");
+  });
+
+  it("rejects a path prefix instead of promising prefix serving", () => {
+    expect(() => normalizeSiteUrl("https://example.com/blog", "site")).toThrow(
+      'site must be an origin without a path prefix such as "https://example.com": serving under a path prefix is not supported, so remove "/blog" from site',
+    );
+    expect(() => normalizeSiteUrl("https://example.com/blog/", "kamski config: site")).toThrow(
+      'remove "/blog/" from kamski config: site',
+    );
+    expect(() => normalizeSiteUrl("http://localhost:8080/app", "SITE_URL")).toThrow(
+      'remove "/app" from SITE_URL',
+    );
   });
 
   it("rejects values that are not absolute http(s) base URLs", () => {
@@ -54,13 +66,25 @@ describe("resolveSite", () => {
   });
 
   it("normalizes the declared site", () => {
-    expect(resolveSite({ site: "https://example.com/blog/" }, {})).toBe("https://example.com/blog");
+    expect(resolveSite({ site: "https://example.com/" }, {})).toBe("https://example.com");
+  });
+
+  it("rejects a path prefix in the declared site and in the override value", () => {
+    expect(() => resolveSite({ site: "https://example.com/blog" }, {})).toThrow(
+      "serving under a path prefix is not supported",
+    );
+    expect(() =>
+      resolveSite(
+        { site: "https://example.com", siteOverrideEnv: "SITE_URL" },
+        { SITE_URL: "https://preview.example/app/" },
+      ),
+    ).toThrow('remove "/app/" from SITE_URL');
   });
 
   it("prefers the declared override environment variable over the declared site", () => {
     const declaration = { site: "https://example.com", siteOverrideEnv: "SITE_URL" };
-    expect(resolveSite(declaration, { SITE_URL: "https://preview.example/app/" })).toBe(
-      "https://preview.example/app",
+    expect(resolveSite(declaration, { SITE_URL: "https://preview.example/" })).toBe(
+      "https://preview.example",
     );
     expect(resolveSite(declaration, {})).toBe("https://example.com");
     expect(
@@ -92,16 +116,19 @@ describe("resolveSite", () => {
 });
 
 describe("absoluteSiteUrl", () => {
-  it("joins the path onto the site, keeping any path prefix", () => {
+  it("joins the path onto the site origin", () => {
     expect(absoluteSiteUrl("https://example.com", "/reset-password?token=abc")).toBe(
       "https://example.com/reset-password?token=abc",
     );
-    expect(absoluteSiteUrl("https://example.com/blog", "/reset-password?token=abc")).toBe(
-      "https://example.com/blog/reset-password?token=abc",
-    );
-    expect(absoluteSiteUrl("https://example.com/blog/", "/")).toBe("https://example.com/blog/");
+    expect(absoluteSiteUrl("https://example.com/", "/")).toBe("https://example.com/");
     expect(absoluteSiteUrl("http://localhost:5173", "/api/auth/oauth/callback")).toBe(
       "http://localhost:5173/api/auth/oauth/callback",
+    );
+  });
+
+  it("rejects a site carrying a path prefix", () => {
+    expect(() => absoluteSiteUrl("https://example.com/blog", "/reset-password")).toThrow(
+      "serving under a path prefix is not supported",
     );
   });
 

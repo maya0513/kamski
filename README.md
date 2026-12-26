@@ -108,12 +108,12 @@ A session manager can declare a version check that runs on every read: `version.
 
 ## The site base URL
 
-The `site` declaration in `kamski.config.ts` is the base URL the app is served from. It may carry a path prefix, as in `https://example.com/blog`. The sitemap, canonical links, Open Graph URLs, and hreflang alternates are built from it, and the same value reaches server code: `createCtx` receives it as `server.site` in its second argument, so the app can carry it in its ctx.
+The `site` declaration in `kamski.config.ts` is the origin the app is served from, such as `https://example.com`. Serving under a path prefix is not supported, so a value with a path, such as `https://example.com/blog`, is rejected when it is declared; declare the origin only. The sitemap, canonical links, Open Graph URLs, and hreflang alternates are built from it, and the same value reaches server code: `createCtx` receives it as `server.site` in its second argument, so the app can carry it in its ctx.
 
 ```ts
 // kamski.config.ts
 export default defineConfig({
-  site: "https://example.com/blog",
+  site: "https://example.com",
   siteOverrideEnv: "SITE_URL",
   title: "My app",
 });
@@ -124,11 +124,11 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 }
 ```
 
-`absoluteSiteUrl(site, path)` joins a site-relative path onto the base URL, keeping any path prefix: `absoluteSiteUrl("https://example.com/blog", "/reset-password")` is `https://example.com/blog/reset-password`. When no site is declared, it throws instead of returning a relative URL, so a password reset link or an OAuth redirect URI cannot silently lose its origin. The framework never derives the base URL from the request `Host` header.
+`absoluteSiteUrl(site, path)` joins a site-relative path onto the origin: `absoluteSiteUrl("https://example.com", "/reset-password")` is `https://example.com/reset-password`. A site value carrying a path prefix is rejected here as well. When no site is declared, it throws instead of returning a relative URL, so a password reset link or an OAuth redirect URI cannot silently lose its origin. The framework never derives the base URL from the request `Host` header.
 
-`siteOverrideEnv` names one environment variable that overrides `site` for server code when it is set, which is how a preview or staging deployment points its reset links and OAuth redirects at itself. The priority is exactly that: the named variable when set, otherwise the declared `site`. Nothing else is consulted. The sitemap and canonical links keep using the declared `site`, so a preview deployment does not claim to be the canonical origin.
+`siteOverrideEnv` names one environment variable that overrides `site` for server code when it is set, and its value is likewise an origin without a path prefix, which is how a preview or staging deployment points its reset links and OAuth redirects at itself. The priority is exactly that: the named variable when set, otherwise the declared `site`. Nothing else is consulted. The sitemap and canonical links keep using the declared `site`, so a preview deployment does not claim to be the canonical origin.
 
-When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the base URL, and `absoluteSiteUrl` joins paths onto it the same way.
+When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the origin, and `absoluteSiteUrl` joins paths onto it the same way.
 
 ## Pagination
 
