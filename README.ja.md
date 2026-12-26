@@ -149,6 +149,34 @@ raw ボディへの署名で認証されるプロバイダの配信は `webhook`
 署名が認証そのものなので、webhook エンドポイントは `auth: "public"` を宣言し、セッションや CSRF の requirement がその代わりになることはありません。その組み合わせ、安全なメソッド、multipart ボディ、ストリームや CSV の出力、署名ヘッダを `input.headers` に再宣言することは宣言時に弾かれます。`idempotency` は `webhook` と併用できません。プロバイダは `Idempotency-Key` を送らないためです。配信の重複排除はプロバイダのイベント識別子か、状態遷移そのもので行ってください。shop の例では、繰り返された決済配信が注文を既に支払済みとして見つけます。レート制限は署名検証と入力検証の後に適用されるため、制限するのはハンドラであり、検証の作業ではありません。生成される OpenAPI ドキュメントには、必須の署名ヘッダパラメータ、その `apiKey` セキュリティスキーム、宣言されたリクエストメディアタイプ、一様な `400`、`x-kamski-webhook` 拡張が出力されます。生成クライアントはエンドポイントに印を付け、呼び出しとフォーム生成を拒否します。署名の秘密はサーバ側のものだからです。
 
 
+## CORS
+
+クロスオリジンのブラウザ利用は endpoint ごとに `cors` で宣言します。宣言が名指すのは origin と応答ポリシーで、許可メソッドとリクエストヘッダは endpoint 宣言から導出し、再度宣言しません。
+
+```ts
+{
+  auth: "public",
+  cors: {
+    exposeHeaders: ["x-request-id"],
+    maxAge: 600,
+    origins: ["https://partner.example"],
+  },
+  method: "GET",
+  output: v.object({ items: v.array(productOutput) }),
+  path: "/api/products",
+}
+```
+
+`origins` は、直列化された `http` または `https` の origin（スキーム、ホスト、必要な場合の非デフォルトポートのみで、パスなし）の空でないリストか、ちょうど `["*"]` です。`["*"]` と `credentials: true` の組み合わせは宣言時エラーで、`allowMethods` や `allowHeaders` のような未知のフィールドも同様です。フレームワークは `Access-Control-Allow-Methods` を、同じパスのうち CORS 宣言がその origin を許可するメソッドから導出し、`Access-Control-Allow-Headers` を body の `content-type`、宣言された `input.headers`、idempotency 宣言時の `idempotency-key` ヘッダ、requirement のヘッダパラメータから導出します。`exposeHeaders` に書けるのは、endpoint が宣言した応答ヘッダ、宣言済みエラーのヘッダ、`x-request-id` のようなフレームワークのヘッダだけです。CORS セーフリスト済みの応答ヘッダは宣言不要です。`maxAge` は 0 から 86400 までの整数秒です。
+
+preflight（`Origin` と `Access-Control-Request-Method` を持つ `OPTIONS`）には、ハンドラも requirement もレート制限も実行せず、そのパスの宣言からフレームワークが答えます。宣言された origin とメソッドで、リクエストヘッダが導出済みか CORS セーフリスト済みだけなら、導出した許可ヘッダとメソッド、宣言された credentials と `maxAge`、`Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers` を伴う `204` を返します。それ以外（`cors` 宣言のない endpoint への preflight を含む）は CORS 許可ヘッダなしの `403`（`cors_forbidden`）です。明示的な `OPTIONS` endpoint は実際の `OPTIONS` リクエストに引き続き答えますが、preflight はフレームワークが所有するため、そこへの `cors` 宣言は拒否されます。
+
+実際のリクエストでは、宣言された origin は endpoint を実行し、成功でもエラーでも応答に `Access-Control-Allow-Origin`（credentials なしのワイルドカードでのみ `*`、それ以外は正確な origin）、宣言時の `Access-Control-Allow-Credentials`、宣言時の `Access-Control-Expose-Headers`、`Vary: Origin` が付きます。宣言されていないクロスオリジンの `Origin` は、ハンドラ実行前に同じ `403`（`cors_forbidden`）を返します。宣言は許可リストなので、CORS が応答を隠すだけであることを理由に、リスト外のブラウザ origin に対して状態変更 endpoint を実行しません。`Origin` のないリクエストと同一オリジンのリクエストは通常どおり実行され、CORS 許可ヘッダは付きません。そのため同一オリジンの生成クライアントやアイランドはそのまま動きます。`cors` のない endpoint は実際のリクエストについて従来の挙動を保ち、CORS ヘッダは付きません。拒否されるのは preflight だけです。
+
+危険な組み合わせは宣言時エラーです。CSRF requirement は `cors` と並べられません。生成クライアントは CSRF トークンをクロスオリジンへ送らず、CSRF チェックはクロスサイトのリクエストを拒否するため、クロスオリジンの呼び出しがすべて失敗するからです。セッション requirement を `cors` と並べる場合は、名前付き origin と `credentials: true` が必要です。そうでなければブラウザはセッション cookie を送らず、すべての呼び出しが `401` になります。セッション cookie は `SameSite=Lax` か `Strict` のみなので、credentials 付きセッション CORS が使えるのはサブドメインのような同一サイト・クロスオリジンの呼び出し元であり、この宣言が cookie 属性を変えることはありません。`webhook` や socket 出力と並ぶ `cors` も拒否されます。署名付きプロバイダ配信はブラウザリクエストではなく、WebSocket アップグレードは CORS リクエストではないからです。`Origin` はブラウザが付けるもので認証ではなく、ブラウザでないクライアントは任意の `Origin` を送れるため、`cors` は必要な場所での auth や CSRF の代替にはなりません。
+
+生成される OpenAPI ドキュメントには、宣言と導出したメソッド・ヘッダを持つ `x-kamski-cors` 拡張、各 operation の CORS 応答ヘッダと `403`、そしてそのパスに明示的な `OPTIONS` endpoint がない場合の preflight 用 `options` operation が入ります。生成クライアントは宣言された credentials モードを持ちます。クロスオリジンの `request()` は宣言時に `credentials: "include"`、そうでなければ `"omit"` を送り、credentials 付きクロスオリジンの `subscribe()` は credentials 付きでイベントストリームを開き、同一オリジンの呼び出しはデフォルトの credentials と CSRF ヘッダを保ちます。
+
 ## セッション
 
 セッションマネージャは読み取りのたびに走るバージョン検査を宣言できます。`version.of(data)` がセッションに保存されたバージョンを取り出し、`version.current(data, ctx)` がアプリの ctx からそのセッションの現在のバージョンを返し、任意の `version.refresh(data, ctx)` が古くなったセッションデータを再構築するか、`null` を返して失効させます。`refresh` が宣言されていない場合、古くなったセッションは次の読み取り時に遅延失効します。検査に ctx が必要なため、バージョン付きマネージャは `readSession(request, ctx)` と `requireSession(request, ctx, redirectTo)` で ctx を必須とします。バージョン宣言のないマネージャは ctx を取りません。セッション requirement は dispatch の ctx をそのまま渡すので、エンドポイントハンドラに追加の配線は要りません。

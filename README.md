@@ -149,6 +149,34 @@ The framework owns the order: it reads the raw bytes under the same `maxBodyByte
 The signature is the authentication, so a webhook endpoint declares `auth: "public"` and no session or CSRF requirement stands in for it; that combination, a safe method, a multipart body, a streamed or CSV output, and declaring the signature header again in `input.headers` are rejected at declaration time. `idempotency` cannot be declared beside `webhook`, because the provider does not send an `Idempotency-Key`; deduplicate deliveries on the provider event identity or on the state transition itself, as the shop example does when a repeated payment delivery finds the order already paid. Rate limits still apply, after verification and validation, so they bound the handler and not the verification work. The generated OpenAPI document carries the required signature header parameter, an `apiKey` security scheme for it, the declared request media type, the uniform `400`, and the `x-kamski-webhook` extension. The generated client marks the endpoint and refuses to call it or build a form for it, because the signing secret belongs on the server.
 
 
+## CORS
+
+Cross-origin browser use is declared per endpoint with `cors`. The declaration names the origins and the response policy; the allowed methods and request headers are derived from the endpoint declarations, never declared again:
+
+```ts
+{
+  auth: "public",
+  cors: {
+    exposeHeaders: ["x-request-id"],
+    maxAge: 600,
+    origins: ["https://partner.example"],
+  },
+  method: "GET",
+  output: v.object({ items: v.array(productOutput) }),
+  path: "/api/products",
+}
+```
+
+`origins` is a non-empty list of serialized `http` or `https` origins (scheme, host, and a non-default port when needed, with no path), or exactly `["*"]`. `credentials: true` beside `["*"]` is rejected at declaration time, as are unknown fields such as `allowMethods` or `allowHeaders`: the framework derives `Access-Control-Allow-Methods` from the methods of the same path whose CORS declaration allows the origin, and `Access-Control-Allow-Headers` from the body `content-type`, the declared `input.headers`, the `idempotency-key` header when idempotency is declared, and requirement header parameters. `exposeHeaders` may only name response headers the endpoint declares, declared error headers, or framework headers such as `x-request-id`; CORS-safelisted response headers need no declaration. `maxAge` is whole seconds from 0 to 86400.
+
+The framework answers preflight (`OPTIONS` with `Origin` and `Access-Control-Request-Method`) from the declarations of the path without running a handler, a requirement, or a rate limit: a declared origin, method, and only derived or CORS-safelisted request headers answer `204` with the derived allow headers and methods, the declared credentials and `maxAge`, and `Vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers`; anything else, including preflight to an endpoint without a `cors` declaration, answers `403` (`cors_forbidden`) with no CORS allow headers. An explicit `OPTIONS` endpoint still answers actual `OPTIONS` requests, and declaring `cors` on it is rejected because the framework owns preflight.
+
+For the actual request, a declared origin runs the endpoint and the response, success or error, carries `Access-Control-Allow-Origin` (`*` only for a non-credentialed wildcard, otherwise the exact origin), `Access-Control-Allow-Credentials` when declared, `Access-Control-Expose-Headers` when declared, and `Vary: Origin`. A cross-origin `Origin` that is not declared answers the same `403` (`cors_forbidden`) before the handler runs: the declaration is an allowlist, so a state-changing endpoint does not execute for a browser origin outside it merely because CORS would hide the response. Requests with no `Origin`, and same-origin requests, run as usual without CORS allow headers, so the generated client and islands on the same origin keep working. An endpoint without `cors` keeps the previous behavior for actual requests and gains no CORS headers; only its preflight is refused.
+
+The dangerous combinations are declaration-time errors. A CSRF requirement cannot stand beside `cors`, because the generated client does not send the CSRF token cross-origin and the CSRF check rejects cross-site requests, so every cross-origin call would fail. A session requirement beside `cors` requires `credentials: true` with named origins, because otherwise the browser sends no session cookie and every call answers `401`; session cookies are `SameSite=Lax` or `Strict` only, so credentialed session CORS serves same-site cross-origin callers such as a subdomain, and the declaration does not change cookie attributes. `cors` beside `webhook` or a socket output is also rejected: a signed provider delivery is not a browser request, and a WebSocket upgrade is not a CORS request. `Origin` is supplied by the browser and is not authentication; a non-browser client can send any `Origin`, so `cors` does not replace auth or CSRF where those are required.
+
+The generated OpenAPI document carries an `x-kamski-cors` extension with the declaration and the derived methods and headers, the CORS response headers and the `403` on each operation, and a generated `options` operation for preflight when the path declares no explicit `OPTIONS` endpoint. The generated client carries the declared credentials mode: cross-origin `request()` calls send `credentials: "include"` when declared and `"omit"` when not, credentialed cross-origin `subscribe()` opens the event stream with credentials, and same-origin calls keep the default credentials and the CSRF header.
+
 ## Sessions
 
 A session manager can declare a version check that runs on every read: `version.of(data)` extracts the version stored in the session, `version.current(data, ctx)` returns the current version for that session from the app ctx, and the optional `version.refresh(data, ctx)` rebuilds stale session data or answers `null` to revoke it. When no `refresh` is declared, a stale session is revoked lazily at the next read. Because the check needs the ctx, a versioned manager requires it in `readSession(request, ctx)` and `requireSession(request, ctx, redirectTo)`; a manager without a version declaration takes no ctx. The session requirement passes the dispatch ctx through, so endpoint handlers need no extra wiring.
