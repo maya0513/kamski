@@ -155,10 +155,10 @@ describe("discoveryEntrySource", () => {
       'import { bodyFieldShapes, declaredCsrfCookieName, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSocketOutput, isSseOutput } from "@kamski-js/backend/internal";',
     );
     expect(source).toContain(
-      '{ csrfCookieName: declaredCsrfCookieName(endpoint0), declaredFileBytes: declaredFileBytes(endpoint0.input.body), ...declaredErrorInfo(endpoint0), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, socket: isSocketOutput(endpoint0.output), sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
+      '{ csrfCookieName: declaredCsrfCookieName(endpoint0), declaredFileBytes: declaredFileBytes(endpoint0.input.body), ...declaredErrorInfo(endpoint0), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, idempotent: endpoint0.idempotency !== undefined, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, socket: isSocketOutput(endpoint0.output), sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
     );
     expect(source).toContain(
-      '{ csrfCookieName: declaredCsrfCookieName(endpoint1), declaredFileBytes: declaredFileBytes(endpoint1.input.body), ...declaredErrorInfo(endpoint1), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, socket: isSocketOutput(endpoint1.output), sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
+      '{ csrfCookieName: declaredCsrfCookieName(endpoint1), declaredFileBytes: declaredFileBytes(endpoint1.input.body), ...declaredErrorInfo(endpoint1), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, idempotent: endpoint1.idempotency !== undefined, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, socket: isSocketOutput(endpoint1.output), sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
     );
   });
 
@@ -183,6 +183,7 @@ describe("writeClientModule", () => {
           csrfCookieName: null,
           file: "health.ts",
           method: "GET",
+          idempotent: false,
           multipart: false,
           path: "/api/health",
           socket: false,
@@ -209,6 +210,7 @@ describe("writeClientModule", () => {
           csrfCookieName: null,
           file: "upload.ts",
           method: "POST",
+          idempotent: false,
           multipart: true,
           path: "/api/upload",
           socket: false,
@@ -221,6 +223,7 @@ describe("writeClientModule", () => {
           csrfCookieName: null,
           file: "events.ts",
           method: "GET",
+          idempotent: false,
           multipart: false,
           path: "/api/events",
           socket: false,
@@ -251,6 +254,7 @@ describe("writeClientModule", () => {
           csrfCookieName: null,
           file: "upload.ts",
           method: "POST",
+          idempotent: false,
           multipart: true,
           path: "/api/upload",
           socket: false,
@@ -277,6 +281,7 @@ describe("writeClientModule", () => {
           csrfCookieName: null,
           file: "custom.ts",
           method: "POST",
+          idempotent: false,
           multipart: false,
           path: "/api/custom",
           socket: false,

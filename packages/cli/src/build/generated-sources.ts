@@ -152,7 +152,7 @@ export function discoveryEntrySource(
   ];
   for (const [i, file] of endpointsFiles.entries()) {
     lines.push(
-      `  { csrfCookieName: declaredCsrfCookieName(endpoint${i}), declaredFileBytes: declaredFileBytes(endpoint${i}.input.body), ...declaredErrorInfo(endpoint${i}), fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, socket: isSocketOutput(endpoint${i}.output), sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
+      `  { csrfCookieName: declaredCsrfCookieName(endpoint${i}), declaredFileBytes: declaredFileBytes(endpoint${i}.input.body), ...declaredErrorInfo(endpoint${i}), fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, idempotent: endpoint${i}.idempotency !== undefined, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, socket: isSocketOutput(endpoint${i}.output), sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
     );
   }
   lines.push("];");

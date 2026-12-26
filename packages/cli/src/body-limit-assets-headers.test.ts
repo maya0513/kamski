@@ -30,6 +30,7 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
     csrfCookieName: null,
     file: "posts.ts",
     method: "POST",
+    idempotent: false,
     multipart: true,
     path: "/api/posts",
     socket: false,

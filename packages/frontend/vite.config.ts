@@ -76,6 +76,7 @@ export default defineConfig({
       files: ["src/client/api-types.ts"],
       rules: {
         "typescript/method-signature-style": "off",
+        "typescript/no-generated-empty-object-type": "off",
       },
     },
     {
@@ -162,7 +163,7 @@ export default defineConfig({
     },
     {
       // 入力なしの呼び出し型が空の型になること自体を検証するテスト。
-      files: ["src/api-client.test.ts"],
+      files: ["src/api-client.test.ts", "src/api-client-idempotency.test.ts"],
       rules: {
         "typescript/no-generated-empty-object-type": "off",
       },

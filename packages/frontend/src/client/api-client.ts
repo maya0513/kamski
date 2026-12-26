@@ -136,6 +136,46 @@ function appendFormField(data: FormData, name: string, value: unknown): void {
   appendFormValue(data, name, value);
 }
 
+const IDEMPOTENCY_KEY_PATTERN = /^[\u0021-\u007E]{1,512}$/u;
+
+function applyIdempotencyKey(args: {
+  headers: Record<string, string>;
+  key: string;
+  route: ApiRouteData;
+  supplied: unknown;
+}): void {
+  const { headers, key, route, supplied } = args;
+  if (route.idempotency !== true) {
+    if (supplied !== undefined) {
+      throw new Error(
+        `endpoint ${key} does not declare idempotency: remove idempotencyKey, or declare idempotency on the endpoint so the key has declared retention`,
+      );
+    }
+    return;
+  }
+  const existingName = Object.keys(headers).find(
+    (name) => name.toLowerCase() === "idempotency-key",
+  );
+  let idempotencyKey: unknown = supplied ?? headers[existingName ?? ""];
+  if (idempotencyKey === undefined) {
+    if (typeof globalThis.crypto.randomUUID !== "function") {
+      throw new TypeError(
+        `endpoint ${key} declares idempotency but this environment cannot generate a key: crypto.randomUUID needs a secure context, so supply idempotencyKey per logical operation`,
+      );
+    }
+    idempotencyKey = globalThis.crypto.randomUUID();
+  }
+  if (typeof idempotencyKey !== "string" || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
+    throw new TypeError(
+      `endpoint ${key} idempotencyKey must be a non-empty string of at most 512 visible ASCII characters: use one key per logical operation and reuse it only to retry that operation`,
+    );
+  }
+  if (existingName !== undefined && existingName !== "idempotency-key") {
+    Reflect.deleteProperty(headers, existingName);
+  }
+  headers["idempotency-key"] = idempotencyKey;
+}
+
 function buildFormData(body: unknown): FormData {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new TypeError("a multipart request body must be an object of fields");
@@ -201,6 +241,7 @@ export function createApiClient<Map>(
           headers[name] = scalarText(value, `header "${name}"`);
         }
       }
+      applyIdempotencyKey({ headers, key, route, supplied: raw.idempotencyKey });
       const init: RequestInit = { headers, method: route.method };
       const hasCsrfHeader = Object.keys(headers).some(
         (name) => name.toLowerCase() === "x-csrf-token",

@@ -17,6 +17,7 @@ export function clientModuleSource(args: {
     path: string;
     absPath: string;
     multipart: boolean;
+    idempotent?: boolean;
     socket?: boolean;
     sse?: boolean;
     fields?: Record<string, BodyFieldShape>;
@@ -75,7 +76,7 @@ export function clientModuleSource(args: {
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
-        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.socket === true ? ", socket: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
+        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.idempotent === true ? ", idempotency: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.socket === true ? ", socket: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
     ),
     ...(csrfCookieName === undefined && validation === undefined
       ? ["  ], options);"]
@@ -100,6 +101,7 @@ export function clientModuleSource(args: {
 
 export interface DiscoveryEndpoint {
   csrfCookieName: string | null;
+  idempotent: boolean;
   declaredFileBytes?: number | null;
   file: string;
   method: string;
@@ -122,6 +124,7 @@ const DISCOVERY_ENTRY_FIELDS = [
   ["method", "string"],
   ["path", "string"],
   ["multipart", "boolean"],
+  ["idempotent", "boolean"],
   ["socket", "boolean"],
   ["sse", "boolean"],
   ["undescribedBody", "boolean"],
@@ -228,6 +231,7 @@ export function expectedClientSource(
       csrfCookieName: ep.csrfCookieName,
       ...(ep.fields === undefined ? {} : { fields: ep.fields }),
       ...(ep.undescribedBody ? { formUnavailable: true } : {}),
+      ...(ep.idempotent ? { idempotent: true } : {}),
       ...(ep.socket ? { socket: true } : {}),
       ...(ep.sse ? { sse: true } : {}),
       errorStatuses: ep.errorStatuses,

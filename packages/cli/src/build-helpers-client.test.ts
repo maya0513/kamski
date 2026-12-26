@@ -97,6 +97,7 @@ describe("assertDiscoveryModule", () => {
           csrfCookieName: null,
           file: "a.ts",
           method: "GET",
+          idempotent: false,
           multipart: false,
           path: "/a",
           socket: false,
@@ -131,6 +132,7 @@ describe("assertDiscoveryModule", () => {
       csrfCookieName: null,
       file: "a.ts",
       method: "GET",
+      idempotent: false,
       multipart: false,
       path: "/a",
       socket: false,
@@ -145,6 +147,7 @@ describe("assertDiscoveryModule", () => {
       { ...entry, method: 2 },
       { ...entry, path: 3 },
       { ...entry, multipart: "no" },
+      { ...entry, idempotent: "no" },
       { ...entry, sse: "no" },
       { ...entry, undescribedBody: "no" },
       { ...entry, errorStatuses: "no" },
@@ -165,6 +168,7 @@ describe("checkClientFreshness", () => {
       csrfCookieName: null,
       file: "health.ts",
       method: "GET",
+      idempotent: false,
       multipart: false,
       path: "/api/health",
       socket: false,
@@ -244,5 +248,45 @@ describe("checkClientFreshness", () => {
     });
     expect(stale.fresh).toBe(false);
     expect(stale.message).toContain("declares no endpoints");
+  });
+});
+
+describe("expectedClientSource idempotency", () => {
+  it("marks idempotent endpoints in the generated route data", () => {
+    const source = expectedClientSource(
+      [
+        {
+          csrfCookieName: null,
+          errorStatuses: [400, 409, 422],
+          file: "checkout.ts",
+          idempotent: true,
+          method: "POST",
+          multipart: false,
+          path: "/api/orders",
+          rawErrorStatuses: [],
+          socket: false,
+          sse: false,
+          undescribedBody: false,
+        },
+        {
+          csrfCookieName: null,
+          errorStatuses: [],
+          file: "health.ts",
+          idempotent: false,
+          method: "GET",
+          multipart: false,
+          path: "/api/health",
+          rawErrorStatuses: [],
+          socket: false,
+          sse: false,
+          undescribedBody: false,
+        },
+      ],
+      "/app/endpoints",
+    );
+    expect(source).toContain(
+      '{ key: "POST /api/orders", method: "POST", path: "/api/orders", idempotency: true, errorStatuses: [400,409,422] }',
+    );
+    expect(source).toContain('{ key: "GET /api/health", method: "GET", path: "/api/health" }');
   });
 });

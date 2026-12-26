@@ -47,8 +47,14 @@ type OptionalInputPart<S> = {
 
 type Flatten<T> = { [K in keyof T]: T[K] };
 
+type IdempotencyKeyInput<E> = E extends { readonly __types?: { idempotency: infer I } }
+  ? I extends true
+    ? { idempotencyKey?: string }
+    : Record<never, never>
+  : Record<never, never>;
+
 export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
-  ? Flatten<RequiredInputPart<S> & OptionalInputPart<S>>
+  ? Flatten<RequiredInputPart<S> & OptionalInputPart<S> & IdempotencyKeyInput<E>>
   : Record<string, never>;
 
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
@@ -150,6 +156,7 @@ export interface ApiRouteData {
   method: string;
   path: string;
   multipart?: boolean;
+  idempotency?: boolean;
   socket?: boolean;
   sse?: boolean;
   bodyFields?: Record<string, ApiBodyField>;
@@ -163,6 +170,7 @@ export interface ApiRequestInput {
   query?: Record<string, unknown>;
   headers?: Record<string, unknown>;
   body?: unknown;
+  idempotencyKey?: unknown;
 }
 
 export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
