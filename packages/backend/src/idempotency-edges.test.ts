@@ -316,6 +316,26 @@ describe("endpoint idempotency store failures", () => {
   });
 });
 
+describe("endpoint idempotency store declaration", () => {
+  it("accepts a store object directly instead of a ctx function", async () => {
+    const ctx = makeCtx(),
+      handler = handlerFor(
+        endpointWith(
+          (c) => {
+            c.calls += 1;
+            return { id: "order-1" };
+          },
+          { store: ctx.store },
+        ),
+        ctx,
+      );
+    expect((await handler(post())).status).toBe(200);
+    const replay = await handler(post());
+    expect(replay.headers.get("idempotency-replayed")).toBe("true");
+    expect(ctx.calls).toBe(1);
+  });
+});
+
 describe("endpoint idempotency fingerprint", () => {
   it("covers params, query, and declared headers", async () => {
     const ctx = makeCtx(),
@@ -363,6 +383,8 @@ describe("endpoint idempotency fingerprint", () => {
       { ok: true, value: null },
       { ok: true, value: undefined },
       { ok: true, value: true },
+      { ok: true, value: false },
+      { ok: true, value: [1, , "x"] },
       { ok: true, value: -0 },
       { ok: true, value: "text" },
       { ok: true, value: 10n },

@@ -149,6 +149,9 @@ describe("idempotency declaration", () => {
     expect(() =>
       declare({ idempotency: { ...declaration, maxStoredResponseBytes: 1_000_001 } }),
     ).toThrow("integer number of bytes");
+    expect(() => declare({ idempotency: { ...declaration, maxStoredResponseBytes: 1.5 } })).toThrow(
+      "integer number of bytes",
+    );
   });
 
   it("rejects a principal that is not a function", () => {
@@ -198,6 +201,7 @@ describe("idempotency placement", () => {
     expect(() =>
       declare({
         idempotency: declaration,
+        input: undefined,
         method: "GET",
         output: socket({ receive: v.string(), send: v.string() }),
       }),
