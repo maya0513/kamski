@@ -31,6 +31,11 @@ export {
   type SqlitePasswordResetStore,
 } from "./account-stores-sqlite.ts";
 export {
+  createSqliteEndpointIdempotencyStore,
+  type SqliteEndpointIdempotencyStore,
+  type SqliteEndpointIdempotencyStoreOptions,
+} from "./endpoint-idempotency-store-sqlite.ts";
+export {
   createSqliteJobDedupeStore,
   type SqliteJobDedupeStore,
   type SqliteJobDedupeStoreOptions,
