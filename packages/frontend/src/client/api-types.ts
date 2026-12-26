@@ -157,6 +157,7 @@ export interface ApiRouteData {
   path: string;
   multipart?: boolean;
   idempotency?: boolean;
+  webhook?: boolean;
   socket?: boolean;
   sse?: boolean;
   bodyFields?: Record<string, ApiBodyField>;

@@ -226,6 +226,11 @@ export function createApiClient<Map>(
     ): Promise<ApiCallOutput<Map[K]>> => {
       const prepared = routeFor(key),
         { route } = prepared;
+      if (route.webhook === true) {
+        throw new Error(
+          `endpoint ${key} is a signed webhook endpoint: the provider signs deliveries with a server secret, so the generated client cannot call it; declare a separate endpoint for browser use`,
+        );
+      }
       if (route.sse === true) {
         throw new Error(
           `endpoint ${key} is a server-sent events endpoint: use subscribe() instead of request()`,

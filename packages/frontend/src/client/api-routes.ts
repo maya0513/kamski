@@ -26,6 +26,11 @@ export function indexApiRoutes<T>(
 }
 
 export function assertFormControlsAvailable(route: ApiRouteData, key: string): void {
+  if (route.webhook === true) {
+    throw new Error(
+      `endpoint ${key} is a signed webhook endpoint: the provider signs deliveries with a server secret, so the generated client cannot call it or build a form for it; declare a separate endpoint for browser use`,
+    );
+  }
   if (route.formUnavailable === true) {
     throw new Error(
       `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,

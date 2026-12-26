@@ -103,6 +103,7 @@ describe("assertDiscoveryModule", () => {
           socket: false,
           sse: true,
           undescribedBody: false,
+          webhook: false,
           errorStatuses: [],
           rawErrorStatuses: [],
         },
@@ -138,6 +139,7 @@ describe("assertDiscoveryModule", () => {
       socket: false,
       sse: false,
       undescribedBody: false,
+      webhook: false,
       errorStatuses: [],
       rawErrorStatuses: [],
     };
@@ -148,6 +150,7 @@ describe("assertDiscoveryModule", () => {
       { ...entry, path: 3 },
       { ...entry, multipart: "no" },
       { ...entry, idempotent: "no" },
+      { ...entry, webhook: "no" },
       { ...entry, sse: "no" },
       { ...entry, undescribedBody: "no" },
       { ...entry, errorStatuses: "no" },
@@ -174,6 +177,7 @@ describe("checkClientFreshness", () => {
       socket: false,
       sse: false,
       undescribedBody: false,
+      webhook: false,
       errorStatuses: [],
       rawErrorStatuses: [],
     },
@@ -267,6 +271,7 @@ describe("expectedClientSource idempotency", () => {
           socket: false,
           sse: false,
           undescribedBody: false,
+          webhook: false,
         },
         {
           csrfCookieName: null,
@@ -280,6 +285,7 @@ describe("expectedClientSource idempotency", () => {
           socket: false,
           sse: false,
           undescribedBody: false,
+          webhook: false,
         },
       ],
       "/app/endpoints",
@@ -288,5 +294,32 @@ describe("expectedClientSource idempotency", () => {
       '{ key: "POST /api/orders", method: "POST", path: "/api/orders", idempotency: true, errorStatuses: [400,409,422] }',
     );
     expect(source).toContain('{ key: "GET /api/health", method: "GET", path: "/api/health" }');
+  });
+});
+
+describe("expectedClientSource webhook", () => {
+  it("marks signed webhook endpoints in the generated route data", () => {
+    const source = expectedClientSource(
+      [
+        {
+          csrfCookieName: null,
+          errorStatuses: [],
+          file: "payment-webhook.ts",
+          idempotent: false,
+          method: "POST",
+          multipart: false,
+          path: "/api/webhooks/payment",
+          rawErrorStatuses: [],
+          socket: false,
+          sse: false,
+          undescribedBody: false,
+          webhook: true,
+        },
+      ],
+      "/app/endpoints",
+    );
+    expect(source).toContain(
+      '{ key: "POST /api/webhooks/payment", method: "POST", path: "/api/webhooks/payment", webhook: true }',
+    );
   });
 });
