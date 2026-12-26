@@ -131,7 +131,11 @@ export default defineConfig({
     },
     {
       // Sequential requests are the subject: a duplicate must arrive after the first claim.
-      files: ["src/idempotency.test.ts", "src/idempotency-edges.test.ts"],
+      files: [
+        "src/idempotency.test.ts",
+        "src/idempotency-edges.test.ts",
+        "src/idempotency-fingerprint.test.ts",
+      ],
       rules: {
         "no-await-in-loop": "off",
       },
