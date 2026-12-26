@@ -242,6 +242,10 @@ describe("Cart island", () => {
     submitForm(container);
     await flush();
     expect(container.textContent).toContain("Checkout failed.");
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("Checkout failed.");
+    expect(await app.ctx.db.countOrders()).toBe(0);
   });
 });
 
