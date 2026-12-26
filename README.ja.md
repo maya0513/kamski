@@ -56,6 +56,8 @@ function Counter(props: { initial: number }) {
 export default defineIsland(Counter, { trigger: "load" });
 ```
 
+mutation には JavaScript が必要です。生成フォームとアイランドは、生成クライアントを使ってブラウザからエンドポイントを呼び、JavaScript 無効時のフォーム送信へのフォールバックはありません。JavaScript が無効でも、静的ページとサーバー描画ページは読め、通常のリンク遷移もできますが、サインイン、生成フォームの送信、その他の状態を変更する操作は実行されません。JavaScript 無しで mutation を受け付けなければならないアプリは、その経路を生成フォームとアイランドの仕組みの外で自ら宣言します。
+
 ## エンドポイント
 
 各 API エンドポイントは、メソッド、パス、入力、出力、認証を宣言します。型付きクライアントも同じ宣言から生成されます。エンドポイントは、エンドポイントディレクトリ（既定は `endpoints`）の `.ts` モジュールを走査して発見されます。それ以外の場所にある宣言は、そこにあるモジュールから import して再 export してください。発見が届かない宣言は、黙って未登録になるのではなく build エラーになります。
@@ -401,7 +403,7 @@ queue は framework が所有します。`queue` 宣言は runtime ごとに tra
 
 生成された entry は producer または memory queue を作り、`createCtx` が戻った後に ctx の `jobQueue` 契約フィールドへ埋めます。`createCtx` はそれを宣言せず、返してしまうとエラーになります。ctx の型は `JobQueueCtx<BaseCtx, Payloads>` で、`BaseCtx` は `createCtx` の戻り値です。ジョブ handler も同じ ctx を受け取るので、handler は `ctx.jobQueue` から後続のジョブを enqueue できます。producer の型は狭いままです。`enqueue` と `delayPolicy` だけで、`drain` や `deadLetters` はありません。未宣言のジョブ名や不正な payload は、何も送られる前に拒否されます。各 queue は delay の方針を `queue.delayPolicy` として宣言します。memory queue は 2147483647 までのミリ秒単位の遅延を正確に受け付け、Cloudflare queue は遅延を秒単位に切り上げて最大 43200000 まで受け付けます。enqueue の結果は丸め後の `effectiveDelayMs` を報告します。Node の shutdown では schedule runner が止まり、HTTP が drain し、その後 memory queue が lifecycle の `drainTimeoutMs` の範囲で drain します。それでも残ったジョブはプロセスとともに捨てられます。`createQueueProducer(binding, jobs)` と `createMemoryJobQueue({ ctx, jobs })` は、backend を単体で使う場合や custom producer の中で使う場合のために残ります。
 
-schedule は `defineJobs` の `schedules` に一度だけ、必須の `timeZone: "UTC"` とともに宣言します。cron 式は Node でも Cloudflare でも常に UTC で実行されるので、現地時刻は宣言の中で UTC に変換し、他のタイムゾーンは受け付けません。ビルドは server 宣言から schedule を読み取り、曜日を Cloudflare の番号付け（1 が日曜）に変換し、異なる式ごとに trigger を1つ登録して、Cloudflare の cron trigger を生成します。複数のジョブが1つの式を共有できます。`kamski.config.ts` に別の cron 宣言は無く、残っている `cloudflare.crons` は拒否されます。
+schedule は `defineJobs` の `schedules` に一度だけ、必須の `timeZone: "UTC"` とともに宣言します。cron 式は Node でも Cloudflare でも常に UTC で実行されるので、現地時刻は宣言の中で UTC に変換し、他のタイムゾーンは受け付けません。ビルドは server 宣言から schedule を読み取り、曜日を Cloudflare の番号付け（1 が日曜）に変換し、異なる式ごとに trigger を1つ登録して、Cloudflare の cron trigger を生成します。複数のジョブが1つの式を共有できます。`kamski.config.ts` に別の cron 宣言は無く、残っている `cloudflare.crons` は拒否されます。 cron 方言は部分集合です。フィールドは minute、hour、day-of-month、month、day-of-week のちょうど5つで、秒や年のフィールドはありません。値は数値のみで、範囲は minute 0-59、hour 0-23、day-of-month 1-31、month 1-12、day-of-week 0-7 です。0 と 7 はどちらも日曜です。各フィールドには `*`、カンマリスト、範囲 `a-b`、ステップ `*/n` と `a-b/n` が使えます。`JAN` や `MON` のような名前、`@daily` のような別名、`L`、`W`、`#`、`?` の拡張は受け付けず、宣言エラーになります。day-of-month と day-of-week の両方が制限されている場合、どちらかのフィールドに一致すればその日は一致します。
 
 cron の発火は occurrence で、schedule の同一性と予定時刻で識別されます。schedule の同一性は宣言された `id`、既定では `<job>:<cron>` で、同じ同一性に解決される2つの schedule は宣言エラーです。既定では occurrence は手動の仕事と同じ queue へ enqueue されるので、`maxAttempts` と `retryDelayMs` は schedule されたジョブにも enqueue されたジョブとまったく同じように効き、handler は `job.scheduleId` と `job.scheduledAt` を見ます。schedule に `delivery: "direct"` を宣言することは、handler を tick の中で実行し、次の tick を再試行とする明示的な選択です。1以外の `maxAttempts` や `retryDelayMs` を宣言したジョブの direct schedule は宣言エラーです。そうでなければそれらの設定が黙って無効になるからです。`overlap: "skip"` は、同じ schedule の前の occurrence がまだ pending または実行中の間、occurrence を落とします。既定の `"allow"` は並行に実行します。Node では `catchUp: "latest"` が起動時に直近の逃した occurrence を1回発火し、既定の `"skip"` は逃した occurrence を捨てます。Cloudflare の cron trigger に catch-up はありません。同じ occurrence を2回発火することは duplicate で、handler は再度実行されません。共有の `dedupeStore` があれば occurrence の重複排除と overlap の skip はプロセスをまたいで効きます。無ければ各プロセスが自分の occurrence を発火するので、handler は冪等でなければなりません。Cloudflare で `dedupeStore` が無い場合、overlap の skip は isolate をまたいでは保証されません。
 
@@ -474,7 +476,7 @@ export default defineCollections({
 
 エントリは生成モジュール `#kamski/content`（`getCollection`、`getEntry`、`resolveReference`、`searchCollection`）から読みます。このモジュールは提供する全エントリを埋め込むためブラウザモジュールではなく、アイランドやブラウザ描画ページから import するとビルドが失敗します。アイランドはページ props でエントリを受け取るか、生成クライアント `#kamski/client` 経由でエンドポイントから読みます。エントリ型の型のみ import はブラウザコードでも使えます。
 
-Markdown エントリは `body` を一度だけ格納します。`html` は初回アクセス時に body から描画してキャッシュし、`search: ["title", "body"]` と宣言した検索フィールドは格納された body を検索します。`"server"` の Markdown コレクションがある場合、Markdown レンダラーはサーバーバンドルの一部になります。`"build"` の Markdown コレクションはビルド時に描画され、エントリもレンダラーもデプロイされるバンドルに入りません。
+Markdown エントリは `body` を一度だけ格納します。`html` は初回アクセス時に body から描画してキャッシュし、`search: ["title", "body"]` と宣言した検索フィールドは格納された body を検索します。`"server"` の Markdown コレクションがある場合、Markdown レンダラーはサーバーバンドルの一部になります。`"build"` の Markdown コレクションはビルド時に描画され、エントリもレンダラーもデプロイされるバンドルに入りません。 Markdown は author-trusted なコンテンツです。Markdown コレクションは `trust: "author"` を、Markdown ページは frontmatter で `trust: author` を宣言し、どちらもアプリの作者がリポジトリ内で管理するファイルを名指しします。ユーザー生成 Markdown の描画は範囲外です。レンダラーは作者コンテンツから限定的な危険 HTML を取り除きますが、その除去は信頼できない入力に対する sanitizer の保証ではありません。ユーザーが書いた Markdown を描画するアプリは、HTML の前に専用の sanitizer を置くか、投稿をテキストとして描画します。
 
 埋め込まれるコンテンツは、全ロケールを通じてエントリ数とサイズに比例して増えます。ビルドは、`"server"` コレクションの埋め込みが 512 KiB を超えたとき最大のコレクションを名指して notes に警告し、サーバーまたは Workers バンドルが 1 MiB を超えたときも警告します。`kamski analyze` はクライアントバンドルをファイルごとに、サーバー、Workers、生成コンテンツのサイズとともに報告します。ビルド時にだけ読むコレクションは規模によらず `"build"` が適し、`"server"` コレクションは上限のある集合に対する実行時検索と参照に適します。それを超えるコレクションは、バンドルではなくエンドポイントの背後のストアやデータベースに置くべきものです。
 
