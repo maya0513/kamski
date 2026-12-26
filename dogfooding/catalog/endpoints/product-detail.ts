@@ -6,6 +6,11 @@ import { productOutput } from "./products.ts";
 export default defineEndpoint(
   {
     auth: "public",
+    cors: {
+      exposeHeaders: ["x-request-id"],
+      maxAge: 600,
+      origins: ["https://partner.example"],
+    },
     errors: {
       404: v.object({ error: v.literal("product_not_found") }),
     },

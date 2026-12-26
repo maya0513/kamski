@@ -68,6 +68,11 @@ export const productOutput = v.object({
 export default defineEndpoint(
   {
     auth: "public",
+    cors: {
+      exposeHeaders: ["x-request-id"],
+      maxAge: 600,
+      origins: ["https://partner.example"],
+    },
     input: {
       query: v.object({
         category: v.optional(v.array(categorySchema)),
