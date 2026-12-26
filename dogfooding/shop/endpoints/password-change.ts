@@ -31,11 +31,8 @@ export default definePasswordChangeEndpoint<AppCtx, SessionData>({
   store: (ctx) => ctx.passwordChange,
   userId: (session) => session.data.userId,
   verifyCurrentPassword: async (userId, password, ctx) => {
-    const user = ctx.users.find((entry) => entry.id === userId);
-    if (user === undefined) {
-      return null;
-    }
-    const credential = await ctx.db.credentialFor(userId);
+    const user = ctx.users.find((entry) => entry.id === userId),
+      credential = await ctx.db.credentialFor(userId);
     if (credential !== undefined) {
       const verified = await passwordHasher.verify(password, credential.passwordHash);
       return verified ? { expectedPasswordHash: credential.passwordHash } : null;
