@@ -253,10 +253,11 @@ export const passwordHasher = definePasswordHasher({
   algorithm: "pbkdf2-sha256",
   iterations: 100_000,
   saltBytes: 16,
+  transport: "workers",
 });
 ```
 
-`passwordHasher.hash(password)` stores `pbkdf2-sha256$<iterations>$<salt>$<hash>` with a fresh random salt; `passwordHasher.verify(password, stored)` reads the parameters back out of the stored string, so hashes written under older parameters keep verifying after the declaration changes, and malformed stored values answer `false` instead of throwing. `passwordHasher.verifyDummy(password)` performs the same derivation and always answers `false`, for the unknown-account path that must cost the same as a real verification. The default iteration count is 100,000; an app that never runs on Workers can declare more.
+`passwordHasher.hash(password)` stores `pbkdf2-sha256$<iterations>$<salt>$<hash>` with a fresh random salt; `passwordHasher.verify(password, stored)` reads the parameters back out of the stored string, so hashes written under older parameters keep verifying after the declaration changes, and malformed stored values answer `false` instead of throwing. `passwordHasher.verifyDummy(password)` performs the same derivation and always answers `false`, for the unknown-account path that must cost the same as a real verification. The default iteration count is 100,000, which is also the Cloudflare Workers PBKDF2 cap (`WORKERS_PBKDF2_MAX_ITERATIONS`). The declaration names the transport the cap applies to: `transport: "workers"` rejects an iteration count above 100,000 at declaration time, and verifying a stored hash above the cap under that declaration throws an error naming the cap and the rehash or reset that fixes it, instead of surfacing the runtime `NotSupportedError`. Declaring more than 100,000 iterations requires naming `transport: "node"`, the declaration that this app never runs on Workers; without a transport name, an iteration count above the cap is a declaration error. A derivation the runtime still refuses with `NotSupportedError`, for example a Node-declared hasher or a stored hash above the cap reaching Workers, is rethrown naming the iteration count and the Workers cap.
 
 ```ts
 // endpoints/password-reset-request.ts

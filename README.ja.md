@@ -253,10 +253,11 @@ export const passwordHasher = definePasswordHasher({
   algorithm: "pbkdf2-sha256",
   iterations: 100_000,
   saltBytes: 16,
+  transport: "workers",
 });
 ```
 
-`passwordHasher.hash(password)` は毎回新しいランダム salt で `pbkdf2-sha256$<iterations>$<salt>$<hash>` を保存します。`passwordHasher.verify(password, stored)` はパラメータを保存文字列から読み戻すので、宣言を変えた後も古いパラメータで書かれたハッシュは検証でき、壊れた保存値は例外ではなく `false` を返します。`passwordHasher.verifyDummy(password)` は同じ導出を行って常に `false` を返し、実在しないアカウントでも実在する場合と同じコストにすべき経路で使います。反復回数のデフォルトは 100,000 です。Workers で動かさないアプリはより多く宣言できます。
+`passwordHasher.hash(password)` は毎回新しいランダム salt で `pbkdf2-sha256$<iterations>$<salt>$<hash>` を保存します。`passwordHasher.verify(password, stored)` はパラメータを保存文字列から読み戻すので、宣言を変えた後も古いパラメータで書かれたハッシュは検証でき、壊れた保存値は例外ではなく `false` を返します。`passwordHasher.verifyDummy(password)` は同じ導出を行って常に `false` を返し、実在しないアカウントでも実在する場合と同じコストにすべき経路で使います。反復回数のデフォルトは 100,000 で、これは Cloudflare Workers の PBKDF2 上限（`WORKERS_PBKDF2_MAX_ITERATIONS`）でもあります。宣言では上限がかかる transport を名指しします。`transport: "workers"` は 100,000 を超える反復回数を宣言時に弾き、その宣言で上限を超える保存ハッシュを検証すると、実行時の `NotSupportedError` ではなく、上限と、直し方である再ハッシュまたはリセットを名指しする例外になります。100,000 を超える宣言には、このアプリを Workers で動かさないという宣言である `transport: "node"` の名指しが必要です。transport を名指ししないまま上限を超える反復回数は宣言エラーです。それでも実行環境が `NotSupportedError` で導出を拒否した場合、たとえば Node と宣言したハッシャーや上限を超える保存ハッシュが Workers に届いた場合は、反復回数と Workers の上限を名指しして投げ直します。
 
 ```ts
 // endpoints/password-reset-request.ts

@@ -61,9 +61,11 @@ export {
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export {
   definePasswordHasher,
+  WORKERS_PBKDF2_MAX_ITERATIONS,
   type PasswordHashAlgorithm,
   type PasswordHasher,
   type PasswordHasherOptions,
+  type PasswordHasherTransport,
 } from "./password-hasher.ts";
 export {
   definePasswordResetConfirmEndpoint,

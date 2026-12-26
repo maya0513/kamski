@@ -6,13 +6,18 @@ const MAX_ITERATIONS = 10_000_000;
 const MAX_SALT_BYTES = 128;
 const MAX_HASH_BYTES = 128;
 
+export const WORKERS_PBKDF2_MAX_ITERATIONS = 100_000;
+
 export type PasswordHashAlgorithm = "pbkdf2-sha256";
+
+export type PasswordHasherTransport = "node" | "workers";
 
 export interface PasswordHasherOptions {
   algorithm?: PasswordHashAlgorithm;
   hashBytes?: number;
   iterations?: number;
   saltBytes?: number;
+  transport?: PasswordHasherTransport;
 }
 
 export interface PasswordHasher {
@@ -20,6 +25,7 @@ export interface PasswordHasher {
   readonly hashBytes: number;
   readonly iterations: number;
   readonly saltBytes: number;
+  readonly transport: PasswordHasherTransport | undefined;
   hash(password: string): Promise<string>;
   verify(password: string, encoded: string): Promise<boolean>;
   verifyDummy(password: string): Promise<false>;
@@ -40,7 +46,27 @@ function assertPassword(password: string): void {
   }
 }
 
+function assertTransportDeclaration(
+  transport: PasswordHasherTransport | undefined,
+  iterations: number,
+): void {
+  if (iterations <= WORKERS_PBKDF2_MAX_ITERATIONS) {
+    return;
+  }
+  if (transport === "workers") {
+    throw new Error(
+      `definePasswordHasher declares transport "workers" with iterations ${iterations}, but Cloudflare Workers caps PBKDF2 at ${WORKERS_PBKDF2_MAX_ITERATIONS} iterations: declare iterations at or below ${WORKERS_PBKDF2_MAX_ITERATIONS}, or declare transport "node" only when this app never runs on Workers`,
+    );
+  }
+  if (transport === undefined) {
+    throw new Error(
+      `definePasswordHasher declares iterations ${iterations} above the Cloudflare Workers PBKDF2 cap of ${WORKERS_PBKDF2_MAX_ITERATIONS} without naming a transport: declare transport "workers" with iterations at or below ${WORKERS_PBKDF2_MAX_ITERATIONS}, or declare transport "node" when this app never runs on Workers`,
+    );
+  }
+}
+
 async function derive(
+  subject: string,
   password: string,
   salt: Uint8Array,
   iterations: number,
@@ -49,11 +75,21 @@ async function derive(
   const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, [
     "deriveBits",
   ]);
-  const bits = await crypto.subtle.deriveBits(
-    { hash: "SHA-256", iterations, name: "PBKDF2", salt: salt as BufferSource },
-    key,
-    bytes * 8,
-  );
+  const bits = await crypto.subtle
+    .deriveBits(
+      { hash: "SHA-256", iterations, name: "PBKDF2", salt: salt as BufferSource },
+      key,
+      bytes * 8,
+    )
+    .catch((error: unknown) => {
+      if (error instanceof Error && error.name === "NotSupportedError") {
+        throw new Error(
+          `${subject} uses PBKDF2 with ${iterations} iterations, which this runtime refused with NotSupportedError: Cloudflare Workers caps PBKDF2 at ${WORKERS_PBKDF2_MAX_ITERATIONS} iterations, so declare iterations at or below ${WORKERS_PBKDF2_MAX_ITERATIONS} with transport "workers", or rehash stored passwords at or below the cap before serving them from Workers`,
+          { cause: error },
+        );
+      }
+      throw error;
+    });
   return new Uint8Array(bits);
 }
 
@@ -71,35 +107,44 @@ export function definePasswordHasher(options: PasswordHasherOptions = {}): Passw
     throw new TypeError("definePasswordHasher options must be an object");
   }
   assertKnownKeys({
-    allowed: ["algorithm", "hashBytes", "iterations", "saltBytes"],
+    allowed: ["algorithm", "hashBytes", "iterations", "saltBytes", "transport"],
     noun: "option",
     value: declared,
     where: "definePasswordHasher",
   });
   const algorithm: unknown = options.algorithm ?? "pbkdf2-sha256",
     hashBytes = options.hashBytes ?? 32,
-    iterations = options.iterations ?? 100_000,
-    saltBytes = options.saltBytes ?? 16;
+    iterations = options.iterations ?? WORKERS_PBKDF2_MAX_ITERATIONS,
+    saltBytes = options.saltBytes ?? 16,
+    transport: unknown = options.transport;
   if (typeof algorithm !== "string") {
     throw new TypeError('password hasher algorithm must be "pbkdf2-sha256"');
   }
   if (algorithm !== "pbkdf2-sha256") {
     throw new Error('password hasher algorithm must be "pbkdf2-sha256"');
   }
+  if (transport !== undefined && typeof transport !== "string") {
+    throw new TypeError('password hasher transport must be "node" or "workers"');
+  }
+  if (transport !== undefined && transport !== "node" && transport !== "workers") {
+    throw new Error('password hasher transport must be "node" or "workers"');
+  }
   assertDeclaredInteger("password hasher iterations", iterations, 1, MAX_ITERATIONS);
   assertDeclaredInteger("password hasher saltBytes", saltBytes, 8, MAX_SALT_BYTES);
   assertDeclaredInteger("password hasher hashBytes", hashBytes, 16, MAX_HASH_BYTES);
+  assertTransportDeclaration(transport, iterations);
   return Object.freeze({
     algorithm,
     hash: async (password: string): Promise<string> => {
       assertPassword(password);
       const salt = crypto.getRandomValues(new Uint8Array(saltBytes)),
-        hash = await derive(password, salt, iterations, hashBytes);
+        hash = await derive("password hasher hash", password, salt, iterations, hashBytes);
       return `pbkdf2-sha256$${iterations}$${base64UrlEncode(salt)}$${base64UrlEncode(hash)}`;
     },
     hashBytes,
     iterations,
     saltBytes,
+    transport,
     verify: async (password: string, encoded: string): Promise<boolean> => {
       assertPassword(password);
       if (typeof encoded !== "string") {
@@ -125,12 +170,29 @@ export function definePasswordHasher(options: PasswordHasherOptions = {}): Passw
       ) {
         return false;
       }
-      const actual = await derive(password, salt, storedIterations, expected.length);
+      if (transport === "workers" && storedIterations > WORKERS_PBKDF2_MAX_ITERATIONS) {
+        throw new Error(
+          `stored password hash uses PBKDF2 with ${storedIterations} iterations, above the Cloudflare Workers cap of ${WORKERS_PBKDF2_MAX_ITERATIONS} declared for this password hasher: rehash the password at or below ${WORKERS_PBKDF2_MAX_ITERATIONS} iterations on Node, or reset the password, before serving this account from Workers`,
+        );
+      }
+      const actual = await derive(
+        "stored password hash",
+        password,
+        salt,
+        storedIterations,
+        expected.length,
+      );
       return constantTimeEqual(actual, expected);
     },
     verifyDummy: async (password: string): Promise<false> => {
       assertPassword(password);
-      await derive(password, new Uint8Array(saltBytes), iterations, hashBytes);
+      await derive(
+        "password hasher dummy verification",
+        password,
+        new Uint8Array(saltBytes),
+        iterations,
+        hashBytes,
+      );
       return false;
     },
   });

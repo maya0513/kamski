@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { definePasswordHasher } from "./index.ts";
+import { definePasswordHasher, WORKERS_PBKDF2_MAX_ITERATIONS } from "./index.ts";
 
 const encodeBase64Url = (value: Uint8Array): string =>
   btoa(String.fromCodePoint(...value))
@@ -33,6 +33,8 @@ describe("definePasswordHasher", () => {
     expect(hasher.iterations).toBe(100_000);
     expect(hasher.saltBytes).toBe(16);
     expect(hasher.hashBytes).toBe(32);
+    expect(hasher.transport).toBeUndefined();
+    expect(WORKERS_PBKDF2_MAX_ITERATIONS).toBe(100_000);
     expect(Object.isFrozen(hasher)).toBe(true);
   });
 
@@ -132,7 +134,12 @@ describe("definePasswordHasher", () => {
 
 describe("definePasswordHasher boundaries", () => {
   it("accepts the declared maxima", () => {
-    const hasher = definePasswordHasher({ hashBytes: 128, iterations: 10_000_000, saltBytes: 128 });
+    const hasher = definePasswordHasher({
+      hashBytes: 128,
+      iterations: 10_000_000,
+      saltBytes: 128,
+      transport: "node",
+    });
     expect(hasher.iterations).toBe(10_000_000);
     expect(hasher.saltBytes).toBe(128);
     expect(hasher.hashBytes).toBe(128);
@@ -198,6 +205,99 @@ describe("verifyDummy awaiting", () => {
       expect(settled).toBe(false);
       gate.resolve(new ArrayBuffer(32));
       await expect(pending).resolves.toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("password hasher transport declaration", () => {
+  it("accepts the Workers cap and a named Node transport above it", () => {
+    expect(definePasswordHasher({ iterations: 100_000, transport: "workers" }).transport).toBe(
+      "workers",
+    );
+    expect(definePasswordHasher({ iterations: 600_000, transport: "node" }).transport).toBe("node");
+    expect(definePasswordHasher({ iterations: 100_000 }).transport).toBeUndefined();
+  });
+
+  it("rejects iterations above the Workers cap under a Workers declaration", () => {
+    expect(() => definePasswordHasher({ iterations: 100_001, transport: "workers" })).toThrow(
+      'declares transport "workers" with iterations 100001, but Cloudflare Workers caps PBKDF2 at 100000',
+    );
+    expect(() => definePasswordHasher({ iterations: 100_001, transport: "workers" })).toThrow(
+      'declare transport "node" only when this app never runs on Workers',
+    );
+  });
+
+  it("requires naming the transport above the Workers cap", () => {
+    expect(() => definePasswordHasher({ iterations: 100_001 })).toThrow(
+      "above the Cloudflare Workers PBKDF2 cap of 100000 without naming a transport",
+    );
+    expect(() => definePasswordHasher({ iterations: 100_001 })).toThrow(
+      'declare transport "node" when this app never runs on Workers',
+    );
+  });
+
+  it("rejects an unknown transport", () => {
+    expect(() => definePasswordHasher({ transport: 1 as never })).toThrow(TypeError);
+    expect(() => definePasswordHasher({ transport: 1 as never })).toThrow(
+      'transport must be "node" or "workers"',
+    );
+    expect(() => definePasswordHasher({ transport: "deno" as never })).toThrow(
+      'transport must be "node" or "workers"',
+    );
+  });
+
+  it("names the Workers cap instead of deriving a stored hash above it", async () => {
+    const hasher = definePasswordHasher({ iterations: 100_000, transport: "workers" });
+    const stored = KNOWN_HASH.replace("$1000$", "$100001$");
+    await expect(hasher.verify("correct horse", stored)).rejects.toThrow(
+      "stored password hash uses PBKDF2 with 100001 iterations, above the Cloudflare Workers cap of 100000",
+    );
+    await expect(hasher.verify("correct horse", stored)).rejects.toThrow(
+      "rehash the password at or below 100000 iterations on Node, or reset the password",
+    );
+  });
+
+  it("still verifies a stored hash above the cap under a Node declaration", async () => {
+    const nodeHasher = definePasswordHasher({ iterations: 100_001, transport: "node" });
+    const encoded = await nodeHasher.hash("correct horse");
+    expect(encoded.startsWith("pbkdf2-sha256$100001$")).toBe(true);
+    await expect(nodeHasher.verify("correct horse", encoded)).resolves.toBe(true);
+    await expect(
+      definePasswordHasher({ iterations: 1000 }).verify("correct horse", encoded),
+    ).resolves.toBe(true);
+  });
+
+  it("names the cap when the runtime refuses the derivation", async () => {
+    const refusal = new Error("iteration counts above 100000 are not supported");
+    refusal.name = "NotSupportedError";
+    const spy = vi.spyOn(crypto.subtle, "deriveBits").mockRejectedValue(refusal);
+    try {
+      const hasher = definePasswordHasher({ iterations: 600_000, transport: "node" });
+      await expect(hasher.hash("correct horse")).rejects.toThrow(
+        "password hasher hash uses PBKDF2 with 600000 iterations, which this runtime refused with NotSupportedError",
+      );
+      await expect(hasher.hash("correct horse")).rejects.toThrow(
+        "Cloudflare Workers caps PBKDF2 at 100000 iterations",
+      );
+      await expect(hasher.verify("correct horse", KNOWN_HASH)).rejects.toThrow(
+        "stored password hash uses PBKDF2 with 1000 iterations",
+      );
+      await expect(hasher.verifyDummy("correct horse")).rejects.toThrow(
+        "password hasher dummy verification uses PBKDF2 with 600000 iterations",
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("passes through a derivation failure that is not the cap refusal", async () => {
+    const failure = new Error("derivation exploded");
+    const spy = vi.spyOn(crypto.subtle, "deriveBits").mockRejectedValue(failure);
+    try {
+      const hasher = definePasswordHasher({ iterations: 1000 });
+      await expect(hasher.hash("correct horse")).rejects.toBe(failure);
     } finally {
       spy.mockRestore();
     }
