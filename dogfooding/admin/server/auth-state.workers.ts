@@ -1,4 +1,4 @@
-import { kvBinding } from "@kamski-js/backend";
+import { bindDeferred, kvBinding } from "@kamski-js/backend";
 import type { OAuthState, PasskeyChallenge } from "@kamski-js/auth";
 import { defineDeferredAuthStateStore, type AuthStateStore } from "@kamski-js/stores";
 import { createKvAuthStateStore } from "@kamski-js/stores/kv";
@@ -25,6 +25,5 @@ export const passkeyChallengeStore: AuthStateStore<PasskeyChallenge> =
   deferredPasskeyChallenge.store;
 
 export function bindAuthStateEnv(env: unknown): void {
-  deferredOAuthState.bind(env);
-  deferredPasskeyChallenge.bind(env);
+  bindDeferred(env, [deferredOAuthState, deferredPasskeyChallenge]);
 }

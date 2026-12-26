@@ -4,7 +4,7 @@ import {
   defineDeferredSessionStore,
   type SessionVersionOptions,
 } from "@kamski-js/auth";
-import { d1Binding } from "@kamski-js/backend";
+import { bindDeferred, d1Binding } from "@kamski-js/backend";
 import { type SessionStore } from "@kamski-js/stores";
 import type { Role, User } from "./data.ts";
 import { sessionSecretSpec, storeEncryptionSecretSpec } from "./secrets.ts";
@@ -62,6 +62,5 @@ const deferredSessions = defineDeferredSessionManager<SessionData, SessionVersio
 export const sessions = deferredSessions.sessions;
 
 export function bindSessionEnv(env: unknown): void {
-  deferredStore.bind(env);
-  deferredSessions.bind(env);
+  bindDeferred(env, [deferredStore, deferredSessions]);
 }

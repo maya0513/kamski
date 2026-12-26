@@ -116,3 +116,49 @@ export function defineDeferred<T>(init: (env: unknown) => T): Deferred<T> {
     get: (): T => initialize(),
   };
 }
+
+export interface BindableDeferred {
+  bind(env: unknown): void;
+}
+
+export function bindDeferred(env: unknown, deferred: readonly BindableDeferred[]): void {
+  if (!Array.isArray(deferred)) {
+    throw new TypeError(
+      "bindDeferred(env, deferred) takes an array enumerating every deferred value to bind, as in bindDeferred(env, [deferredStore, deferredSessions]); there is no registry to bind from, so each deferred value must be listed explicitly",
+    );
+  }
+  if (deferred.length === 0) {
+    throw new Error(
+      "bindDeferred(env, []) binds nothing; enumerate the deferred values this entry point owns, or remove the call",
+    );
+  }
+  const seen = new Set<BindableDeferred>();
+  for (const [index, entry] of deferred.entries()) {
+    const candidate: unknown = entry;
+    if (
+      candidate === null ||
+      typeof candidate !== "object" ||
+      typeof Reflect.get(candidate, "bind") !== "function"
+    ) {
+      throw new TypeError(
+        `bindDeferred entry at index ${index} has no bind(env) method; enumerate deferred values from defineDeferred or a deferred store or session wrapper, each of which provides bind(env)`,
+      );
+    }
+    if (seen.has(entry)) {
+      throw new Error(
+        `bindDeferred entry at index ${index} is enumerated twice; list each deferred value once, so a repeated entry cannot hide a different deferred value that was left out`,
+      );
+    }
+    seen.add(entry);
+  }
+  for (const [index, entry] of deferred.entries()) {
+    try {
+      entry.bind(env);
+    } catch (error) {
+      throw new Error(
+        `bindDeferred failed binding the deferred value at index ${index}: ${error instanceof Error ? error.message : String(error)}; entries before it stay bound, so fix that deferred value's environment and bind again`,
+        { cause: error },
+      );
+    }
+  }
+}

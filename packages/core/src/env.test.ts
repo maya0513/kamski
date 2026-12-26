@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  bindDeferred,
   defineDeferred,
   defineSecret,
   lookupEnv,
@@ -282,5 +283,87 @@ describe("defineEnv and resolveEnv", () => {
     });
     expect(deferred.get().ORIGIN).toBe("https://example.com");
     expect(deferred.get().PORT).toBe(8080);
+  });
+});
+
+describe("bindDeferred", () => {
+  it("binds every enumerated deferred value in order with the same env", () => {
+    const order: string[] = [],
+      env = { bound: true },
+      first = defineDeferred((bound) => {
+        order.push("first");
+        return bound;
+      }),
+      wrapper = {
+        bind: (bound: unknown): void => {
+          order.push("wrapper");
+          expect(bound).toBe(env);
+        },
+      },
+      last = defineDeferred((bound) => {
+        order.push("last");
+        return bound;
+      });
+    bindDeferred(env, [first, wrapper, last]);
+    expect(order).toEqual(["first", "wrapper", "last"]);
+    expect(first.get()).toBe(env);
+    expect(last.get()).toBe(env);
+  });
+
+  it("rejects a non-array, an empty enumeration, a bindless entry, and a duplicate", () => {
+    const deferred = defineDeferred(() => "value");
+    expect(() => {
+      bindDeferred({}, deferred as never);
+    }).toThrow("takes an array enumerating every deferred value to bind");
+    expect(() => {
+      bindDeferred({}, []);
+    }).toThrow("bindDeferred(env, []) binds nothing");
+    expect(() => {
+      bindDeferred({}, [deferred, {} as never]);
+    }).toThrow("bindDeferred entry at index 1 has no bind(env) method");
+    expect(() => {
+      bindDeferred({}, [null as never]);
+    }).toThrow("bindDeferred entry at index 0 has no bind(env) method");
+    expect(() => {
+      bindDeferred({}, [deferred, deferred]);
+    }).toThrow("bindDeferred entry at index 1 is enumerated twice");
+  });
+
+  it("names the failing entry, keeps earlier entries bound, and preserves the cause", () => {
+    const env = { bound: true },
+      first = defineDeferred((bound) => bound),
+      failure = new Error("binding DB is missing"),
+      broken = {
+        bind: (): void => {
+          throw failure;
+        },
+      },
+      never = defineDeferred((bound) => bound);
+    let thrown: unknown;
+    try {
+      bindDeferred(env, [first, broken, never]);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain(
+      "bindDeferred failed binding the deferred value at index 1: binding DB is missing",
+    );
+    expect((thrown as Error).cause).toBe(failure);
+    expect(first.get()).toBe(env);
+    never.bind(env);
+    expect(never.get()).toBe(env);
+  });
+
+  it("wraps a non-Error failure from a bind method", () => {
+    const broken = {
+      bind: (): void => {
+        const failure: unknown = "missing binding";
+        throw failure;
+      },
+    };
+    expect(() => {
+      bindDeferred({}, [broken]);
+    }).toThrow("bindDeferred failed binding the deferred value at index 0: missing binding");
   });
 });
