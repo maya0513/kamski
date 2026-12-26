@@ -1,5 +1,6 @@
 import type {
   ApiEventSource,
+  ApiEventSourceInit,
   ApiRequestInput,
   SseHandlersOf,
   SseListener,
@@ -47,7 +48,8 @@ export function subscribeToRoute(args: {
   handlers: SseHandlersOf<never>;
   input: ApiRequestInput;
   key: string;
-  openEventSource(url: string): ApiEventSource;
+  openEventSource(url: string, init?: ApiEventSourceInit): ApiEventSource;
+  withCredentials: boolean;
   prepared: PreparedRoute;
 }): SseSubscription {
   const { handlers, input: rawInput, key, prepared } = args;
@@ -59,7 +61,9 @@ export function subscribeToRoute(args: {
       `endpoint ${key} declares input.headers: EventSource cannot send custom headers, so subscribe() cannot supply them`,
     );
   }
-  const source = args.openEventSource(`${args.baseUrl}${buildUrl(prepared, rawInput)}`);
+  const source = args.openEventSource(`${args.baseUrl}${buildUrl(prepared, rawInput)}`, {
+    withCredentials: args.withCredentials,
+  });
   const registered: { listener: SseListener; type: string }[] = [];
   registerErrorListeners(source, handlers, registered);
   for (const [name, handler] of Object.entries(handlers)) {

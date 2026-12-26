@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { clearCsrfToken, readCsrfToken, type ApiRouteData } from "./client/api-client.ts";
-import { makeCapturedClient as makeClient } from "./api-client.test-helpers.ts";
+import {
+  clearCsrfToken,
+  createApiClient,
+  readCsrfToken,
+  type ApiRouteData,
+} from "./client/api-client.ts";
+import { makeCapturedClient as makeClient, makeCapturedClient } from "./api-client.test-helpers.ts";
 
 const routes: ApiRouteData[] = [
   { key: "POST /api/echo", method: "POST", path: "/api/echo" },
@@ -148,5 +153,75 @@ describe("validation messages follow the document language", () => {
     } finally {
       document.documentElement.lang = "";
     }
+  });
+});
+
+const corsRoutes: ApiRouteData[] = [
+  {
+    cors: { credentials: true },
+    key: "GET /api/me",
+    method: "GET",
+    path: "/api/me",
+  },
+  {
+    cors: { credentials: false },
+    key: "GET /api/products",
+    method: "GET",
+    path: "/api/products",
+  },
+  { key: "GET /api/plain", method: "GET", path: "/api/plain" },
+  {
+    cors: { credentials: true },
+    key: "GET /api/events",
+    method: "GET",
+    path: "/api/events",
+    sse: true,
+  },
+];
+
+describe("api client cors", () => {
+  it("sends credentials cross-origin only as the declaration names", async () => {
+    document.cookie = "kamski_csrf=token-1; Path=/";
+    const { calls, client } = makeCapturedClient(corsRoutes, {
+      baseUrl: "https://api.example.com",
+    });
+    await client.request("GET /api/me");
+    await client.request("GET /api/products");
+    await client.request("GET /api/plain");
+    expect(calls[0]?.init.credentials).toBe("include");
+    expect(calls[1]?.init.credentials).toBe("omit");
+    expect(calls[2]?.init.credentials).toBeUndefined();
+    for (const call of calls) {
+      expect(call.init.headers).not.toHaveProperty("x-csrf-token");
+    }
+  });
+
+  it("leaves same-origin credentials and the CSRF header alone", async () => {
+    document.cookie = "kamski_csrf=token-2; Path=/";
+    const { calls, client } = makeCapturedClient(corsRoutes);
+    await client.request("GET /api/products");
+    expect(calls[0]?.init.credentials).toBeUndefined();
+    expect(calls[0]?.init.headers).toMatchObject({ "x-csrf-token": "token-2" });
+  });
+
+  it("opens credentialed cross-origin event streams with credentials", () => {
+    const opened: { init: { withCredentials: boolean } | undefined; url: string }[] = [];
+    const client = createApiClient(corsRoutes, {
+      baseUrl: "https://api.example.com",
+      eventSource: (url, init) => {
+        opened.push({ init, url });
+        return {
+          addEventListener: () => undefined,
+          close: () => undefined,
+          removeEventListener: () => undefined,
+        };
+      },
+    }) as unknown as {
+      subscribe(key: string, handlers: Record<string, unknown>): { close(): void };
+    };
+    client.subscribe("GET /api/events", {}).close();
+    expect(opened).toEqual([
+      { init: { withCredentials: true }, url: "https://api.example.com/api/events" },
+    ]);
   });
 });

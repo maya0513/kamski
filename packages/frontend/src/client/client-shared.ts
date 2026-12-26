@@ -35,6 +35,7 @@ export type {
   ApiClientOptions,
   ApiEventSource,
   ApiEventSourceFactory,
+  ApiEventSourceInit,
   ApiFetch,
   ApiRequestInput,
   ApiRouteData,

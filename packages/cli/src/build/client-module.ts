@@ -19,6 +19,7 @@ export function clientModuleSource(args: {
     multipart: boolean;
     idempotent?: boolean;
     webhook?: boolean;
+    cors?: { credentials: boolean };
     socket?: boolean;
     sse?: boolean;
     fields?: Record<string, BodyFieldShape>;
@@ -77,7 +78,7 @@ export function clientModuleSource(args: {
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
-        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.idempotent === true ? ", idempotency: true" : ""}${ep.webhook === true ? ", webhook: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.socket === true ? ", socket: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
+        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.idempotent === true ? ", idempotency: true" : ""}${ep.webhook === true ? ", webhook: true" : ""}${ep.cors === undefined ? "" : `, cors: { credentials: ${ep.cors.credentials} }`}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.socket === true ? ", socket: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
     ),
     ...(csrfCookieName === undefined && validation === undefined
       ? ["  ], options);"]
@@ -104,6 +105,7 @@ export interface DiscoveryEndpoint {
   csrfCookieName: string | null;
   idempotent: boolean;
   webhook: boolean;
+  cors: { credentials: boolean } | null;
   declaredFileBytes?: number | null;
   file: string;
   method: string;
@@ -133,6 +135,13 @@ const DISCOVERY_ENTRY_FIELDS = [
   ["undescribedBody", "boolean"],
 ] as const;
 
+function isCorsDiscovery(value: unknown): boolean {
+  return (
+    value === null ||
+    (typeof value === "object" && typeof Reflect.get(value, "credentials") === "boolean")
+  );
+}
+
 function isNumberList(value: unknown): boolean {
   return Array.isArray(value) && value.every((entry) => typeof entry === "number");
 }
@@ -156,6 +165,7 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
       DISCOVERY_ENTRY_FIELDS.some(([name, kind]) => typeof Reflect.get(item, name) !== kind) ||
       (Reflect.get(item, "csrfCookieName") !== null &&
         typeof Reflect.get(item, "csrfCookieName") !== "string") ||
+      !isCorsDiscovery(Reflect.get(item, "cors")) ||
       !isNumberList(Reflect.get(item, "errorStatuses")) ||
       !isNumberList(Reflect.get(item, "rawErrorStatuses"))
     ) {
@@ -236,6 +246,7 @@ export function expectedClientSource(
       ...(ep.undescribedBody ? { formUnavailable: true } : {}),
       ...(ep.idempotent ? { idempotent: true } : {}),
       ...(ep.webhook ? { webhook: true } : {}),
+      ...(ep.cors === null ? {} : { cors: ep.cors }),
       ...(ep.socket ? { socket: true } : {}),
       ...(ep.sse ? { sse: true } : {}),
       errorStatuses: ep.errorStatuses,

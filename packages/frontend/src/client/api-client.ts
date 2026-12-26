@@ -206,7 +206,16 @@ export function createApiClient<Map>(
     baseUrl = options?.baseUrl ?? "";
   let baseIsSameOrigin: boolean | null = null;
   const openEventSource: ApiEventSourceFactory =
-    options?.eventSource ?? ((url: string): ApiEventSource => new EventSource(url));
+      options?.eventSource ??
+      ((url: string, init?: { withCredentials: boolean }): ApiEventSource =>
+        new EventSource(url, init)),
+    baseSameOrigin = (): boolean => {
+      baseIsSameOrigin ??=
+        baseUrl === "" ||
+        ("location" in globalThis &&
+          new URL(baseUrl, globalThis.location.href).origin === globalThis.location.origin);
+      return baseIsSameOrigin;
+    };
   const client: ApiClient<Map> = {
     form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
       const { route } = routeFor(key);
@@ -251,11 +260,10 @@ export function createApiClient<Map>(
       const hasCsrfHeader = Object.keys(headers).some(
         (name) => name.toLowerCase() === "x-csrf-token",
       );
-      baseIsSameOrigin ??=
-        baseUrl === "" ||
-        ("location" in globalThis &&
-          new URL(baseUrl, globalThis.location.href).origin === globalThis.location.origin);
-      if (!hasCsrfHeader && baseIsSameOrigin) {
+      if (route.cors !== undefined && !baseSameOrigin()) {
+        init.credentials = route.cors.credentials ? "include" : "omit";
+      }
+      if (!hasCsrfHeader && baseSameOrigin()) {
         const csrfToken = readCsrfToken(options?.csrfCookieName);
         if (csrfToken !== null) {
           headers["x-csrf-token"] = csrfToken;
@@ -283,15 +291,18 @@ export function createApiClient<Map>(
       key: K,
       handlers: SseHandlersOf<Map[K]>,
       input?: ApiCallInput<Map[K]>,
-    ): SseSubscription =>
-      subscribeToRoute({
+    ): SseSubscription => {
+      const prepared = routeFor(key);
+      return subscribeToRoute({
         baseUrl,
         handlers,
         input: input ?? {},
         key,
         openEventSource,
-        prepared: routeFor(key),
-      }),
+        prepared,
+        withCredentials: prepared.route.cors?.credentials === true && !baseSameOrigin(),
+      });
+    },
     socket: <K extends SocketKeyOf<Map>>(
       key: K,
       handlers: SocketHandlers<ApiSocketReceive<Map[K]>>,

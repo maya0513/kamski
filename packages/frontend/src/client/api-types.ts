@@ -147,7 +147,11 @@ export interface ApiEventSource {
   close(): void;
 }
 
-export type ApiEventSourceFactory = (url: string) => ApiEventSource;
+export interface ApiEventSourceInit {
+  withCredentials: boolean;
+}
+
+export type ApiEventSourceFactory = (url: string, init?: ApiEventSourceInit) => ApiEventSource;
 
 export type ApiBodyField = BodyFieldShape;
 
@@ -158,6 +162,7 @@ export interface ApiRouteData {
   multipart?: boolean;
   idempotency?: boolean;
   webhook?: boolean;
+  cors?: { credentials: boolean };
   socket?: boolean;
   sse?: boolean;
   bodyFields?: Record<string, ApiBodyField>;

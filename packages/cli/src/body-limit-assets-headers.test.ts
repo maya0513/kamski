@@ -37,6 +37,7 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
     sse: false,
     undescribedBody: false,
     webhook: false,
+    cors: null,
     errorStatuses: [],
     rawErrorStatuses: [],
   };

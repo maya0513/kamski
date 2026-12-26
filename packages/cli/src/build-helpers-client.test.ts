@@ -104,6 +104,7 @@ describe("assertDiscoveryModule", () => {
           sse: true,
           undescribedBody: false,
           webhook: false,
+          cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
         },
@@ -140,6 +141,7 @@ describe("assertDiscoveryModule", () => {
       sse: false,
       undescribedBody: false,
       webhook: false,
+      cors: null,
       errorStatuses: [],
       rawErrorStatuses: [],
     };
@@ -151,6 +153,8 @@ describe("assertDiscoveryModule", () => {
       { ...entry, multipart: "no" },
       { ...entry, idempotent: "no" },
       { ...entry, webhook: "no" },
+      { ...entry, cors: "no" },
+      { ...entry, cors: { credentials: "yes" } },
       { ...entry, sse: "no" },
       { ...entry, undescribedBody: "no" },
       { ...entry, errorStatuses: "no" },
@@ -178,6 +182,7 @@ describe("checkClientFreshness", () => {
       sse: false,
       undescribedBody: false,
       webhook: false,
+      cors: null,
       errorStatuses: [],
       rawErrorStatuses: [],
     },
@@ -272,6 +277,7 @@ describe("expectedClientSource idempotency", () => {
           sse: false,
           undescribedBody: false,
           webhook: false,
+          cors: null,
         },
         {
           csrfCookieName: null,
@@ -286,6 +292,7 @@ describe("expectedClientSource idempotency", () => {
           sse: false,
           undescribedBody: false,
           webhook: false,
+          cors: null,
         },
       ],
       "/app/endpoints",
@@ -314,12 +321,41 @@ describe("expectedClientSource webhook", () => {
           sse: false,
           undescribedBody: false,
           webhook: true,
+          cors: null,
         },
       ],
       "/app/endpoints",
     );
     expect(source).toContain(
       '{ key: "POST /api/webhooks/payment", method: "POST", path: "/api/webhooks/payment", webhook: true }',
+    );
+  });
+});
+
+describe("expectedClientSource cors", () => {
+  it("carries the declared credentials mode in the generated route data", () => {
+    const source = expectedClientSource(
+      [
+        {
+          cors: { credentials: true },
+          csrfCookieName: null,
+          errorStatuses: [],
+          file: "me.ts",
+          idempotent: false,
+          method: "GET",
+          multipart: false,
+          path: "/api/me",
+          rawErrorStatuses: [],
+          socket: false,
+          sse: false,
+          undescribedBody: false,
+          webhook: false,
+        },
+      ],
+      "/app/endpoints",
+    );
+    expect(source).toContain(
+      '{ key: "GET /api/me", method: "GET", path: "/api/me", cors: { credentials: true } }',
     );
   });
 });
