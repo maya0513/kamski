@@ -1,6 +1,13 @@
 import { appendIssues } from "@kamski-js/validation/internal";
+import {
+  applyRequestId,
+  notifyRequest,
+  notifyResponse,
+  type DispatchHooks,
+  type RequestSnapshot,
+} from "@kamski-js/core/internal";
 import type { Issue, Result, Schema } from "@kamski-js/validation";
-import type { Requirement, RuntimeInputSpec } from "./endpoint.ts";
+import { json, type Requirement, type RuntimeInputSpec } from "./endpoint.ts";
 import type { RouteEntry } from "./route-entry.ts";
 
 const EMPTY_DEPS: readonly unknown[] = Object.freeze([]),
@@ -92,4 +99,27 @@ export function validateInputParts(
   const query = part(spec.query, () => raw.query(), QUERY_PATH);
   const headers = part(spec.headers, () => raw.headers(), HEADERS_PATH);
   return { headers, issues, params, query };
+}
+
+export function applyDefaultHeaders(headers: Headers, required: boolean): void {
+  if (!headers.has("x-content-type-options")) {
+    headers.set("x-content-type-options", "nosniff");
+  }
+  if (required && !headers.has("cache-control")) {
+    headers.set("cache-control", "no-store");
+  }
+}
+
+export function notFoundResponse(
+  snapshot: RequestSnapshot | null,
+  hooks: DispatchHooks | undefined,
+  ctx: unknown,
+): Response {
+  const response = applyRequestId(json(404, { error: "not_found" }), snapshot);
+  applyDefaultHeaders(response.headers, false);
+  if (hooks !== undefined && snapshot !== null) {
+    notifyRequest(hooks, { ctx, snapshot });
+    notifyResponse(hooks, { ctx, response, snapshot });
+  }
+  return response;
 }

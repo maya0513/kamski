@@ -1,4 +1,11 @@
 import { readBodyValue, readWebhookBodyValue } from "./body.ts";
+import {
+  applyCorsActualHeaders,
+  corsActualDecision,
+  corsForbiddenResponse,
+  corsPreflightResponse,
+  isCorsPreflight,
+} from "./cors.ts";
 import { csvValueResponse, declaredResponse, isAsyncIterable } from "./declared-response.ts";
 import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
@@ -36,7 +43,13 @@ import {
 import { invokeWithIdempotency } from "./idempotency.ts";
 import { invokeWithRateLimits } from "./rate-limit.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
-import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
+import {
+  applyDefaultHeaders,
+  declaredHeaders,
+  notFoundResponse,
+  resolveRequirements,
+  validateInputParts,
+} from "./dispatch-shared.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 
 import type { Schema } from "@kamski-js/validation";
@@ -72,15 +85,6 @@ interface EndpointRun {
   snapshotState: SnapshotState;
 }
 
-function applyDefaultHeaders(headers: Headers, required: boolean): void {
-  if (!headers.has("x-content-type-options")) {
-    headers.set("x-content-type-options", "nosniff");
-  }
-  if (required && !headers.has("cache-control")) {
-    headers.set("cache-control", "no-store");
-  }
-}
-
 function notifyDispatchError(run: EndpointRun, error: unknown): void {
   if (run.hooks?.onError !== undefined) {
     notifyError(run.hooks, {
@@ -101,6 +105,7 @@ async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): 
   const final = response ?? json(500, { error: "internal_error" }),
     withDefaults = withMutatedHeaders(final, (headers) => {
       applyDefaultHeaders(headers, run.declarations.required);
+      applyCorsActualHeaders(headers, entry.endpoint, raw.request);
     });
   return applyQueuedSetCookies(raw.request, withDefaults);
 }
@@ -112,6 +117,9 @@ async function runEndpointChecked(
 ): Promise<Response> {
   const { endpoint } = entry,
     { declarations } = run;
+  if (corsActualDecision(endpoint, raw.request) === "forbidden") {
+    return corsForbiddenResponse();
+  }
   if (entry.auth !== endpoint.access.kind || !declarations.ok) {
     return json(403, { error: "forbidden" });
   }
@@ -282,10 +290,11 @@ async function dispatchCore(
   if (hooks !== undefined && hasHookCallbacks(hooks)) {
     snapshotOf(snapshotState);
   }
-  let pathMatched = false;
+  const pathMatchedEntries: RouteEntry[] = [];
   for (const entry of candidatesFromIndex(index, path)) {
     const params = matchSegments(entry.segments, path);
     if (params !== null) {
+      pathMatchedEntries.push(entry);
       if (entry.method === request.method) {
         if (hooks !== undefined && snapshotState.snapshot !== null) {
           notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
@@ -327,28 +336,26 @@ async function dispatchCore(
         }
         return { response, snapshot: snapshotState.snapshot };
       }
-      pathMatched = true;
     }
   }
-  if (!pathMatched) {
+  if (pathMatchedEntries.length > 0 && isCorsPreflight(request)) {
+    if (hooks !== undefined && snapshotState.snapshot !== null) {
+      notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
+    }
+    const response = applyRequestId(
+      corsPreflightResponse(pathMatchedEntries, request),
+      snapshotState.snapshot,
+    );
+    if (hooks !== undefined && snapshotState.snapshot !== null) {
+      notifyResponse(hooks, { ctx: options.ctx, response, snapshot: snapshotState.snapshot });
+    }
+    return { response, snapshot: snapshotState.snapshot };
+  }
+  if (pathMatchedEntries.length === 0) {
     return { response: null, snapshot: snapshotState.snapshot };
   }
   const response = notFoundResponse(snapshotState.snapshot, hooks, options.ctx);
   return { response, snapshot: snapshotState.snapshot };
-}
-
-function notFoundResponse(
-  snapshot: RequestSnapshot | null,
-  hooks: DispatchHooks | undefined,
-  ctx: unknown,
-): Response {
-  const response = applyRequestId(json(404, { error: "not_found" }), snapshot);
-  applyDefaultHeaders(response.headers, false);
-  if (hooks !== undefined && snapshot !== null) {
-    notifyRequest(hooks, { ctx, snapshot });
-    notifyResponse(hooks, { ctx, response, snapshot });
-  }
-  return response;
 }
 
 export async function dispatchRequest(
