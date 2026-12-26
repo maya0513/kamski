@@ -10,6 +10,7 @@ import type { Schema } from "@kamski-js/validation";
 import type { InputOf, InputSpec, Method } from "./endpoint.ts";
 import type { IdempotencyDeclaration } from "./idempotency-declaration.ts";
 import type { RateLimitDeclaration } from "./rate-limit.ts";
+import type { CorsDeclaration } from "./cors-declaration.ts";
 import type { WebhookDeclaration } from "./webhook-declaration.ts";
 import type {
   DeclaredResponses,
@@ -33,6 +34,7 @@ export interface EndpointOptions<
   status?: number;
   errors?: Err;
   responseHeaders?: H;
+  cors?: CorsDeclaration | undefined;
   rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
   idempotency?: IdempotencyDeclaration<S, Ctx, R> | undefined;
   webhook?: WebhookDeclaration<Ctx> | undefined;
@@ -54,6 +56,7 @@ export interface CsvEndpointOptions<
   status?: number;
   errors?: Err;
   responseHeaders?: H;
+  cors?: CorsDeclaration | undefined;
   rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
   idempotency?: never;
   webhook?: never;
@@ -74,6 +77,7 @@ export interface SseEndpointOptions<
   status?: never;
   errors?: never;
   responseHeaders?: H;
+  cors?: CorsDeclaration | undefined;
   rateLimits?: never;
   idempotency?: never;
   webhook?: never;
@@ -94,6 +98,7 @@ export interface SocketEndpointOptions<
   status?: never;
   errors?: never;
   responseHeaders?: H;
+  cors?: never;
   rateLimits?: never;
   idempotency?: never;
   webhook?: never;

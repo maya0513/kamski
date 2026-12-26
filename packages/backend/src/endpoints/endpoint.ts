@@ -31,7 +31,10 @@ import type {
   SseEndpointOptions,
 } from "./endpoint-options.ts";
 import type { RateLimitDeclaration, RuntimeRateLimit } from "./rate-limit.ts";
+import type { RuntimeCors } from "./cors-declaration.ts";
 import type { RuntimeWebhook } from "./webhook-declaration.ts";
+
+export type { CorsDeclaration } from "./cors-declaration.ts";
 
 export type { WebhookDeclaration, WebhookVerifyArgs } from "./webhook-declaration.ts";
 import type {
@@ -190,6 +193,7 @@ export interface Endpoint<
   readonly rateLimits: readonly RuntimeRateLimit[] | undefined;
   readonly idempotency: RuntimeIdempotency | undefined;
   readonly webhook: RuntimeWebhook | undefined;
+  readonly cors: RuntimeCors | undefined;
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
   readonly handler: EndpointHandler;

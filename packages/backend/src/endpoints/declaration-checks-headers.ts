@@ -77,9 +77,16 @@ export interface NormalizedResponseHeader {
 export type NormalizedResponseHeaders = Readonly<Record<string, NormalizedResponseHeader>>;
 
 const RESERVED_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
+  "access-control-allow-credentials",
+  "access-control-allow-headers",
+  "access-control-allow-methods",
+  "access-control-allow-origin",
+  "access-control-expose-headers",
+  "access-control-max-age",
   "content-length",
   "content-type",
   "set-cookie",
+  "vary",
   "x-content-type-options",
   "x-kamski-declared-error",
 ]);

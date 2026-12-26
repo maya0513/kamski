@@ -16,7 +16,6 @@ import {
   assertResponseHeadersDeclaration,
   assertSocketResponseHeadersDeclaration,
   assertSseDeclaration,
-  headerFieldNames,
 } from "./declaration-checks-headers.ts";
 import {
   assertIdempotencyDeclaration,
@@ -30,6 +29,12 @@ import {
 } from "./declaration-checks-schema.ts";
 import type { AnyEndpointOptions, RuntimeAccess, SocketOutput } from "./endpoint.ts";
 import type { DeclaredResponses, ResponseHeadersDeclaration } from "./requirements.ts";
+import type { RuntimeCors } from "./cors-declaration.ts";
+import {
+  assertIdempotencyPlacement,
+  assertWebhookPlacement,
+  declaredCorsOf,
+} from "./endpoint-placement.ts";
 import { assertWebhookDeclaration, type RuntimeWebhook } from "./webhook-declaration.ts";
 import {
   assertRateLimitDeclarations,
@@ -119,107 +124,6 @@ export function assertInputDeclarations(options: AnyEndpointOptions, context: st
   }
 }
 
-function assertIdempotencyPlacement(
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
-  context: string,
-): void {
-  if (isSocketOutput(options.output) || isSseOutput(options.output)) {
-    throw new Error(
-      `${context} declares idempotency beside a ${isSocketOutput(options.output) ? "socket" : "sse"} output: a streamed connection has no completed response to replay, so idempotency belongs to schema outputs`,
-    );
-  }
-  if (isCsvOutput(options.output)) {
-    throw new Error(
-      `${context} declares idempotency beside a csv output: a streamed csv body has no bounded completed response to store and replay, so idempotency belongs to schema outputs`,
-    );
-  }
-  if (isRawOutput(options.output)) {
-    throw new Error(
-      `${context} declares idempotency beside a raw output: a raw body is not a declared JSON response the store can replay honestly, so idempotency belongs to schema outputs`,
-    );
-  }
-  if (["GET", "HEAD", "OPTIONS"].includes(options.method)) {
-    throw new Error(
-      `${context} declares idempotency on a safe method: ${options.method} requests must not change state, so the declaration would promise deduplication the method already forbids needing; declare idempotency on the state-changing endpoint instead`,
-    );
-  }
-  if (isMultipartBody(options.input?.body)) {
-    throw new Error(
-      `${context} declares idempotency beside a multipart body: file parts have no canonical payload fingerprint, so a reused key could not be checked against the same upload; accept the upload on a non-idempotent endpoint or send the operation as JSON`,
-    );
-  }
-  if (
-    options.responseHeaders !== undefined &&
-    Object.keys(options.responseHeaders).some(
-      (name) => name.toLowerCase() === "idempotency-replayed",
-    )
-  ) {
-    throw new Error(
-      `${context} declares idempotency and also declares the idempotency-replayed response header: the declaration owns the header, so remove it from responseHeaders`,
-    );
-  }
-  if (
-    options.input?.headers !== undefined &&
-    headerFieldNames(options.input.headers).some((name) => name.toLowerCase() === "idempotency-key")
-  ) {
-    throw new Error(
-      `${context} declares idempotency and also declares the idempotency-key header in input.headers: the declaration owns the header, so remove it from input.headers`,
-    );
-  }
-}
-
-function assertWebhookPlacement(args: {
-  context: string;
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-  webhook: RuntimeWebhook;
-}): void {
-  const { context, declaredIdempotency, options, webhook } = args;
-  let streamedKind: string | null = null;
-  if (isSocketOutput(options.output)) {
-    streamedKind = "socket";
-  } else if (isSseOutput(options.output)) {
-    streamedKind = "sse";
-  } else if (isCsvOutput(options.output)) {
-    streamedKind = "csv";
-  }
-  if (streamedKind !== null) {
-    throw new Error(
-      `${context} declares webhook beside a ${streamedKind} output: a signed delivery answers with a schema or raw output, so the acknowledgement is declared like any other response`,
-    );
-  }
-  if (!["PATCH", "POST", "PUT"].includes(options.method)) {
-    throw new Error(
-      `${context} declares webhook on method ${options.method}: a signed delivery carries a body on a state-changing method, so declare webhook on POST, PUT, or PATCH`,
-    );
-  }
-  if (options.auth !== "public") {
-    throw new Error(
-      `${context} declares webhook beside auth requirements: the signature is the authentication, so declare auth: "public" with the webhook declaration and let no session or CSRF requirement stand in for it`,
-    );
-  }
-  if (declaredIdempotency !== undefined) {
-    throw new Error(
-      `${context} declares both webhook and idempotency: the provider does not send an Idempotency-Key, so deduplicate deliveries on the provider event identity in the handler instead`,
-    );
-  }
-  if (options.input?.body === undefined || isMultipartBody(options.input.body)) {
-    throw new Error(
-      `${context} declares webhook without a payload schema: declare the verified payload schema as input.body, not as a multipart body, so the framework parses the verified bytes into it`,
-    );
-  }
-  if (
-    options.input.headers !== undefined &&
-    headerFieldNames(options.input.headers).some(
-      (name) => name.toLowerCase() === webhook.signatureHeader,
-    )
-  ) {
-    throw new Error(
-      `${context} declares webhook and also declares the ${webhook.signatureHeader} header in input.headers: the declaration owns the signature header, so remove it from input.headers`,
-    );
-  }
-}
-
 function frameworkErrors(args: {
   context: string;
   declaredErrors: DeclaredResponses | undefined;
@@ -298,6 +202,7 @@ export function assertOutputAndResponses(
   declaredIdempotency: RuntimeIdempotency | undefined;
   declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
   declaredWebhook: RuntimeWebhook | undefined;
+  declaredCors: RuntimeCors | undefined;
   declaredStatus: number | undefined;
   declaredErrors: DeclaredResponses | undefined;
   declaredResponseHeaders: ResponseHeadersDeclaration | undefined;
@@ -310,7 +215,14 @@ export function assertOutputAndResponses(
       "idempotency" in options ? options.idempotency : undefined,
       context,
     ),
-    declaredWebhook = declaredWebhookOf({ context, declaredIdempotency, options });
+    declaredWebhook = declaredWebhookOf({ context, declaredIdempotency, options }),
+    declaredCors = declaredCorsOf({
+      context,
+      declaredIdempotency,
+      declaredRateLimits,
+      declaredWebhook,
+      options,
+    });
   if (declaredIdempotency !== undefined) {
     assertIdempotencyPlacement(options, context);
   }
@@ -362,6 +274,7 @@ export function assertOutputAndResponses(
     declaredIdempotency,
     declaredRateLimits,
     declaredWebhook,
+    declaredCors,
     declaredResponseHeaders,
     declaredStatus,
   };
