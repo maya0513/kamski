@@ -349,3 +349,28 @@ describe("cors coverage edges", () => {
     expect(star.get("vary")).toBe("*");
   });
 });
+
+describe("cors derived header edges", () => {
+  it("deduplicates derived headers and skips requirements without header parameters", async () => {
+    const plain = defineRequirement("plain", () => ({ ok: true as const, value: true }));
+    const endpoint = defineEndpoint(
+      {
+        auth: { requires: [plain] },
+        cors: { origins: [PARTNER] },
+        input: {
+          body: v.object({ name: v.string() }),
+          headers: v.object({ "content-type": v.string() }),
+        },
+        method: "POST",
+        output: v.object({ ok: v.boolean() }),
+        path: "/api/dedupe",
+      },
+      async () => ({ ok: true }),
+    );
+    const response = await dispatchOf([endpoint])(
+      preflight("/api/dedupe", { method: "POST", origin: PARTNER }),
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
+  });
+});

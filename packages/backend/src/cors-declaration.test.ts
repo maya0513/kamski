@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { defineEndpoint, defineRequirement, socket, sse, type Endpoint } from "./index.ts";
+import { createMemoryRateLimitStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 
 function declare(extra: Record<string, unknown>): Endpoint {
@@ -174,6 +175,8 @@ describe("cors placement", () => {
     const endpoint = declare({
       cors: { exposeHeaders: ["x-reason", "x-content-type-options"], origins: ["*"] },
       errors: {
+        400: { description: "Bad", schema: v.object({ error: v.literal("bad") }) },
+        404: v.object({ error: v.literal("missing") }),
         409: {
           description: "Conflict",
           headers: { "x-reason": "Why" },
@@ -188,5 +191,23 @@ describe("cors placement", () => {
     expect(() => declare({ responseHeaders: { "access-control-allow-origin": "Origin" } })).toThrow(
       "framework owns that header",
     );
+  });
+});
+
+describe("cors expose framework headers", () => {
+  it("allows exposing retry-after when rate limits are declared", () => {
+    const endpoint = declare({
+      cors: { exposeHeaders: ["retry-after"], origins: ["https://partner.example"] },
+      rateLimits: [
+        {
+          key: "ip",
+          limit: 5,
+          onMissingIp: "reject",
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 60,
+        },
+      ],
+    });
+    expect(endpoint.cors?.exposeHeaders).toEqual(["retry-after"]);
   });
 });

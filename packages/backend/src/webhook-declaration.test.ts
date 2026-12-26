@@ -140,11 +140,12 @@ describe("webhook declaration", () => {
     ).toThrow("beside a sse output");
     expect(() =>
       declare({
+        input: undefined,
         method: "GET",
         output: socket({ receive: v.string(), send: v.string() }),
         webhook,
       }),
-    ).toThrow("beside a socket output");
+    ).toThrow("declares webhook beside a socket output");
     expect(() =>
       declare({
         output: csv([{ name: "event", value: (row: string) => row }]),

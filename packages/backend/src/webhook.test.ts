@@ -261,6 +261,15 @@ describe("webhook body formats", () => {
     );
     expect(textResponse.status).toBe(200);
     expect(await textResponse.text()).toBe("received:ping");
+    const emptyText = await dispatchOf(text)(
+      new Request("http://localhost/webhooks/text", {
+        body: "",
+        headers: { "content-type": "text/plain", "x-signature": "sig" },
+        method: "POST",
+      }),
+    );
+    expect(emptyText.status).toBe(400);
+    expect(await emptyText.json()).toMatchObject({ error: "validation_failed" });
 
     const plusJson = defineEndpoint(
       {
