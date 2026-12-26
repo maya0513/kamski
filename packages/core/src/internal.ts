@@ -86,6 +86,11 @@ export {
 export { assertSiteOverrideEnvName, normalizeSiteUrl } from "./site.ts";
 export { assertDedupeStoreArgs } from "./job-dedupe.ts";
 export {
+  assertEndpointIdempotencyStoreArgs,
+  assertStoredEndpointResponse,
+  isEndpointIdempotencyStore,
+} from "./endpoint-idempotency-store.ts";
+export {
   attachJobQueue,
   attachJobQueueProducer,
   createJobQueueRuntime,

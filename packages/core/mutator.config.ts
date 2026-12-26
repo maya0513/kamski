@@ -15,6 +15,7 @@ export default defineConfig({
     "src/client-ip.ts",
     "src/cron.ts",
     "src/csv.ts",
+    "src/endpoint-idempotency-store.ts",
     "src/env-declaration.ts",
     "src/error.ts",
     "src/hooks.ts",

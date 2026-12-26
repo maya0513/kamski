@@ -138,6 +138,15 @@ export {
 } from "./env-declaration.ts";
 export { assertStoreScope, isStoreScope, type StoreScope } from "./store-scope.ts";
 export {
+  createMemoryEndpointIdempotencyStore,
+  defineDeferredEndpointIdempotencyStore,
+  type DeferredEndpointIdempotencyStore,
+  type EndpointIdempotencyClaim,
+  type EndpointIdempotencyRecord,
+  type EndpointIdempotencyStore,
+  type StoredEndpointResponse,
+} from "./endpoint-idempotency-store.ts";
+export {
   defineDeferredObjectStore,
   type DeferredObjectStore,
   type ListObjectsOptions,

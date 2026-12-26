@@ -54,6 +54,7 @@ export default defineConfig({
         "src/job-schedule.ts",
         "src/job-transport.ts",
         "src/cron.ts",
+        "src/endpoint-idempotency-store.ts",
       ],
       rules: {
         "no-void": "off",

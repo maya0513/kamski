@@ -32,7 +32,7 @@ export function assertResolvedStoreScope(
   }
 }
 
-export type GuardedStoreKind = "rate limit store" | "session store";
+export type GuardedStoreKind = "endpoint idempotency store" | "rate limit store" | "session store";
 
 interface GuardedStore {
   kind: GuardedStoreKind;
