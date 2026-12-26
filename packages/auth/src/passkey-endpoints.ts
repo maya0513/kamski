@@ -1,6 +1,6 @@
 import { v, type Infer, type Schema } from "@kamski-js/validation";
 import { assertAuthStateTtl, randomToken } from "./auth-state.ts";
-import type { AuthStateStore } from "@kamski-js/stores";
+import { assertAuthStateStore, type AuthStateStore } from "@kamski-js/stores";
 import {
   defineEndpoint,
   json,
@@ -204,6 +204,7 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
     challengeTtlSeconds = options.challengeTtlSeconds ?? 300,
     timeoutMs = options.timeoutMs ?? 60_000;
   assertRateLimitsOption(options, "passkey endpoints");
+  assertAuthStateStore(options.challengeStore, "passkey endpoints challengeStore");
   assertAuthStateTtl("passkey challengeTtlSeconds", challengeTtlSeconds);
   if (typeof options.policy !== "function") {
     assertPolicy(options.policy);

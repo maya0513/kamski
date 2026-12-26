@@ -2,7 +2,7 @@ import { raw } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import { safeReturnPath } from "@kamski-js/core/internal";
 import { assertAuthStateTtl, randomToken, sha256Base64Url } from "./auth-state.ts";
-import type { AuthStateStore } from "@kamski-js/stores";
+import { assertAuthStateStore, type AuthStateStore } from "@kamski-js/stores";
 import {
   defineEndpoint,
   type Endpoint,
@@ -137,6 +137,7 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
     failurePath = options.failurePath ?? "/login",
     stateTtlSeconds = options.stateTtlSeconds ?? 600;
   assertRateLimitsOption(options, "oauth endpoints");
+  assertAuthStateStore(options.stateStore, "oauth endpoints stateStore");
   assertAuthStateTtl("oauth stateTtlSeconds", stateTtlSeconds);
   if (typeof options.provider !== "function") {
     assertProvider(options.provider);

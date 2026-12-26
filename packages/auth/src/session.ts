@@ -16,7 +16,7 @@ import {
   type SessionSameSite,
 } from "./session-cookies.ts";
 import { sessionEntryExpired } from "@kamski-js/stores/internal";
-import type { SessionStore } from "@kamski-js/stores";
+import { assertSessionStore, type SessionStore } from "@kamski-js/stores";
 import { assertSessionVersion, createUpdateExisting, revalidateData } from "./session-version.ts";
 import {
   capRemainingMs,
@@ -128,6 +128,7 @@ function assertSessionOptions<T, Ctx>(options: SessionManagerOptions<T, Ctx>): v
     throw new Error("ttlSeconds must be a positive finite number");
   }
   assertSessionVersion(options.version);
+  assertSessionStore(options.store, "session manager store");
 }
 
 async function requireSessionWith<T, Ctx>(args: {

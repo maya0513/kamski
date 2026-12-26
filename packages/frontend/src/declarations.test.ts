@@ -48,11 +48,16 @@ describe("defineServer and assertServerDeclaration", () => {
       assertServerDeclaration({ createCtx, pageCacheStore: { get: () => null } }),
     ).toThrow("pageCacheStore must be a page cache store");
     const store = {
+      scope: "process",
       get: async () => null,
       invalidateTags: async () => {},
       set: async () => {},
     };
     expect(assertServerDeclaration({ createCtx, pageCacheStore: store })).toBeDefined();
+    const { scope: _scope, ...undeclaredStore } = store;
+    expect(() => assertServerDeclaration({ createCtx, pageCacheStore: undeclaredStore })).toThrow(
+      "pageCacheStore must be a page cache store",
+    );
     expect(assertServerDeclaration({ createCtx, pageCacheStore: () => store })).toBeDefined();
   });
 

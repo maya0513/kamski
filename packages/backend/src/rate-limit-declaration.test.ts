@@ -44,6 +44,10 @@ function declare(declaration: unknown): Endpoint {
 describe("rateLimits declaration checks", () => {
   it("rejects malformed declarations", () => {
     expect(() => endpointWith("fast")).toThrow("declares rateLimits as a non-array");
+    const { scope: _scope, ...undeclaredStore } = createMemoryRateLimitStore();
+    expect(() => declare({ ...valid, store: undeclaredStore })).toThrow(
+      'declares rateLimits[0].store outside a rate limit store declaring scope "process", "host", or "shared"',
+    );
     expect(() => endpointWith(valid)).toThrow("declares rateLimits as a non-array");
     expect(() => endpointWith([])).toThrow("declares rateLimits as an empty array");
     expect(() => defineEndpoint({ ...base, rateLimit: valid } as never, okHandler)).toThrow(

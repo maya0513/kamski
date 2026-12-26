@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createDispatcher } from "@kamski-js/backend";
 import { defineOAuthEndpoints } from "./index.ts";
 import { createKvAuthStateStore } from "@kamski-js/stores/kv";
-import { createMemoryAuthStateStore } from "@kamski-js/stores";
+import { createMemoryAuthStateStore, type AuthStateStore } from "@kamski-js/stores";
 import { base64UrlDecode } from "./auth-state.ts";
 import { decodeCbor } from "./cbor.ts";
 import { cookiePair, manager, type SessionData } from "./session.test-helpers.ts";
@@ -126,18 +126,21 @@ async function authorizeOAuth(handler: (request: Request) => Promise<Response>) 
   return { cookie, location, response };
 }
 
-function oauthDefine(provider: {
-  authorizationUrl: string;
-  clientId: string;
-  extraParams?: Record<string, string>;
-}) {
+function oauthDefine(
+  provider: {
+    authorizationUrl: string;
+    clientId: string;
+    extraParams?: Record<string, string>;
+  },
+  stateStore: AuthStateStore<never> = createMemoryAuthStateStore(),
+) {
   return defineOAuthEndpoints<Ctx, { id: string }, SessionData>({
     exchange: async () => ({ id: "u-1" }),
     provider,
     redirectUri: "https://app.example/callback",
     session: (principal) => ({ userId: principal.id }),
     sessions: manager(),
-    stateStore: createMemoryAuthStateStore(),
+    stateStore,
   });
 }
 
@@ -150,6 +153,13 @@ describe("oauth provider declaration", () => {
         extraParams: { state: "fixed" },
       }),
     ).toThrow("reserved parameter state");
+    const { scope: _scope, ...undeclaredStateStore } = createMemoryAuthStateStore();
+    expect(() =>
+      oauthDefine(
+        { authorizationUrl: "https://provider.example/authorize", clientId: "client-1" },
+        undeclaredStateStore as never,
+      ),
+    ).toThrow("oauth endpoints stateStore must be an auth state store");
     expect(() =>
       oauthDefine({ authorizationUrl: "http://provider.example/authorize", clientId: "client-1" }),
     ).toThrow("must use https");

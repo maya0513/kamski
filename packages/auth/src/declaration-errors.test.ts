@@ -20,6 +20,8 @@ describe("declaration error kinds", () => {
       assertAuthStateTtl("stateTtlSeconds", 30);
     });
     expectTypeError(() => createSessionManager({ secret: 42 as never, store }));
+    const { scope: _scope, ...undeclaredStore } = store;
+    expectTypeError(() => createSessionManager({ secret, store: undeclaredStore as never }));
     expectPlainError(() => createSessionManager({ secret: "short", store }));
     expectTypeError(() => createSessionManager({ secret, store, ttlSeconds: "3600" as never }));
     expectTypeError(() => createSessionManager({ secret, store, cookieName: 42 as never }));

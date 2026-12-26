@@ -1,4 +1,5 @@
 import type { RateLimitStore } from "@kamski-js/stores";
+import { isStoreScope } from "@kamski-js/core/internal";
 import type { InputOf, InputSpec } from "./endpoint.ts";
 
 export interface RateLimitKeyInfo {
@@ -59,7 +60,9 @@ export function isObjectLike(value: unknown): value is Record<string, unknown> {
 
 export function isRateLimitStore(value: unknown): value is RateLimitStore {
   return (
-    isObjectLike(value) && STORE_METHODS.every((method) => typeof value[method] === "function")
+    isObjectLike(value) &&
+    STORE_METHODS.every((method) => typeof value[method] === "function") &&
+    isStoreScope(value.scope)
   );
 }
 
@@ -199,7 +202,7 @@ function assertRateLimitDeclaration(
     { key, store } = value;
   if (typeof store !== "function" && !isRateLimitStore(store)) {
     throw new TypeError(
-      `${context} declares ${subject(index)}.store outside a rate limit store and a function returning one from ctx`,
+      `${context} declares ${subject(index)}.store outside a rate limit store declaring scope "process", "host", or "shared" and a function returning one from ctx`,
     );
   }
   return Object.freeze({

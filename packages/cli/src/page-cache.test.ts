@@ -267,7 +267,7 @@ describe("page cache store declarations", () => {
       }).toThrow("pageCacheStore must be a page cache store");
     }
     expect(() => resolvePageCacheStore(42, undefined)).toThrow(
-      "pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+      'pageCacheStore must be a page cache store (get/set/invalidateTags, declaring scope "process", "host", or "shared") or a function returning one',
     );
     expect(() => resolvePageCacheStore(() => ({}), undefined)).toThrow(
       "pageCacheStore must resolve to a page cache store",

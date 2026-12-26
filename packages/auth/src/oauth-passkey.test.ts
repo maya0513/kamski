@@ -120,6 +120,34 @@ describe("passkey verification", () => {
 });
 
 describe("passkey endpoints", () => {
+  it("rejects a challenge store without a scope declaration", () => {
+    const { scope: _scope, ...undeclaredStore } = createMemoryAuthStateStore();
+    expect(() =>
+      definePasskeyEndpoints<
+        Ctx,
+        { id: string; name: string },
+        SessionData,
+        { name: string },
+        { id: string; name: string }
+      >({
+        challengeStore: undeclaredStore as never,
+        credentialById: async () => null,
+        credentialsOf: async () => [],
+        output: v.object({ name: v.string() }),
+        policy,
+        present: (principal) => ({ name: principal.name }),
+        register: async () => {},
+        requirement: defineRequirement("signed-in", () => ({
+          ok: true as const,
+          value: { id: "u-1", name: "Mina" },
+        })),
+        session: (principal) => ({ userId: principal.id }),
+        sessions: manager(),
+        user: (auth) => ({ displayName: auth.name, id: auth.id, name: auth.name }),
+      }),
+    ).toThrow("passkey endpoints challengeStore must be an auth state store");
+  });
+
   it("registers a credential and signs in with it", async () => {
     const ctx: Ctx = { credentials: new Map(), failures: [] },
       requirement = defineRequirement("signed-in", () => ({

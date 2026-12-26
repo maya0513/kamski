@@ -10,6 +10,7 @@ import {
   assertKnownKeys,
   assertLifecycle,
   isRecord,
+  isStoreScope,
 } from "@kamski-js/core/internal";
 import type { PageCacheStoreDeclaration } from "@kamski-js/stores";
 
@@ -47,12 +48,13 @@ function assertPageCacheStoreDeclaration(declaration: unknown): void {
     isRecord(declaration) &&
     typeof declaration.get === "function" &&
     typeof declaration.set === "function" &&
-    typeof declaration.invalidateTags === "function"
+    typeof declaration.invalidateTags === "function" &&
+    isStoreScope(declaration.scope)
   ) {
     return;
   }
   throw new TypeError(
-    "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+    'kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags, declaring scope "process", "host", or "shared") or a function returning one',
   );
 }
 

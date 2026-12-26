@@ -111,7 +111,7 @@ export async function prepareRateLimit(args: {
       : args.rateLimit.store;
   if (!isRateLimitStore(store)) {
     throw new Error(
-      `${args.context} rateLimits[${args.rateLimit.index}] store must resolve to a rate limit store with consume, peek, record, and reset methods`,
+      `${args.context} rateLimits[${args.rateLimit.index}] store must resolve to a rate limit store with consume, peek, record, and reset methods, declaring scope "process", "host", or "shared" naming how widely its state is shared`,
     );
   }
   return {
