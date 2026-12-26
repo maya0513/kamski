@@ -75,10 +75,6 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/endpoint-orphans.ts:288:7 /\\.workers\\.(?:ts|tsx)$/u -> /\\.workers\\.(?:ts|tsx)$/"
   },
-  "1imuab3oe5g": {
-    "reason": "等価: ソースのキャッシュを外しても同じファイルを読み直すだけで結果は変わらない",
-    "where": "src/build/endpoint-orphans.ts:316:9 pending === undefined -> true"
-  },
   "1jvuhiswaq6": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:17:7 node.type === \"StringLiteral\" -> true"
@@ -105,7 +101,7 @@
   },
   "1s60antvqm0": {
     "reason": "等価: 解決できない specifier の代わりに文字列を返しても、ファイル集合に無く変種も無いため到達可能集合は変わらない",
-    "where": "src/build/endpoint-orphans.ts:334:38 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/endpoint-orphans.ts:326:38 [] -> [\"Stryker was here!\"]"
   },
   "1sgf44q479q": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -301,7 +297,7 @@
   },
   "kaafhy976f": {
     "reason": "等価: 非コードモジュールの specifier への文字列追加は相対でも # でもないため解決されず、結果は変わらない",
-    "where": "src/build/endpoint-orphans.ts:332:37 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/endpoint-orphans.ts:324:37 [] -> [\"Stryker was here!\"]"
   },
   "m8my1ky8ag": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
@@ -318,10 +314,6 @@
   "ovk2kojy5j": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:165:18 /^\\.(?:env|dev\\.vars)(?:\\..*)?$/u -> /^\\.(?:env|dev\\.vars)(?:\\..*)?$/"
-  },
-  "rhfr04ffan": {
-    "reason": "等価: ソースのキャッシュを外しても同じファイルを読み直すだけで結果は変わらない",
-    "where": "src/build/endpoint-orphans.ts:318:7 sources.set(file, pending); -> ;"
   },
   "rrwvfzyyv4": {
     "reason": "等価: literalText に渡るパーサ生成ノードで文字列の value を持つのは StringLiteral だけであり、typeof 判定が同じ結果を返す",

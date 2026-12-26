@@ -309,16 +309,8 @@ export async function assertNoOrphanEndpointDeclarations(args: {
       return SKIPPED_DIR_NAMES.has(name) || isSkippedScanDirectory(relDir, config);
     }),
     files = new Set(scanned),
-    imports = await packageImports(root),
-    sources = new Map<string, Promise<string>>();
-  const sourceOf = async (file: string): Promise<string> => {
-    let pending = sources.get(file);
-    if (pending === undefined) {
-      pending = readFile(join(root, file), "utf8");
-      sources.set(file, pending);
-    }
-    return pending;
-  };
+    imports = await packageImports(root);
+  const sourceOf = async (file: string): Promise<string> => readFile(join(root, file), "utf8");
   const infoOf = async (file: string): Promise<ModuleInfo | null> =>
     CODE_FILE.test(file)
       ? parseModule(file, await sourceOf(file), "reachable from a registered endpoint module")
