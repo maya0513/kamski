@@ -1,10 +1,13 @@
-import {
-  createSqlMailOutboxStore,
-  createSqlPasswordResetStore,
-  type AccountSqlExecutor,
-} from "./account-sql.ts";
+import { createSqlMailOutboxStore, type AccountSqlExecutor } from "./account-sql.ts";
+import { createSqlPasswordResetStore } from "./password-reset-sql.ts";
 import type { MailOutboxStore } from "./mail-outbox-store.ts";
-import type { PasswordResetCredentialTable, PasswordResetStore } from "./password-reset-store.ts";
+import { createSqlPasswordChangeStore } from "./password-change-sql.ts";
+import type { PasswordChangeStore } from "./password-change-store.ts";
+import type {
+  PasswordCredentialTable,
+  PasswordResetCredentialTable,
+  PasswordResetStore,
+} from "./password-reset-store.ts";
 import { openSqliteDriver, type SqliteDriver } from "./sqlite-driver.ts";
 
 export interface SqliteMailOutboxStore extends MailOutboxStore {
@@ -12,6 +15,10 @@ export interface SqliteMailOutboxStore extends MailOutboxStore {
 }
 
 export interface SqlitePasswordResetStore extends PasswordResetStore {
+  close(): void;
+}
+
+export interface SqlitePasswordChangeStore extends PasswordChangeStore {
   close(): void;
 }
 
@@ -60,6 +67,20 @@ export function createSqlitePasswordResetStore(
   const driver = driverOf(options);
   return {
     ...createSqlPasswordResetStore(executorOf(driver), options.credentials, {
+      scope: driver.scope,
+    }),
+    close: (): void => {
+      driver.close();
+    },
+  };
+}
+
+export function createSqlitePasswordChangeStore(
+  options: SqliteAccountStoreOptions & { credentials: PasswordCredentialTable },
+): SqlitePasswordChangeStore {
+  const driver = driverOf(options);
+  return {
+    ...createSqlPasswordChangeStore(executorOf(driver), options.credentials, {
       scope: driver.scope,
     }),
     close: (): void => {

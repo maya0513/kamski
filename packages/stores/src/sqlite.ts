@@ -25,9 +25,11 @@ export {
 export { migrateSqliteSchema } from "./sqlite-schema.ts";
 export {
   createSqliteMailOutboxStore,
+  createSqlitePasswordChangeStore,
   createSqlitePasswordResetStore,
   type SqliteAccountStoreOptions,
   type SqliteMailOutboxStore,
+  type SqlitePasswordChangeStore,
   type SqlitePasswordResetStore,
 } from "./account-stores-sqlite.ts";
 export {

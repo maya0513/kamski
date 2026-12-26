@@ -1,12 +1,18 @@
 import type { D1DatabaseLike, D1PreparedStatementLike } from "@kamski-js/core";
 import {
   createSqlMailOutboxStore,
-  createSqlPasswordResetStore,
   type AccountSqlExecutor,
   type AccountSqlStatement,
 } from "./account-sql.ts";
+import { createSqlPasswordResetStore } from "./password-reset-sql.ts";
 import type { MailOutboxStore } from "./mail-outbox-store.ts";
-import type { PasswordResetCredentialTable, PasswordResetStore } from "./password-reset-store.ts";
+import { createSqlPasswordChangeStore } from "./password-change-sql.ts";
+import type { PasswordChangeStore } from "./password-change-store.ts";
+import type {
+  PasswordCredentialTable,
+  PasswordResetCredentialTable,
+  PasswordResetStore,
+} from "./password-reset-store.ts";
 
 function executorOf(db: D1DatabaseLike): AccountSqlExecutor {
   const prepare = (statement: AccountSqlStatement): D1PreparedStatementLike =>
@@ -35,4 +41,11 @@ export function createD1PasswordResetStore(
   options: { credentials: PasswordResetCredentialTable },
 ): PasswordResetStore {
   return createSqlPasswordResetStore(executorOf(db), options.credentials, { scope: "shared" });
+}
+
+export function createD1PasswordChangeStore(
+  db: D1DatabaseLike,
+  options: { credentials: PasswordCredentialTable },
+): PasswordChangeStore {
+  return createSqlPasswordChangeStore(executorOf(db), options.credentials, { scope: "shared" });
 }

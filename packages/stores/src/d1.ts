@@ -7,4 +7,8 @@ export {
   createD1EndpointIdempotencyStore,
   type D1EndpointIdempotencyStoreOptions,
 } from "./endpoint-idempotency-store-d1.ts";
-export { createD1MailOutboxStore, createD1PasswordResetStore } from "./account-stores-d1.ts";
+export {
+  createD1MailOutboxStore,
+  createD1PasswordChangeStore,
+  createD1PasswordResetStore,
+} from "./account-stores-d1.ts";

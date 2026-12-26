@@ -1,11 +1,17 @@
 import { DatabaseSync } from "node:sqlite";
-import { createD1MailOutboxStore, createD1PasswordResetStore } from "./account-stores-d1.ts";
+import {
+  createD1MailOutboxStore,
+  createD1PasswordChangeStore,
+  createD1PasswordResetStore,
+} from "./account-stores-d1.ts";
 import {
   createSqliteMailOutboxStore,
+  createSqlitePasswordChangeStore,
   createSqlitePasswordResetStore,
 } from "./account-stores-sqlite.ts";
 import { createD1Compat } from "./d1-compat.test-helpers.ts";
 import type { MailOutboxMessage, MailOutboxStore } from "./mail-outbox-store.ts";
+import type { PasswordChangeStore } from "./password-change-store.ts";
 import type { PasswordResetStore } from "./password-reset-store.ts";
 import { createSqliteDriver } from "./sqlite-driver.ts";
 
@@ -18,6 +24,7 @@ export const accountCredentials = {
 };
 
 export interface AccountStores {
+  change: PasswordChangeStore;
   close(): void;
   corruptOutboxSubject(idempotencyKey: string): void;
   outbox: MailOutboxStore;
@@ -30,6 +37,7 @@ export function sqliteAccountStores(): AccountStores {
   const db = new DatabaseSync(":memory:"),
     driver = createSqliteDriver(db, "process");
   return {
+    change: createSqlitePasswordChangeStore({ credentials: accountCredentials, driver }),
     close: () => {
       db.close();
     },
@@ -51,6 +59,7 @@ export function sqliteAccountStores(): AccountStores {
 export function d1AccountStores(): AccountStores {
   const compat = createD1Compat();
   return {
+    change: createD1PasswordChangeStore(compat.db, { credentials: accountCredentials }),
     close: () => {
       compat.close();
     },

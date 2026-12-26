@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createSqlMailOutboxStore,
-  createSqlPasswordResetStore,
-  type AccountSqlExecutor,
-} from "./account-sql.ts";
+import { createSqlMailOutboxStore, type AccountSqlExecutor } from "./account-sql.ts";
+import { createSqlPasswordResetStore } from "./password-reset-sql.ts";
 
 const credentials = {
   epochColumn: "auth_version",

@@ -64,8 +64,15 @@ export {
   createPasswordResetToken,
   hashPasswordResetToken,
   type IssuePasswordResetInput,
+  type PasswordCredentialTable,
   type PasswordResetCredentialTable,
   type PasswordResetStore,
   type RedeemPasswordResetInput,
   type RedeemPasswordResetResult,
 } from "./password-reset-store.ts";
+export {
+  assertPasswordChangeStore,
+  type ChangePasswordInput,
+  type ChangePasswordResult,
+  type PasswordChangeStore,
+} from "./password-change-store.ts";

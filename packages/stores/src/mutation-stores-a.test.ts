@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   createSqlMailOutboxStore,
-  createSqlPasswordResetStore,
   type AccountSqlExecutor,
   type AccountSqlStatement,
 } from "./account-sql.ts";
+import { createSqlPasswordResetStore } from "./password-reset-sql.ts";
 import { createMemoryAuthStateStore, defineDeferredAuthStateStore } from "./auth-state-store.ts";
 import {
   assertMailOutboxMessage,

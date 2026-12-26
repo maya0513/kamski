@@ -35,6 +35,8 @@ export interface PasswordResetStore {
   ): Promise<RedeemPasswordResetResult>;
 }
 
+export type PasswordCredentialTable = PasswordResetCredentialTable;
+
 export interface PasswordResetCredentialTable {
   epochColumn: string;
   initialEpoch: number;
