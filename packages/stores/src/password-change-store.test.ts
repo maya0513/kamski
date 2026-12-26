@@ -1,4 +1,7 @@
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
+import { createSqlitePasswordChangeStore } from "./account-stores-sqlite.ts";
+import { createSqliteDriver } from "./sqlite-driver.ts";
 import {
   accountCredentials,
   d1AccountStores,
@@ -165,6 +168,24 @@ describe("password change store declaration", () => {
     } finally {
       stores.close();
     }
+  });
+
+  it("accepts a transactional password change store", () => {
+    const stores = sqliteAccountStores();
+    try {
+      expect(assertPasswordChangeStore(stores.change)).toBe(stores.change);
+    } finally {
+      stores.close();
+    }
+  });
+
+  it("closes the sqlite password change store", () => {
+    const store = createSqlitePasswordChangeStore({
+      credentials: accountCredentials,
+      driver: createSqliteDriver(new DatabaseSync(":memory:"), "process"),
+    });
+    expect(store.scope).toBe("process");
+    store.close();
   });
 
   it("names a corrupt credential row read back after the change", async () => {
