@@ -234,6 +234,45 @@ function addFrameworkParts(args: {
   });
 }
 
+function decorateIdempotency(args: {
+  endpoint: RouteEntry["endpoint"];
+  operation: Record<string, unknown>;
+  parameters: Record<string, unknown>[];
+  parts: Map<number, DeclaredResponsePart[]>;
+}): void {
+  const { endpoint, operation, parameters, parts } = args;
+  if (endpoint.idempotency === undefined) {
+    return;
+  }
+  operation["x-kamski-idempotency"] = {
+    maxStoredResponseBytes: endpoint.idempotency.maxStoredResponseBytes,
+    retainCompletedMs: endpoint.idempotency.retainCompletedMs,
+    retainPendingMs: endpoint.idempotency.retainPendingMs,
+  };
+  parameters.push({
+    description:
+      "One key per logical operation, scoped to the authenticated principal. Repeating the same request with the same key replays the completed response instead of executing again; the same key with a different payload is refused, and a duplicate while the first request is in progress answers 409.",
+    in: "header",
+    name: "idempotency-key",
+    required: true,
+    schema: { maxLength: 512, pattern: "^[!-~]+$", type: "string" },
+  });
+  operation.parameters = parameters;
+  for (const declared of parts.values()) {
+    for (const part of declared) {
+      part.headers = {
+        ...part.headers,
+        "idempotency-replayed": {
+          description:
+            "Present as true when this response is the stored response of the first request with the same Idempotency-Key, replayed without executing the handler again.",
+          required: false,
+          schema: { const: "true", type: "string" },
+        },
+      };
+    }
+  }
+}
+
 export function generateOpenApi(
   routes: readonly RouteEntry[],
   options: OpenApiOptions,
@@ -306,6 +345,7 @@ export function generateOpenApi(
         subject: "error",
       }),
     );
+    decorateIdempotency({ endpoint, operation, parameters, parts });
     mergeResponseParts(parts, access.responseParts);
     addFrameworkParts({
       access,

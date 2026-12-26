@@ -141,6 +141,16 @@ function assertIdempotencyPlacement(
     );
   }
   if (
+    options.responseHeaders !== undefined &&
+    Object.keys(options.responseHeaders).some(
+      (name) => name.toLowerCase() === "idempotency-replayed",
+    )
+  ) {
+    throw new Error(
+      `${context} declares idempotency and also declares the idempotency-replayed response header: the declaration owns the header, so remove it from responseHeaders`,
+    );
+  }
+  if (
     options.input?.headers !== undefined &&
     headerFieldNames(options.input.headers).some((name) => name.toLowerCase() === "idempotency-key")
   ) {
