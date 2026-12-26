@@ -303,3 +303,63 @@ describe("password hasher transport declaration", () => {
     }
   });
 });
+
+describe("password hasher needsRehash", () => {
+  it("answers false for a hash stored under the declared parameters", async () => {
+    const hasher = definePasswordHasher({ iterations: 1000 });
+    expect(hasher.needsRehash(KNOWN_HASH)).toBe(false);
+    expect(hasher.needsRehash(await hasher.hash("correct horse"))).toBe(false);
+  });
+
+  it("answers true when the declared iterations rise above the stored count", () => {
+    expect(definePasswordHasher().needsRehash(KNOWN_HASH)).toBe(true);
+    expect(definePasswordHasher({ iterations: 1001 }).needsRehash(KNOWN_HASH)).toBe(true);
+    expect(definePasswordHasher({ iterations: 999 }).needsRehash(KNOWN_HASH)).toBe(false);
+  });
+
+  it("answers true when the stored salt or hash is shorter than declared", () => {
+    expect(definePasswordHasher({ iterations: 1000, saltBytes: 17 }).needsRehash(KNOWN_HASH)).toBe(
+      true,
+    );
+    expect(definePasswordHasher({ hashBytes: 33, iterations: 1000 }).needsRehash(KNOWN_HASH)).toBe(
+      true,
+    );
+    expect(
+      definePasswordHasher({ hashBytes: 16, iterations: 1000, saltBytes: 8 }).needsRehash(
+        KNOWN_HASH,
+      ),
+    ).toBe(false);
+  });
+
+  it("answers true for a stored value outside the current format", () => {
+    const hasher = definePasswordHasher({ iterations: 1000 });
+    for (const encoded of [
+      "not-a-hash",
+      "argon2$1000$AAAA$BBBB",
+      "pbkdf2-sha256$0$AAAA$BBBB",
+      "pbkdf2-sha256$10000001$AAAA$BBBB",
+      "pbkdf2-sha256$1000$!!!$BBBB",
+      "pbkdf2-sha256$1000$$BBBB",
+    ]) {
+      expect(hasher.needsRehash(encoded), encoded).toBe(true);
+    }
+  });
+
+  it("answers true above the Workers cap only under a Workers declaration", () => {
+    const stored = KNOWN_HASH.replace("$1000$", "$100001$");
+    expect(
+      definePasswordHasher({ iterations: 100_000, transport: "workers" }).needsRehash(stored),
+    ).toBe(true);
+    expect(definePasswordHasher({ iterations: 1000 }).needsRehash(stored)).toBe(false);
+    expect(
+      definePasswordHasher({ iterations: 600_000, transport: "node" }).needsRehash(stored),
+    ).toBe(true);
+  });
+
+  it("rejects a non-string stored hash", () => {
+    const hasher = definePasswordHasher({ iterations: 1000 });
+    expect(() => hasher.needsRehash(null as never)).toThrow(
+      "encoded password hash must be a string",
+    );
+  });
+});

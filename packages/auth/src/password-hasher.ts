@@ -27,6 +27,7 @@ export interface PasswordHasher {
   readonly saltBytes: number;
   readonly transport: PasswordHasherTransport | undefined;
   hash(password: string): Promise<string>;
+  needsRehash(encoded: string): boolean;
   verify(password: string, encoded: string): Promise<boolean>;
   verifyDummy(password: string): Promise<false>;
 }
@@ -101,6 +102,36 @@ function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
   return difference === 0;
 }
 
+interface StoredPasswordHash {
+  expected: Uint8Array;
+  iterations: number;
+  salt: Uint8Array;
+}
+
+function parseStoredPasswordHash(encoded: string): StoredPasswordHash | null {
+  const parts = encoded.split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2-sha256") {
+    return null;
+  }
+  const iterations = /^[0-9]+$/u.test(parts[1] as string) ? Number(parts[1]) : 0;
+  if (iterations < 1 || iterations > MAX_ITERATIONS) {
+    return null;
+  }
+  const salt = base64UrlDecode(parts[2] as string),
+    expected = base64UrlDecode(parts[3] as string);
+  if (
+    salt === null ||
+    expected === null ||
+    salt.length === 0 ||
+    salt.length > MAX_SALT_BYTES ||
+    expected.length === 0 ||
+    expected.length > MAX_HASH_BYTES
+  ) {
+    return null;
+  }
+  return { expected, iterations, salt };
+}
+
 export function definePasswordHasher(options: PasswordHasherOptions = {}): PasswordHasher {
   const declared: unknown = options;
   if (!isRecord(declared)) {
@@ -143,6 +174,21 @@ export function definePasswordHasher(options: PasswordHasherOptions = {}): Passw
     },
     hashBytes,
     iterations,
+    needsRehash: (encoded: string): boolean => {
+      if (typeof encoded !== "string") {
+        throw new TypeError("encoded password hash must be a string");
+      }
+      const stored = parseStoredPasswordHash(encoded);
+      if (stored === null) {
+        return true;
+      }
+      return (
+        stored.iterations < iterations ||
+        stored.salt.length < saltBytes ||
+        stored.expected.length < hashBytes ||
+        (transport === "workers" && stored.iterations > WORKERS_PBKDF2_MAX_ITERATIONS)
+      );
+    },
     saltBytes,
     transport,
     verify: async (password: string, encoded: string): Promise<boolean> => {
@@ -150,39 +196,23 @@ export function definePasswordHasher(options: PasswordHasherOptions = {}): Passw
       if (typeof encoded !== "string") {
         throw new TypeError("encoded password hash must be a string");
       }
-      const parts = encoded.split("$");
-      if (parts.length !== 4 || parts[0] !== "pbkdf2-sha256") {
+      const stored = parseStoredPasswordHash(encoded);
+      if (stored === null) {
         return false;
       }
-      const storedIterations = /^[0-9]+$/u.test(parts[1] as string) ? Number(parts[1]) : 0;
-      if (storedIterations < 1 || storedIterations > MAX_ITERATIONS) {
-        return false;
-      }
-      const salt = base64UrlDecode(parts[2] as string),
-        expected = base64UrlDecode(parts[3] as string);
-      if (
-        salt === null ||
-        expected === null ||
-        salt.length === 0 ||
-        salt.length > MAX_SALT_BYTES ||
-        expected.length === 0 ||
-        expected.length > MAX_HASH_BYTES
-      ) {
-        return false;
-      }
-      if (transport === "workers" && storedIterations > WORKERS_PBKDF2_MAX_ITERATIONS) {
+      if (transport === "workers" && stored.iterations > WORKERS_PBKDF2_MAX_ITERATIONS) {
         throw new Error(
-          `stored password hash uses PBKDF2 with ${storedIterations} iterations, above the Cloudflare Workers cap of ${WORKERS_PBKDF2_MAX_ITERATIONS} declared for this password hasher: rehash the password at or below ${WORKERS_PBKDF2_MAX_ITERATIONS} iterations on Node, or reset the password, before serving this account from Workers`,
+          `stored password hash uses PBKDF2 with ${stored.iterations} iterations, above the Cloudflare Workers cap of ${WORKERS_PBKDF2_MAX_ITERATIONS} declared for this password hasher: rehash the password at or below ${WORKERS_PBKDF2_MAX_ITERATIONS} iterations on Node, or reset the password, before serving this account from Workers`,
         );
       }
       const actual = await derive(
         "stored password hash",
         password,
-        salt,
-        storedIterations,
-        expected.length,
+        stored.salt,
+        stored.iterations,
+        stored.expected.length,
       );
-      return constantTimeEqual(actual, expected);
+      return constantTimeEqual(actual, stored.expected);
     },
     verifyDummy: async (password: string): Promise<false> => {
       assertPassword(password);
