@@ -60,7 +60,15 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
       if (user !== undefined) {
         const credential = await db.credentialFor(user.id);
         if (credential !== undefined) {
-          return passwordHasher.verify(password, credential.passwordHash);
+          const verified = await passwordHasher.verify(password, credential.passwordHash);
+          if (verified && passwordHasher.needsRehash(credential.passwordHash)) {
+            await db.replacePasswordHash(
+              user.id,
+              credential.passwordHash,
+              await passwordHasher.hash(password),
+            );
+          }
+          return verified;
         }
       }
       return verifyCredentialPassword(user, password, env);

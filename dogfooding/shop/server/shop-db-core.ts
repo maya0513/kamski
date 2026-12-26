@@ -69,6 +69,11 @@ export type MarkOrderPaidResult =
 
 export interface ShopDb {
   credentialFor(userId: string): Promise<StoredCredential | undefined>;
+  replacePasswordHash(
+    userId: string,
+    expectedPasswordHash: string,
+    passwordHash: string,
+  ): Promise<boolean>;
   cancelOrder(userId: string, orderId: string): Promise<CancelOrderResult>;
   checkCoupon(code: string, subtotal: number): Promise<CouponCheck>;
   countOrders(): Promise<number>;
@@ -315,6 +320,20 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
         .from(credentialsTable)
         .where(eq(credentialsTable.userId, userId));
       return rows[0];
+    },
+    replacePasswordHash: async (userId, expectedPasswordHash, passwordHash) => {
+      await ensure();
+      const updated = await db
+        .update(credentialsTable)
+        .set({ passwordHash })
+        .where(
+          and(
+            eq(credentialsTable.userId, userId),
+            eq(credentialsTable.passwordHash, expectedPasswordHash),
+          ),
+        )
+        .returning();
+      return updated.length > 0;
     },
     countOrders: async () => {
       await ensure();
