@@ -214,6 +214,7 @@ describe("endpoint declaration basics", () => {
               key: "session",
               limit: 1,
               store: {
+                scope: "process",
                 consume: async () => ({}),
                 peek: async () => ({}),
                 record: async () => undefined,

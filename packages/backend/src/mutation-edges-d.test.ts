@@ -14,6 +14,7 @@ import { entryOf, echoEndpoint } from "./dispatch.test-helpers.ts";
 
 const ctx = "endpoint GET /x";
 const store = {
+  scope: "process",
   consume: async () => ({ allowed: true, remaining: 1, resetAt: null, retryAfterMs: 0 }),
   peek: async () => ({ allowed: true, remaining: 1, resetAt: null, retryAfterMs: 0 }),
   record: async (): Promise<void> => undefined,
@@ -36,6 +37,8 @@ describe("rate limit declaration", () => {
     expect(isRateLimitStore(store)).toBe(true);
     expect(isRateLimitStore(null)).toBe(false);
     expect(isRateLimitStore({ ...store, reset: undefined })).toBe(false);
+    expect(isRateLimitStore({ ...store, scope: undefined })).toBe(false);
+    expect(isRateLimitStore({ ...store, scope: "global" })).toBe(false);
   });
 
   it("names each invalid field", () => {
