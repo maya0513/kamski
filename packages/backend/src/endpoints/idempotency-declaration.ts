@@ -51,7 +51,7 @@ type MergeDeclaredErrors<Err, Extra> = {
       : never;
 };
 
-export type WithIdempotencyErrors<Err, Idem> = Idem extends { principal: unknown }
+export type WithIdempotencyErrors<Err, Idem extends boolean> = Idem extends true
   ? MergeDeclaredErrors<Err, IdempotencyErrors>
   : Err;
 

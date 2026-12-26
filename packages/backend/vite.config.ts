@@ -41,6 +41,7 @@ export default defineConfig({
       files: [
         "src/endpoints/endpoint.ts",
         "src/endpoints/endpoint-declaration.ts",
+        "src/endpoints/endpoint-impl.ts",
         "src/endpoints/endpoint-options.ts",
       ],
       rules: {

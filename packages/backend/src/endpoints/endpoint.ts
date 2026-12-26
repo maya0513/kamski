@@ -1,30 +1,20 @@
-import {
-  type CsvOutput,
-  type MultipartBody,
-  parsePath,
-  type RawOutput,
-  type Segment,
-  type SocketOutput,
-  type SseErrorData,
-  type SseEventOf,
-  type SseOutput,
-  type WithResponse,
+import type {
+  CsvOutput,
+  MultipartBody,
+  RawOutput,
+  Segment,
+  SocketOutput,
+  SseErrorData,
+  SseEventOf,
+  SseOutput,
+  WithResponse,
 } from "@kamski-js/core";
 import type { Infer, Schema } from "@kamski-js/validation";
 import type { ServerSocket } from "../socket.ts";
 
 export type { ServerSocket, SocketTransport } from "../socket.ts";
-import { assertParamsDeclaration, endpointContext } from "./declaration-checks.ts";
-import {
-  normalizedResponseHeaders,
-  type NormalizedResponseHeaders,
-} from "./declaration-checks-headers.ts";
-import {
-  assertAccessDeclarations,
-  assertDeclaration,
-  assertInputDeclarations,
-  assertOutputAndResponses,
-} from "./endpoint-declaration.ts";
+import type { NormalizedResponseHeaders } from "./declaration-checks-headers.ts";
+import { defineEndpointImpl, endpointBrand } from "./endpoint-impl.ts";
 
 import type {
   DeclaredResponses,
@@ -171,8 +161,6 @@ export interface EndpointInput {
   body: unknown;
 }
 
-const endpointBrand: unique symbol = Symbol("kamski.backend.endpoint");
-
 export type EndpointHandler = (
   input: EndpointInput,
   ctx: unknown,
@@ -295,20 +283,13 @@ export function defineEndpoint<
   const R extends readonly Requirement<unknown, Ctx>[],
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const Idem extends IdempotencyDeclaration<S, Ctx, R> | undefined = undefined,
 >(
   options: EndpointOptions<S, O, R, Err, H, Ctx> & {
     rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency?: Idem;
+    idempotency: IdempotencyDeclaration<S, Ctx, R>;
   },
   handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<
-  S,
-  O,
-  WithRateLimitErrors<WithIdempotencyErrors<Err, Idem>>,
-  H,
-  Idem extends { principal: unknown } ? true : false
->;
+): Endpoint<S, O, WithRateLimitErrors<WithIdempotencyErrors<Err, true>>, H, true>;
 export function defineEndpoint<
   S extends InputSpec,
   O,
@@ -316,78 +297,44 @@ export function defineEndpoint<
   const R extends readonly Requirement<unknown, Ctx>[],
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const Idem extends IdempotencyDeclaration<S, Ctx, R> | undefined = undefined,
+>(
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
+    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
+    idempotency?: undefined;
+  },
+  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
+): Endpoint<S, O, WithRateLimitErrors<Err>, H, false>;
+export function defineEndpoint<
+  S extends InputSpec,
+  O,
+  Ctx,
+  const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends DeclaredResponses = Record<never, never>,
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
   options: EndpointOptions<S, O, R, Err, H, Ctx> & {
     rateLimits?: undefined;
-    idempotency?: Idem;
+    idempotency: IdempotencyDeclaration<S, Ctx, R>;
   },
   handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<
-  S,
+): Endpoint<S, O, WithIdempotencyErrors<Err, true>, H, true>;
+export function defineEndpoint<
+  S extends InputSpec,
   O,
-  WithIdempotencyErrors<Err, Idem>,
-  H,
-  Idem extends { principal: unknown } ? true : false
->;
+  Ctx,
+  const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends DeclaredResponses = Record<never, never>,
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
+>(
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
+    rateLimits?: undefined;
+    idempotency?: undefined;
+  },
+  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
+): Endpoint<S, O, Err, H, false>;
 export function defineEndpoint(
   options: AnyEndpointOptions,
   handler: (...args: never[]) => unknown,
 ): Endpoint {
-  const callHandler = handler as Endpoint["handler"];
-  assertDeclaration(options);
-  const context = endpointContext(options.method, options.path);
-  assertInputDeclarations(options, context);
-  const {
-      declaredIdempotency,
-      declaredRateLimits,
-      declaredStatus,
-      declaredErrors,
-      declaredResponseHeaders,
-    } = assertOutputAndResponses(options, context),
-    segments = parsePath(options.path);
-  assertParamsDeclaration(segments, options.input?.params, context);
-  const access: RuntimeAccess =
-    options.auth === "public"
-      ? Object.freeze({ kind: "public" as const })
-      : Object.freeze({
-          kind: "required" as const,
-          requires: Object.freeze([...options.auth.requires]),
-        });
-  assertAccessDeclarations({ access, context, method: options.method, path: options.path });
-  const rateLimits =
-    declaredRateLimits === undefined
-      ? undefined
-      : Object.freeze(
-          declaredRateLimits.map((rateLimit) => {
-            if (rateLimit.keyKind !== "session") {
-              return rateLimit;
-            }
-            const sessionIndex =
-              access.kind === "required"
-                ? access.requires.findIndex((req) => req.kamskiKind === "session")
-                : -1;
-            if (sessionIndex === -1) {
-              throw new Error(
-                `${context} declares rateLimits[${rateLimit.index}] key "session" without a session requirement in auth.requires`,
-              );
-            }
-            return Object.freeze({ ...rateLimit, sessionIndex });
-          }),
-        );
-  return Object.freeze({
-    [endpointBrand]: true as const,
-    access,
-    handler: callHandler,
-    input: Object.freeze({ ...options.input }),
-    errors: Object.freeze({ ...declaredErrors }),
-    idempotency: declaredIdempotency,
-    rateLimits,
-    responseHeaders: normalizedResponseHeaders(declaredResponseHeaders),
-    method: options.method,
-    output: options.output,
-    path: options.path,
-    status: declaredStatus ?? 200,
-    segments: Object.freeze([...segments]),
-  });
+  return defineEndpointImpl(options, handler);
 }
