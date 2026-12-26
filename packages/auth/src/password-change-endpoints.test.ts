@@ -118,9 +118,10 @@ describe("definePasswordChangeEndpoint", () => {
   it("changes without an onChanged hook or a declared clock", async () => {
     const sessions = manager(),
       ctx = makeCtx(),
-      endpoint = definePasswordChangeEndpoint(
-        options(sessions, { now: undefined, onChanged: undefined }),
-      ),
+      declared = options(sessions);
+    delete declared.now;
+    delete declared.onChanged;
+    const endpoint = definePasswordChangeEndpoint(declared),
       handler = createDispatcher([entryOf(endpoint)], ctx),
       auth = await signedIn(sessions),
       response = await handler(
@@ -147,7 +148,9 @@ describe("definePasswordChangeEndpoint", () => {
     await expect(response.json()).resolves.toEqual({ error: "invalid_current_password" });
     expect(ctx.events).toEqual([]);
   });
+});
 
+describe("definePasswordChangeEndpoint declarations", () => {
   it("limits failed attempts per session by default and clears them on success", async () => {
     const sessions = manager(),
       ctx = makeCtx(),
