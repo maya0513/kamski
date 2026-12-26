@@ -103,6 +103,7 @@ export function createFileObjectStore(options: FileObjectStoreOptions): ObjectSt
     return groups.flat();
   };
   return {
+    scope: "host",
     delete: async (key): Promise<void> => {
       assertObjectKey(key);
       await rm(pathFor(objectsDir, key, ""), { force: true });

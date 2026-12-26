@@ -25,6 +25,7 @@ function scheduleOf(jobs: { schedules: readonly unknown[] }) {
 function failingReleaseStore(): JobDedupeStore {
   const inner = createMemoryJobDedupeStore();
   return {
+    scope: "process",
     claim: async (key, record, now) => inner.claim(key, record, now),
     complete: async (...args) => inner.complete(...args),
     peek: async (key, now) => inner.peek(key, now),

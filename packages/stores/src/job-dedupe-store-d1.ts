@@ -29,6 +29,7 @@ export function createD1JobDedupeStore(db: D1DatabaseLike): JobDedupeStore {
     tracker,
   });
   return {
+    scope: "shared",
     claim: async (key, record, now): Promise<JobDedupeClaim> => {
       assertDedupeStoreArgs(key, record.id, record.fingerprint);
       await ensureSchema();

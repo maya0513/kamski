@@ -1,4 +1,5 @@
 import { defineDeferred, type Deferred } from "./env.ts";
+import { assertResolvedStoreScope, declaredStoreScope, type StoreScope } from "./store-scope.ts";
 
 export interface StoredObject {
   readonly key: string;
@@ -34,6 +35,7 @@ export interface ListObjectsResult {
 export type ObjectBodyInput = Uint8Array | ArrayBuffer | Blob | string;
 
 export interface ObjectStore {
+  readonly scope: StoreScope;
   put(key: string, body: ObjectBodyInput, options?: PutObjectOptions): Promise<StoredObject>;
   get(key: string): Promise<StoredBody | null>;
   head(key: string): Promise<StoredObject | null>;
@@ -82,16 +84,24 @@ export interface DeferredObjectStore {
 
 export function defineDeferredObjectStore(
   init: (env: unknown) => ObjectStore,
+  options: { scope: StoreScope },
 ): DeferredObjectStore {
-  const deferred: Deferred<ObjectStore> = defineDeferred(init);
+  const scope = declaredStoreScope(options, "defineDeferredObjectStore");
+  const deferred: Deferred<ObjectStore> = defineDeferred((env) => {
+    const resolved = init(env);
+    assertResolvedStoreScope("defineDeferredObjectStore", scope, resolved);
+    return resolved;
+  });
   const store: ObjectStore = {
+    scope,
     delete: async (key): Promise<void> => {
       await deferred.get().delete(key);
     },
     get: (key): Promise<StoredBody | null> => deferred.get().get(key),
     head: (key): Promise<StoredObject | null> => deferred.get().head(key),
-    list: (options): Promise<ListObjectsResult> => deferred.get().list(options),
-    put: (key, body, options): Promise<StoredObject> => deferred.get().put(key, body, options),
+    list: (listOptions): Promise<ListObjectsResult> => deferred.get().list(listOptions),
+    put: (key, body, putOptions): Promise<StoredObject> =>
+      deferred.get().put(key, body, putOptions),
   };
   return {
     bind: (env: unknown): void => {

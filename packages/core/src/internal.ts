@@ -94,3 +94,10 @@ export {
 } from "./job-runtime.ts";
 export { createJobsHarness, type JobsHarness, type JobsHarnessOptions } from "./jobs-harness.ts";
 export { jobQueueBindingOf } from "./job-transport.ts";
+export {
+  assertResolvedStoreScope,
+  assertStoreScope,
+  declaredStoreScope,
+  isStoreScope,
+  type StoreScope,
+} from "./store-scope.ts";

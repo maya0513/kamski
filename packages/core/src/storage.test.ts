@@ -4,6 +4,7 @@ import { defineDeferredObjectStore, type ObjectStore, type StoredObject } from "
 function fakeObjectStore(): ObjectStore {
   const objects = new Map<string, { object: StoredObject; bytes: Uint8Array }>();
   return {
+    scope: "process",
     delete: async (key) => {
       objects.delete(key);
     },
@@ -45,7 +46,7 @@ function fakeObjectStore(): ObjectStore {
 
 describe("deferred object store", () => {
   it("binds the store when the env arrives", async () => {
-    const deferred = defineDeferredObjectStore(() => fakeObjectStore());
+    const deferred = defineDeferredObjectStore(() => fakeObjectStore(), { scope: "process" });
     deferred.bind(undefined);
     deferred.bind({});
     await deferred.store.put("a.txt", "hello");

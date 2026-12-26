@@ -136,6 +136,7 @@ export {
   type ResolvedEnv,
   type StringEnvVarOptions,
 } from "./env-declaration.ts";
+export { assertStoreScope, isStoreScope, type StoreScope } from "./store-scope.ts";
 export {
   defineDeferredObjectStore,
   type DeferredObjectStore,

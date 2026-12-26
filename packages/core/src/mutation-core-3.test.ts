@@ -47,6 +47,7 @@ async function expectPendingUntil(
 
 function stubStore(overrides: Partial<JobDedupeStore> = {}): JobDedupeStore {
   return {
+    scope: "process",
     claim: async () => ({ kind: "claimed" }),
     complete: async () => {},
     peek: async () => null,
@@ -347,10 +348,13 @@ describe("memory job dedupe store expiry", () => {
 describe("deferred job dedupe store", () => {
   it("binds the environment and forwards calls", async () => {
     const seen: string[] = [],
-      deferredStore = defineDeferredJobDedupeStore((env) => {
-        seen.push(String(env));
-        return stubStore();
-      });
+      deferredStore = defineDeferredJobDedupeStore(
+        (env) => {
+          seen.push(String(env));
+          return stubStore();
+        },
+        { scope: "process" },
+      );
     deferredStore.bind("production");
     await deferredStore.store.claim("key", { expiresAt: 1, fingerprint: "fp", id: "id" }, 0);
     expect(seen).toEqual(["production"]);
@@ -359,11 +363,13 @@ describe("deferred job dedupe store", () => {
   it("waits for the underlying complete and release", async () => {
     const completeGate = deferred(),
       releaseGate = deferred(),
-      deferredStore = defineDeferredJobDedupeStore(() =>
-        stubStore({
-          complete: async () => completeGate.promise,
-          release: async () => releaseGate.promise,
-        }),
+      deferredStore = defineDeferredJobDedupeStore(
+        () =>
+          stubStore({
+            complete: async () => completeGate.promise,
+            release: async () => releaseGate.promise,
+          }),
+        { scope: "process" },
       );
     deferredStore.bind(null);
     await expectPendingUntil(deferredStore.store.complete("key", "id", 100, 0), completeGate);

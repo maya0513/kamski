@@ -2,6 +2,7 @@ import type { JobDedupeClaim, JobDedupeRecord, JobDedupeStore } from "@kamski-js
 import { assertDedupeStoreArgs } from "@kamski-js/core/internal";
 import { createExpiryTracker } from "./expiry-tracker.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
+import { sqliteStoreScope } from "./sqlite-scope.ts";
 import {
   JOB_DEDUPE_CLAIM_SQL,
   JOB_DEDUPE_COMPLETE_SQL,
@@ -35,6 +36,7 @@ export function createSqliteJobDedupeStore(
     tracker = createExpiryTracker();
   tracker.reset(earliestStatement.get()?.earliest);
   return {
+    scope: sqliteStoreScope(options.path),
     claim: async (key, record, now): Promise<JobDedupeClaim> => {
       assertDedupeStoreArgs(key, record.id, record.fingerprint);
       let claimed: Record<string, unknown> | undefined;

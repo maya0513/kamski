@@ -58,7 +58,9 @@ describe("memory job dedupe store", () => {
   });
 
   it("binds a deferred store from the environment", async () => {
-    const deferred = defineDeferredJobDedupeStore(() => createMemoryJobDedupeStore());
+    const deferred = defineDeferredJobDedupeStore(() => createMemoryJobDedupeStore(), {
+      scope: "process",
+    });
     deferred.bind(undefined);
     deferred.bind({});
     const record = { expiresAt: 2000, fingerprint: "fp", id: "job-1" };

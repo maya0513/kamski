@@ -1,6 +1,12 @@
 import { assertKnownKeys, assertPositiveInteger } from "./assert.ts";
 import { defineDeferred } from "./env.ts";
 import { isRecord } from "./record.ts";
+import {
+  assertResolvedStoreScope,
+  declaredStoreScope,
+  isStoreScope,
+  type StoreScope,
+} from "./store-scope.ts";
 
 export interface JobIdempotencyPolicy {
   onPayloadMismatch: "duplicate" | "reject";
@@ -18,6 +24,7 @@ export interface JobDedupeRecord {
 export type JobDedupeClaim = { kind: "claimed" } | { kind: "duplicate"; record: JobDedupeRecord };
 
 export interface JobDedupeStore {
+  readonly scope: StoreScope;
   claim(key: string, record: JobDedupeRecord, now: number): Promise<JobDedupeClaim>;
   complete(key: string, id: string, retainUntil: number, now: number): Promise<void>;
   peek(key: string, now: number): Promise<JobDedupeRecord | null>;
@@ -89,10 +96,11 @@ export function assertJobDedupeStore(value: unknown): JobDedupeStore | null {
     typeof value.claim !== "function" ||
     typeof value.complete !== "function" ||
     typeof value.peek !== "function" ||
-    typeof value.release !== "function"
+    typeof value.release !== "function" ||
+    !isStoreScope(value.scope)
   ) {
     throw new TypeError(
-      "defineJobs dedupeStore must be a job dedupe store with claim, peek, complete, and release",
+      'defineJobs dedupeStore must be a job dedupe store with claim, peek, complete, and release, declaring scope "process", "host", or "shared" naming how widely its state is shared',
     );
   }
   return value as unknown as JobDedupeStore;
@@ -138,6 +146,7 @@ export function createMemoryJobDedupeStore(options: { maxEntries?: number } = {}
     return record;
   };
   return {
+    scope: "process",
     claim: async (key, record, now): Promise<JobDedupeClaim> => {
       assertDedupeStoreArgs(key, record.id, record.fingerprint);
       const existing = live(key, now);
@@ -180,13 +189,20 @@ export function createMemoryJobDedupeStore(options: { maxEntries?: number } = {}
 
 export function defineDeferredJobDedupeStore(
   init: (env: unknown) => JobDedupeStore,
+  options: { scope: StoreScope },
 ): DeferredJobDedupeStore {
-  const deferred = defineDeferred(init);
+  const scope = declaredStoreScope(options, "defineDeferredJobDedupeStore");
+  const deferred = defineDeferred((env) => {
+    const resolved = init(env);
+    assertResolvedStoreScope("defineDeferredJobDedupeStore", scope, resolved);
+    return resolved;
+  });
   return {
     bind: (env: unknown): void => {
       deferred.bind(env);
     },
     store: {
+      scope,
       claim: async (key, record, now): Promise<JobDedupeClaim> =>
         deferred.get().claim(key, record, now),
       complete: async (key, id, retainUntil, now): Promise<void> => {

@@ -21,6 +21,7 @@ function fromR2(object: R2ObjectLike): StoredObject {
 
 export function createR2ObjectStore(bucket: R2BucketLike): ObjectStore {
   return {
+    scope: "shared",
     delete: async (key): Promise<void> => {
       await bucket.delete(assertObjectKey(key));
     },

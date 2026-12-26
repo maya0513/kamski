@@ -166,6 +166,7 @@ export function createMemoryObjectStore(options?: { maxEntries?: number }): Obje
   assertPositiveInteger("memory object store maxEntries", maxEntries);
   const entries = new Map<string, MemoryEntry>();
   return {
+    scope: "process",
     delete: async (key): Promise<void> => {
       entries.delete(assertObjectKey(key));
     },
