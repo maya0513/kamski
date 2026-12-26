@@ -45,7 +45,11 @@ const guardedStores = new Map<string, GuardedStore>();
 let workersRuntime = false;
 
 function workersStoreError(stores: readonly GuardedStore[]): Error {
-  const named = stores.map((store) => `${store.label} uses a ${store.kind}`).join("; ");
+  const named = stores
+    .map(
+      (store) => `${store.label} uses ${/^[aeiou]/u.test(store.kind) ? "an" : "a"} ${store.kind}`,
+    )
+    .join("; ");
   return new Error(
     `this worker cannot start: ${named} with scope "process", so each Workers isolate would keep its own state and the declared behavior would silently weaken; use a "shared" store on Workers, such as the D1 implementation, or run this app as a single Node process`,
   );
