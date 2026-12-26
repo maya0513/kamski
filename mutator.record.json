@@ -30,17 +30,17 @@
       "score": 1
     },
     "cli": {
-      "acceptedInReport": 56,
-      "acceptedRecords": 56,
-      "commit": "ecac83838f76dc3ee065d27e0bc0ecbd5568b5f2",
+      "acceptedInReport": 91,
+      "acceptedRecords": 92,
+      "commit": "6b6d432326a22e198e16e629e43c1dd461b859d9",
       "counts": {
-        "Killed": 689,
-        "CompileError": 167,
-        "Ignored": 56,
-        "Timeout": 1
+        "Killed": 967,
+        "CompileError": 301,
+        "Timeout": 5,
+        "Ignored": 91
       },
-      "rawKillRate": 0.9248322147651007,
-      "recordedAt": "2026-12-25",
+      "rawKillRate": 0.9139886578449905,
+      "recordedAt": "2026-12-26",
       "score": 1
     },
     "content": {
