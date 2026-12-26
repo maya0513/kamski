@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { errorMessage, isRecord } from "@kamski-js/core/internal";
@@ -210,9 +209,6 @@ function declarationsCalled(info: ModuleInfo): string[] {
 
 async function packageImports(root: string): Promise<Map<string, string>> {
   const file = join(root, "package.json");
-  if (!existsSync(file)) {
-    return new Map();
-  }
   try {
     const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
     const imports = isRecord(parsed) ? parsed.imports : undefined;

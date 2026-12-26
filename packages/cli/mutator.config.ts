@@ -8,12 +8,17 @@ import { defineConfig } from "@mizchi/mutator";
 
 export default defineConfig({
   concurrency: 4,
-  critical: ["src/build/client-boundary.ts", "src/build/client-module-check.ts"],
+  critical: [
+    "src/build/client-boundary.ts",
+    "src/build/client-module-check.ts",
+    "src/build/endpoint-orphans.ts",
+  ],
   fullDryRun: true,
   include: [
     "src/build/ast-node.ts",
     "src/build/client-boundary.ts",
     "src/build/client-module-check.ts",
+    "src/build/endpoint-orphans.ts",
   ],
   vitestConfig: "vitest.mutator.config.ts",
   weakMutation: false,

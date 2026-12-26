@@ -7,9 +7,17 @@
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
     "where": "src/build/client-module-check.ts:238:22 \"loc\" -> \"\""
   },
+  "12rpz8knlvq": {
+    "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
+    "where": "src/build/endpoint-orphans.ts:169:18 { version: \"2023-11\" } -> {}"
+  },
   "13jtx8b6tb8": {
     "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
     "where": "src/build/client-boundary.ts:231:47 \".dev.vars\" -> \"\""
+  },
+  "13lfxpsg3nq": {
+    "reason": "等価: 拡張子置換はいずれも末尾アンカー付きで、置換が起きるのは元の条件が真の場合だけのため、条件の変異は観測できない",
+    "where": "src/build/endpoint-orphans.ts:259:7 /\\.(?:js|jsx|mjs|cjs)$/u.test(base) -> true"
   },
   "13xm682q4g3": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
@@ -22,6 +30,14 @@
   "14jbbsz739z": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:205:5 /\\/@kamski-js\\/core\\/(?:src|dist)\\/node\\./u -> /\\/@kamski-js\\/core\\/(?:src|dist)\\/node\\./"
+  },
+  "15q92029j0n": {
+    "reason": "等価: 拡張子置換はいずれも末尾アンカー付きで、置換が起きるのは元の条件が真の場合だけのため、条件の変異は観測できない",
+    "where": "src/build/endpoint-orphans.ts:259:7 /\\.(?:js|jsx|mjs|cjs)$/u -> /\\.(?:js|jsx|mjs|cjs)/u"
+  },
+  "16nmon5v8mn": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:264:20 /\\.cjs$/u -> /\\.cjs$/"
   },
   "17m9qqjxla3": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
@@ -55,6 +71,14 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:19:3 /^@kamski-js\\/(?:auth|backend|content|images|stores)(?:\\/.*… -> /^@kamski-js\\/(?:auth|backend|content|images|stores)(?:\\/.*…"
   },
+  "1hrxgl8e9gj": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:288:7 /\\.workers\\.(?:ts|tsx)$/u -> /\\.workers\\.(?:ts|tsx)$/"
+  },
+  "1imuab3oe5g": {
+    "reason": "等価: ソースのキャッシュを外しても同じファイルを読み直すだけで結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:316:9 pending === undefined -> true"
+  },
   "1jvuhiswaq6": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:17:7 node.type === \"StringLiteral\" -> true"
@@ -67,17 +91,53 @@
     "reason": "プログラムノード自身のキー名は判定に使われない",
     "where": "src/build/client-module-check.ts:292:28 \"\" -> \"Stryker was here!\""
   },
+  "1kol496nxug": {
+    "reason": "等価: 末尾が .ts/.tsx でないファイルでは置換が起きず変種は元のファイル自身になり、到達可能集合で重複が除かれるため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:291:7 /\\.(?:ts|tsx)$/u.test(file) -> true"
+  },
+  "1n4zfd0f6ez": {
+    "reason": "等価: 初期 specifiers への文字列追加は相対でも # でもない specifier として解決されず、結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:72:17 [] -> [\"Stryker was here!\"]"
+  },
+  "1nuntqraoj6": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:9 key !== \"loc\" -> true"
+  },
+  "1s60antvqm0": {
+    "reason": "等価: 解決できない specifier の代わりに文字列を返しても、ファイル集合に無く変種も無いため到達可能集合は変わらない",
+    "where": "src/build/endpoint-orphans.ts:334:38 [] -> [\"Stryker was here!\"]"
+  },
+  "1sgf44q479q": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:261:20 /\\.js$/u -> /\\.js$/"
+  },
   "1toypsl9ll8": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:73:35 /[\\\\/]/u -> /[\\\\/]/"
+  },
+  "1u3ew9gfofu": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:27:19 /\\.(?:test|spec|test-helpers|test-contract)\\.[^.]+$/u -> /\\.(?:test|spec|test-helpers|test-contract)\\.[^.]+$/"
+  },
+  "1ul0794d6ec": {
+    "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
+    "where": "src/build/endpoint-orphans.ts:171:81 \"2023-11\" -> \"\""
   },
   "1xeb8t97rtx": {
     "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
     "where": "src/build/client-module-check.ts:257:64 \"2023-11\" -> \"\""
   },
+  "1xtoffr2ebl": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:26 key !== \"start\" -> true"
+  },
   "1ygggko18zb": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:20:7 node.type === \"TemplateLiteral\" -> true"
+  },
+  "21e9mb14hjy": {
+    "reason": "等価: 末尾が .ts/.tsx でないファイルでは置換が起きず変種は元のファイル自身になり、到達可能集合で重複が除かれるため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:291:7 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)/u"
   },
   "21inzvfc1y8": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -90,6 +150,10 @@
   "224ne4sftcx": {
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
     "where": "src/build/client-module-check.ts:238:9 childKey !== \"loc\" -> true"
+  },
+  "23hm6u4dvp1": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:53 \"end\" -> \"\""
   },
   "25xfd7g2ykg": {
     "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
@@ -107,9 +171,21 @@
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
     "where": "src/build/client-module-check.ts:38:5 identifierName(child(node, \"meta\")) === \"import\" -> true"
   },
+  "293i5fqronj": {
+    "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
+    "where": "src/build/endpoint-orphans.ts:169:29 \"2023-11\" -> \"\""
+  },
   "29rt3xh2enw": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:166:25 /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u -> /(?:^|&)(?:raw|url|inline)(?:&|=|$)/"
+  },
+  "2a6yk9uzyz": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:262:20 /\\.jsx$/u -> /\\.jsx$/"
+  },
+  "2dh6q4j7x84": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:259:7 /\\.(?:js|jsx|mjs|cjs)$/u -> /\\.(?:js|jsx|mjs|cjs)$/"
   },
   "2e1s39srftg": {
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
@@ -123,9 +199,21 @@
     "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
     "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /[A-Za-z]:/u"
   },
+  "2fygphhbbxo": {
+    "reason": "等価: 呼び出し側が posix.normalize で \"./\" を除くため、slice(2) の有無は解決先を変えない",
+    "where": "src/build/endpoint-orphans.ts:233:16 target.slice(2) -> target"
+  },
   "2h8cfltpd9": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:201:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
+  },
+  "3fd98hv4tp": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:165:18 /\\.(?:tsx|jsx)$/u -> /\\.(?:tsx|jsx)$/"
+  },
+  "50jlbbg7la": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:289:25 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
   },
   "5f3shxb6q8": {
     "reason": "等価: FORBIDDEN_SPECIFIERS はすべて @kamski-js/ で始まる形にアンカーされているため、接頭辞の事前判定は結果を変えない",
@@ -138,6 +226,18 @@
   "5ygzlabiey": {
     "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
     "where": "src/build/client-module-check.ts:257:53 { version: \"2023-11\" } -> {}"
+  },
+  "6i1mp80fzq": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:291:7 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
+  },
+  "6za4kr4r54": {
+    "reason": "等価: 現行 @babel/parser 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
+    "where": "src/build/endpoint-orphans.ts:171:70 { version: \"2023-11\" } -> {}"
+  },
+  "8o41q627g6": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:9 key !== \"loc\" && key !== \"start\" && key !== \"end\" -> true"
   },
   "8o568xwub6": {
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
@@ -155,6 +255,18 @@
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:189:26 \"@kamski-js\" -> \"\""
   },
+  "cm4brc9wmb": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:26:19 /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/u -> /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/"
+  },
+  "cqm2czn0kf": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:34 \"start\" -> \"\""
+  },
+  "ds4nds7dyh": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:9 key !== \"loc\" && key !== \"start\" -> true"
+  },
   "ecos1gvq96": {
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
     "where": "src/build/client-module-check.ts:238:55 childKey !== \"end\" -> true"
@@ -162,6 +274,10 @@
   "eepis3ls39": {
     "reason": "等価: src/dist を含まないパスでは変種が元のパスと同一になり、serverOnlyPaths の Set で重複が除かれるため結果は変わらない",
     "where": "src/build/client-boundary.ts:55:7 index === -1 -> false"
+  },
+  "egbqfz18m0": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:292:25 /\\.(?<ext>ts|tsx)$/u -> /\\.(?<ext>ts|tsx)$/"
   },
   "enb6pxr8fd": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
@@ -174,6 +290,18 @@
   "fyf6r9v8jo": {
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
     "where": "src/build/client-module-check.ts:238:68 \"end\" -> \"\""
+  },
+  "hecnvn4t2g": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:45 key !== \"end\" -> true"
+  },
+  "k8kbvt57cd": {
+    "reason": "等価: JSON モジュールは孤児候補にならず import も持たないため、解決して到達可能集合に入れても観測可能な差が出ない",
+    "where": "src/build/endpoint-orphans.ts:37:3 \".json\" -> \"\""
+  },
+  "kaafhy976f": {
+    "reason": "等価: 非コードモジュールの specifier への文字列追加は相対でも # でもないため解決されず、結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:332:37 [] -> [\"Stryker was here!\"]"
   },
   "m8my1ky8ag": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
@@ -191,6 +319,14 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:165:18 /^\\.(?:env|dev\\.vars)(?:\\..*)?$/u -> /^\\.(?:env|dev\\.vars)(?:\\..*)?$/"
   },
+  "rhfr04ffan": {
+    "reason": "等価: ソースのキャッシュを外しても同じファイルを読み直すだけで結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:318:7 sources.set(file, pending); -> ;"
+  },
+  "rrwvfzyyv4": {
+    "reason": "等価: literalText に渡るパーサ生成ノードで文字列の value を持つのは StringLiteral だけであり、typeof 判定が同じ結果を返す",
+    "where": "src/build/endpoint-orphans.ts:58:10 node.type === \"StringLiteral\" -> true"
+  },
   "tgg4vk7k02": {
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
     "where": "src/build/client-boundary.ts:148:47 [] -> [\"Stryker was here!\"]"
@@ -199,9 +335,21 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:20:3 /^@kamski-js\\/core\\/node(?:\\/.*)?$/u -> /^@kamski-js\\/core\\/node(?:\\/.*)?$/"
   },
+  "v5sjexdd2t": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/endpoint-orphans.ts:263:20 /\\.mjs$/u -> /\\.mjs$/"
+  },
+  "vd5oh0z7pi": {
+    "reason": "等価: default の break を外しても switch の直後で関数が終わるため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:133:14 { break; } -> {}"
+  },
   "vidauh28oe": {
     "reason": "等価: 境界オプションは固定であり、prepared は決定的に再計算できるためキャッシュの有無は観測できない",
     "where": "src/build/client-boundary.ts:132:7 prepared === undefined -> true"
+  },
+  "w5ueoq8ydu": {
+    "reason": "等価: 呼び出し側が posix.normalize で \"./\" を除くため、slice(2) の有無は解決先を変えない",
+    "where": "src/build/endpoint-orphans.ts:244:16 target .slice(2) -> target"
   },
   "wmx30vuarf": {
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
@@ -218,6 +366,10 @@
   "y8rif2zc79": {
     "reason": "等価: default の break を外しても switch の直後で関数が終わるため結果は変わらない",
     "where": "src/build/client-module-check.ts:193:14 { break; } -> {}"
+  },
+  "yysw0kn3b6": {
+    "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
+    "where": "src/build/endpoint-orphans.ts:152:17 \"loc\" -> \"\""
   },
   "zlgqly9zsy": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
