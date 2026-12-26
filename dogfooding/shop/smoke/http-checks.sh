@@ -85,3 +85,8 @@ body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: appli
   -d '{"email":"nobody@corner-shop.example"}'
 status_is 400 /api/password-reset/confirm -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"token":"no-such-token","password":"whatever-password"}'
+grep -q '"queue": "shop-jobs"' .kamski/internal/cloudflare/wrangler.jsonc
+report $? "generated wrangler config declares the jobs queue"
+grep -q "dead_letter_queue" .kamski/internal/cloudflare/wrangler.jsonc
+[ $? -ne 0 ]
+report $? "generated wrangler config keeps no dead letter queue"

@@ -1,4 +1,4 @@
-import { defineJobs, type JobQueueCtx } from "@kamski-js/backend";
+import { createMemoryJobQueue, defineJobs, type JobQueueCtx } from "@kamski-js/backend";
 import { v, type Infer } from "@kamski-js/validation";
 import type { CirculationState } from "./circulation.ts";
 import type { Book, User } from "./data.ts";
@@ -42,11 +42,11 @@ export const jobs = defineJobs({
           ctx.users,
           ctx.today(),
         );
-        for (const notice of queued) {
+        for (const [index, notice] of queued.entries()) {
           await ctx.jobQueue.enqueue(
             "sendOverdueNotice",
             { noticeId: notice.id },
-            { idempotencyKey: notice.id },
+            { delayMs: index * 1000, idempotencyKey: notice.id },
           );
         }
       },
@@ -80,7 +80,17 @@ export const jobs = defineJobs({
     },
   },
   queue: {
-    node: { concurrency: 2, maxPending: 1000, transport: "memory" },
+    node: {
+      producer: ({ ctx, jobs: declaredJobs }) =>
+        createMemoryJobQueue({
+          concurrency: 2,
+          ctx,
+          deadLetterRetainMs: 604_800_000,
+          jobs: declaredJobs,
+          maxPending: 1000,
+        }),
+      transport: "custom",
+    },
     workers: {
       binding: "JOBS",
       consumer: { batchSize: 10, batchTimeoutMs: 5000, maxConcurrency: 5 },

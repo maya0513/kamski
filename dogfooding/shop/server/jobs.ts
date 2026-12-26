@@ -23,7 +23,7 @@ export const jobs = defineJobs({
     node: { concurrency: 1, maxPending: 10, transport: "memory" },
     workers: {
       binding: "JOBS",
-      consumer: { batchSize: 1, maxConcurrency: 1 },
+      consumer: { batchSize: 1, deadLetterQueue: false, maxConcurrency: 1 },
       transport: "cloudflare",
     },
   },

@@ -3,6 +3,7 @@ import { products as seedProducts } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration25, { createCtx } from "../kamski.server.ts";
 import { bindSessionEnv, sessionStore } from "../server/sessions.ts";
+import { jobs } from "../server/jobs.ts";
 
 const pageCacheStore = serverDeclaration25.pageCacheStore as NonNullable<
   typeof serverDeclaration25.pageCacheStore
@@ -17,6 +18,14 @@ describe("app config", () => {
     expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
     expect(config.cloudflare?.queueBindings).toBeUndefined();
     expect(serverDeclaration25.jobs).toBeDefined();
+  });
+
+  it("keeps no dead letter queue for the mail drain job", () => {
+    expect(jobs.queue.workers).toMatchObject({
+      binding: "JOBS",
+      consumer: { batchSize: 1, deadLetterQueue: false, maxConcurrency: 1 },
+      transport: "cloudflare",
+    });
   });
 });
 

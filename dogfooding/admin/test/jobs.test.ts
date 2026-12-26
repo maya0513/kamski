@@ -58,19 +58,14 @@ describe("background jobs", () => {
 });
 
 describe("scheduled stats", () => {
-  it("fires the hourly occurrence through the harness", async () => {
+  it("runs the hourly occurrence directly in the cron handler", async () => {
     const app = makeApp();
-    const fired = await app.jobs.fireSchedule(
-      "hourly-stats",
-      new Date("2026-12-15T11:00:00Z"),
-    );
-    expect(fired.kind).toBe("enqueued");
-    await app.jobs.drain();
+    expect(app.ctx.statsSnapshot.value).toBeNull();
+    const fired = await app.jobs.fireSchedule("hourly-stats", new Date("2026-12-15T11:00:00Z"));
+    expect(fired.kind).toBe("ran");
+    expect(app.jobs.pendingCount()).toBe(0);
     expect(app.ctx.statsSnapshot.value).toMatchObject({ records: 240, users: 3 });
-    const duplicate = await app.jobs.fireSchedule(
-      "hourly-stats",
-      new Date("2026-12-15T11:00:00Z"),
-    );
+    const duplicate = await app.jobs.fireSchedule("hourly-stats", new Date("2026-12-15T11:00:00Z"));
     expect(duplicate.kind).toBe("duplicate");
   });
 });

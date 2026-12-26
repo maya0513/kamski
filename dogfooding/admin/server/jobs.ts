@@ -56,6 +56,7 @@ export const jobs = defineJobs({
     {
       catchUp: "latest",
       cron: "0 * * * *",
+      delivery: "direct",
       id: "hourly-stats",
       job: "recomputeStats",
       overlap: "skip",

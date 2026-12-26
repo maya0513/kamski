@@ -320,6 +320,7 @@ describe("overdue notice jobs", () => {
         timeZone: "UTC",
       },
     ]);
+    expect(jobs.queue.node.transport).toBe("custom");
     expect(jobs.queue.workers).toMatchObject({ binding: "JOBS", transport: "cloudflare" });
     expect(config.cloudflare?.queueBindings).toBeUndefined();
     expect(jobs.maxAttempts("sendOverdueNotice")).toBe(3);
@@ -489,5 +490,50 @@ describe("overdue notices endpoint", () => {
     });
     expect(app.ctx.notices).toHaveLength(1);
     expect(app.ctx.sentMessages).toHaveLength(1);
+  });
+});
+
+describe("custom node transport and notice stagger", () => {
+  it("builds a working memory queue from the declared producer", async () => {
+    const app = makeApp();
+    const node = jobs.queue.node;
+    if (node.transport !== "custom") {
+      throw new Error("expected the custom node transport");
+    }
+    const queue = node.producer({
+      binding: null,
+      ctx: async () => app.ctx,
+      env: undefined,
+      jobs,
+    });
+    expect(queue.delayPolicy).toEqual({ maxDelayMs: 2_147_483_647, rounding: "exact" });
+    const result = await queue.enqueue("queueOverdueNotices", null, { delayMs: 0 });
+    expect(result).toMatchObject({ effectiveDelayMs: 0, kind: "enqueued" });
+    const runtime = queue as unknown as { drain(): Promise<void>; pendingCount(): number };
+    await runtime.drain();
+    await app.jobs.drain();
+    expect(runtime.pendingCount()).toBe(0);
+    expect(app.ctx.sentMessages).toHaveLength(1);
+  });
+
+  it("staggers notice sends one second apart with delayMs", async () => {
+    const app = makeApp();
+    (app.ctx.circulation.loans[1] as Loan).dueAt = "2026-12-01";
+    const enqueued: { delayMs: number | undefined; idempotencyKey: string | undefined }[] = [];
+    app.ctx.jobQueue = {
+      delayPolicy: MEMORY_JOB_DELAY_POLICY,
+      enqueue: async (_name, _payload, options) => {
+        enqueued.push({
+          delayMs: options?.delayMs,
+          idempotencyKey: options?.idempotencyKey,
+        });
+        return { effectiveDelayMs: options?.delayMs ?? 0, id: "job-x", kind: "enqueued" };
+      },
+    };
+    await jobs.run(app.ctx, "queueOverdueNotices", null);
+    expect(enqueued).toEqual([
+      { delayMs: 0, idempotencyKey: "overdue-loan-1-2026-12-07" },
+      { delayMs: 1000, idempotencyKey: "overdue-loan-2-2026-12-01" },
+    ]);
   });
 });
