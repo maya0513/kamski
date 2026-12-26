@@ -31,6 +31,9 @@ import type {
   SseEndpointOptions,
 } from "./endpoint-options.ts";
 import type { RateLimitDeclaration, RuntimeRateLimit } from "./rate-limit.ts";
+import type { RuntimeWebhook } from "./webhook-declaration.ts";
+
+export type { WebhookDeclaration, WebhookVerifyArgs } from "./webhook-declaration.ts";
 import type {
   IdempotencyDeclaration,
   RuntimeIdempotency,
@@ -186,6 +189,7 @@ export interface Endpoint<
   readonly errors: DeclaredResponses;
   readonly rateLimits: readonly RuntimeRateLimit[] | undefined;
   readonly idempotency: RuntimeIdempotency | undefined;
+  readonly webhook: RuntimeWebhook | undefined;
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
   readonly handler: EndpointHandler;

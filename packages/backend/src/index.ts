@@ -257,6 +257,7 @@ export type {
   IdempotencyDeclaration,
   IdempotencyErrors,
 } from "./endpoints/idempotency-declaration.ts";
+export type { WebhookDeclaration, WebhookVerifyArgs } from "./endpoints/webhook-declaration.ts";
 export type {
   RateLimitDeclaration,
   RateLimitKey,

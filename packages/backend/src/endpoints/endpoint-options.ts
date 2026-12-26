@@ -10,6 +10,7 @@ import type { Schema } from "@kamski-js/validation";
 import type { InputOf, InputSpec, Method } from "./endpoint.ts";
 import type { IdempotencyDeclaration } from "./idempotency-declaration.ts";
 import type { RateLimitDeclaration } from "./rate-limit.ts";
+import type { WebhookDeclaration } from "./webhook-declaration.ts";
 import type {
   DeclaredResponses,
   Requirement,
@@ -34,6 +35,7 @@ export interface EndpointOptions<
   responseHeaders?: H;
   rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
   idempotency?: IdempotencyDeclaration<S, Ctx, R> | undefined;
+  webhook?: WebhookDeclaration<Ctx> | undefined;
   auth: "public" | { requires: R };
 }
 
@@ -54,6 +56,7 @@ export interface CsvEndpointOptions<
   responseHeaders?: H;
   rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
   idempotency?: never;
+  webhook?: never;
   auth: "public" | { requires: R };
 }
 
@@ -73,6 +76,7 @@ export interface SseEndpointOptions<
   responseHeaders?: H;
   rateLimits?: never;
   idempotency?: never;
+  webhook?: never;
   auth: "public" | { requires: R };
 }
 
@@ -92,6 +96,7 @@ export interface SocketEndpointOptions<
   responseHeaders?: H;
   rateLimits?: never;
   idempotency?: never;
+  webhook?: never;
   auth: "public" | { requires: R };
 }
 

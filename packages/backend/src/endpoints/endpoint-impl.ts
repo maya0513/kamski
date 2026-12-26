@@ -23,6 +23,7 @@ export function defineEndpointImpl(
   const {
       declaredIdempotency,
       declaredRateLimits,
+      declaredWebhook,
       declaredStatus,
       declaredErrors,
       declaredResponseHeaders,
@@ -64,6 +65,7 @@ export function defineEndpointImpl(
     input: Object.freeze({ ...options.input }),
     errors: Object.freeze({ ...declaredErrors }),
     idempotency: declaredIdempotency,
+    webhook: declaredWebhook,
     rateLimits,
     responseHeaders: normalizedResponseHeaders(declaredResponseHeaders),
     method: options.method,
