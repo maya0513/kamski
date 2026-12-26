@@ -79,3 +79,9 @@ export {
   type PasswordResetRequestEndpointOptions,
   type PasswordResetRequestRateLimit,
 } from "./password-reset-endpoints.ts";
+export {
+  definePasswordChangeEndpoint,
+  type PasswordChangeEndpointErrors,
+  type PasswordChangeEndpointOptions,
+  type PasswordChangeRateLimit,
+} from "./password-change-endpoints.ts";

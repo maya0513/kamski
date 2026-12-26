@@ -27,12 +27,19 @@ type CustomAuthRateLimit<
 
 export type AuthRateLimit<Ctx, Key extends (...args: never[]) => Promise<string> | string> =
   | (AuthRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
+  | (AuthRateLimitBase<Ctx> & { key: "session"; onMissingIp?: never })
   | CustomAuthRateLimit<Ctx, Key>;
 
 function isIpRateLimit<Ctx, Key extends (...args: never[]) => Promise<string> | string>(
   rateLimit: AuthRateLimit<Ctx, Key>,
 ): rateLimit is AuthRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp } {
   return rateLimit.key === "ip";
+}
+
+function isSessionRateLimit<Ctx, Key extends (...args: never[]) => Promise<string> | string>(
+  rateLimit: AuthRateLimit<Ctx, Key>,
+): rateLimit is AuthRateLimitBase<Ctx> & { key: "session"; onMissingIp?: never } {
+  return rateLimit.key === "session";
 }
 
 export function authRateLimitDeclarations<
@@ -55,6 +62,9 @@ export function authRateLimitDeclarations<
     };
     if (isIpRateLimit(rateLimit)) {
       return { ...base, key: "ip", onMissingIp: rateLimit.onMissingIp };
+    }
+    if (isSessionRateLimit(rateLimit)) {
+      return { ...base, key: "session" };
     }
     return { ...base, key: args.keyFor(rateLimit) };
   });
