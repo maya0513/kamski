@@ -77,6 +77,21 @@ curl -s -b "$JAR" "$BASE/api/admin/audit/export" | grep -qF "actor_id,actor_role
 report $? "audit log exports as CSV"
 body_has '"role":"member"' /api/admin/users/u-viewer/role -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"role":"member"}'
+header_has 'etag: "record-9-v1"' /api/records/record-9
+body_has '"version":2' /api/records/record-9 -b "$JAR" -X PUT \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H 'if-match: "record-9-v1"' \
+  -d '{"owner":"Alex Morgan","status":"active","summary":"Release calendar for internal tools, revised.","title":"Release calendar"}'
+status_is 412 /api/records/record-9 -b "$JAR" -X PATCH \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H 'if-match: "record-9-v1"' \
+  -d '{"title":"Stale write"}'
+status_is 428 /api/records/record-9 -b "$JAR" -X PATCH \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"title":"No tag"}'
+body_has '"version":3' /api/records/record-9 -b "$JAR" -X PATCH \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H 'if-match: "record-9-v2"' \
+  -d '{"status":"paused"}'
+body_has '"deleted":true' /api/records/record-9 -b "$JAR" -X DELETE \
+  -H "x-csrf-token: $CSRF" -H 'if-match: "record-9-v3"'
+status_is 404 /api/records/record-9
 body_has "Audit log" /admin -b "$JAR"
 THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]

@@ -24,7 +24,10 @@ import me from "../endpoints/me.ts";
 import profile from "../endpoints/profile.ts";
 import recordDetail from "../endpoints/record-detail.ts";
 import records from "../endpoints/records.ts";
+import recordDelete from "../endpoints/record-delete.ts";
+import recordReplace from "../endpoints/record-replace.ts";
 import recordStatus from "../endpoints/record-status.ts";
+import recordUpdate from "../endpoints/record-update.ts";
 import userRole from "../endpoints/user-role.ts";
 import { resolveSite } from "@kamski-js/backend";
 import config from "../kamski.config.ts";
@@ -37,6 +40,9 @@ const declarations = [
   records,
   recordDetail,
   recordStatus,
+  recordReplace,
+  recordUpdate,
+  recordDelete,
   login,
   logout,
   me,

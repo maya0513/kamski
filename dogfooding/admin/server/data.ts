@@ -19,6 +19,7 @@ export interface ConsoleRecord {
   summary: string;
   title: string;
   updatedAt: string;
+  version: number;
 }
 
 export const users: User[] = [
@@ -81,6 +82,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Quarterly access review for the operations workspace.",
     title: "Access review",
     updatedAt: "2026-11-02",
+    version: 1,
   },
   {
     id: "record-2",
@@ -89,6 +91,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Inventory of shared dashboards and their owners.",
     title: "Dashboard inventory",
     updatedAt: "2026-11-05",
+    version: 1,
   },
   {
     id: "record-3",
@@ -97,6 +100,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Migration checklist waiting on a maintenance window.",
     title: "Migration checklist",
     updatedAt: "2026-11-09",
+    version: 1,
   },
   {
     id: "record-4",
@@ -105,6 +109,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Escalation contacts for the fictional support rota.",
     title: "Escalation contacts",
     updatedAt: "2026-11-12",
+    version: 1,
   },
   {
     id: "record-5",
@@ -113,6 +118,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Retired naming conventions kept for reference.",
     title: "Naming conventions",
     updatedAt: "2026-11-15",
+    version: 1,
   },
   {
     id: "record-6",
@@ -121,6 +127,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Weekly summary of open operational tasks.",
     title: "Weekly task summary",
     updatedAt: "2026-11-18",
+    version: 1,
   },
   {
     id: "record-7",
@@ -129,6 +136,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Audit log sampling plan for the next quarter.",
     title: "Audit sampling plan",
     updatedAt: "2026-11-21",
+    version: 1,
   },
   {
     id: "record-8",
@@ -137,6 +145,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Closed onboarding cohort and its final notes.",
     title: "Onboarding cohort",
     updatedAt: "2026-11-24",
+    version: 1,
   },
   {
     id: "record-9",
@@ -145,6 +154,7 @@ const seedRecords: ConsoleRecord[] = [
     summary: "Release calendar for internal tools.",
     title: "Release calendar",
     updatedAt: "2026-11-27",
+    version: 1,
   },
 ];
 
@@ -174,6 +184,7 @@ export const records: ConsoleRecord[] = [
       summary: `Generated console record ${n} for pagination over a larger catalog.`,
       title: `${generatedTopics[index % generatedTopics.length] as string} ${n}`,
       updatedAt: `2026-${String((index % 12) + 1).padStart(2, "0")}-${String((index % 28) + 1).padStart(2, "0")}`,
+      version: 1,
     };
   }),
 ];

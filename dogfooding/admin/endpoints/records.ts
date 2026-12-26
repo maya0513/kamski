@@ -20,6 +20,7 @@ export const recordOutput = v.object({
   summary: v.string(),
   title: v.string(),
   updatedAt: v.string(),
+  version: v.number({ int: true, min: 1 }),
 });
 
 export default defineEndpoint(
