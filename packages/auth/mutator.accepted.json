@@ -29,7 +29,7 @@
   },
   "1daudhp65qr": {
     "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
-    "where": "src/password-hasher.ts:62:23 index < right.length -> index <= right.length"
+    "where": "src/password-hasher.ts:99:23 index < right.length -> index <= right.length"
   },
   "1eggos3mskm": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -93,7 +93,7 @@
   },
   "27yf0xy4ti": {
     "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
-    "where": "src/password-hasher.ts:113:35 storedIterations > MAX_ITERATIONS -> storedIterations >= MAX_ITERATIONS"
+    "where": "src/password-hasher.ts:117:25 iterations > MAX_ITERATIONS -> iterations >= MAX_ITERATIONS"
   },
   "29e57kf1ta9": {
     "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
@@ -197,7 +197,7 @@
   },
   "zplrcm9s0i": {
     "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
-    "where": "src/password-hasher.ts:112:32 /^[0-9]+$/u -> /^[0-9]+$/"
+    "where": "src/password-hasher.ts:116:32 /^[0-9]+$/u -> /^[0-9]+$/"
   },
   "ztktbnhtj7": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
