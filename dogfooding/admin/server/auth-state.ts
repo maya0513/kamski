@@ -1,33 +1,9 @@
-import { kvBinding } from "@kamski-js/backend";
 import type { OAuthState, PasskeyChallenge } from "@kamski-js/auth";
-import {
-  createMemoryAuthStateStore,
-  defineDeferredAuthStateStore,
-  type AuthStateStore,
-} from "@kamski-js/stores";
-import { createKvAuthStateStore } from "@kamski-js/stores/kv";
+import { createMemoryAuthStateStore, type AuthStateStore } from "@kamski-js/stores";
 
-const deferredOAuthState = defineDeferredAuthStateStore<OAuthState>((env) =>
-  env === undefined
-    ? createMemoryAuthStateStore<OAuthState>()
-    : createKvAuthStateStore<OAuthState>(kvBinding(env, "AUTH_STATE"), {
-        prefix: "oauth-state:",
-      }),
-);
+export const oauthStateStore: AuthStateStore<OAuthState> = createMemoryAuthStateStore<OAuthState>();
 
-const deferredPasskeyChallenge = defineDeferredAuthStateStore<PasskeyChallenge>((env) =>
-  env === undefined
-    ? createMemoryAuthStateStore<PasskeyChallenge>()
-    : createKvAuthStateStore<PasskeyChallenge>(kvBinding(env, "AUTH_STATE"), {
-        prefix: "passkey-challenge:",
-      }),
-);
-
-export const oauthStateStore: AuthStateStore<OAuthState> = deferredOAuthState.store;
 export const passkeyChallengeStore: AuthStateStore<PasskeyChallenge> =
-  deferredPasskeyChallenge.store;
+  createMemoryAuthStateStore<PasskeyChallenge>();
 
-export function bindAuthStateEnv(env: unknown): void {
-  deferredOAuthState.bind(env);
-  deferredPasskeyChallenge.bind(env);
-}
+export function bindAuthStateEnv(_env: unknown): void {}

@@ -1,6 +1,5 @@
 import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
 import {
-  createMemoryRateLimitStore,
   type MailOutboxStore,
   type MailSender,
   type PasswordResetStore,
@@ -17,6 +16,7 @@ import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts
 import { createShopDb, type ShopDb } from "./server/shop-db.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
+import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-store.ts";
 
 export interface BaseCtx {
   counters: { noticeVisitors: number };
@@ -36,13 +36,14 @@ export type AppCtx = JobQueueCtx<BaseCtx, ShopJobPayloads>;
 
 export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
+  bindRateLimitEnv(env);
   const { db, mailOutbox, passwordReset } = createShopDb(env);
   const ctx: BaseCtx = {
     counters: mutable({ noticeVisitors: 0 }),
     db,
     mailOutbox,
     passwordReset,
-    rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
+    rateLimitStore: createRateLimitStore(),
     products: mutable(products.map((product) => ({ ...product }))),
     sendMail: unconfiguredMailSender,
     sessions,

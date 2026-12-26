@@ -37,11 +37,14 @@ export const sessionVersion: SessionVersionOptions<SessionData, SessionVersionCt
   },
 };
 
-const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
-  return createD1SessionStore<SessionData>(d1Binding(env, "DB"), {
-    encryption: storeEncryption(storeEncryptionSecretSpec, env),
-  });
-});
+const deferredStore = defineDeferredSessionStore<SessionData>(
+  (env) => {
+    return createD1SessionStore<SessionData>(d1Binding(env, "DB"), {
+      encryption: storeEncryption(storeEncryptionSecretSpec, env),
+    });
+  },
+  { scope: "shared" },
+);
 
 export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 

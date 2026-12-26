@@ -1,4 +1,6 @@
-import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
+import { type SessionStore } from "@kamski-js/stores";
+import { createSqliteSessionStore } from "@kamski-js/stores/sqlite";
+import { join } from "node:path";
 import { defineDeferredSessionManager } from "@kamski-js/auth";
 import { sessionSecretSpec } from "./secrets.ts";
 
@@ -6,7 +8,9 @@ export interface SessionData {
   displayName: string;
 }
 
-export const sessionStore: SessionStore<SessionData> = createMemorySessionStore<SessionData>();
+export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<SessionData>({
+  path: process.env.NODE_ENV === "test" ? ":memory:" : join(process.cwd(), ".data", "sessions.db"),
+});
 
 const deferredSessions = defineDeferredSessionManager<SessionData>({
   cookieName: "live_board_session",

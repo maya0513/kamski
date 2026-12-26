@@ -25,7 +25,7 @@ export function createShopDb(_env?: unknown): ShopDatabase {
   const client = new DatabaseSync(path);
   client.exec("PRAGMA journal_mode = WAL");
   client.exec("PRAGMA busy_timeout = 5000");
-  const driver = createSqliteDriver(client);
+  const driver = createSqliteDriver(client, path === ":memory:" ? "process" : "host");
   return {
     db: createShopDbCore(drizzle(nodeSqliteExecutor(client))),
     mailOutbox: createSqliteMailOutboxStore({ driver }),

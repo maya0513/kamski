@@ -11,9 +11,12 @@ export interface SessionData {
   userId: string;
 }
 
-const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
-  return createD1SessionStore<SessionData>(d1Binding(env, "DB"));
-});
+const deferredStore = defineDeferredSessionStore<SessionData>(
+  (env) => {
+    return createD1SessionStore<SessionData>(d1Binding(env, "DB"));
+  },
+  { scope: "shared" },
+);
 
 export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 

@@ -4,7 +4,7 @@ import { createD1MailOutboxStore } from "@kamski-js/stores/d1";
 
 const deferred = defineDeferredMailOutboxStore(
   (env) => createD1MailOutboxStore(d1Binding(env, "DB")),
-  { atomicity: "transactional" },
+  { atomicity: "transactional", scope: "shared" },
 );
 
 export function createMailOutbox(): MailOutboxStore {

@@ -14,7 +14,7 @@ import {
   type JobQueueCtx,
 } from "@kamski-js/backend";
 import { type SessionManager } from "@kamski-js/auth";
-import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
+import { type RateLimitStore } from "@kamski-js/stores";
 
 import type { AuditEntry } from "./server/audit.ts";
 import { records, usersWithAdminEmail, type ConsoleRecord, type User } from "./server/data.ts";
@@ -29,6 +29,7 @@ import {
 
 import { bindAuthStateEnv } from "./server/auth-state.ts";
 import { pageCacheStore } from "./server/page-cache-store.ts";
+import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-store.ts";
 import { jobs, type AdminJobPayloads, type StatsSnapshot } from "./server/jobs.ts";
 import type { StoredPasskey } from "./server/auth-skeleton.ts";
 import { createMockOAuthState, type MockOAuthState } from "./server/mock-oauth-provider.ts";
@@ -63,6 +64,7 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);
   bindAppEnv(env);
   bindAuthStateEnv(env);
+  bindRateLimitEnv(env);
   const ctxUsers = usersWithAdminEmail(lookupEnv("ADMIN_EMAIL", env).value);
   const ctx: BaseCtx = {
     auditLog: mutable<AuditEntry[]>([]),
@@ -79,7 +81,7 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
       metrics: createMemoryMetrics(),
       tracer: createMemoryTracer(),
     },
-    rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
+    rateLimitStore: createRateLimitStore(),
     records: mutable(records.map((record) => ({ ...record }))),
     responseLog: mutable<string[]>([]),
     sessions,

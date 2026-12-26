@@ -1,11 +1,12 @@
 import { defineServer, mutable } from "@kamski-js/frontend";
-import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
+import { type RateLimitStore } from "@kamski-js/stores";
 import { type ObjectStore } from "@kamski-js/backend";
 import { type SessionManager } from "@kamski-js/auth";
 import { seedPosts, users, type PhotoPost, type User } from "./server/data.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 import { bindPhotoEnv, createPhotoStore } from "./server/storage.ts";
+import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-store.ts";
 
 export interface AppCtx {
   rateLimitStore: RateLimitStore;
@@ -20,8 +21,9 @@ export interface AppCtx {
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   bindPhotoEnv(env);
+  bindRateLimitEnv(env);
   return {
-    rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
+    rateLimitStore: createRateLimitStore(),
     counters: mutable({ nextBatchSeq: 1, nextPostSeq: seedPosts.length + 1 }),
     photos: createPhotoStore(),
     posts: mutable(seedPosts.map((post) => ({ ...post }))),
