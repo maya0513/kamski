@@ -27,7 +27,7 @@ CSRF="$(csrf_token)"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
-report $? "in-memory session identifies the member"
+report $? "session identifies the member"
 curl -s -b "$JAR" -X POST -H "x-csrf-token: $CSRF" "$BASE/api/loans/loan-1/return" \
   | grep -qF '"fineYen":120'
 report $? "returning the overdue loan charges the fine on workerd"
@@ -57,8 +57,8 @@ THIRD="$(detail_generated_at)"
 report $? "cache invalidation regenerates the book detail ($FIRST -> $THIRD)"
 
 restart_runtime
-status_is 401 /api/me -b "$JAR"
+status_is 200 /api/me -b "$JAR"
 body_has '"activeLoans":3' /api/health
 AFTER_RESTART="$(detail_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
-report $? "KV page cache survives the workerd restart while sessions and loans reset ($THIRD = $AFTER_RESTART)"
+report $? "KV page cache and session survive the workerd restart while loans reset ($THIRD = $AFTER_RESTART)"

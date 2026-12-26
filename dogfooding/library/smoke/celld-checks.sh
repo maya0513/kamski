@@ -20,7 +20,7 @@ grep -qF '"role":"librarian"' "$WORK/librarian-login.json"
 report $? "librarian login works on celld"
 CSRF="$(csrf_token)"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-librarian"'
-report $? "in-memory session identifies the librarian on celld"
+report $? "session identifies the librarian on celld"
 curl -s -b "$JAR" "$BASE/desk" | grep -qF "Circulation desk"
 report $? "desk page renders on celld"
 curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \
@@ -32,8 +32,8 @@ THIRD="$(detail_generated_at)"
 report $? "cache invalidation regenerates the book detail ($FIRST -> $THIRD)"
 
 restart_runtime
-status_is 401 /api/me -b "$JAR"
+status_is 200 /api/me -b "$JAR"
 body_has '"activeLoans":3' /api/health
 AFTER_RESTART="$(detail_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
-report $? "KV page cache survives the celld restart while sessions and loans reset ($THIRD = $AFTER_RESTART)"
+report $? "KV page cache and session survive the celld restart while loans reset ($THIRD = $AFTER_RESTART)"

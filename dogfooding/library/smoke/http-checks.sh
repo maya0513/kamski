@@ -109,11 +109,11 @@ THIRD="$(detail_generated_at)"
 report $? "cache invalidation regenerates the book detail ($FIRST -> $THIRD)"
 
 restart_server
-status_is 401 /api/me -b "$JAR"
+status_is 200 /api/me -b "$JAR"
 body_has '"activeLoans":3' /api/health
 AFTER_RESTART="$(detail_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
-report $? "SQLite page cache survives the restart while sessions and loans reset ($THIRD = $AFTER_RESTART)"
+report $? "SQLite page cache and session survive the restart while loans reset ($THIRD = $AFTER_RESTART)"
 LIBRARIAN_LOGIN="$(login_as librarian@library.example quiet-stacks)"
 CSRF="$(csrf_token)"
 body_has '"overdueLoans":1' /api/desk -b "$JAR"
