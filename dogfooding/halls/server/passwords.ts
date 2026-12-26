@@ -4,6 +4,7 @@ export const passwordHasher = definePasswordHasher({
   algorithm: "pbkdf2-sha256",
   iterations: 100_000,
   saltBytes: 16,
+  transport: "workers",
 });
 
 export async function verifyUserPassword(
