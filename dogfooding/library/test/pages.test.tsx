@@ -359,7 +359,7 @@ describe("desk page", () => {
     if (entry === undefined) {
       throw new Error("expected an outbox entry");
     }
-    const claimed = await app.ctx.outbox.claimDue(Date.parse("2026-12-13T00:00:00Z"), 1, 60_000);
+    const { claimed } = await app.ctx.outbox.claimDue(Date.parse("2026-12-13T00:00:00Z"), 1, 60_000);
     await app.ctx.outbox.completeClaim(
       entry.id,
       claimed[0]?.leaseToken as string,

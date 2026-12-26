@@ -1,7 +1,7 @@
 import { defineDeferred, type StoreScope } from "@kamski-js/core";
 import { assertResolvedStoreScope, declaredStoreScope, isRecord } from "@kamski-js/core/internal";
 import type {
-  ClaimedMailOutboxEntry,
+  MailOutboxClaim,
   MailOutboxAtomicity,
   MailOutboxEntry,
   MailOutboxInsertResult,
@@ -44,7 +44,7 @@ export function defineDeferredMailOutboxStore(
       scope,
       cancelPending: async (idempotencyKey, clearBody, now): Promise<boolean> =>
         deferred.get().cancelPending(idempotencyKey, clearBody, now),
-      claimDue: async (now, limit, leaseMs): Promise<ClaimedMailOutboxEntry[]> =>
+      claimDue: async (now, limit, leaseMs): Promise<MailOutboxClaim> =>
         deferred.get().claimDue(now, limit, leaseMs),
       completeClaim: async (id, leaseToken, outcome, clearBody, now): Promise<boolean> =>
         deferred.get().completeClaim(id, leaseToken, outcome, clearBody, now),

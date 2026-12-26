@@ -3,91 +3,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { createD1MailOutboxStore, createD1PasswordResetStore } from "./account-stores-d1.ts";
+import { createD1MailOutboxStore } from "./account-stores-d1.ts";
 import {
   createSqliteMailOutboxStore,
   createSqlitePasswordResetStore,
 } from "./account-stores-sqlite.ts";
 import { createD1Compat } from "./d1-compat.test-helpers.ts";
-import type { MailOutboxMessage, MailOutboxStore } from "./mail-outbox-store.ts";
-import type { PasswordResetStore } from "./password-reset-store.ts";
 import { createSqliteDriver } from "./sqlite-driver.ts";
-
-const credentials = {
-  epochColumn: "auth_version",
-  initialEpoch: 1,
-  passwordHashColumn: "password_hash",
-  table: "user_credentials",
-  userIdColumn: "user_id",
-};
-
-interface Stores {
-  close(): void;
-  outbox: MailOutboxStore;
-  readCredential(userId: string): { auth_version: number; password_hash: string } | undefined;
-  reset: PasswordResetStore;
-  secondReset: PasswordResetStore;
-}
-
-function sqliteStores(): Stores {
-  const db = new DatabaseSync(":memory:"),
-    driver = createSqliteDriver(db, "process");
-  return {
-    close: () => {
-      db.close();
-    },
-    outbox: createSqliteMailOutboxStore({ driver }),
-    readCredential: (userId) =>
-      db
-        .prepare("SELECT password_hash, auth_version FROM user_credentials WHERE user_id = ?")
-        .get(userId) as { auth_version: number; password_hash: string } | undefined,
-    reset: createSqlitePasswordResetStore({ credentials, driver }),
-    secondReset: createSqlitePasswordResetStore({ credentials, driver }),
-  };
-}
-
-function d1Stores(): Stores {
-  const compat = createD1Compat();
-  return {
-    close: () => {
-      compat.close();
-    },
-    outbox: createD1MailOutboxStore(compat.db),
-    readCredential: (userId) =>
-      compat.raw
-        .prepare("SELECT password_hash, auth_version FROM user_credentials WHERE user_id = ?")
-        .get(userId) as { auth_version: number; password_hash: string } | undefined,
-    reset: createD1PasswordResetStore(compat.db, { credentials }),
-    secondReset: createD1PasswordResetStore(compat.db, { credentials }),
-  };
-}
-
-function mail(key: string): MailOutboxMessage {
-  return {
-    body: `reset link ${key}`,
-    idempotencyKey: key,
-    recipient: "mina@example.com",
-    subject: "Reset your password",
-  };
-}
-
-async function issue(
-  stores: Stores,
-  input: { key: string; now?: number; tokenHash: string },
-): Promise<void> {
-  const now = input.now ?? 1000;
-  await stores.reset.issueReplacingPreviousAndEnqueueingMailAtomically({
-    expiresAt: now + 30_000,
-    mail: mail(input.key),
-    now,
-    tokenHash: input.tokenHash,
-    userId: "u-mina",
-  });
-}
+import {
+  accountCredentials as credentials,
+  accountMail as mail,
+  d1AccountStores,
+  issueAccountReset as issue,
+  sqliteAccountStores,
+} from "./account-stores.test-helpers.ts";
 
 for (const [name, make] of [
-  ["sqlite", sqliteStores],
-  ["d1", d1Stores],
+  ["sqlite", sqliteAccountStores],
+  ["d1", d1AccountStores],
 ] as const) {
   describe(`${name} mail outbox store`, () => {
     it("inserts, claims under lease, completes, and lists", async () => {
@@ -102,10 +35,10 @@ for (const [name, make] of [
           status: "pending",
         });
         await stores.outbox.insertIfAbsent(mail("b"), 100);
-        const claimed = await stores.outbox.claimDue(100, 10, 5000);
+        const { claimed } = await stores.outbox.claimDue(100, 10, 5000);
         expect(claimed.map((entry) => entry.entry.idempotencyKey)).toEqual(["a", "b"]);
         expect(claimed[0]?.entry).toMatchObject({ attempts: 1, body: "reset link a" });
-        expect(await stores.outbox.claimDue(100, 10, 5000)).toEqual([]);
+        expect(await stores.outbox.claimDue(100, 10, 5000)).toEqual({ claimed: [], corrupt: [] });
         const [first, second] = claimed as [
           NonNullable<(typeof claimed)[0]>,
           NonNullable<(typeof claimed)[1]>,
@@ -139,8 +72,8 @@ for (const [name, make] of [
           nextAttemptAt: 1000,
           status: "pending",
         });
-        expect(await stores.outbox.claimDue(999, 10, 5000)).toEqual([]);
-        const [retry] = await stores.outbox.claimDue(1000, 10, 5000);
+        expect(await stores.outbox.claimDue(999, 10, 5000)).toEqual({ claimed: [], corrupt: [] });
+        const [retry] = (await stores.outbox.claimDue(1000, 10, 5000)).claimed;
         const retryEntry = retry as NonNullable<typeof retry>;
         expect(retryEntry.entry.attempts).toBe(2);
         await stores.outbox.completeClaim(
@@ -165,7 +98,7 @@ for (const [name, make] of [
       const stores = make();
       try {
         await stores.outbox.insertIfAbsent(mail("a"), 0);
-        const [claimed] = await stores.outbox.claimDue(0, 1, 1000);
+        const [claimed] = (await stores.outbox.claimDue(0, 1, 1000)).claimed;
         expect(await stores.outbox.cancelPending("a", false, 500)).toBe(false);
         const entry = claimed as NonNullable<typeof claimed>;
         await stores.outbox.completeClaim(
@@ -178,7 +111,7 @@ for (const [name, make] of [
         expect((await stores.outbox.list())[0]).toMatchObject({ body: null, status: "cancelled" });
         await stores.outbox.insertIfAbsent(mail("c"), 0);
         await stores.outbox.insertIfAbsent(mail("d"), 0);
-        const retained = await stores.outbox.claimDue(0, 10, 1000);
+        const { claimed: retained } = await stores.outbox.claimDue(0, 10, 1000);
         const byKey = new Map(retained.map((item) => [item.entry.idempotencyKey, item]));
         const sentRetained = byKey.get("c") as NonNullable<(typeof retained)[0]>;
         await stores.outbox.completeClaim(
@@ -204,7 +137,7 @@ for (const [name, make] of [
           "reset link d",
         );
         await stores.outbox.insertIfAbsent(mail("b"), 0);
-        const [second] = await stores.outbox.claimDue(0, 1, 1000);
+        const [second] = (await stores.outbox.claimDue(0, 1, 1000)).claimed;
         const secondEntry = second as NonNullable<typeof second>;
         await stores.outbox.completeClaim(
           secondEntry.entry.id,

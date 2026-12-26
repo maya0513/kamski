@@ -34,6 +34,11 @@ export interface ClaimedMailOutboxEntry {
   leaseToken: string;
 }
 
+export interface MailOutboxClaim {
+  claimed: ClaimedMailOutboxEntry[];
+  corrupt: string[];
+}
+
 export type MailOutboxInsertResult =
   | { id: string; kind: "duplicate"; status: MailOutboxStatus }
   | { id: string; kind: "inserted" };
@@ -47,7 +52,7 @@ export interface MailOutboxStore {
   readonly atomicity: MailOutboxAtomicity;
   readonly scope: StoreScope;
   cancelPending(idempotencyKey: string, clearBody: boolean, now: number): Promise<boolean>;
-  claimDue(now: number, limit: number, leaseMs: number): Promise<ClaimedMailOutboxEntry[]>;
+  claimDue(now: number, limit: number, leaseMs: number): Promise<MailOutboxClaim>;
   completeClaim(
     id: string,
     leaseToken: string,
@@ -77,6 +82,7 @@ export type MailOutboxGuard = (
 export interface MailOutboxRelayResult {
   attempted: number;
   cancelled: number;
+  corrupt: number;
   dead: number;
   failed: number;
   leaseLost: number;
@@ -173,16 +179,17 @@ export async function relayMailOutbox(
     limit = options.limit ?? 20;
   assertMailOutboxNow(now);
   assertPositiveInteger("mail outbox relay limit", limit);
-  const claimed = await store.claimDue(now, limit, policy.leaseMs),
+  const claim = await store.claimDue(now, limit, policy.leaseMs),
     result: MailOutboxRelayResult = {
       attempted: 0,
       cancelled: 0,
+      corrupt: claim.corrupt.length,
       dead: 0,
       failed: 0,
       leaseLost: 0,
       sent: 0,
     };
-  for (const { entry, leaseToken } of claimed) {
+  for (const { entry, leaseToken } of claim.claimed) {
     result.attempted += 1;
     let outcome: MailOutboxClaimOutcome;
     try {
@@ -224,6 +231,11 @@ export async function relayMailOutbox(
     } else {
       result.failed += 1;
     }
+  }
+  if (claim.corrupt.length > 0) {
+    throw new Error(
+      `mail outbox relay quarantined ${claim.corrupt.length} corrupt row(s) as dead letters and processed the rest of the claim (${result.sent} sent, ${result.cancelled} cancelled, ${result.failed} failed, ${result.dead} dead, ${result.leaseLost} lease-lost): ${claim.corrupt.join("; ")}`,
+    );
   }
   return result;
 }
@@ -292,7 +304,7 @@ export function createMemoryMailOutboxStore(
       }
       return true;
     },
-    claimDue: async (now, limit, leaseMs): Promise<ClaimedMailOutboxEntry[]> => {
+    claimDue: async (now, limit, leaseMs): Promise<MailOutboxClaim> => {
       assertMailOutboxNow(now);
       assertPositiveInteger("mail outbox claim limit", limit);
       assertPositiveInteger("mail outbox claim leaseMs", leaseMs);
@@ -317,7 +329,7 @@ export function createMemoryMailOutboxStore(
           });
         }
       }
-      return claimed;
+      return { claimed, corrupt: [] };
     },
     completeClaim: async (id, leaseToken, outcome, clearBody, now): Promise<boolean> => {
       assertMailOutboxNow(now);

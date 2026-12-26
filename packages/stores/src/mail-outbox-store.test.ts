@@ -119,17 +119,17 @@ describe("memory mail outbox store", () => {
     const store = createMemoryMailOutboxStore();
     await store.insertIfAbsent(message("a"), 100);
     await store.insertIfAbsent(message("b"), 100);
-    expect(await store.claimDue(99, 10, 5000)).toEqual([]);
-    const first = await store.claimDue(100, 1, 5000);
+    expect(await store.claimDue(99, 10, 5000)).toEqual({ claimed: [], corrupt: [] });
+    const { claimed: first } = await store.claimDue(100, 1, 5000);
     expect(first).toHaveLength(1);
     expect(first[0]?.entry).toMatchObject({
       attempts: 1,
       idempotencyKey: "a",
       leaseExpiresAt: 5100,
     });
-    const second = await store.claimDue(100, 10, 5000);
+    const { claimed: second } = await store.claimDue(100, 10, 5000);
     expect(second.map((claimed) => claimed.entry.idempotencyKey)).toEqual(["b"]);
-    expect(await store.claimDue(100, 10, 5000)).toEqual([]);
+    expect(await store.claimDue(100, 10, 5000)).toEqual({ claimed: [], corrupt: [] });
     const claimedA = first[0] as NonNullable<(typeof first)[0]>;
     expect(
       await store.completeClaim(claimedA.entry.id, "wrong-lease", { kind: "sent" }, true, 200),
@@ -157,7 +157,7 @@ describe("memory mail outbox store", () => {
     ).toBe(false);
     const entries = await store.list();
     expect(entries[0]).toMatchObject({ body: null, sentAt: 200, status: "sent" });
-    const reclaimed = await store.claimDue(5100, 10, 5000);
+    const { claimed: reclaimed } = await store.claimDue(5100, 10, 5000);
     expect(reclaimed.map((claimed) => claimed.entry.idempotencyKey)).toEqual(["b"]);
     expect(reclaimed[0]?.entry.attempts).toBe(2);
   });
@@ -167,7 +167,7 @@ describe("memory mail outbox transitions", () => {
   it("records failure, dead letter, cancellation, and requeue transitions", async () => {
     const store = createMemoryMailOutboxStore();
     await store.insertIfAbsent(message("a"), 0);
-    const [claimed] = await store.claimDue(0, 1, 1000);
+    const [claimed] = (await store.claimDue(0, 1, 1000)).claimed;
     const entry = claimed as NonNullable<typeof claimed>;
     expect(
       await store.completeClaim(
@@ -185,7 +185,7 @@ describe("memory mail outbox transitions", () => {
       status: "pending",
     });
     expect(await store.requeue("a", 1000)).toBe(false);
-    const [retry] = await store.claimDue(1000, 1, 1000);
+    const [retry] = (await store.claimDue(1000, 1, 1000)).claimed;
     const retryEntry = retry as NonNullable<typeof retry>;
     await store.completeClaim(
       retryEntry.entry.id,
@@ -212,7 +212,7 @@ describe("memory mail outbox transitions", () => {
   it("does not cancel a leased entry or requeue a dead entry whose body was cleared", async () => {
     const store = createMemoryMailOutboxStore();
     await store.insertIfAbsent(message("a"), 0);
-    const [claimed] = await store.claimDue(0, 1, 1000);
+    const [claimed] = (await store.claimDue(0, 1, 1000)).claimed;
     expect(await store.cancelPending("a", false, 500)).toBe(false);
     const entry = claimed as NonNullable<typeof claimed>;
     await store.completeClaim(
@@ -223,13 +223,13 @@ describe("memory mail outbox transitions", () => {
       500,
     );
     expect(await store.requeue("a", 600)).toBe(false);
-    expect(await store.claimDue(600, 1, 1000)).toEqual([]);
+    expect(await store.claimDue(600, 1, 1000)).toEqual({ claimed: [], corrupt: [] });
   });
 
   it("does not claim a pending entry whose body was cleared by a direct completion", async () => {
     const store = createMemoryMailOutboxStore();
     await store.insertIfAbsent(message("a"), 0);
-    const [claimed] = await store.claimDue(0, 1, 1000);
+    const [claimed] = (await store.claimDue(0, 1, 1000)).claimed;
     const entry = claimed as NonNullable<typeof claimed>;
     await store.completeClaim(
       entry.entry.id,
@@ -238,7 +238,7 @@ describe("memory mail outbox transitions", () => {
       true,
       0,
     );
-    expect(await store.claimDue(100, 1, 1000)).toEqual([]);
+    expect(await store.claimDue(100, 1, 1000)).toEqual({ claimed: [], corrupt: [] });
   });
 });
 
@@ -250,6 +250,7 @@ describe("relayMailOutbox", () => {
     expect(await relayMailOutbox(store, send, policy, { now: 0 })).toEqual({
       attempted: 1,
       cancelled: 0,
+      corrupt: 0,
       dead: 0,
       failed: 0,
       leaseLost: 0,
@@ -371,7 +372,7 @@ describe("defineDeferredMailOutboxStore", () => {
     const inserted = await store.insertIfAbsent(message("a"), 100);
     expect(inserted.kind).toBe("inserted");
     expect(await store.list()).toHaveLength(1);
-    const claimed = await store.claimDue(100, 1, 5000);
+    const { claimed } = await store.claimDue(100, 1, 5000);
     expect(claimed).toHaveLength(1);
     const first = claimed[0] as (typeof claimed)[number];
     expect(

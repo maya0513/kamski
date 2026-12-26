@@ -206,7 +206,9 @@ describe("sql password reset validation", () => {
         passwordHash: "pw-hash",
         tokenHash: "hash",
       }),
-    ).rejects.toThrow("password reset row is corrupt: epoch does not match the table schema");
+    ).rejects.toThrow(
+      'password reset row (userId "user-1") is corrupt: epoch does not match the table schema',
+    );
     const claim = statements[0]?.[0]?.params[1];
     expect(statements[0]?.[1]?.params).toEqual([1000, "hash", claim]);
     const corruptUser = gatedExecutor([[{ user_id: "user-1" }], [], [{ epoch: 1, userId: 7 }]]);
@@ -219,7 +221,9 @@ describe("sql password reset validation", () => {
         passwordHash: "pw-hash",
         tokenHash: "hash",
       }),
-    ).rejects.toThrow("password reset row is corrupt: userId does not match the table schema");
+    ).rejects.toThrow(
+      "password reset row (userId 7) is corrupt: userId does not match the table schema",
+    );
   });
 });
 
@@ -286,7 +290,7 @@ describe("mail outbox relay guard", () => {
       ...createMemoryMailOutboxStore(),
       claimDue: async () => {
         claimed = true;
-        return [];
+        return { claimed: [], corrupt: [] };
       },
     };
     await expect(relayMailOutbox(store, async () => {}, policy, { now: -1 })).rejects.toThrow(

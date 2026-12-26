@@ -41,6 +41,7 @@ export {
   mailOutboxRetryDelayMs,
   relayMailOutbox,
   type ClaimedMailOutboxEntry,
+  type MailOutboxClaim,
   type MailOutboxAtomicity,
   type MailOutboxBodyRetention,
   type MailOutboxClaimOutcome,

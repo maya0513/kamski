@@ -56,17 +56,69 @@ describe("account sql row decoding", () => {
       },
     );
     await expect(outbox.list()).rejects.toThrow(
-      `mail outbox row is corrupt: ${field} does not match the table schema`,
+      `is corrupt: ${field} does not match the table schema; fix or delete that row in kamski_mail_outbox, then retry`,
     );
+    await expect(outbox.list()).rejects.toThrow('idempotencyKey "key-1"');
   });
 
-  it("rejects a claimed outbox row without a body", async () => {
+  it("quarantines a claimed outbox row without a body instead of throwing", async () => {
     const outbox = createSqlMailOutboxStore(executorReturning([[{ ...validRow, body: null }]]), {
       scope: "host",
     });
-    await expect(outbox.claimDue(1000, 1, 5000)).rejects.toThrow(
-      "mail outbox row is corrupt: body does not match the table schema",
+    const claim = await outbox.claimDue(1000, 1, 5000);
+    expect(claim.claimed).toEqual([]);
+    expect(claim.corrupt).toEqual([
+      'mail outbox row (id "entry-1", idempotencyKey "key-1") is corrupt: body does not match the table schema; fix or delete that row in kamski_mail_outbox, then retry',
+    ]);
+  });
+
+  it("names a corrupt row with no readable identifying field as such", async () => {
+    const outbox = createSqlMailOutboxStore(
+      executorReturning([[{ ...validRow, id: null, idempotencyKey: null }]]),
+      { scope: "host" },
     );
+    await expect(outbox.list()).rejects.toThrow(
+      "mail outbox row (no identifying field is readable) is corrupt: id does not match the table schema",
+    );
+  });
+
+  it("claims the readable rows and quarantines each corrupt row by its locator", async () => {
+    const calls: { params: unknown[]; sql: string }[][] = [];
+    const batches: Record<string, unknown>[][][] = [
+      [
+        [{ ...validRow, rowId: 11, status: "queued" }],
+        [{ ...validRow, id: "entry-2", idempotencyKey: "key-2" }],
+        [{ ...validRow, id: 7, idempotencyKey: "key-3", status: "queued" }],
+        [{ ...validRow, body: null, id: "entry-4", idempotencyKey: "key-4" }],
+      ],
+      [[], [], []],
+    ];
+    const executor: AccountSqlExecutor = {
+      ensure: async () => undefined,
+      query: async () => [],
+      transact: async (statements) => {
+        calls.push(statements);
+        return batches.shift() ?? [];
+      },
+    };
+    const outbox = createSqlMailOutboxStore(executor, { scope: "host" });
+    const claim = await outbox.claimDue(1000, 4, 5000);
+    expect(claim.claimed.map((entry) => entry.entry.id)).toEqual(["entry-2"]);
+    expect(claim.corrupt).toHaveLength(3);
+    expect(claim.corrupt[0]).toContain('id "entry-1", idempotencyKey "key-1", rowId 11');
+    expect(claim.corrupt[1]).toContain('id 7, idempotencyKey "key-3"');
+    expect(claim.corrupt[2]).toContain('id "entry-4", idempotencyKey "key-4"');
+    const quarantine = calls[1] as { params: unknown[]; sql: string }[];
+    expect(quarantine).toHaveLength(3);
+    expect(quarantine[0]?.sql).toContain("status = 'dead'");
+    expect(quarantine[0]?.sql).toContain("WHERE rowid = ?");
+    expect(quarantine[0]?.params[0]).toBe(claim.corrupt[0]);
+    expect(quarantine[0]?.params[1]).toBe(11);
+    expect(quarantine[0]?.params[2]).toBe(calls[0]?.[0]?.params[0]);
+    expect(quarantine[1]?.sql).toContain("WHERE idempotency_key = ?");
+    expect(quarantine[1]?.params[1]).toBe("key-3");
+    expect(quarantine[2]?.sql).toContain("WHERE id = ?");
+    expect(quarantine[2]?.params[1]).toBe("entry-4");
   });
 
   it("rejects a duplicate outbox row whose status is corrupt", async () => {
@@ -84,7 +136,9 @@ describe("account sql row decoding", () => {
         },
         1000,
       ),
-    ).rejects.toThrow("mail outbox row is corrupt: status does not match the table schema");
+    ).rejects.toThrow(
+      'mail outbox row (id "entry-1", idempotencyKey "key-1") is corrupt: status does not match the table schema; fix or delete that row in kamski_mail_outbox, then retry',
+    );
   });
 
   it("rejects a duplicate outbox answer without the existing row", async () => {
@@ -99,7 +153,9 @@ describe("account sql row decoding", () => {
         },
         1000,
       ),
-    ).rejects.toThrow("mail outbox row is corrupt: id does not match the table schema");
+    ).rejects.toThrow(
+      'mail outbox row (idempotencyKey "key-1") is corrupt: id does not match the table schema; fix or delete that row in kamski_mail_outbox, then retry',
+    );
   });
 
   it("rejects a redeemed password reset row whose epoch is corrupt", async () => {
@@ -114,6 +170,8 @@ describe("account sql row decoding", () => {
         passwordHash: "hash",
         tokenHash: "token-hash",
       }),
-    ).rejects.toThrow("password reset row is corrupt: epoch does not match the table schema");
+    ).rejects.toThrow(
+      'password reset row (userId "u-1") is corrupt: epoch does not match the table schema; fix or delete that credential row in user_credentials, then retry',
+    );
   });
 });

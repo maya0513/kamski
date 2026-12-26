@@ -1,9 +1,10 @@
 import type { StoreScope } from "@kamski-js/core";
-import { assertPositiveInteger, declaredStoreScope } from "@kamski-js/core/internal";
+import { assertPositiveInteger, declaredStoreScope, errorMessage } from "@kamski-js/core/internal";
 import {
   assertMailOutboxMessage,
   assertMailOutboxNow,
   type ClaimedMailOutboxEntry,
+  type MailOutboxClaim,
   type MailOutboxClaimOutcome,
   type MailOutboxEntry,
   type MailOutboxInsertResult,
@@ -36,46 +37,58 @@ export interface AccountSqlExecutor {
 const OUTBOX_TABLE = "kamski_mail_outbox";
 const TOKEN_TABLE = "kamski_password_reset_tokens";
 
-const OUTBOX_DDL: AccountSqlStatement[] = [
-  {
-    params: [],
-    sql: `CREATE TABLE IF NOT EXISTS ${OUTBOX_TABLE} (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, next_attempt_at INTEGER, lease_token TEXT, lease_expires_at INTEGER, sent_at INTEGER)`,
-  },
-  {
-    params: [],
-    sql: `CREATE INDEX IF NOT EXISTS ${OUTBOX_TABLE}_due ON ${OUTBOX_TABLE} (status, next_attempt_at, created_at, id)`,
-  },
-];
+const ddlStatements = (sqls: string[]): AccountSqlStatement[] =>
+  sqls.map((sql) => ({ params: [], sql }));
 
-const TOKEN_DDL: AccountSqlStatement[] = [
-  {
-    params: [],
-    sql: `CREATE TABLE IF NOT EXISTS ${TOKEN_TABLE} (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, redeemed_claim TEXT)`,
-  },
-  {
-    params: [],
-    sql: `CREATE INDEX IF NOT EXISTS ${TOKEN_TABLE}_user ON ${TOKEN_TABLE} (user_id)`,
-  },
-];
+const OUTBOX_DDL = ddlStatements([
+  `CREATE TABLE IF NOT EXISTS ${OUTBOX_TABLE} (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, next_attempt_at INTEGER, lease_token TEXT, lease_expires_at INTEGER, sent_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS ${OUTBOX_TABLE}_due ON ${OUTBOX_TABLE} (status, next_attempt_at, created_at, id)`,
+]);
+
+const TOKEN_DDL = ddlStatements([
+  `CREATE TABLE IF NOT EXISTS ${TOKEN_TABLE} (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, redeemed_claim TEXT)`,
+  `CREATE INDEX IF NOT EXISTS ${TOKEN_TABLE}_user ON ${TOKEN_TABLE} (user_id)`,
+]);
 
 const ENTRY_COLUMNS =
-  "id, idempotency_key AS idempotencyKey, recipient, subject, body, status, attempts, last_error AS lastError, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt";
+  "rowid AS rowId, id, idempotency_key AS idempotencyKey, recipient, subject, body, status, attempts, last_error AS lastError, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt";
 
 const OUTBOX_STATUSES: ReadonlySet<string> = new Set(["cancelled", "dead", "pending", "sent"]);
 
-function corruptRow(subject: string, field: string): Error {
-  return new Error(`${subject} row is corrupt: ${field} does not match the table schema`);
+function identityOf(row: Record<string, unknown>, fields: readonly string[]): string {
+  const parts = fields.flatMap((field) => {
+    const value = row[field];
+    return typeof value === "string" || typeof value === "number"
+      ? [`${field} ${JSON.stringify(value)}`]
+      : [];
+  });
+  return parts.length === 0 ? "no identifying field is readable" : parts.join(", ");
+}
+
+function corruptRow(subject: string, identity: string, field: string, remedy: string): Error {
+  return new Error(
+    `${subject} row (${identity}) is corrupt: ${field} does not match the table schema; ${remedy}`,
+  );
+}
+
+function outboxCorruptRow(row: Record<string, unknown>, field: string): Error {
+  return corruptRow(
+    "mail outbox",
+    identityOf(row, ["id", "idempotencyKey", "rowId"]),
+    field,
+    `fix or delete that row in ${OUTBOX_TABLE}, then retry`,
+  );
 }
 
 function fieldOf(
-  subject: string,
   row: Record<string, unknown>,
   field: string,
   matches: (value: unknown) => boolean,
+  corrupt: (field: string) => Error,
 ): unknown {
   const value = row[field];
   if (!matches(value)) {
-    throw corruptRow(subject, field);
+    throw corrupt(field);
   }
   return value;
 }
@@ -87,9 +100,22 @@ const isNullableNumber = (value: unknown): boolean => value === null || typeof v
 const isOutboxStatus = (value: unknown): boolean =>
   typeof value === "string" && OUTBOX_STATUSES.has(value);
 
+function corruptRowLocator(row: Record<string, unknown>): {
+  column: string;
+  value: number | string;
+} {
+  if (typeof row.rowId === "number") {
+    return { column: "rowid", value: row.rowId };
+  }
+  if (typeof row.id === "string") {
+    return { column: "id", value: row.id };
+  }
+  return { column: "idempotency_key", value: row.idempotencyKey as string };
+}
+
 function entryOf(row: Record<string, unknown>): MailOutboxEntry {
   const field = (name: string, matches: (value: unknown) => boolean): unknown =>
-    fieldOf("mail outbox", row, name, matches);
+    fieldOf(row, name, matches, (corruptField) => outboxCorruptRow(row, corruptField));
   return {
     attempts: field("attempts", isNumber) as number,
     body: field("body", isNullableString) as string | null,
@@ -186,7 +212,7 @@ export function createSqlMailOutboxStore(
       ]);
       return (rows as Record<string, unknown>[]).length > 0;
     },
-    claimDue: async (now, limit, leaseMs): Promise<ClaimedMailOutboxEntry[]> => {
+    claimDue: async (now, limit, leaseMs): Promise<MailOutboxClaim> => {
       assertMailOutboxNow(now);
       assertPositiveInteger("mail outbox claim limit", limit);
       assertPositiveInteger("mail outbox claim leaseMs", leaseMs);
@@ -198,21 +224,41 @@ export function createSqlMailOutboxStore(
             sql: `UPDATE ${OUTBOX_TABLE} SET attempts = attempts + 1, lease_token = ?, lease_expires_at = ? WHERE id = (SELECT id FROM ${OUTBOX_TABLE} WHERE status = 'pending' AND body IS NOT NULL AND next_attempt_at <= ? AND (lease_expires_at IS NULL OR lease_expires_at <= ?) ORDER BY created_at, rowid LIMIT 1) RETURNING ${ENTRY_COLUMNS}`,
           })),
         ),
-        claimed: ClaimedMailOutboxEntry[] = [];
+        claimed: ClaimedMailOutboxEntry[] = [],
+        corrupt: { leaseToken: string; message: string; row: Record<string, unknown> }[] = [];
       for (const [index, rows] of results.entries()) {
         const [row] = rows;
         if (row !== undefined) {
-          const entry = entryOf(row);
-          if (entry.body === null) {
-            throw corruptRow("mail outbox", "body");
+          try {
+            const entry = entryOf(row);
+            if (entry.body === null) {
+              throw outboxCorruptRow(row, "body");
+            }
+            claimed.push({
+              entry: entry as MailOutboxEntry & { body: string },
+              leaseToken: leaseTokens[index] as string,
+            });
+          } catch (error) {
+            corrupt.push({
+              leaseToken: leaseTokens[index] as string,
+              message: errorMessage(error),
+              row,
+            });
           }
-          claimed.push({
-            entry: entry as MailOutboxEntry & { body: string },
-            leaseToken: leaseTokens[index] as string,
-          });
         }
       }
-      return claimed;
+      if (corrupt.length > 0) {
+        await executor.transact(
+          corrupt.map(({ leaseToken, message, row }) => {
+            const locator = corruptRowLocator(row);
+            return {
+              params: [message, locator.value, leaseToken],
+              sql: `UPDATE ${OUTBOX_TABLE} SET status = 'dead', next_attempt_at = NULL, lease_token = NULL, lease_expires_at = NULL, last_error = ? WHERE ${locator.column} = ? AND status = 'pending' AND lease_token = ? RETURNING id`,
+            };
+          }),
+        );
+      }
+      return { claimed, corrupt: corrupt.map(({ message }) => message) };
     },
     completeClaim: async (id, leaseToken, outcome, clearBody, now): Promise<boolean> => {
       assertMailOutboxNow(now);
@@ -238,11 +284,24 @@ export function createSqlMailOutboxStore(
       if ((inserted as Record<string, unknown>[]).length > 0) {
         return { id, kind: "inserted" };
       }
-      const row = (existing as Record<string, unknown>[])[0] ?? {};
+      const row = (existing as Record<string, unknown>[])[0] ?? {
+        idempotencyKey: message.idempotencyKey,
+      };
+      const corrupt = (field: string): Error =>
+        corruptRow(
+          "mail outbox",
+          identityOf({ idempotencyKey: message.idempotencyKey, ...row }, [
+            "id",
+            "idempotencyKey",
+            "rowId",
+          ]),
+          field,
+          `fix or delete that row in ${OUTBOX_TABLE}, then retry`,
+        );
       return {
-        id: fieldOf("mail outbox", row, "id", isString) as string,
+        id: fieldOf(row, "id", isString, corrupt) as string,
         kind: "duplicate",
-        status: fieldOf("mail outbox", row, "status", isOutboxStatus) as MailOutboxStatus,
+        status: fieldOf(row, "status", isOutboxStatus, corrupt) as MailOutboxStatus,
       };
     },
     list: async (): Promise<MailOutboxEntry[]> => {
@@ -321,13 +380,21 @@ export function createSqlPasswordResetStore(
           },
         ]);
       const [row] = results[2] as Record<string, unknown>[];
-      return row === undefined
-        ? { kind: "invalid" }
-        : {
-            epoch: fieldOf("password reset", row, "epoch", isNumber) as number,
-            kind: "redeemed",
-            userId: fieldOf("password reset", row, "userId", isString) as string,
-          };
+      if (row === undefined) {
+        return { kind: "invalid" };
+      }
+      const corrupt = (field: string): Error =>
+        corruptRow(
+          "password reset",
+          identityOf(row, ["userId"]),
+          field,
+          `fix or delete that credential row in ${credentials.table}, then retry`,
+        );
+      return {
+        epoch: fieldOf(row, "epoch", isNumber, corrupt) as number,
+        kind: "redeemed",
+        userId: fieldOf(row, "userId", isString, corrupt) as string,
+      };
     },
   };
 }
