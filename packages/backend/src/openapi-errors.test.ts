@@ -103,6 +103,27 @@ describe("generateOpenApi framework error responses", () => {
     expect(profile.responses["500"]?.description).toBe("Internal server error");
   });
 
+  it("names the precondition statuses an optimistic concurrency endpoint declares", () => {
+    const ifMatch = v.optional(v.string()),
+      guarded = defineEndpoint(
+        {
+          auth: "public",
+          errors: {
+            412: v.object({ error: v.literal("version_conflict") }),
+            428: v.object({ error: v.literal("if_match_required") }),
+          },
+          input: { headers: v.object({ "if-match": ifMatch }) },
+          method: "PUT",
+          output: v.object({ ok: v.boolean() }),
+          path: "/guarded",
+        },
+        async (): Promise<{ ok: boolean }> => ({ ok: true }),
+      ),
+      operation = operationOf(documentOf([entryOf(guarded)]), "/guarded", "put");
+    expect(operation.responses["412"]?.description).toBe("Precondition failed");
+    expect(operation.responses["428"]?.description).toBe("Precondition required");
+  });
+
   it("lists the declared rate limit response with Retry-After and the policy extension", () => {
     const limited = defineEndpoint(
         {
