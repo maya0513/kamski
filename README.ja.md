@@ -486,7 +486,7 @@ Markdown エントリは `body` を一度だけ格納します。`html` は初�
 
 ## スタイル
 
-ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは prepare プラグインとして宣言します。生成器はビルドがアプリを走査する前に走って `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
+ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。 集められたスタイルシートは、build でも dev でも、server bundle の CSS を先に、client bundle の CSS を後にマージし、空のファイルと、内容全体が先行するファイルと重複するファイルを落とします。そのため、ページとアイランドの両方から import されたルールは2回現れ、2つの複製の間にある server だけのルールとのカスケードの同点では client 側の複製が勝ちます。各 bundle の内部の順序は、Vite が出力するモジュールグラフの順序に従います。`public/` へ生成されるスタイルシートはアプリ自身が置く別のリンクなので、集められたスタイルシートに対するカスケード位置は、そのリンクがドキュメント内に置かれた場所です。集められたルールはすべてアプリ自身の origin からスタイルシートとして配信されるため、これらの方式を使うアプリは、自身のマークアップにインラインの `style` 属性が無い限り、`csp.directives` に `'unsafe-inline'` の無い厳しい `style-src 'self'` を宣言できます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは prepare プラグインとして宣言します。生成器はビルドがアプリを走査する前に走って `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
 
 ## コマンドライン
 

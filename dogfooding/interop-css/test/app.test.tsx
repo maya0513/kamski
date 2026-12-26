@@ -22,6 +22,7 @@ import Vanilla from "../routes/vanilla.tsx";
 describe("style gallery declaration", () => {
   it("declares the vite plugins and the externally generated panda stylesheet", () => {
     expect(config.requiredAssets).toEqual(["panda.css"]);
+    expect(config.csp).toEqual({ directives: { "style-src": ["'self'"] } });
     expect(config.plugins?.map((plugin) => plugin.name)).toEqual([
       "panda",
       "vanilla-extract",

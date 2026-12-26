@@ -1,6 +1,11 @@
 import { defineConfig, definePlugin } from "@kamski-js/frontend";
 
 export default defineConfig({
+  csp: {
+    directives: {
+      "style-src": ["'self'"],
+    },
+  },
   lang: "en",
   plugins: [
     definePlugin({

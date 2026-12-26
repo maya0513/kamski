@@ -1,9 +1,8 @@
-import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
-import { unplugin } from "@stylexjs/unplugin";
 import { defineConfig } from "vite-plus";
+import { stylexPlugin, vanillaExtract } from "./lib/vite-plugins.ts";
 
 export default defineConfig({
-  plugins: [vanillaExtractPlugin(), unplugin.vite({ useCSSLayers: true })],
+  plugins: [vanillaExtract(), stylexPlugin()],
   test: {
     coverage: {
       provider: "v8",
