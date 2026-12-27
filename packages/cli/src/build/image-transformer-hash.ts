@@ -1,4 +1,3 @@
-import { parse } from "@babel/parser";
 import { createHash } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -89,12 +88,12 @@ function collectSpecifiers(value: unknown, file: string, specifiers: string[]): 
     }
     case "ImportExpression": {
       const source = value.source as AstNode;
-      if (source.type !== "StringLiteral") {
+      if (source.type !== "Literal" || typeof source.value !== "string") {
         throw new Error(
           `images.transformer cache key cannot follow the dynamic import in ${file}: declare dynamic imports in the transformer with a string literal specifier`,
         );
       }
-      specifiers.push(source.value as string);
+      specifiers.push(source.value);
       break;
     }
     default: {
@@ -106,10 +105,11 @@ function collectSpecifiers(value: unknown, file: string, specifiers: string[]): 
   }
 }
 
-function parseProgram(code: string, file: string): AstNode {
+type ParseModule = (code: string, filename: string) => AstNode;
+
+function parseProgram(parse: ParseModule, code: string, file: string): AstNode {
   try {
-    const parsed = parse(code, { plugins: ["typescript"], sourceType: "module" });
-    return parsed.program as unknown as AstNode;
+    return parse(code, file);
   } catch (error) {
     throw new Error(`images.transformer cache key cannot parse ${file}: ${errorMessage(error)}`, {
       cause: error,
@@ -117,9 +117,9 @@ function parseProgram(code: string, file: string): AstNode {
   }
 }
 
-function parseSpecifiers(code: string, file: string): string[] {
+function parseSpecifiers(parse: ParseModule, code: string, file: string): string[] {
   const specifiers: string[] = [];
-  collectSpecifiers(parseProgram(code, file), file, specifiers);
+  collectSpecifiers(parseProgram(parse, code, file), file, specifiers);
   return specifiers;
 }
 
@@ -128,16 +128,16 @@ interface HashState {
   files: Map<string, string>;
 }
 
-async function visitFile(file: string, state: HashState): Promise<void> {
+async function visitFile(parse: ParseModule, file: string, state: HashState): Promise<void> {
   if (state.files.has(file)) {
     return;
   }
   const bytes = await readFile(file);
   state.files.set(file, createHash("sha256").update(bytes).digest("hex"));
   if (PARSE_EXTENSIONS.has(extname(file))) {
-    for (const specifier of parseSpecifiers(bytes.toString("utf8"), file)) {
+    for (const specifier of parseSpecifiers(parse, bytes.toString("utf8"), file)) {
       if (isFileSpecifier(specifier)) {
-        await visitFile(resolveSpecifier(dirname(file), specifier, file), state);
+        await visitFile(parse, resolveSpecifier(dirname(file), specifier, file), state);
       } else {
         state.bare.add(specifier);
       }
@@ -148,8 +148,9 @@ async function visitFile(file: string, state: HashState): Promise<void> {
 export async function imageTransformerHash(transformerPath: string): Promise<string> {
   const entry = realpathSync(transformerPath);
   const baseDir = dirname(entry);
-  const state: HashState = { bare: new Set(), files: new Map() };
-  await visitFile(entry, state);
+  const state: HashState = { bare: new Set(), files: new Map() },
+    { parseModuleProgram } = await import("./parse-module.ts");
+  await visitFile(parseModuleProgram, entry, state);
   const fileLines = [...state.files.entries()]
     .map(([file, hash]) => `${relative(baseDir, file).split(sep).join("/")}\0${hash}`)
     .toSorted();

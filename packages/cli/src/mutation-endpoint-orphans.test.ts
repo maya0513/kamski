@@ -260,7 +260,7 @@ describe("endpoint orphan parse dialect edges", () => {
           "",
         ].join("\n"),
       }),
-    ).rejects.toThrow("Did you mean `&gt;`");
+    ).rejects.toThrow("Did you mean `{'>'}` or `&gt;`? (3:38)");
   });
 
   it("keeps the parser failure as the error cause", async () => {

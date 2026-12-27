@@ -35,10 +35,11 @@ export default defineConfig({
       },
     },
     {
-      // Babel の AST は型を持たない動的境界であり、ノードの形は検査側で確かめる。
+      // Oxc の AST は型を持たない動的境界であり、ノードの形は検査側で確かめる。
       files: [
         "src/build/client-module-check.ts",
         "src/build/endpoint-orphans.ts",
+        "src/build/parse-module.ts",
         "src/dev/dev-refresh.ts",
       ],
       rules: {

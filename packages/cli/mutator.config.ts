@@ -12,6 +12,7 @@ export default defineConfig({
     "src/build/client-boundary.ts",
     "src/build/client-module-check.ts",
     "src/build/endpoint-orphans.ts",
+    "src/build/parse-module.ts",
   ],
   fullDryRun: true,
   include: [
@@ -19,6 +20,7 @@ export default defineConfig({
     "src/build/client-boundary.ts",
     "src/build/client-module-check.ts",
     "src/build/endpoint-orphans.ts",
+    "src/build/parse-module.ts",
   ],
   vitestConfig: "vitest.mutator.config.ts",
   weakMutation: false,

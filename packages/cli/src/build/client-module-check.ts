@@ -14,7 +14,7 @@ function identifierName(node: AstNode): string | null {
 }
 
 function literalText(node: AstNode): string | null {
-  if (node.type === "StringLiteral" && typeof node.value === "string") {
+  if (node.type === "Literal" && typeof node.value === "string") {
     return node.value;
   }
   if (node.type === "TemplateLiteral" && Array.isArray(node.expressions)) {
@@ -41,7 +41,7 @@ function isImportMeta(node: AstNode): boolean {
 }
 
 function isMemberExpression(node: AstNode): boolean {
-  return node.type === "MemberExpression" || node.type === "OptionalMemberExpression";
+  return node.type === "MemberExpression";
 }
 
 function envSourceLabel(node: AstNode): string | null {
@@ -85,7 +85,7 @@ function patternReadsEnv(pattern: AstNode): boolean {
     return false;
   }
   return pattern.properties.some((property) => {
-    if (!isNode(property) || property.type !== "ObjectProperty") {
+    if (!isNode(property) || property.type !== "Property") {
       return false;
     }
     const key = child(property, "key");
@@ -158,8 +158,7 @@ function checkNode(node: AstNode, frame: Frame): void {
       }
       return;
     }
-    case "MemberExpression":
-    case "OptionalMemberExpression": {
+    case "MemberExpression": {
       const object = child(node, "object"),
         name = memberName(node),
         label = envSourceLabel(object);
@@ -185,7 +184,6 @@ function checkNode(node: AstNode, frame: Frame): void {
       return;
     }
     case "CallExpression":
-    case "OptionalCallExpression":
     case "NewExpression": {
       checkCall(node, id);
       break;
@@ -243,20 +241,18 @@ function walk(node: AstNode, frame: Frame): void {
   }
 }
 
-type Parse = (code: string, options: Record<string, unknown>) => { program: AstNode };
-
-const loadParse = lazy(async (): Promise<Parse> => {
-  const parser = await import("@babel/parser");
-  return parser.parse as unknown as Parse;
+const loadParse = lazy(async () => {
+  const parser = await import("./parse-module.ts");
+  return parser.parseModuleProgram;
 });
 
-function parseProgram(parse: Parse, code: string, id: string): AstNode {
+function parseProgram(
+  parse: (code: string, filename: string) => AstNode,
+  code: string,
+  id: string,
+): AstNode {
   try {
-    const parsed = parse(code, {
-      sourceType: "module",
-      plugins: ["typescript", "jsx", ["decorators", { version: "2023-11" }]],
-    });
-    return parsed.program;
+    return parse(code, id);
   } catch (error) {
     throw new Error(
       `kamski build: the browser bundle boundary check cannot parse ${id}: ${errorMessage(error)}`,

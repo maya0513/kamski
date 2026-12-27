@@ -6,8 +6,12 @@ const root = join(import.meta.dirname, "..");
 const skipped = new Set([".git", ".kamski", ".local", "artifacts", "coverage", "dist", "node_modules"]);
 const extensions = [".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"];
 const cliRequire = createRequire(join(root, "packages", "cli", "package.json"));
-const parser = cliRequire("@babel/parser") as {
-  parse(code: string, options: Record<string, unknown>): { program: unknown };
+const parser = cliRequire("vite") as {
+  parseSync(
+    filename: string,
+    code: string,
+    options: Record<string, unknown>,
+  ): { errors: { codeframe: string | null; message: string }[]; program: unknown };
 };
 
 function sourceFiles(dir: string): string[] {
@@ -29,15 +33,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function classLines(file: string): number[] {
-  const parsed = parser.parse(readFileSync(file, "utf8"), {
-    plugins: [
-      "typescript",
-      ...(file.endsWith(".tsx") || file.endsWith(".jsx") ? ["jsx"] : []),
-      ["decorators", { version: "2023-11" }],
-    ],
-    sourceFilename: file,
-    sourceType: "unambiguous",
-  });
+  const code = readFileSync(file, "utf8"),
+    parsed = parser.parseSync(file, code, { preserveParens: false, sourceType: "unambiguous" }),
+    failure = parsed.errors[0];
+  if (failure !== undefined) {
+    throw new Error(
+      `cannot parse ${relative(root, file)} for the class check: ${failure.codeframe ?? failure.message}`,
+    );
+  }
   const lines: number[] = [];
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -50,11 +53,10 @@ function classLines(file: string): number[] {
       return;
     }
     if (value.type === "ClassDeclaration" || value.type === "ClassExpression") {
-      const loc = value.loc as { start: { line: number } };
-      lines.push(loc.start.line);
+      lines.push(code.slice(0, value.start as number).split("\n").length);
     }
     for (const [key, entry] of Object.entries(value)) {
-      if (key !== "loc" && key !== "range" && key !== "__clone") {
+      if (key !== "start" && key !== "end") {
         visit(entry);
       }
     }

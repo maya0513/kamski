@@ -55,7 +55,7 @@ function identifierName(node: AstNode): string | null {
 }
 
 function literalText(node: AstNode): string | null {
-  return node.type === "StringLiteral" && typeof node.value === "string" ? node.value : null;
+  return node.type === "Literal" && typeof node.value === "string" ? node.value : null;
 }
 
 function memberName(node: AstNode): string | null {
@@ -115,13 +115,12 @@ function collectNode(node: AstNode, info: ModuleInfo): void {
       }
       return;
     }
-    case "CallExpression":
-    case "OptionalCallExpression": {
+    case "CallExpression": {
       const callee = child(node, "callee"),
         name = identifierName(callee);
       if (name !== null) {
         info.identifierCalls.add(name);
-      } else if (callee.type === "MemberExpression" || callee.type === "OptionalMemberExpression") {
+      } else if (callee.type === "MemberExpression") {
         const object = identifierName(child(callee, "object")),
           property = memberName(callee);
         if (object !== null && property !== null) {
@@ -155,39 +154,23 @@ function walk(node: AstNode, info: ModuleInfo): void {
   }
 }
 
-type Parse = (code: string, options: Record<string, unknown>) => { program: AstNode };
-
-const loadParse = lazy(async (): Promise<Parse> => {
-  const parser = await import("@babel/parser");
-  return parser.parse as unknown as Parse;
+const loadParse = lazy(async () => {
+  const parser = await import("./parse-module.ts");
+  return parser.parseModuleProgram;
 });
 
-const JSX_FILE = /\.(?:tsx|jsx)$/u;
-const JSX_PLUGINS: readonly unknown[] = [
-  "typescript",
-  "jsx",
-  ["decorators", { version: "2023-11" }],
-];
-const TS_PLUGINS: readonly unknown[] = ["typescript", ["decorators", { version: "2023-11" }]];
-
 async function parseModule(file: string, source: string, reason: string): Promise<ModuleInfo> {
-  const parse = await loadParse(),
-    pluginSets = JSX_FILE.test(file) ? [JSX_PLUGINS, TS_PLUGINS] : [TS_PLUGINS, JSX_PLUGINS];
-  let failure: unknown = null;
-  for (const plugins of pluginSets) {
-    try {
-      const parsed = parse(source, { plugins, sourceType: "module" }),
-        info = emptyInfo();
-      walk(parsed.program, info);
-      return info;
-    } catch (error) {
-      failure ??= error;
-    }
+  const parse = await loadParse();
+  try {
+    const info = emptyInfo();
+    walk(parse(source, file), info);
+    return info;
+  } catch (error) {
+    throw new Error(
+      `kamski build: the endpoint orphan check cannot parse "${file}" (${reason}): ${errorMessage(error)}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/" if it is a fixture or template that is not meant to be built`,
+      { cause: error },
+    );
   }
-  throw new Error(
-    `kamski build: the endpoint orphan check cannot parse "${file}" (${reason}): ${errorMessage(failure)}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/" if it is a fixture or template that is not meant to be built`,
-    { cause: failure },
-  );
 }
 
 function declarationsCalled(info: ModuleInfo): string[] {

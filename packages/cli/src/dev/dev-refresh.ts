@@ -1,6 +1,6 @@
-import { parse } from "@babel/parser";
 import type { Plugin } from "vite";
 import { isNode, type AstNode } from "../build/ast-node.ts";
+import { parseModuleProgram } from "../build/parse-module.ts";
 
 const SCRIPT_FILE = /\.(?:c|m)?(?:t|j)sx?$/u;
 const COMPONENT_NAME = /^[A-Z]/u;
@@ -53,19 +53,16 @@ function collectStatement(node: AstNode, names: Set<string>): void {
   }
 }
 
-function parseBody(code: string): AstNode[] | null {
+function parseBody(code: string, id: string): AstNode[] | null {
   try {
-    return parse(code, {
-      plugins: ["jsx", "typescript"],
-      sourceType: "module",
-    }).program.body as unknown as AstNode[];
+    return parseModuleProgram(code, id).body as AstNode[];
   } catch {
     return null;
   }
 }
 
-function componentNames(code: string): string[] {
-  const body = parseBody(code);
+function componentNames(code: string, id: string): string[] {
+  const body = parseBody(code, id);
   if (body === null) {
     return [];
   }
@@ -91,7 +88,7 @@ export function refreshFallbackPlugin(): Plugin {
       ) {
         return null;
       }
-      const names = componentNames(code);
+      const names = componentNames(code, id);
       if (names.length === 0) {
         return null;
       }
