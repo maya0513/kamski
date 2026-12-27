@@ -302,7 +302,7 @@ describe("browse rest route", () => {
 
   it("renders the hierarchy root from the empty rest segment", () => {
     const ctx = createCtx();
-    const props = loadProps(browseLoad(loadContext(ctx, { params: { path: "" } })));
+    const props = loadProps(browseLoad(loadContext(ctx, { params: { path: [] } })));
     expect(props.trail).toEqual([]);
     expect(props.nodes.map((node) => node.entry.id)).toEqual([
       "kitchen",
@@ -314,7 +314,9 @@ describe("browse rest route", () => {
     expect(props.total).toBe(3864);
     expect(browseTitle(props)).toBe("Browse — Product Catalog");
     expect(browseMeta(props).description).toContain("Browse the catalog");
-    const html = renderPage(<BrowsePage {...props} locale="en" params={{}} pathname="/browse" />);
+    const html = renderPage(
+      <BrowsePage {...props} locale="en" params={{ path: [] }} pathname="/browse" />,
+    );
     expect(html).toContain("<h1>Browse the catalog</h1>");
     expect(html).toContain('href="/browse/kitchen"');
     expect(html).toContain("3864 products in this part of the catalog");
@@ -323,7 +325,7 @@ describe("browse rest route", () => {
         {...props}
         locale="en"
         nodes={[]}
-        params={{}}
+        params={{ path: [] }}
         pathname="/browse"
         products={[]}
         total={1}
@@ -334,7 +336,7 @@ describe("browse rest route", () => {
 
   it("renders a category level with subcategory links", () => {
     const ctx = createCtx();
-    const props = loadProps(browseLoad(loadContext(ctx, { params: { path: "kitchen" } })));
+    const props = loadProps(browseLoad(loadContext(ctx, { params: { path: ["kitchen"] } })));
     expect(props.nodes.map((node) => node.href)).toEqual([
       "/browse/kitchen/cookware",
       "/browse/kitchen/tableware",
@@ -342,7 +344,12 @@ describe("browse rest route", () => {
     expect(props.total).toBe(1127);
     expect(browseTitle(props)).toBe("Kitchen — Product Catalog");
     const html = renderPage(
-      <BrowsePage {...props} locale="en" params={{}} pathname="/browse/kitchen" />,
+      <BrowsePage
+        {...props}
+        locale="en"
+        params={{ path: ["kitchen"] }}
+        pathname="/browse/kitchen"
+      />,
     );
     expect(html).toContain('href="/browse/kitchen/cookware"');
     expect(html).toContain('href="/categories/kitchen"');
@@ -351,13 +358,20 @@ describe("browse rest route", () => {
 
   it("renders a subcategory leaf with a breadcrumb to its parent", () => {
     const ctx = createCtx();
-    const props = loadProps(browseLoad(loadContext(ctx, { params: { path: "kitchen/cookware" } })));
+    const props = loadProps(
+      browseLoad(loadContext(ctx, { params: { path: ["kitchen", "cookware"] } })),
+    );
     expect(props.trail.map((entry) => entry.id)).toEqual(["kitchen", "cookware"]);
     expect(props.nodes).toEqual([]);
     expect(browseTitle(props)).toBe("Kitchen / Cookware — Product Catalog");
     expect(browseMeta(props).description).toContain("Pots");
     const html = renderPage(
-      <BrowsePage {...props} locale="en" params={{}} pathname="/browse/kitchen/cookware" />,
+      <BrowsePage
+        {...props}
+        locale="en"
+        params={{ path: ["kitchen", "cookware"] }}
+        pathname="/browse/kitchen/cookware"
+      />,
     );
     expect(html).toContain('href="/browse/kitchen"');
     expect(html).toContain('href="/categories/cookware"');
@@ -365,9 +379,14 @@ describe("browse rest route", () => {
 
   it("answers notFound outside the hierarchy", () => {
     const ctx = createCtx();
-    for (const path of ["outdoor", "cookware", "kitchen/tables", "kitchen/cookware/deeper"]) {
+    for (const path of [
+      ["outdoor"],
+      ["cookware"],
+      ["kitchen", "tables"],
+      ["kitchen", "cookware", "deeper"],
+    ]) {
       expect(isNotFoundResult(browseLoad(loadContext(ctx, { params: { path } })))).toBe(true);
     }
-    expect(isNotFoundResult(browseLoad(loadContext(ctx)))).toBe(false);
+    expect(isNotFoundResult(browseLoad(loadContext(ctx, { params: { path: [] } })))).toBe(false);
   });
 });

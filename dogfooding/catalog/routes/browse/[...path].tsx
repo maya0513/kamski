@@ -5,6 +5,7 @@ import {
   type PageProps,
   type StaticPathsContext,
 } from "@kamski-js/frontend";
+import type { RouteParams } from "@kamski-js/frontend/routes";
 import { browsePaths, browseTrail } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
@@ -13,8 +14,8 @@ export const page = definePage({
   getStaticPaths(_context: StaticPathsContext<AppCtx>) {
     return browsePaths().map((segments) => ({ params: { path: segments } }));
   },
-  load({ ctx, params }: LoadContext<AppCtx>) {
-    const browse = browseTrail(ctx.products, params.path ?? "");
+  load({ ctx, params }: LoadContext<AppCtx, string, RouteParams<"/browse/[...path]">>) {
+    const browse = browseTrail(ctx.products, params.path);
     if (browse === undefined) {
       return notFound();
     }

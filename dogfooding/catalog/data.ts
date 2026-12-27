@@ -254,7 +254,7 @@ export interface BrowseNode {
 }
 
 export interface BrowseTrail {
-  segments: string[];
+  segments: readonly string[];
   trail: CategoryEntry[];
   nodes: BrowseNode[];
   products: Product[];
@@ -273,8 +273,10 @@ export function browsePaths(): string[][] {
   return paths;
 }
 
-export function browseTrail(catalog: Product[], path: string): BrowseTrail | undefined {
-  const segments = path === "" ? [] : path.split("/");
+export function browseTrail(
+  catalog: Product[],
+  segments: readonly string[],
+): BrowseTrail | undefined {
   if (segments.length > 2) {
     return undefined;
   }
