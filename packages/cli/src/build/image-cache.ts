@@ -3,14 +3,10 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { copyFileWithDirs } from "@kamski-js/core/node";
-import {
-  defaultImageTransformer,
-  type ImageFormat,
-  type ImageTransformer,
-} from "@kamski-js/images";
+import type { ImageFormat } from "@kamski-js/images";
 import type { ImageManifestEntry } from "@kamski-js/frontend/internal/build";
 
-const IMAGE_CACHE_VERSION = "1";
+const IMAGE_CACHE_VERSION = "2";
 
 export function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -22,19 +18,17 @@ export function imageCacheKey(args: {
   formats: readonly ImageFormat[];
   widths: number[];
   quality: number;
+  transformerKey: string;
 }): string {
   const sourceHash = createHash("sha256").update(args.source).digest("hex");
   return createHash("sha256")
     .update(
-      `${sourceHash}|${args.format}|${args.formats.join(",")}|${args.widths.join(",")}|${args.quality}|v${IMAGE_CACHE_VERSION}`,
+      `${sourceHash}|${args.format}|${args.formats.join(",")}|${args.widths.join(",")}|${args.quality}|${args.transformerKey}|v${IMAGE_CACHE_VERSION}`,
     )
     .digest("hex");
 }
 
-export function imageCacheDir(root: string, transformer: ImageTransformer): string | null {
-  if (transformer !== defaultImageTransformer) {
-    return null;
-  }
+export function imageCacheDir(root: string): string | null {
   return existsSync(join(root, "node_modules"))
     ? join(root, "node_modules", ".cache", "kamski", "images")
     : null;

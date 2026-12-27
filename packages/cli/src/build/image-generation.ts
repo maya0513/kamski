@@ -10,6 +10,7 @@ import {
   writeImageCache,
 } from "./image-cache.ts";
 import { loadImageTransformer } from "./image-transformer.ts";
+import { imageTransformerHash } from "./image-transformer-hash.ts";
 import { prepareRemoteSource } from "./image-remote.ts";
 import { copyFileWithDirs, writeFileWithDirs } from "@kamski-js/core/node";
 import {
@@ -82,6 +83,7 @@ interface PreparedSourceImage {
 
 async function prepareSourceImage(args: {
   cacheDir: string | null;
+  transformerKey: string;
   file: string;
   format: ImageFormat;
   sourcePath: string;
@@ -91,12 +93,25 @@ async function prepareSourceImage(args: {
   stagingDir: string;
   widths: number[];
 }): Promise<PreparedSourceImage> {
-  const { cacheDir, file, format, formats, quality, sourcePath, stagingDir, widths } = args;
+  const {
+    cacheDir,
+    file,
+    format,
+    formats,
+    quality,
+    sourcePath,
+    stagingDir,
+    transformerKey,
+    widths,
+  } = args;
   const source = args.sourceBytes ?? (await readFile(sourcePath));
   const cache =
     cacheDir === null
       ? null
-      : { dir: cacheDir, key: imageCacheKey({ format, formats, quality, source, widths }) };
+      : {
+          dir: cacheDir,
+          key: imageCacheKey({ format, formats, quality, source, transformerKey, widths }),
+        };
   const hit = cache === null ? null : await readImageCache(cache.dir, cache.key);
   const generated =
     cache !== null &&
@@ -242,7 +257,9 @@ export async function generateImages(args: {
     const widths = normalizedWidths(config);
     const quality = config.images?.quality ?? DEFAULT_IMAGE_QUALITY;
     const formats: ImageFormat[] = config.images?.formats ?? ["webp"];
-    const cacheDir = imageCacheDir(root, transformer);
+    const cacheDir = imageCacheDir(root);
+    const transformerKey =
+      transformerPath === null ? "default" : await imageTransformerHash(transformerPath);
     const prepared = await Promise.all(
       sources.map(async ({ file, format, remoteUrl }) => {
         const remote =
@@ -253,6 +270,7 @@ export async function generateImages(args: {
         const sourceBytes = remote?.sourceBytes;
         const item = await prepareSourceImage({
           cacheDir,
+          transformerKey,
           file,
           format,
           formats,

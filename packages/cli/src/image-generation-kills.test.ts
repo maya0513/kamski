@@ -141,7 +141,7 @@ async function cacheEntries(root: string): Promise<string[]> {
 }
 
 describe("generateImages cache placement", () => {
-  it("does not create a cache for a custom transformer even when node_modules exists", async () => {
+  it("creates a cache for a custom transformer when node_modules exists", async () => {
     const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/hero.png": "100x50",
@@ -149,7 +149,8 @@ describe("generateImages cache placement", () => {
     await mkdir(join(root, "node_modules"), { recursive: true });
     const config = resolveConfig({ images: { transformer: "fake-transformer.ts" } });
     await runGenerate(root, config);
-    expect(existsSync(join(root, "node_modules", ".cache"))).toBe(false);
+    expect(existsSync(join(root, "node_modules", ".cache", "kamski", "images"))).toBe(true);
+    expect(await cacheEntries(root)).toHaveLength(1);
   });
 
   it("does not create cache directories when the app has no node_modules", async () => {
