@@ -112,11 +112,17 @@ function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
   return convertDescription(description.kind, description);
 }
 
+const NO_REST_NAMES: ReadonlySet<string> = new Set();
+
+const REST_PARAMETER_DESCRIPTION =
+  'Rest parameter: the value is the array of remaining path segments, written in the path as the segments joined by "/" with each segment percent-encoded. An empty array omits the segment entirely; the parameter stays required in this document because the declaration always supplies it.';
+
 export function parametersFrom(
   schema: Schema<unknown> | undefined,
   where: "path" | "query" | "header",
-  context: string,
+  args: { context: string; restNames?: ReadonlySet<string> },
 ): Record<string, unknown>[] {
+  const { context, restNames = NO_REST_NAMES } = args;
   if (schema === undefined) {
     return [];
   }
@@ -128,10 +134,18 @@ export function parametersFrom(
   if (schema.description.kind !== "object") {
     throw new TypeError(`${context} must declare an object schema for ${where} parameters`);
   }
-  return Object.entries(schema.description.shape).map(([name, sub]) => ({
-    in: where,
-    name,
-    required: sub.kind !== "optional",
-    schema: descriptionToJsonSchema(sub),
-  }));
+  return Object.entries(schema.description.shape).map(([name, sub]) => {
+    const rest = restNames.has(name),
+      parameter: Record<string, unknown> = {
+        in: where,
+        name,
+        required: rest || sub.kind !== "optional",
+        schema: descriptionToJsonSchema(sub),
+      };
+    if (rest) {
+      parameter.description = REST_PARAMETER_DESCRIPTION;
+      parameter["x-kamski-rest"] = true;
+    }
+    return parameter;
+  });
 }

@@ -1,6 +1,6 @@
 import { createMemoryRateLimitStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
-import { describe, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import {
   expectPlainError,
   expectTypeError,
@@ -118,5 +118,76 @@ describe("declaration error kinds", () => {
       input: { params: v.string() },
     };
     expectTypeError(() => routeTableData([{ endpoint: forged, file: "users/[id].ts" }]));
+  });
+});
+
+function declareParams(path: string, params: unknown): () => unknown {
+  return () =>
+    defineEndpoint(
+      { auth: "public", input: { params }, method: "GET", output: okOutput, path } as never,
+      async () => ({ ok: true }),
+    );
+}
+
+describe("params declaration shapes", () => {
+  const restSegments = v.array(v.string()),
+    numberSegments = v.array(v.number()),
+    optionalSegments = v.optional(restSegments),
+    optionalString = v.optional(v.string());
+  it("rejects a rest param that is not an array of segment strings", () => {
+    const stringPath = v.object({ path: v.string() });
+    expect(declareParams("/files/[...path]", stringPath)).toThrow(
+      "must declare input.params.path as an array of segment strings for the rest segment [...path]",
+    );
+    expect(declareParams("/files/[...path]", v.object({ path: optionalSegments }))).toThrow(
+      "must declare input.params.path as an array of segment strings",
+    );
+    expect(declareParams("/files/[...path]", v.object({ path: numberSegments }))).toThrow(
+      "must declare input.params.path as an array of string-like segment schemas for the rest segment [...path]",
+    );
+    const objectSegments = v.array(v.object({ name: v.string() }));
+    expect(declareParams("/files/[...path]", v.object({ path: objectSegments }))).toThrow(
+      "array of string-like segment schemas",
+    );
+    const optionalElements = v.array(optionalString);
+    expect(declareParams("/files/[...path]", v.object({ path: optionalElements }))).toThrow(
+      "array of string-like segment schemas",
+    );
+  });
+
+  it("rejects a path param that is not one segment string", () => {
+    expect(declareParams("/users/[id]", v.object({ id: restSegments }))).toThrow(
+      "must declare input.params.id as a string-like schema for the path segment [id]",
+    );
+    const numberId = v.object({ id: v.number() });
+    expect(declareParams("/users/[id]", numberId)).toThrow(
+      "must declare input.params.id as a string-like schema",
+    );
+    const booleanId = v.object({ id: v.boolean() });
+    expect(declareParams("/users/[id]", booleanId)).toThrow("string-like schema");
+    const mixed = v.union([v.string(), v.number()]);
+    expect(declareParams("/users/[id]", v.object({ id: mixed }))).toThrow("string-like schema");
+    const nested = v.object({ name: v.string() });
+    expect(declareParams("/users/[id]", v.object({ id: nested }))).toThrow("string-like schema");
+  });
+
+  it("accepts string-like params and rest segment schemas", () => {
+    const coercedSegments = v.array(v.coerce.number()),
+      literalSegments = v.array(v.literal("fixed")),
+      unionSegments = v.array(v.union([v.string(), v.coerce.boolean()]));
+    for (const path of [restSegments, coercedSegments, literalSegments, unionSegments]) {
+      expect(declareParams("/files/[...path]", v.object({ path }))).not.toThrow();
+    }
+    const ids = [
+      v.string(),
+      v.coerce.number(),
+      v.coerce.boolean(),
+      v.literal("fixed"),
+      v.union([v.string(), v.literal("fixed")]),
+      optionalString,
+    ];
+    for (const id of ids) {
+      expect(declareParams("/users/[id]", v.object({ id }))).not.toThrow();
+    }
   });
 });

@@ -6,7 +6,7 @@ import {
   type Segment,
 } from "@kamski-js/core";
 import { isHttpToken } from "@kamski-js/core/internal";
-import type { Schema } from "@kamski-js/validation";
+import type { Schema, SchemaDescription } from "@kamski-js/validation";
 
 import { assertResponseHeadersDeclaration } from "./declaration-checks-headers.ts";
 import {
@@ -19,7 +19,48 @@ import type { DeclaredResponses, Requirement } from "./requirements.ts";
 export type ParamsDeclarationProblem =
   | { kind: "undeclared"; names: string[] }
   | { kind: "not-object"; names: string[] }
-  | { extra: string[]; kind: "mismatch"; missing: string[] };
+  | { extra: string[]; kind: "mismatch"; missing: string[] }
+  | { kind: "shape"; name: string; shape: "param" | "rest" | "rest-element" };
+
+function isStringLike(description: SchemaDescription): boolean {
+  if (description.kind === "union") {
+    return description.options.every((option) => isStringLike(option));
+  }
+  return (
+    description.kind === "string" ||
+    description.kind === "coerce-number" ||
+    description.kind === "coerce-boolean" ||
+    description.kind === "literal"
+  );
+}
+
+function paramsShapeProblem(
+  segments: readonly Segment[],
+  shape: Record<string, SchemaDescription>,
+): ParamsDeclarationProblem | null {
+  const kinds = new Map<string, "param" | "rest">();
+  for (const segment of segments) {
+    if (segment.kind !== "static") {
+      kinds.set(segment.name, segment.kind);
+    }
+  }
+  for (const [name, field] of Object.entries(shape)) {
+    if (kinds.get(name) === "rest") {
+      if (field.kind !== "array") {
+        return { kind: "shape", name, shape: "rest" };
+      }
+      if (!isStringLike(field.item)) {
+        return { kind: "shape", name, shape: "rest-element" };
+      }
+    } else {
+      const inner = field.kind === "optional" ? field.inner : field;
+      if (!isStringLike(inner)) {
+        return { kind: "shape", name, shape: "param" };
+      }
+    }
+  }
+  return null;
+}
 
 export function paramsDeclarationProblem(
   segments: readonly Segment[],
@@ -41,7 +82,10 @@ export function paramsDeclarationProblem(
   const declaredNames = Object.keys(description.shape),
     missing = pathNames.filter((name) => !declaredNames.includes(name)),
     extra = declaredNames.filter((name) => !pathNames.includes(name));
-  return missing.length === 0 && extra.length === 0 ? null : { extra, kind: "mismatch", missing };
+  if (missing.length > 0 || extra.length > 0) {
+    return { extra, kind: "mismatch", missing };
+  }
+  return paramsShapeProblem(segments, description.shape);
 }
 
 function describeParamsProblem(problem: ParamsDeclarationProblem): string {
@@ -50,6 +94,15 @@ function describeParamsProblem(problem: ParamsDeclarationProblem): string {
   }
   if (problem.kind === "not-object") {
     return `must declare input.params as an object schema naming its path parameters: ${problem.names.join(", ")}`;
+  }
+  if (problem.kind === "shape") {
+    if (problem.shape === "rest") {
+      return `must declare input.params.${problem.name} as an array of segment strings for the rest segment [...${problem.name}]: the handler receives the remaining segments as an array, empty when no segment remains`;
+    }
+    if (problem.shape === "rest-element") {
+      return `must declare input.params.${problem.name} as an array of string-like segment schemas for the rest segment [...${problem.name}]: each element schema is v.string(), v.coerce, a literal, or a union of those`;
+    }
+    return `must declare input.params.${problem.name} as a string-like schema for the path segment [${problem.name}]: a path param is one segment string, declared with v.string(), v.coerce, a literal, or a union of those`;
   }
   const details: string[] = [];
   if (problem.missing.length > 0) {

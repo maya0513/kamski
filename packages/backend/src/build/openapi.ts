@@ -35,9 +35,7 @@ import type { OpenApiOptions } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 
 export type { OpenApiOptions } from "@kamski-js/core";
-
 export { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
-
 const VALIDATION_ERROR_SCHEMA: JsonSchema = {
   properties: {
     error: { const: "validation_failed" },
@@ -310,10 +308,14 @@ export function generateOpenApi(
         endpoint.access.kind === "required"
           ? accessDescription(endpoint.access.requires, context)
           : emptyAccess(),
+      restNames = new Set(entry.segments.flatMap((s) => (s.kind === "rest" ? [s.name] : []))),
       parameters = [
-        ...parametersFrom(endpoint.input.params, "path", context),
-        ...parametersFrom(endpoint.input.query, "query", context),
-        ...headerParametersOf(access, parametersFrom(endpoint.input.headers, "header", context)),
+        ...parametersFrom(endpoint.input.params, "path", { context, restNames }),
+        ...parametersFrom(endpoint.input.query, "query", { context }),
+        ...headerParametersOf(
+          access,
+          parametersFrom(endpoint.input.headers, "header", { context }),
+        ),
       ];
     const operation: Record<string, unknown> = {},
       description = operationDescription(access, endpoint);

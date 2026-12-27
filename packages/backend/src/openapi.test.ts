@@ -155,7 +155,7 @@ describe("schemaToJsonSchema", () => {
   });
 });
 
-const userParams = v.object({ id: v.number() });
+const userParams = v.object({ id: v.coerce.number() });
 const userQuery = v.object({
   limit: v.coerce.number({ int: true }),
   verbose: v.optional(v.literal("1")),
@@ -202,7 +202,7 @@ const echoJson = defineEndpoint(
 );
 
 describe("generateOpenApi", () => {
-  it("writes a rest segment as a single path parameter", () => {
+  it("writes a rest segment as one array path parameter", () => {
     const files = defineEndpoint(
       {
         auth: "public",
@@ -214,9 +214,20 @@ describe("generateOpenApi", () => {
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
     const doc = generateOpenApi([entryOf(files)], { title: "T", version: "0" }) as {
-      paths: Record<string, unknown>;
+      paths: Record<string, Record<string, Record<string, unknown>>>;
     };
     expect(Object.keys(doc.paths)).toEqual(["/files/{path}"]);
+    expect(doc.paths["/files/{path}"]?.get?.parameters).toEqual([
+      {
+        description:
+          'Rest parameter: the value is the array of remaining path segments, written in the path as the segments joined by "/" with each segment percent-encoded. An empty array omits the segment entirely; the parameter stays required in this document because the declaration always supplies it.',
+        in: "path",
+        name: "path",
+        required: true,
+        schema: { items: { type: "string" }, type: "array" },
+        "x-kamski-rest": true,
+      },
+    ]);
   });
 
   it("builds an OpenAPI 3.1 document from the route table", () => {
