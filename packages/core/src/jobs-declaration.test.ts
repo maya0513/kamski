@@ -6,8 +6,12 @@ import { jobQueueBindingOf } from "./job-transport.ts";
 const tick = { handler: () => {}, payload: v.null() };
 
 const customProducer = () => ({
+  deadLetters: null,
   delayPolicy: { maxDelayMs: 0, rounding: "exact" as const },
+  drain: null,
   enqueue: async () => ({ effectiveDelayMs: 0, id: "x", kind: "enqueued" as const }),
+  enqueueOccurrence: null,
+  pendingCount: null,
 });
 
 const declareQueue = (queue: unknown) => () =>

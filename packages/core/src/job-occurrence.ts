@@ -3,7 +3,13 @@ import {
   releaseScheduledClaims,
   settleScheduledOccurrence,
 } from "./job-claim.ts";
-import { ENQUEUE_OCCURRENCE, occurrenceEnqueueOf, type JobQueue } from "./job-queue.ts";
+import {
+  ENQUEUE_OCCURRENCE,
+  occurrenceEnqueueOf,
+  type JobProducer,
+  type JobQueue,
+  type OccurrenceEnqueueRequest,
+} from "./job-queue.ts";
 import { scheduledOccurrenceId, type AnyResolvedJobSchedule } from "./job-schedule.ts";
 import type { AnyJobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
@@ -40,15 +46,15 @@ function directStateOf(jobs: object): DirectState {
 
 function queueOf<Payloads extends Record<string, unknown>>(
   ctx: unknown,
-  declared: JobQueue<Payloads> | null | undefined,
-): JobQueue<Payloads> | null {
+  declared: JobProducer<Payloads> | JobQueue<Payloads> | null | undefined,
+): JobProducer<Payloads> | JobQueue<Payloads> | null {
   if (declared !== undefined && declared !== null) {
     return declared;
   }
   if (isRecord(ctx)) {
     const queue: unknown = ctx.jobQueue;
     if (isRecord(queue) && typeof queue.enqueue === "function") {
-      return queue as unknown as JobQueue<Payloads>;
+      return queue as unknown as JobProducer<Payloads> | JobQueue<Payloads>;
     }
   }
   return null;
@@ -57,7 +63,7 @@ function queueOf<Payloads extends Record<string, unknown>>(
 export async function fireScheduledOccurrence<Ctx, Payloads extends Record<string, unknown>>(args: {
   ctx: Ctx;
   jobs: AnyJobsDeclaration<Ctx>;
-  queue?: JobQueue<Payloads> | null;
+  queue?: JobProducer<Payloads> | JobQueue<Payloads> | null;
   schedule: AnyResolvedJobSchedule;
   scheduledAt: Date;
 }): Promise<ScheduledOccurrenceResult> {
@@ -141,9 +147,7 @@ export async function fireScheduledOccurrence<Ctx, Payloads extends Record<strin
     return { ...base, kind: claimed.kind };
   }
   try {
-    const occurrenceQueue = occurrenceEnqueueOf(queue);
-    if (occurrenceQueue !== null) {
-      const result = await occurrenceQueue[ENQUEUE_OCCURRENCE]({
+    const request: OccurrenceEnqueueRequest = {
         idempotencyKey,
         name: schedule.job,
         occurrenceId,
@@ -151,20 +155,36 @@ export async function fireScheduledOccurrence<Ctx, Payloads extends Record<strin
         payload: schedule.payload,
         scheduleId: schedule.id,
         scheduledTime,
-      });
-      if (result.kind !== "enqueued") {
-        await releaseScheduledClaims(jobs, claimed.claims);
-        return { ...base, kind: result.kind };
+      },
+      named: unknown = (queue as { enqueueOccurrence?: unknown }).enqueueOccurrence,
+      plainEnqueue = async (): Promise<"duplicate" | "enqueued"> => {
+        const result = await queue.enqueue(schedule.job as never, schedule.payload as never, {
+          id: occurrenceId,
+          ...(idempotencyKey === null ? {} : { idempotencyKey }),
+        });
+        return result.kind;
+      };
+    const kind = await (async (): Promise<"duplicate" | "enqueued" | "skipped-overlap"> => {
+      if (typeof named === "function") {
+        const result = await (named as JobProducer["enqueueOccurrence"] & object).call(
+          queue,
+          request,
+        );
+        return result.kind;
       }
-      return { ...base, kind: "enqueued" };
-    }
-    const result = await queue.enqueue(schedule.job as never, schedule.payload as never, {
-      id: occurrenceId,
-      ...(idempotencyKey === null ? {} : { idempotencyKey }),
-    });
-    if (result.kind === "duplicate") {
+      if (named === null) {
+        return plainEnqueue();
+      }
+      const occurrenceQueue = occurrenceEnqueueOf(queue);
+      if (occurrenceQueue === null) {
+        return plainEnqueue();
+      }
+      const result = await occurrenceQueue[ENQUEUE_OCCURRENCE](request);
+      return result.kind;
+    })();
+    if (kind !== "enqueued") {
       await releaseScheduledClaims(jobs, claimed.claims);
-      return { ...base, kind: "duplicate" };
+      return { ...base, kind };
     }
     return { ...base, kind: "enqueued" };
   } catch (error) {

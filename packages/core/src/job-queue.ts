@@ -1,4 +1,5 @@
 import { assertKnownKeys } from "./assert.ts";
+import type { DeadLetter } from "./job-transitions.ts";
 import { isRecord } from "./record.ts";
 
 export interface EnqueueOptions {
@@ -118,4 +119,123 @@ export function occurrenceEnqueueOf(queue: unknown): OccurrenceJobQueue | null {
   }
   const method: unknown = Reflect.get(queue, ENQUEUE_OCCURRENCE);
   return typeof method === "function" ? (queue as unknown as OccurrenceJobQueue) : null;
+}
+
+export interface JobProducer<
+  Payloads extends Record<string, unknown> = Record<string, unknown>,
+> extends JobQueue<Payloads> {
+  deadLetters: (() => readonly DeadLetter[]) | null;
+  drain: (() => Promise<void>) | null;
+  enqueueOccurrence:
+    | ((request: OccurrenceEnqueueRequest) => Promise<OccurrenceEnqueueResult>)
+    | null;
+  pendingCount: (() => number) | null;
+}
+
+const JOB_PRODUCER_FIELDS = [
+  "deadLetters",
+  "delayPolicy",
+  "drain",
+  "enqueue",
+  "enqueueOccurrence",
+  "pendingCount",
+] as const;
+
+const JOB_PRODUCER_HOOKS = ["deadLetters", "drain", "enqueueOccurrence", "pendingCount"] as const;
+
+function producerRemedy(field: string): string {
+  return (JOB_PRODUCER_HOOKS as readonly string[]).includes(field)
+    ? `declare ${field}: null for a send-only producer, return the producer from createMemoryJobQueue or createQueueProducer, or delegate with wrapJobProducer`
+    : `return the producer from createMemoryJobQueue or createQueueProducer, or delegate with wrapJobProducer and override only enqueue and delayPolicy`;
+}
+
+function assertJobDelayPolicy(value: unknown, where: string): void {
+  if (!isRecord(value)) {
+    throw new TypeError(
+      `${where} delayPolicy must be an object declaring maxDelayMs and rounding, such as MEMORY_JOB_DELAY_POLICY or CLOUDFLARE_JOB_DELAY_POLICY`,
+    );
+  }
+  assertKnownKeys({ allowed: ["maxDelayMs", "rounding"], value, where: `${where} delayPolicy` });
+  if (!Number.isInteger(value.maxDelayMs) || (value.maxDelayMs as number) < 0) {
+    throw new TypeError(`${where} delayPolicy maxDelayMs must be a non-negative integer`);
+  }
+  if (value.rounding !== "ceil-to-seconds" && value.rounding !== "exact") {
+    throw new TypeError(`${where} delayPolicy rounding must be "ceil-to-seconds" or "exact"`);
+  }
+}
+
+export function assertJobProducer<Payloads extends Record<string, unknown>>(
+  value: unknown,
+  where: string,
+): JobProducer<Payloads> {
+  if (!isRecord(value)) {
+    throw new TypeError(
+      `${where} must be a job producer object declaring deadLetters, delayPolicy, drain, enqueue, enqueueOccurrence, and pendingCount: ${producerRemedy("drain")}`,
+    );
+  }
+  assertKnownKeys({ allowed: JOB_PRODUCER_FIELDS, value, where });
+  for (const field of JOB_PRODUCER_FIELDS) {
+    if (!(field in value)) {
+      throw new TypeError(
+        `${where} is missing the "${field}" field: a job producer declares every hook so none goes quiet by accident, so ${producerRemedy(field)}`,
+      );
+    }
+  }
+  if (typeof value.enqueue !== "function") {
+    throw new TypeError(`${where} enqueue must be a function: ${producerRemedy("enqueue")}`);
+  }
+  assertJobDelayPolicy(value.delayPolicy, where);
+  for (const field of JOB_PRODUCER_HOOKS) {
+    if (typeof value[field] !== "function" && value[field] !== null) {
+      throw new TypeError(`${where} ${field} must be a function or null: ${producerRemedy(field)}`);
+    }
+  }
+  return value as unknown as JobProducer<Payloads>;
+}
+
+export interface JobProducerOverrides<Payloads extends Record<string, unknown>> {
+  delayPolicy?: JobDelayPolicy;
+  enqueue?: JobQueue<Payloads>["enqueue"];
+}
+
+export function wrapJobProducer<Payloads extends Record<string, unknown>>(
+  producer: JobProducer<Payloads>,
+  overrides: JobProducerOverrides<Payloads> = {},
+): JobProducer<Payloads> {
+  const base = assertJobProducer<Payloads>(producer, "wrapJobProducer producer");
+  if (!isRecord(overrides)) {
+    throw new TypeError(
+      "wrapJobProducer overrides must be an object declaring only enqueue and delayPolicy",
+    );
+  }
+  assertKnownKeys({
+    allowed: ["delayPolicy", "enqueue"],
+    value: overrides,
+    where: "wrapJobProducer overrides",
+  });
+  if ("enqueue" in overrides && typeof overrides.enqueue !== "function") {
+    throw new TypeError("wrapJobProducer overrides enqueue must be a function");
+  }
+  if ("delayPolicy" in overrides) {
+    assertJobDelayPolicy(overrides.delayPolicy, "wrapJobProducer overrides");
+  }
+  const checked = overrides as JobProducerOverrides<Payloads>,
+    { deadLetters, drain, enqueueOccurrence, pendingCount } = base,
+    wrapped: JobProducer<Payloads> = {
+      deadLetters:
+        deadLetters === null ? null : (): readonly DeadLetter[] => deadLetters.call(base),
+      delayPolicy: checked.delayPolicy ?? base.delayPolicy,
+      drain: drain === null ? null : async (): Promise<void> => drain.call(base),
+      enqueue:
+        checked.enqueue ??
+        (async (name, payload, options): Promise<EnqueueResult> =>
+          base.enqueue(name, payload, options)),
+      enqueueOccurrence:
+        enqueueOccurrence === null
+          ? null
+          : async (request: OccurrenceEnqueueRequest): Promise<OccurrenceEnqueueResult> =>
+              enqueueOccurrence.call(base, request),
+      pendingCount: pendingCount === null ? null : (): number => pendingCount.call(base),
+    };
+  return assertJobProducer<Payloads>(wrapped, "wrapJobProducer return value");
 }

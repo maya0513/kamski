@@ -20,8 +20,12 @@ function failingJobs(queue?: Parameters<typeof defineJobs>[0]["queue"]) {
 }
 
 const customProducer = () => ({
+  deadLetters: null,
   delayPolicy: { maxDelayMs: 0, rounding: "exact" as const },
+  drain: null,
   enqueue: async () => ({ effectiveDelayMs: 0, id: "x", kind: "enqueued" as const }),
+  enqueueOccurrence: null,
+  pendingCount: null,
 });
 
 function message(body: unknown, events: string[], attempts = 1): QueueMessageLike {

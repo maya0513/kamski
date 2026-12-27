@@ -55,7 +55,7 @@ export function ctxSource(hasServerFile: boolean, siteDeclaration: SiteDeclarati
     "  }",
     "}",
     "let ctxPromise: Promise<AppCtx> | null = null;",
-    "let jobQueueRuntime: { drain(): Promise<void> } | null = null;",
+    "let jobQueueRuntime: { drain: (() => Promise<void>) | null } | null = null;",
     "function ensureCtx(): Promise<AppCtx> {",
     "  if (ctxPromise === null) {",
     "    ctxPromise = (async (): Promise<AppCtx> => {",
@@ -83,7 +83,7 @@ export function ctxSource(hasServerFile: boolean, siteDeclaration: SiteDeclarati
     "  if (jobQueueRuntime === null) {",
     "    await ensureCtx();",
     "  }",
-    "  await jobQueueRuntime?.drain();",
+    "  await jobQueueRuntime?.drain?.();",
     "}",
   ];
 }

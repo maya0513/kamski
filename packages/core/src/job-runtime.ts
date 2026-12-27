@@ -1,9 +1,11 @@
 import { queueBinding } from "./bindings.ts";
 import {
+  assertJobProducer,
   ENQUEUE_OCCURRENCE,
-  occurrenceEnqueueOf,
+  type JobProducer,
   type JobQueue,
   type JobQueueCtx,
+  type OccurrenceEnqueueRequest,
 } from "./job-queue.ts";
 import type { DeadLetter } from "./job-transitions.ts";
 import { createQueueProducer } from "./jobs-cloudflare.ts";
@@ -12,44 +14,38 @@ import type { AnyJobsDeclaration, JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
 
 export interface JobQueueRuntime<Payloads extends Record<string, unknown>> {
-  deadLetters(): readonly DeadLetter[];
-  drain(): Promise<void>;
-  pendingCount(): number;
+  deadLetters: (() => readonly DeadLetter[]) | null;
+  drain: (() => Promise<void>) | null;
+  pendingCount: (() => number) | null;
   queue: JobQueue<Payloads>;
 }
 
 export function narrowJobQueue<Payloads extends Record<string, unknown>>(
-  queue: JobQueue<Payloads>,
+  producer: JobProducer<Payloads>,
 ): JobQueue<Payloads> {
-  const occurrence = occurrenceEnqueueOf(queue),
+  const { enqueueOccurrence } = producer,
     narrow: JobQueue<Payloads> = {
-      delayPolicy: queue.delayPolicy,
-      enqueue: async (name, payload, options) => queue.enqueue(name, payload, options),
+      delayPolicy: producer.delayPolicy,
+      enqueue: async (name, payload, options) => producer.enqueue(name, payload, options),
     };
-  if (occurrence !== null) {
+  if (enqueueOccurrence !== null) {
     Object.defineProperty(narrow, ENQUEUE_OCCURRENCE, {
-      value: async (request: Parameters<(typeof occurrence)[typeof ENQUEUE_OCCURRENCE]>[0]) =>
-        occurrence[ENQUEUE_OCCURRENCE](request),
+      value: async (request: OccurrenceEnqueueRequest) => enqueueOccurrence.call(producer, request),
     });
   }
   return narrow;
 }
 
 function runtimeOf<Payloads extends Record<string, unknown>>(
-  queue: JobQueue<Payloads>,
+  producer: JobProducer<Payloads>,
 ): JobQueueRuntime<Payloads> {
-  const candidate = queue as unknown as {
-    deadLetters?(): readonly DeadLetter[];
-    drain?(): Promise<void>;
-    pendingCount?(): number;
-  };
+  const { deadLetters, drain, pendingCount } = producer;
   return {
-    deadLetters: (): readonly DeadLetter[] => candidate.deadLetters?.() ?? [],
-    drain: async (): Promise<void> => {
-      await candidate.drain?.();
-    },
-    pendingCount: (): number => candidate.pendingCount?.() ?? 0,
-    queue: narrowJobQueue(queue),
+    deadLetters:
+      deadLetters === null ? null : (): readonly DeadLetter[] => deadLetters.call(producer),
+    drain: drain === null ? null : async (): Promise<void> => drain.call(producer),
+    pendingCount: pendingCount === null ? null : (): number => pendingCount.call(producer),
+    queue: narrowJobQueue(producer),
   };
 }
 
@@ -86,16 +82,12 @@ export function createJobQueueRuntime<Ctx, Payloads extends Record<string, unkno
       env: args.env,
       jobs: args.jobs as JobsDeclaration<Ctx, Payloads>,
     });
-  if (
-    !isRecord(producer) ||
-    typeof producer.enqueue !== "function" ||
-    !isRecord(producer.delayPolicy)
-  ) {
-    throw new TypeError(
-      `defineJobs queue.${args.runtime} transport "custom" producer must return a job queue with enqueue and delayPolicy`,
-    );
-  }
-  return runtimeOf(producer as unknown as JobQueue<Payloads>);
+  return runtimeOf(
+    assertJobProducer<Payloads>(
+      producer,
+      `defineJobs queue.${args.runtime} transport "custom" producer return value`,
+    ),
+  );
 }
 
 export function attachJobQueueProducer<Ctx, Payloads extends Record<string, unknown>>(

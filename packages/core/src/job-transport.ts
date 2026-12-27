@@ -1,4 +1,4 @@
-import type { JobQueue, QueueBindingLike } from "./job-queue.ts";
+import type { JobProducer, QueueBindingLike } from "./job-queue.ts";
 import { assertKnownKeys } from "./assert.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
@@ -26,7 +26,7 @@ export interface JobProducerFactoryArgs<Ctx, Payloads extends Record<string, unk
 
 export type JobProducerFactory<Ctx, Payloads extends Record<string, unknown>> = (
   args: JobProducerFactoryArgs<Ctx, Payloads>,
-) => JobQueue<Payloads>;
+) => JobProducer<Payloads>;
 
 export type JobQueueTransportDeclaration<Ctx, Payloads extends Record<string, unknown>> =
   | {
@@ -79,7 +79,7 @@ export type AnyResolvedJobQueueTransport =
   | {
       binding: string | null;
       consumer: ResolvedJobQueueConsumer | null;
-      producer(args: never): JobQueue;
+      producer(args: never): JobProducer;
       transport: "custom";
     };
 

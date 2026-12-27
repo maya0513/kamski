@@ -37,7 +37,6 @@ describe("serverEntrySource markdown pages", () => {
     expect(source).toContain('import * as mod1 from "/app/routes/index.tsx";');
     expect(source).toContain('"/": routeModule<AppCtx>(mod1),');
   });
-
   it("composes pages through composePage and passes slots and data to layouts", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
@@ -57,7 +56,6 @@ describe("serverEntrySource runtime wiring", () => {
     );
     expect(source).toContain("...(request === undefined ? {} : { request })");
   });
-
   it("wires the server file hooks into the entry and the dispatcher call", () => {
     const withServer = serverEntrySource(serverFileEntryArgs);
     expect(withServer).toContain(
@@ -73,7 +71,6 @@ describe("serverEntrySource runtime wiring", () => {
     expect(withServer).toContain("serverDeclaration.health ?? null");
     expect(withServer).toContain("serverDeclaration.lifecycle ?? health?.lifecycle ?? null");
   });
-
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {
     const openapiArgs = {
       endpointsFiles: ["health.ts"],
@@ -165,6 +162,10 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("const attached = attachJobQueue({");
     expect(source).toContain("return deepFreezePlain(attached.ctx) as AppCtx;");
     expect(source).toContain("export async function drainJobs(): Promise<void> {");
+    expect(source).toContain(
+      "let jobQueueRuntime: { drain: (() => Promise<void>) | null } | null = null;",
+    );
+    expect(source).toContain("await jobQueueRuntime?.drain?.();");
     expect(source).toContain(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );

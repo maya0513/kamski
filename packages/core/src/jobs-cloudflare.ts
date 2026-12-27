@@ -10,14 +10,13 @@ import { fireScheduledOccurrence } from "./job-occurrence.ts";
 import type { JobDedupeStore } from "./job-dedupe.ts";
 import { assertJobMessageSize, isJobPayloadError } from "./job-payload.ts";
 import {
+  assertJobProducer,
   CLOUDFLARE_JOB_DELAY_POLICY,
-  ENQUEUE_OCCURRENCE,
   resolveEnqueueOptions,
   type EnqueueResult,
-  type JobQueue,
+  type JobProducer,
   type OccurrenceEnqueueRequest,
   type OccurrenceEnqueueResult,
-  type OccurrenceJobQueue,
   type QueueBindingLike,
 } from "./job-queue.ts";
 import { jobQueueBindingOf } from "./job-transport.ts";
@@ -41,7 +40,7 @@ export interface QueueBatchLike {
 export function createQueueProducer<Ctx, Payloads extends Record<string, unknown>>(
   binding: QueueBindingLike,
   jobs: JobsDeclaration<Ctx, Payloads>,
-): JobQueue<Payloads> {
+): JobProducer<Payloads> {
   if (!isRecord(binding) || typeof binding.send !== "function") {
     throw new TypeError(
       "createQueueProducer binding must be a Cloudflare queue binding with send()",
@@ -85,8 +84,32 @@ export function createQueueProducer<Ctx, Payloads extends Record<string, unknown
     }
     return { effectiveDelayMs: args.delayMs, id: args.id, kind: "enqueued" };
   };
-  const producer: JobQueue<Payloads> & OccurrenceJobQueue = {
-    [ENQUEUE_OCCURRENCE]: async (
+  const producer: JobProducer<Payloads> = {
+    deadLetters: null,
+    delayPolicy: CLOUDFLARE_JOB_DELAY_POLICY,
+    drain: null,
+    enqueue: async (name, payload, enqueueOptions = {}): Promise<EnqueueResult> => {
+      const jobName = name as string,
+        prepared = jobs.preparePayload(jobName, payload),
+        { delayMs, id, idempotencyKey } = resolveEnqueueOptions(
+          enqueueOptions,
+          CLOUDFLARE_JOB_DELAY_POLICY,
+        );
+      return send({
+        delayMs,
+        envelope: {
+          id,
+          ...(idempotencyKey === null ? {} : { idempotencyKey }),
+          name: jobName,
+          payload: prepared.payload,
+        },
+        id,
+        idempotencyKey,
+        name: jobName,
+        prepared,
+      });
+    },
+    enqueueOccurrence: async (
       request: OccurrenceEnqueueRequest,
     ): Promise<OccurrenceEnqueueResult> => {
       const prepared = jobs.preparePayload(request.name, request.payload),
@@ -118,30 +141,9 @@ export function createQueueProducer<Ctx, Payloads extends Record<string, unknown
         ? { id: request.occurrenceId, kind: "duplicate" }
         : { id: request.occurrenceId, kind: "enqueued" };
     },
-    delayPolicy: CLOUDFLARE_JOB_DELAY_POLICY,
-    enqueue: async (name, payload, enqueueOptions = {}): Promise<EnqueueResult> => {
-      const jobName = name as string,
-        prepared = jobs.preparePayload(jobName, payload),
-        { delayMs, id, idempotencyKey } = resolveEnqueueOptions(
-          enqueueOptions,
-          CLOUDFLARE_JOB_DELAY_POLICY,
-        );
-      return send({
-        delayMs,
-        envelope: {
-          id,
-          ...(idempotencyKey === null ? {} : { idempotencyKey }),
-          name: jobName,
-          payload: prepared.payload,
-        },
-        id,
-        idempotencyKey,
-        name: jobName,
-        prepared,
-      });
-    },
+    pendingCount: null,
   };
-  return producer;
+  return assertJobProducer<Payloads>(producer, "createQueueProducer return value");
 }
 
 function occurrenceDefect(occurrence: unknown): string | null {

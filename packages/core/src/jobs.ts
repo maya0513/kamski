@@ -26,11 +26,16 @@ import type { JobQueueCtx } from "./job-queue.ts";
 export {
   CLOUDFLARE_JOB_DELAY_POLICY,
   MEMORY_JOB_DELAY_POLICY,
+  wrapJobProducer,
   type EnqueueOptions,
   type EnqueueResult,
   type JobDelayPolicy,
+  type JobProducer,
+  type JobProducerOverrides,
   type JobQueue,
   type JobQueueCtx,
+  type OccurrenceEnqueueRequest,
+  type OccurrenceEnqueueResult,
 } from "./job-queue.ts";
 
 export {

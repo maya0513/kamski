@@ -2,7 +2,7 @@ import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { attachJobQueue, createJobQueueRuntime } from "./job-runtime.ts";
 import { createJobsHarness } from "./jobs-harness.ts";
-import { defineJobs, type JobQueue } from "./jobs.ts";
+import { defineJobs, type JobProducer } from "./jobs.ts";
 
 interface Ctx {
   done: string[];
@@ -139,10 +139,10 @@ describe("framework job queue runtime", () => {
         runtime: "node",
       });
     await memory.queue.enqueue("tick", null);
-    await memory.drain();
+    await memory.drain?.();
     expect(ctx.done).toEqual(["ran"]);
-    expect(memory.deadLetters()).toEqual([]);
-    expect(memory.pendingCount()).toBe(0);
+    expect(memory.deadLetters?.()).toEqual([]);
+    expect(memory.pendingCount?.()).toBe(0);
     const cloudflare = createJobQueueRuntime({
       ctx: async () => ctx,
       env: {
@@ -157,9 +157,9 @@ describe("framework job queue runtime", () => {
     });
     await cloudflare.queue.enqueue("tick", null, { id: "one" });
     expect(sent).toEqual([{ id: "one", name: "tick", payload: null }]);
-    await cloudflare.drain();
-    expect(cloudflare.deadLetters()).toEqual([]);
-    expect(cloudflare.pendingCount()).toBe(0);
+    expect(cloudflare.drain).toBeNull();
+    expect(cloudflare.deadLetters).toBeNull();
+    expect(cloudflare.pendingCount).toBeNull();
     expect(() =>
       createJobQueueRuntime({ ctx: async () => ctx, env: {}, jobs, runtime: "workers" }),
     ).toThrow("the TASKS queue binding is missing");
@@ -179,9 +179,13 @@ describe("framework job queue runtime", () => {
                 env: args.env,
                 jobs: args.jobs.names,
               });
-              const queue: JobQueue<{ tick: null }> = {
+              const queue: JobProducer<{ tick: null }> = {
+                deadLetters: null,
                 delayPolicy: { maxDelayMs: 0, rounding: "exact" },
+                drain: null,
                 enqueue: async () => ({ effectiveDelayMs: 0, id: "x", kind: "enqueued" }),
+                enqueueOccurrence: null,
+                pendingCount: null,
               };
               return queue;
             },
@@ -198,7 +202,9 @@ describe("framework job queue runtime", () => {
     expect(seen).toEqual([
       { binding: true, env: { TASKS: expect.anything(), marker: "env" }, jobs: ["tick"] },
     ]);
-    await runtime.drain();
+    expect(runtime.drain).toBeNull();
+    expect(runtime.deadLetters).toBeNull();
+    expect(runtime.pendingCount).toBeNull();
     const bad = defineJobs({
       jobs: { tick: { handler: () => {}, payload: v.null() } },
       queue: {
@@ -212,7 +218,7 @@ describe("framework job queue runtime", () => {
         jobs: bad,
         runtime: "node",
       }),
-    ).toThrow("producer must return a job queue");
+    ).toThrow('producer return value is missing the "deadLetters" field');
   });
 
   it("attaches the queue to ctx and leaves jobless ctx untouched", () => {
@@ -227,7 +233,7 @@ describe("framework job queue runtime", () => {
       });
     expect(attached.runtime).not.toBeNull();
     attached.runtime?.queue.enqueue("tick", null).catch(() => {});
-    attached.runtime?.drain().catch(() => {});
+    attached.runtime?.drain?.().catch(() => {});
     expect((ctx as Ctx & { jobQueue?: unknown }).jobQueue).toBe(attached.runtime?.queue);
     const bare: Ctx = { done: [] },
       untouched = attachJobQueue({

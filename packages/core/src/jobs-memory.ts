@@ -8,14 +8,14 @@ import {
 import { createMemoryJobDedupeStore } from "./job-dedupe.ts";
 import { assertJobMessageSize, isJobPayloadError } from "./job-payload.ts";
 import {
-  ENQUEUE_OCCURRENCE,
+  assertJobProducer,
   MEMORY_JOB_DELAY_POLICY,
   resolveEnqueueOptions,
   type EnqueueResult,
+  type JobProducer,
   type JobQueue,
   type OccurrenceEnqueueRequest,
   type OccurrenceEnqueueResult,
-  type OccurrenceJobQueue,
 } from "./job-queue.ts";
 import {
   deadLetterOf,
@@ -28,10 +28,12 @@ import {
 import { memoryDeadLetterRetainMs } from "./job-transport.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 
-export interface MemoryJobQueue<Payloads extends Record<string, unknown> = Record<string, unknown>>
-  extends JobQueue<Payloads>, OccurrenceJobQueue {
+export interface MemoryJobQueue<
+  Payloads extends Record<string, unknown> = Record<string, unknown>,
+> extends JobProducer<Payloads> {
   deadLetters(): readonly DeadLetter[];
   drain(): Promise<void>;
+  enqueueOccurrence(request: OccurrenceEnqueueRequest): Promise<OccurrenceEnqueueResult>;
   pendingCount(): number;
 }
 
@@ -352,10 +354,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
     store,
   };
 
-  return {
-    [ENQUEUE_OCCURRENCE]: async (
-      request: OccurrenceEnqueueRequest,
-    ): Promise<OccurrenceEnqueueResult> => enqueueOccurrence(acceptState, request),
+  const producer: MemoryJobQueue<Payloads> = {
     deadLetters: (): readonly DeadLetter[] => deadLetters.letters(),
     delayPolicy: MEMORY_JOB_DELAY_POLICY,
     drain: async (): Promise<void> =>
@@ -382,6 +381,13 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
         ? accepted.duplicate
         : { effectiveDelayMs: preparedEnqueue.delayMs, id: preparedEnqueue.id, kind: "enqueued" };
     },
+    enqueueOccurrence: async (
+      request: OccurrenceEnqueueRequest,
+    ): Promise<OccurrenceEnqueueResult> => enqueueOccurrence(acceptState, request),
     pendingCount: (): number => pending.length,
   };
+  return assertJobProducer<Payloads>(
+    producer,
+    "createMemoryJobQueue return value",
+  ) as MemoryJobQueue<Payloads>;
 }
