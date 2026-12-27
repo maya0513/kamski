@@ -39,8 +39,8 @@ function parseValue(text: string, field: CronField, expression: string): number 
 
 function parseField(text: string, field: CronField, expression: string): Set<number> {
   const values = new Set<number>();
-  for (const token of text.split(",")) {
-    const [range, stepText, ...extra] = token.split("/");
+  for (const part of text.split(",")) {
+    const [range, stepText, ...extra] = part.split("/");
     if (range === undefined || range === "" || extra.length > 0) {
       throw new Error(
         `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} field ${JSON.stringify(text)}`,
@@ -56,7 +56,7 @@ function parseField(text: string, field: CronField, expression: string): Set<num
       step = Number(stepText);
       if (range !== "*" && !range.includes("-")) {
         throw new Error(
-          `cron expression ${JSON.stringify(expression)} has a ${field.name} step without a range ${JSON.stringify(token)}: write "*/${stepText}" for every ${stepText} from ${field.min}, or "${range}-${field.max}/${stepText}" for every ${stepText} from ${range}`,
+          `cron expression ${JSON.stringify(expression)} has a ${field.name} step without a range ${JSON.stringify(part)}: write "*/${stepText}" for every ${stepText} from ${field.min}, or "${range}-${field.max}/${stepText}" for every ${stepText} from ${range}`,
         );
       }
     }
