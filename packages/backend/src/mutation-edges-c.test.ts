@@ -169,8 +169,8 @@ describe("endpoint declaration basics", () => {
     ).toThrow("declares a socket output without message schemas");
   });
 
-  it("accepts status 200 and 299 and rejects 300", () => {
-    for (const status of [200, 299]) {
+  it("accepts status 200 and 226 and rejects 299 and 300", () => {
+    for (const status of [200, 226] as const) {
       const endpoint = defineEndpoint(
         {
           auth: "public",
@@ -183,18 +183,22 @@ describe("endpoint declaration basics", () => {
       );
       expect(endpoint.status).toBe(status);
     }
-    expect(() =>
-      defineEndpoint(
-        {
-          auth: "public",
-          method: "GET",
-          output: v.object({ ok: v.boolean() }),
-          path: "/x",
-          status: 300,
-        },
-        () => ({ ok: true }),
-      ),
-    ).toThrow("declares status 300: the success status is an integer from 200 to 299");
+    for (const status of [299, 300]) {
+      expect(() =>
+        defineEndpoint(
+          {
+            auth: "public",
+            method: "GET",
+            output: v.object({ ok: v.boolean() }),
+            path: "/x",
+            status: status as never,
+          },
+          () => ({ ok: true }),
+        ),
+      ).toThrow(
+        `declares status ${status}: a body output declares one of 200, 201, 202, 203, 206, 207, 208, and 226`,
+      );
+    }
   });
 
   it("does not treat a non-session requirement as the session for rate limiting", () => {

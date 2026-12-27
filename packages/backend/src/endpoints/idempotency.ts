@@ -167,7 +167,7 @@ function replayResponse(stored: {
 }): Response {
   const headers = new Headers(stored.headers as [string, string][]);
   headers.set("idempotency-replayed", "true");
-  return new Response(stored.status === 204 || stored.status === 205 ? null : stored.body, {
+  return new Response(stored.status === 204 ? null : stored.body, {
     headers,
     status: stored.status,
   });

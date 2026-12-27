@@ -17,6 +17,7 @@ export {
 } from "./hooks.ts";
 export {
   isMultipartBody,
+  isNoContentOutput,
   isRawOutput,
   isSocketOutput,
   isSseOutput,

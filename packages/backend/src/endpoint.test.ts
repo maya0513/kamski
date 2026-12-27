@@ -3,6 +3,7 @@ import {
   defineEndpoint,
   json,
   multipart,
+  noContent,
   raw,
   defineRequirement,
   withResponse,
@@ -126,11 +127,17 @@ describe("endpoint declaration errors", () => {
   });
 
   it("accepts every supported method and rejects the empty method", () => {
-    for (const method of ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const) {
+    for (const method of ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"] as const) {
       expect(defineEndpoint({ auth: "public", method, output, path: "/x" }, okHandler).method).toBe(
         method,
       );
     }
+    expect(
+      defineEndpoint(
+        { auth: "public", method: "HEAD", output: noContent(), path: "/x" },
+        async () => undefined,
+      ).method,
+    ).toBe("HEAD");
     expect(() =>
       defineEndpoint({ auth: "public", method: "", output, path: "/x" } as never, okHandler),
     ).toThrow("endpoint method must be one of");

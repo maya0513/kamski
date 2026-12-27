@@ -5,7 +5,12 @@ import {
   serializeCsvChunks,
   withMutatedHeaders,
 } from "@kamski-js/core/internal";
-import { DECLARED_ERROR_HEADER, isCsvOutput, isWithResponse } from "@kamski-js/core";
+import {
+  DECLARED_ERROR_HEADER,
+  isCsvOutput,
+  isNoContentOutput,
+  isWithResponse,
+} from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import {
   applySuppliedResponseHeaders,
@@ -21,6 +26,7 @@ const encoder = new TextEncoder();
 interface DeclaredShape {
   headers: NormalizedResponseHeaders;
   isError: boolean;
+  noContent: boolean;
   rawEssences: readonly string[];
   schema: Schema<unknown> | null;
 }
@@ -34,6 +40,7 @@ function declaredShape(
     return {
       headers: endpoint.responseHeaders,
       isError: false,
+      noContent: isNoContentOutput(endpoint.output),
       rawEssences: declarations.rawEssences,
       schema: declarations.outputSchema,
     };
@@ -45,17 +52,18 @@ function declaredShape(
         ? normalizedResponseHeaders(entry.headers)
         : normalizedResponseHeaders();
   if (declared === undefined) {
-    return { headers, isError: true, rawEssences: [], schema: null };
+    return { headers, isError: true, noContent: false, rawEssences: [], schema: null };
   }
   if (isRawOutput(declared)) {
     return {
       headers,
       isError: true,
+      noContent: false,
       rawEssences: declared.contentTypes.map((contentType) => mediaEssence(contentType)),
       schema: null,
     };
   }
-  return { headers, isError: true, rawEssences: [], schema: declared };
+  return { headers, isError: true, noContent: false, rawEssences: [], schema: declared };
 }
 
 function headerNamesOf(value: Response): string[] {
@@ -80,10 +88,21 @@ export async function declaredResponse(
     shape = declaredShape(endpoint, value, declarations),
     actual = mediaEssence(value.headers.get("content-type"));
   if (
-    responseHeadersProblem(shape.headers, headerNamesOf(value), ["content-type", "set-cookie"]) !==
-    null
+    responseHeadersProblem(
+      shape.headers,
+      headerNamesOf(value),
+      shape.noContent ? ["set-cookie"] : ["content-type", "set-cookie"],
+    ) !== null
   ) {
     return failed;
+  }
+  if (shape.noContent) {
+    try {
+      const text = await value.clone().text();
+      return text === "" ? acceptedResponse(value, shape.isError) : failed;
+    } catch {
+      return failed;
+    }
   }
   if (shape.rawEssences.length > 0) {
     return shape.rawEssences.includes(actual) ? acceptedResponse(value, shape.isError) : failed;
@@ -159,6 +178,21 @@ export function isAsyncIterable(value: unknown): value is AsyncIterable<unknown>
     value !== null &&
     typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function"
   );
+}
+
+export function noContentValueResponse(endpoint: Endpoint, value: unknown): Response {
+  const failed = json(500, { error: "response_validation_failed" }),
+    wrapped = isWithResponse(value) ? value : null;
+  if ((wrapped === null ? value : wrapped.value) !== undefined) {
+    return failed;
+  }
+  const supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
+  if (supplied === null) {
+    return failed;
+  }
+  const response = new Response(null, { status: endpoint.status });
+  applySuppliedResponseHeaders(response.headers, supplied);
+  return response;
 }
 
 export async function csvValueResponse(endpoint: Endpoint, value: unknown): Promise<Response> {

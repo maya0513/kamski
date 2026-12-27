@@ -70,6 +70,28 @@ export function isRawOutput(value: unknown): value is RawOutput {
   );
 }
 
+const noContentOutputBrand: unique symbol = Symbol("kamski.core.noContentOutput");
+
+export interface NoContentOutput {
+  readonly [noContentOutputBrand]: true;
+}
+
+const NO_CONTENT_OUTPUT: NoContentOutput = Object.freeze({
+  [noContentOutputBrand]: true as const,
+});
+
+export function noContent(): NoContentOutput {
+  return NO_CONTENT_OUTPUT;
+}
+
+export function isNoContentOutput(value: unknown): value is NoContentOutput {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [noContentOutputBrand]?: unknown })[noContentOutputBrand] === true
+  );
+}
+
 const sseOutputBrand: unique symbol = Symbol("kamski.core.sseOutput");
 
 export interface SseErrorData {

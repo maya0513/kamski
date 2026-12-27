@@ -1,6 +1,7 @@
 import {
   isCsvOutput,
   isMultipartBody,
+  isNoContentOutput,
   isRawOutput,
   isSocketOutput,
   isSseOutput,
@@ -67,12 +68,13 @@ export function assertDeclaration(options: unknown): void {
     output === undefined ||
     (typeof output.run !== "function" &&
       !isCsvOutput(output) &&
+      !isNoContentOutput(output) &&
       !isRawOutput(output) &&
       !isSocketOutput(output) &&
       !isSseOutput(output))
   ) {
     throw new TypeError(
-      `endpoint ${declared.method} ${declared.path} must declare an output schema, a csv output, a raw output, an sse output, or a socket output`,
+      `endpoint ${declared.method} ${declared.path} must declare an output schema, a csv output, a no-content output, a raw output, an sse output, or a socket output`,
     );
   }
   const authValue: unknown = declared.auth;
@@ -160,7 +162,7 @@ function assertSocketDeclaration(args: {
   }
   if (declared.some((value) => value !== undefined)) {
     throw new Error(
-      `${context} declares status, errors, or rateLimits beside a socket output: those belong to schema and raw outputs`,
+      `${context} declares status, errors, or rateLimits beside a socket output: those belong to schema, raw, and no-content outputs`,
     );
   }
 }
@@ -195,6 +197,50 @@ function declaredWebhookOf(args: {
   return declaredWebhook;
 }
 
+const BODY_OUTPUT_STATUSES: ReadonlySet<number> = new Set([200, 201, 202, 203, 206, 207, 208, 226]);
+
+function assertSuccessStatus(args: {
+  context: string;
+  declaredStatus: number | undefined;
+  method: string;
+  output: AnyEndpointOptions["output"];
+}): number {
+  const { context, declaredStatus, method, output } = args;
+  if (declaredStatus === 205) {
+    throw new Error(
+      `${context} declares status 205: 205 Reset Content is not a supported success status, so declare output: noContent() for a response without a body or a body output with a status that carries a body`,
+    );
+  }
+  if (isNoContentOutput(output)) {
+    const expected = method === "HEAD" ? 200 : 204;
+    if (declaredStatus !== undefined && declaredStatus !== expected) {
+      throw new Error(
+        `${context} declares status ${declaredStatus} beside a no-content output: a ${method} no-content endpoint answers ${expected}, so declare status: ${expected} or omit status`,
+      );
+    }
+    return expected;
+  }
+  if (method === "HEAD" && !isSocketOutput(output) && !isSseOutput(output)) {
+    throw new Error(
+      `${context} declares a body output on HEAD: a HEAD response carries no body, so declare output: noContent() and put the metadata in responseHeaders`,
+    );
+  }
+  if (isSocketOutput(output) || isSseOutput(output)) {
+    return 200;
+  }
+  if (declaredStatus === 204) {
+    throw new Error(
+      `${context} declares status 204 beside a body output: 204 carries no body, so declare output: noContent() instead of a body output`,
+    );
+  }
+  if (declaredStatus !== undefined && !BODY_OUTPUT_STATUSES.has(declaredStatus)) {
+    throw new Error(
+      `${context} declares status ${declaredStatus}: a body output declares one of 200, 201, 202, 203, 206, 207, 208, and 226, the success statuses that carry a body`,
+    );
+  }
+  return declaredStatus ?? 200;
+}
+
 export function assertOutputAndResponses(
   options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
   context: string,
@@ -203,7 +249,7 @@ export function assertOutputAndResponses(
   declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
   declaredWebhook: RuntimeWebhook | undefined;
   declaredCors: RuntimeCors | undefined;
-  declaredStatus: number | undefined;
+  declaredStatus: number;
   declaredErrors: DeclaredResponses | undefined;
   declaredResponseHeaders: ResponseHeadersDeclaration | undefined;
 } {
@@ -226,6 +272,12 @@ export function assertOutputAndResponses(
   if (declaredIdempotency !== undefined) {
     assertIdempotencyPlacement(options, context);
   }
+  const resolvedStatus = assertSuccessStatus({
+    context,
+    declaredStatus,
+    method: options.method,
+    output: options.output,
+  });
   if (isSocketOutput(options.output)) {
     assertSocketDeclaration({
       context,
@@ -242,20 +294,16 @@ export function assertOutputAndResponses(
       declaredRateLimits !== undefined
     ) {
       throw new Error(
-        `${context} declares status, errors, or rateLimits beside sse events: the success status, error responses, and rate limits belong to schema and raw outputs`,
+        `${context} declares status, errors, or rateLimits beside sse events: the success status, error responses, and rate limits belong to schema, raw, and no-content outputs`,
       );
     }
-  } else if (!isCsvOutput(options.output) && !isRawOutput(options.output)) {
+  } else if (
+    !isCsvOutput(options.output) &&
+    !isNoContentOutput(options.output) &&
+    !isRawOutput(options.output)
+  ) {
     const outputDescription = describedSchema("its output schema", options.output, context);
     assertCoercePlacement("output", outputDescription, context);
-  }
-  if (
-    declaredStatus !== undefined &&
-    (!Number.isInteger(declaredStatus) || declaredStatus < 200 || declaredStatus > 299)
-  ) {
-    throw new Error(
-      `${context} declares status ${declaredStatus}: the success status is an integer from 200 to 299`,
-    );
   }
   assertDeclaredResponses(declaredErrors, "error responses", context);
   assertResponseHeadersDeclaration(declaredResponseHeaders, "responseHeaders", context);
@@ -276,7 +324,7 @@ export function assertOutputAndResponses(
     declaredWebhook,
     declaredCors,
     declaredResponseHeaders,
-    declaredStatus,
+    declaredStatus: resolvedStatus,
   };
 }
 

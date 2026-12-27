@@ -39,6 +39,7 @@ export default defineConfig({
       // 検証を通した input の組み立てが契約であり、型の表明はこの境界に限る。
       // JSON 応答の組み立ては全応答の経路であり、手組みの方が速いことを計測済み。
       files: [
+        "src/endpoints/define-endpoint.ts",
         "src/endpoints/endpoint.ts",
         "src/endpoints/endpoint-declaration.ts",
         "src/endpoints/endpoint-impl.ts",
@@ -156,7 +157,7 @@ export default defineConfig({
     },
     {
       // 入力のないエンドポイントの呼び出し型が空になること自体を検証するテスト。
-      files: ["src/endpoint.test.ts"],
+      files: ["src/endpoint.test.ts", "src/no-content.test.ts"],
       rules: {
         "typescript/no-generated-empty-object-type": "off",
       },

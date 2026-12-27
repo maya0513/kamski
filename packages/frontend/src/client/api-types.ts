@@ -1,6 +1,7 @@
 import type {
   BodyFieldShape,
   CsvOutput,
+  NoContentOutput,
   SocketOutput,
   SseErrorData,
   SseOutput,
@@ -60,10 +61,14 @@ export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } 
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
   ? O extends SseOutput | SocketOutput
     ? never
-    : O extends CsvOutput
-      ? string
-      : O
+    : O extends NoContentOutput
+      ? undefined
+      : O extends CsvOutput
+        ? string
+        : O
   : unknown;
+
+type MethodOf<E> = E extends { readonly __types?: { method: infer M } } ? M : never;
 
 type SocketMessagesOf<E> = E extends { readonly __types?: { output: infer O } }
   ? O extends SocketOutput<infer Receive, infer Send>
@@ -97,7 +102,11 @@ export type ApiCallErrors<E> =
     ? {
         [Status in keyof ErrorsOf<E> & number]: DeclaredApiError<
           Status,
-          DeclaredErrorBodyOf<ErrorsOf<E>[Status]>
+          "HEAD" extends MethodOf<E>
+            ? MethodOf<E> extends "HEAD"
+              ? null
+              : DeclaredErrorBodyOf<ErrorsOf<E>[Status]>
+            : DeclaredErrorBodyOf<ErrorsOf<E>[Status]>
         >;
       }[keyof ErrorsOf<E> & number]
     : never;

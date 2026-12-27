@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, json, raw, sse, withResponse, type Endpoint } from "./index.ts";
+import { defineEndpoint, json, noContent, raw, sse, withResponse, type Endpoint } from "./index.ts";
 import { makeSchema, v } from "@kamski-js/validation";
 import { caller, entryOf, epWith } from "./dispatch.test-helpers.ts";
 import { declaredErrorInfo } from "./endpoints/declared-response.ts";
@@ -22,15 +22,15 @@ describe("declared status and error responses", () => {
     expect(wrappedRes.headers.get("x-a")).toBe("1");
   });
 
-  it("answers 204 and 205 with a null body", async () => {
-    await Promise.all(
-      [204, 205].map(async (status) => {
-        const ep = epWith(async () => ({ ok: true }), { status });
-        const res = await caller([entryOf(ep)], null)("/x");
-        expect(res.status).toBe(status);
-        await expect(res.text()).resolves.toBe("");
-      }),
+  it("answers a no-content endpoint with 204 and a null body", async () => {
+    const ep = defineEndpoint(
+      { auth: "public", method: "DELETE", output: noContent(), path: "/x" },
+      async () => undefined,
     );
+    const res = await caller([entryOf(ep)], null)("/x", { method: "DELETE" });
+    expect(res.status).toBe(204);
+    expect(res.headers.get("content-type")).toBeNull();
+    await expect(res.text()).resolves.toBe("");
   });
 
   it("passes declared error and success Responses through after validation", async () => {
@@ -119,8 +119,12 @@ describe("declared status and error responses", () => {
 
 describe("declared response declaration validation", () => {
   it("validates status and errors declarations", () => {
-    expect(() => epWith(async () => ({ ok: true }), { status: 199 })).toThrow("200 to 299");
-    expect(() => epWith(async () => ({ ok: true }), { status: 200.5 })).toThrow("200 to 299");
+    expect(() => epWith(async () => ({ ok: true }), { status: 199 })).toThrow(
+      "a body output declares one of 200, 201, 202, 203, 206, 207, 208, and 226",
+    );
+    expect(() => epWith(async () => ({ ok: true }), { status: 200.5 })).toThrow(
+      "a body output declares one of 200, 201, 202, 203, 206, 207, 208, and 226",
+    );
     expect(() => epWith(async () => ({ ok: true }), { errors: { 299: v.object({}) } })).toThrow(
       "300 to 599",
     );

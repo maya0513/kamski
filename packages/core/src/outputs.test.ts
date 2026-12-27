@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   isMultipartBody,
+  isNoContentOutput,
   isRawOutput,
   isSocketOutput,
   isSseOutput,
   isWithResponse,
   multipart,
+  noContent,
   raw,
   socket,
   sse,
@@ -45,6 +47,18 @@ describe("raw", () => {
     expect(() => raw("not a type")).toThrow("raw content type must be a media type");
     expect(() => raw([42 as never])).toThrow("raw content type must be a media type");
     expect(() => raw(["image/png", "IMAGE/PNG; charset=utf-8"])).toThrow("repeat the media type");
+  });
+});
+
+describe("noContent", () => {
+  it("returns one frozen output recognized by the guard", () => {
+    const output = noContent();
+    expect(output).toBe(noContent());
+    expect(Object.isFrozen(output)).toBe(true);
+    expect(isNoContentOutput(output)).toBe(true);
+    expect(isNoContentOutput(null)).toBe(false);
+    expect(isNoContentOutput({})).toBe(false);
+    expect(isNoContentOutput(raw("text/plain"))).toBe(false);
   });
 });
 

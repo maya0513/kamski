@@ -2,6 +2,7 @@ import type { RouteEntry } from "../endpoints/route-entry.ts";
 import {
   isMultipartBody,
   isCsvOutput,
+  isNoContentOutput,
   isRawOutput,
   isSocketOutput,
   isSseOutput,
@@ -172,6 +173,14 @@ function successParts(endpoint: RouteEntry["endpoint"], context: string): Declar
         description: "WebSocket upgrade; messages follow the declared socket schemas",
         ...(headers === undefined ? {} : { headers }),
         schema: {},
+      },
+    ];
+  }
+  if (isNoContentOutput(endpoint.output)) {
+    return [
+      {
+        description: statusDescription(endpoint.status),
+        ...(headers === undefined ? {} : { headers }),
       },
     ];
   }

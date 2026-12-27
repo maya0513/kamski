@@ -1,5 +1,6 @@
 import type {
   CsvOutput,
+  NoContentOutput,
   RawOutput,
   SocketOutput,
   SseErrorData,
@@ -19,6 +20,8 @@ import type {
   ResponseHeadersDeclaration,
 } from "./requirements.ts";
 
+export type BodyOutputStatus = 200 | 201 | 202 | 203 | 206 | 207 | 208 | 226;
+
 export interface EndpointOptions<
   S extends InputSpec,
   O,
@@ -26,12 +29,35 @@ export interface EndpointOptions<
   Err extends DeclaredResponses = Record<never, never>,
   H extends ResponseHeadersDeclaration = Record<never, never>,
   Ctx = unknown,
+  M extends Method = Method,
 > {
-  method: Method;
+  method: M;
   path: string;
   input?: S;
   output: Schema<O> | RawOutput;
-  status?: number;
+  status?: BodyOutputStatus;
+  errors?: Err;
+  responseHeaders?: H;
+  cors?: CorsDeclaration | undefined;
+  rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
+  idempotency?: IdempotencyDeclaration<S, Ctx, R> | undefined;
+  webhook?: WebhookDeclaration<Ctx> | undefined;
+  auth: "public" | { requires: R };
+}
+
+export interface NoContentEndpointOptions<
+  S extends InputSpec,
+  R extends readonly Requirement<unknown, never>[],
+  Err extends DeclaredResponses = Record<never, never>,
+  H extends ResponseHeadersDeclaration = Record<never, never>,
+  Ctx = unknown,
+  M extends Method = Method,
+> {
+  method: M;
+  path: string;
+  input?: S;
+  output: NoContentOutput;
+  status?: M extends "HEAD" ? 200 : 204;
   errors?: Err;
   responseHeaders?: H;
   cors?: CorsDeclaration | undefined;
@@ -48,12 +74,13 @@ export interface CsvEndpointOptions<
   Err extends DeclaredResponses = Record<never, never>,
   H extends ResponseHeadersDeclaration = Record<never, never>,
   Ctx = unknown,
+  M extends Method = Method,
 > {
-  method: Method;
+  method: M;
   path: string;
   input?: S;
   output: CsvOutput<Row>;
-  status?: number;
+  status?: BodyOutputStatus;
   errors?: Err;
   responseHeaders?: H;
   cors?: CorsDeclaration | undefined;
@@ -69,8 +96,9 @@ export interface SseEndpointOptions<
   R extends readonly Requirement<unknown, never>[],
   Err extends Schema<SseErrorData> | undefined = undefined,
   H extends ResponseHeadersDeclaration = Record<never, never>,
+  M extends Method = Method,
 > {
-  method: Method;
+  method: M;
   path: string;
   input?: S;
   output: SseOutput<E, Err>;
@@ -110,6 +138,7 @@ export type AnyEndpointOptions<
   H extends ResponseHeadersDeclaration = Record<never, never>,
 > =
   | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[], Err, H>
+  | NoContentEndpointOptions<InputSpec, readonly Requirement<unknown, never>[], Err, H>
   | CsvEndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[], Err, H>
   | SocketEndpointOptions<
       InputSpec,
@@ -141,3 +170,18 @@ export type SchemaEndpointHandler<
   | O
   | Response
   | WithResponse<O, keyof NoInfer<H> & string>;
+
+export type NoContentEndpointHandler<
+  S extends InputSpec,
+  Ctx,
+  R extends readonly Requirement<unknown, never>[],
+  H extends ResponseHeadersDeclaration,
+> = (
+  input: InputOf<S>,
+  ctx: Readonly<Ctx>,
+  resolved: ResolvedValues<R>,
+) =>
+  | Promise<void | Response | WithResponse<undefined, keyof NoInfer<H> & string>>
+  | void
+  | Response
+  | WithResponse<undefined, keyof NoInfer<H> & string>;

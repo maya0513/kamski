@@ -4,6 +4,7 @@ import type { Schema } from "@kamski-js/validation";
 import {
   isCsvOutput,
   isMultipartBody,
+  isNoContentOutput,
   isRawOutput,
   isSocketOutput,
   isSseOutput,
@@ -20,7 +21,7 @@ export interface DeclarationState {
   bodyArrayKeys: ReadonlySet<string>;
   hasDeps: boolean;
   ok: boolean;
-  outputKind: "csv" | "raw" | "schema" | "socket" | "sse";
+  outputKind: "csv" | "no-content" | "raw" | "schema" | "socket" | "sse";
   headerNames: readonly string[];
   outputSchema: Schema<unknown> | null;
   queryArrayKeys: ReadonlySet<string>;
@@ -53,6 +54,8 @@ export function declarationState(endpoint: Endpoint): DeclarationState {
     outputKind = "sse";
   } else if (isCsvOutput(endpoint.output)) {
     outputKind = "csv";
+  } else if (isNoContentOutput(endpoint.output)) {
+    outputKind = "no-content";
   } else if (isRawOutput(endpoint.output)) {
     outputKind = "raw";
   } else {

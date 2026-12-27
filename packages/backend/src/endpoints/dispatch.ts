@@ -6,7 +6,12 @@ import {
   corsPreflightResponse,
   isCorsPreflight,
 } from "./cors.ts";
-import { csvValueResponse, declaredResponse, isAsyncIterable } from "./declared-response.ts";
+import {
+  csvValueResponse,
+  declaredResponse,
+  isAsyncIterable,
+  noContentValueResponse,
+} from "./declared-response.ts";
 import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
 import {
@@ -233,6 +238,9 @@ function valueResponse(
   if (declarations.outputKind === "raw") {
     return json(500, { error: "response_validation_failed" });
   }
+  if (declarations.outputKind === "no-content") {
+    return noContentValueResponse(endpoint, value);
+  }
   const wrapped = isWithResponse(value) ? value : null,
     checked = (output as Schema<unknown>).run(wrapped === null ? value : wrapped.value);
   if (!checked.ok) {
@@ -242,10 +250,7 @@ function valueResponse(
   if (supplied === null) {
     return json(500, { error: "response_validation_failed" });
   }
-  const response =
-    endpoint.status === 204 || endpoint.status === 205
-      ? new Response(null, { status: endpoint.status })
-      : json(endpoint.status, checked.value);
+  const response = json(endpoint.status, checked.value);
   applySuppliedResponseHeaders(response.headers, supplied);
   return response;
 }

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, defineEndpoint, multipart, raw, sse, withResponse } from "./index.ts";
+import {
+  createDispatcher,
+  defineEndpoint,
+  multipart,
+  noContent,
+  raw,
+  sse,
+  withResponse,
+} from "./index.ts";
 import { v } from "@kamski-js/validation";
 import { readBodyValue } from "./endpoints/body.ts";
 import { applyQueuedSetCookies, queueResponseSetCookie } from "@kamski-js/core/internal";
@@ -189,19 +197,28 @@ describe("mutation security response validation", () => {
 
   it("allows session-only HEAD and OPTIONS endpoints", () => {
     const sessions = manager();
-    for (const method of ["HEAD", "OPTIONS"] as const) {
-      expect(() =>
-        defineEndpoint(
-          {
-            auth: { requires: [sessions.sessionRequirement()] },
-            method,
-            output: v.object({ ok: v.boolean() }),
-            path: `/${method.toLowerCase()}`,
-          },
-          async () => ({ ok: true }),
-        ),
-      ).not.toThrow();
-    }
+    expect(() =>
+      defineEndpoint(
+        {
+          auth: { requires: [sessions.sessionRequirement()] },
+          method: "HEAD",
+          output: noContent(),
+          path: "/head",
+        },
+        async () => undefined,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      defineEndpoint(
+        {
+          auth: { requires: [sessions.sessionRequirement()] },
+          method: "OPTIONS",
+          output: v.object({ ok: v.boolean() }),
+          path: "/options",
+        },
+        async () => ({ ok: true }),
+      ),
+    ).not.toThrow();
     expect(() =>
       defineEndpoint(
         {

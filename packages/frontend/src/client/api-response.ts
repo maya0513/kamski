@@ -20,6 +20,9 @@ function parseBody(text: string): unknown {
 }
 
 function declaredErrorBody(route: ApiRouteData, response: Response, text: string): unknown {
+  if (route.method === "HEAD") {
+    return null;
+  }
   if (route.rawErrorStatuses?.includes(response.status) === true) {
     return text;
   }
@@ -34,7 +37,7 @@ export async function readApiResponse(
   response: Response,
   localizeIssues: (issues: ValidationIssue[]) => ValidationIssue[],
 ): Promise<unknown> {
-  const text = await response.text(),
+  const text = route.method === "HEAD" ? "" : await response.text(),
     declared =
       response.headers.get(DECLARED_ERROR_HEADER) === "1" &&
       (route.errorStatuses?.includes(response.status) ?? false);

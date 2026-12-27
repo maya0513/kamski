@@ -1,55 +1,37 @@
 import type {
   CsvOutput,
   MultipartBody,
+  NoContentOutput,
   RawOutput,
   Segment,
   SocketOutput,
-  SseErrorData,
-  SseEventOf,
   SseOutput,
-  WithResponse,
 } from "@kamski-js/core";
-import type { Infer, Schema } from "@kamski-js/validation";
+import type { Schema } from "@kamski-js/validation";
 import type { ServerSocket } from "../socket.ts";
 
 export type { ServerSocket, SocketTransport } from "../socket.ts";
 import type { NormalizedResponseHeaders } from "./declaration-checks-headers.ts";
-import { defineEndpointImpl, endpointBrand } from "./endpoint-impl.ts";
+import { endpointBrand } from "./endpoint-impl.ts";
 
-import type {
-  DeclaredResponses,
-  Requirement,
-  ResolvedValues,
-  ResponseHeadersDeclaration,
-} from "./requirements.ts";
-import type {
-  AnyEndpointOptions,
-  CsvEndpointOptions,
-  EndpointOptions,
-  SchemaEndpointHandler,
-  SocketEndpointOptions,
-  SseEndpointOptions,
-} from "./endpoint-options.ts";
-import type { RateLimitDeclaration, RuntimeRateLimit } from "./rate-limit.ts";
+import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
+import type { RuntimeRateLimit } from "./rate-limit.ts";
 import type { RuntimeCors } from "./cors-declaration.ts";
 import type { RuntimeWebhook } from "./webhook-declaration.ts";
 
 export type { CorsDeclaration } from "./cors-declaration.ts";
 
 export type { WebhookDeclaration, WebhookVerifyArgs } from "./webhook-declaration.ts";
-import type {
-  IdempotencyDeclaration,
-  RuntimeIdempotency,
-  WithIdempotencyErrors,
-  WithRateLimitErrors,
-} from "./idempotency-declaration.ts";
+import type { RuntimeIdempotency } from "./idempotency-declaration.ts";
 
 export type { IdempotencyDeclaration, IdempotencyErrors } from "./idempotency-declaration.ts";
 
 export type {
   AnyEndpointOptions,
+  BodyOutputStatus,
   CsvEndpointOptions,
   EndpointOptions,
+  NoContentEndpointOptions,
   SocketEndpointOptions,
   SseEndpointOptions,
 } from "./endpoint-options.ts";
@@ -58,11 +40,13 @@ export {
   csv,
   isCsvOutput,
   isMultipartBody,
+  isNoContentOutput,
   isRawOutput,
   isSocketOutput,
   isSseOutput,
   isWithResponse,
   multipart,
+  noContent,
   raw,
   socket,
   sse,
@@ -72,6 +56,7 @@ export {
   type CsvOutput,
   type CsvValue,
   type MultipartBody,
+  type NoContentOutput,
   type RawOutput,
   type ResponseExtras,
   type SocketMessages,
@@ -180,14 +165,28 @@ export interface Endpoint<
   Err extends DeclaredResponses = DeclaredResponses,
   H extends ResponseHeadersDeclaration = ResponseHeadersDeclaration,
   Idem extends boolean = boolean,
+  M extends Method = Method,
 > {
   readonly [endpointBrand]: true;
-  readonly __types?: { input: S; output: O; errors: Err; responseHeaders: H; idempotency: Idem };
-  readonly method: Method;
+  readonly __types?: {
+    input: S;
+    output: O;
+    errors: Err;
+    responseHeaders: H;
+    idempotency: Idem;
+    method: M;
+  };
+  readonly method: M;
   readonly path: string;
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
-  readonly output: Schema<unknown> | CsvOutput | RawOutput | SocketOutput | SseOutput;
+  readonly output:
+    | Schema<unknown>
+    | CsvOutput
+    | NoContentOutput
+    | RawOutput
+    | SocketOutput
+    | SseOutput;
   readonly status: number;
   readonly errors: DeclaredResponses;
   readonly rateLimits: readonly RuntimeRateLimit[] | undefined;
@@ -224,125 +223,4 @@ export function isEndpoint(value: unknown): value is Endpoint {
   );
 }
 
-export function defineEndpoint<
-  S extends InputSpec,
-  E extends Record<string, Schema<unknown>>,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends Schema<SseErrorData> | undefined,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: SseEndpointOptions<S, E, R, Err, H>,
-  handler: (
-    input: InputOf<S>,
-    ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
-  ) =>
-    | AsyncIterable<SseEventOf<E>>
-    | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
-    | Promise<
-        | AsyncIterable<SseEventOf<E>>
-        | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
-      >,
-): Endpoint<S, SseOutput<E, Err>, Record<never, never>, H>;
-export function defineEndpoint<
-  S extends InputSpec,
-  Row,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: CsvEndpointOptions<S, Row, R, Err, H, Ctx>,
-  handler: (
-    input: InputOf<S>,
-    ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
-  ) =>
-    | Iterable<Row>
-    | AsyncIterable<Row>
-    | WithResponse<Iterable<Row> | AsyncIterable<Row>, keyof NoInfer<H> & string>
-    | Promise<
-        | Iterable<Row>
-        | AsyncIterable<Row>
-        | WithResponse<Iterable<Row> | AsyncIterable<Row>, keyof NoInfer<H> & string>
-      >,
-): Endpoint<S, CsvOutput<Row>, Err, H>;
-export function defineEndpoint<
-  S extends InputSpec,
-  Receive extends Schema<unknown>,
-  Send extends Schema<unknown>,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: SocketEndpointOptions<S, Receive, Send, R, H>,
-  handler: (
-    input: InputOf<S>,
-    ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
-    socket: ServerSocket<Infer<Receive>, Infer<Send>>,
-  ) => void | Promise<void> | WithResponse<undefined | Promise<void>, keyof NoInfer<H> & string>,
-): Endpoint<S, SocketOutput<Receive, Send>, Record<never, never>, H>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
-    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency: IdempotencyDeclaration<S, Ctx, R>;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, WithRateLimitErrors<WithIdempotencyErrors<Err, true>>, H, true>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
-    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency?: undefined;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, WithRateLimitErrors<Err>, H, false>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
-    rateLimits?: undefined;
-    idempotency: IdempotencyDeclaration<S, Ctx, R>;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, WithIdempotencyErrors<Err, true>, H, true>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
-    rateLimits?: undefined;
-    idempotency?: undefined;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, Err, H, false>;
-export function defineEndpoint(
-  options: AnyEndpointOptions,
-  handler: (...args: never[]) => unknown,
-): Endpoint {
-  return defineEndpointImpl(options, handler);
-}
+export { defineEndpoint } from "./define-endpoint.ts";

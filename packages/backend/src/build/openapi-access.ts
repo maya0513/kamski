@@ -13,12 +13,10 @@ export interface OpenApiResponseHeader {
   schema: JsonSchema;
 }
 
-export interface DeclaredResponsePart {
-  contentType: string;
+export type DeclaredResponsePart = {
   description: string;
   headers?: Record<string, OpenApiResponseHeader>;
-  schema: JsonSchema;
-}
+} & ({ contentType: string; schema: JsonSchema } | { contentType?: never; schema?: never });
 
 export function openApiResponseHeaders(
   normalized: NormalizedResponseHeaders,
@@ -255,30 +253,36 @@ export function addResponsePart(args: {
 
 function singlePartResponse(part: DeclaredResponsePart): Record<string, unknown> {
   const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  content[part.contentType] = Object.keys(part.schema).length === 0 ? {} : { schema: part.schema };
-  if (part.headers === undefined || Object.keys(part.headers).length === 0) {
-    return { content, description: part.description };
+  if (part.contentType !== undefined) {
+    content[part.contentType] =
+      Object.keys(part.schema).length === 0 ? {} : { schema: part.schema };
   }
   const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
     string,
     OpenApiResponseHeader
   >;
   Object.assign(headers, part.headers);
-  return { content, description: part.description, headers };
+  return {
+    ...(Object.keys(content).length === 0 ? {} : { content }),
+    description: part.description,
+    ...(Object.keys(headers).length === 0 ? {} : { headers }),
+  };
 }
 
 function mergedPartContent(declared: DeclaredResponsePart[]): Record<string, unknown> {
   const byContentType = new Map<string, { keys: Set<string>; schemas: JsonSchema[] }>();
   for (const part of declared) {
-    let group = byContentType.get(part.contentType);
-    if (group === undefined) {
-      group = { keys: new Set(), schemas: [] };
-      byContentType.set(part.contentType, group);
-    }
-    const key = JSON.stringify(part.schema);
-    if (!group.keys.has(key)) {
-      group.keys.add(key);
-      group.schemas.push(part.schema);
+    if (part.contentType !== undefined) {
+      let group = byContentType.get(part.contentType);
+      if (group === undefined) {
+        group = { keys: new Set(), schemas: [] };
+        byContentType.set(part.contentType, group);
+      }
+      const key = JSON.stringify(part.schema);
+      if (!group.keys.has(key)) {
+        group.keys.add(key);
+        group.schemas.push(part.schema);
+      }
     }
   }
   const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
@@ -316,7 +320,7 @@ function mergedPartResponse(declared: DeclaredResponsePart[]): Record<string, un
     }
   }
   return {
-    content,
+    ...(Object.keys(content).length === 0 ? {} : { content }),
     description: descriptions.join("; "),
     ...(Object.keys(headers).length === 0 ? {} : { headers }),
   };

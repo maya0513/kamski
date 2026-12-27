@@ -5,6 +5,7 @@ import {
   defineEndpoint,
   defineRequirement,
   json,
+  noContent,
   type Endpoint,
 } from "./index.ts";
 import { v } from "@kamski-js/validation";
@@ -326,14 +327,13 @@ describe("endpoint idempotency stored responses", () => {
             store: (c: OrderCtx) => c.store,
           },
           method: "DELETE",
-          output: v.object({ ok: v.boolean() }),
+          output: noContent(),
           path: "/orders/order-1",
-          status: 204,
-        } as never,
-        (async () => {
+        },
+        async () => {
           ctx.calls += 1;
-          return { ok: true };
-        }) as never,
+          return undefined;
+        },
       ),
       handler = createDispatcher([entryOf(endpoint)], ctx);
     expect((await handler(deleteOrder())).status).toBe(204);

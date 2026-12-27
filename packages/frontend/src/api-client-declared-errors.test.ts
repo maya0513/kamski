@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import type { NoContentOutput } from "@kamski-js/core";
 import {
   createApiClient,
   createApiError,
@@ -7,6 +8,7 @@ import {
   isDeclaredApiError,
   isValidationError,
   type ApiCallErrors,
+  type ApiCallOutput,
   type ApiRouteData,
   type DeclaredApiError,
 } from "./client/api-client.ts";
@@ -140,6 +142,50 @@ describe("createApiClient declared errors", () => {
       readonly __types?: { errors: { 401: { readonly _output?: { error: "x" } } } };
     }>;
     expectTypeOf<LoginErrors>().toEqualTypeOf<DeclaredApiError<401, { error: "x" }>>();
+  });
+});
+
+describe("HEAD and no-content client responses", () => {
+  const headRoutes: ApiRouteData[] = [
+    {
+      errorStatuses: [404],
+      key: "HEAD /api/things/[id]",
+      method: "HEAD",
+      path: "/api/things/[id]",
+      rawErrorStatuses: [404],
+    },
+  ];
+
+  it("answers a HEAD success as undefined and a declared HEAD error body as null", async () => {
+    const ok = stubFetch(new Response(null, { status: 200 })),
+      okClient = makeClient(headRoutes, { fetch: ok.fetch });
+    await expect(
+      okClient.request("HEAD /api/things/[id]", { params: { id: "1" } }),
+    ).resolves.toBeUndefined();
+
+    const missing = stubFetch(markedResponse(404, "<svg/>", "image/svg+xml")),
+      missingClient = makeClient(headRoutes, { fetch: missing.fetch });
+    const error: unknown = await missingClient
+      .request("HEAD /api/things/[id]", { params: { id: "1" } })
+      .then(
+        () => null,
+        (error_: unknown) => error_,
+      );
+    expect(isDeclaredApiError(error)).toBe(true);
+    expect((error as DeclaredApiError).body).toBeNull();
+  });
+
+  it("types a no-content output as undefined and HEAD error bodies as null", () => {
+    interface HeadEndpoint {
+      readonly __types?: {
+        errors: { 404: { readonly _output?: { error: "gone" } } };
+        input: Record<string, never>;
+        method: "HEAD";
+        output: NoContentOutput;
+      };
+    }
+    expectTypeOf<ApiCallOutput<HeadEndpoint>>().toEqualTypeOf<undefined>();
+    expectTypeOf<ApiCallErrors<HeadEndpoint>>().toEqualTypeOf<DeclaredApiError<404, null>>();
   });
 });
 

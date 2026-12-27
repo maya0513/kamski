@@ -73,7 +73,7 @@ export function defineEndpointImpl(
     method: options.method,
     output: options.output,
     path: options.path,
-    status: declaredStatus ?? 200,
+    status: declaredStatus,
     segments: Object.freeze([...segments]),
   });
 }

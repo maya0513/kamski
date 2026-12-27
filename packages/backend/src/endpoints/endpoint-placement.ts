@@ -19,17 +19,17 @@ export function assertIdempotencyPlacement(
 ): void {
   if (isSocketOutput(options.output) || isSseOutput(options.output)) {
     throw new Error(
-      `${context} declares idempotency beside a ${isSocketOutput(options.output) ? "socket" : "sse"} output: a streamed connection has no completed response to replay, so idempotency belongs to schema outputs`,
+      `${context} declares idempotency beside a ${isSocketOutput(options.output) ? "socket" : "sse"} output: a streamed connection has no completed response to replay, so idempotency belongs to schema and no-content outputs`,
     );
   }
   if (isCsvOutput(options.output)) {
     throw new Error(
-      `${context} declares idempotency beside a csv output: a streamed csv body has no bounded completed response to store and replay, so idempotency belongs to schema outputs`,
+      `${context} declares idempotency beside a csv output: a streamed csv body has no bounded completed response to store and replay, so idempotency belongs to schema and no-content outputs`,
     );
   }
   if (isRawOutput(options.output)) {
     throw new Error(
-      `${context} declares idempotency beside a raw output: a raw body is not a declared JSON response the store can replay honestly, so idempotency belongs to schema outputs`,
+      `${context} declares idempotency beside a raw output: a raw body is not a declared JSON response the store can replay honestly, so idempotency belongs to schema and no-content outputs`,
     );
   }
   if (["GET", "HEAD", "OPTIONS"].includes(options.method)) {
@@ -79,7 +79,7 @@ export function assertWebhookPlacement(args: {
   }
   if (streamedKind !== null) {
     throw new Error(
-      `${context} declares webhook beside a ${streamedKind} output: a signed delivery answers with a schema or raw output, so the acknowledgement is declared like any other response`,
+      `${context} declares webhook beside a ${streamedKind} output: a signed delivery answers with a schema, raw, or no-content output, so the acknowledgement is declared like any other response`,
     );
   }
   if (!["PATCH", "POST", "PUT"].includes(options.method)) {
