@@ -47,7 +47,16 @@ describe("memory endpoint idempotency store", () => {
     const store = createMemoryEndpointIdempotencyStore();
     await store.claim("key", pending, 0);
     await store.complete("key", "claim-1", response, 10, 10);
+    await store.complete("key", "claim-1", response, 5000, 10);
     expect(await store.peek("key", 10)).toBeNull();
+  });
+
+  it("does not revive a claim after peek observes its expiry", async () => {
+    const store = createMemoryEndpointIdempotencyStore();
+    await store.claim("key", pending, 0);
+    expect(await store.peek("key", 1000)).toBeNull();
+    await store.complete("key", "claim-1", response, 5000, 1000);
+    expect(await store.peek("key", 1000)).toBeNull();
   });
 
   it("ignores completion and release from a different claim id", async () => {
@@ -81,6 +90,33 @@ describe("memory endpoint idempotency store", () => {
     expect(await store.peek("live", 30)).toBeNull();
     expect((await store.peek("new", 30))?.id).toBe("c");
     expect((await store.peek("newer", 30))?.id).toBe("d");
+  });
+
+  it("sweeps an entry expiring exactly now before evicting the oldest live entry", async () => {
+    const store = createMemoryEndpointIdempotencyStore({ maxEntries: 2 });
+    await store.claim("live", { expiresAt: 10_000, fingerprint: "fp", id: "a" }, 0);
+    await store.claim("expiring", { expiresAt: 20, fingerprint: "fp", id: "b" }, 0);
+    await store.claim("new", { expiresAt: 10_000, fingerprint: "fp", id: "c" }, 20);
+    expect((await store.peek("live", 20))?.id).toBe("a");
+    expect(await store.peek("expiring", 20)).toBeNull();
+    expect((await store.peek("new", 20))?.id).toBe("c");
+  });
+
+  it("keeps an expired claim below the cap until its completion arrives", async () => {
+    const store = createMemoryEndpointIdempotencyStore({ maxEntries: 3 });
+    await store.claim("key", { expiresAt: 10, fingerprint: "fp", id: "claim-1" }, 0);
+    await store.claim("other", { expiresAt: 10_000, fingerprint: "fp", id: "claim-2" }, 20);
+    await store.complete("key", "claim-1", response, 5000, 20);
+    expect((await store.peek("key", 20))?.response).toEqual(response);
+  });
+
+  it("rejects a claim with invalid arguments", async () => {
+    const store = createMemoryEndpointIdempotencyStore();
+    await expect(store.claim("", pending, 0)).rejects.toThrow("store key");
+    await expect(store.claim("key", { ...pending, id: "" }, 0)).rejects.toThrow("store id");
+    await expect(store.claim("key", { ...pending, fingerprint: "" }, 0)).rejects.toThrow(
+      "store fingerprint",
+    );
   });
 
   it("rejects a non-positive cap", () => {
@@ -134,6 +170,18 @@ describe("endpoint idempotency store declaration checks", () => {
       assertEndpointIdempotencyStoreArgs("key", "id", "");
     }).toThrow("store fingerprint");
     expect(() => {
+      assertEndpointIdempotencyStoreArgs(1 as unknown as string, "id", "fp");
+    }).toThrow("store key");
+    expect(() => {
+      assertEndpointIdempotencyStoreArgs("key", 1 as unknown as string, "fp");
+    }).toThrow("store id");
+    expect(() => {
+      assertEndpointIdempotencyStoreArgs("key", "id", 1 as unknown as string);
+    }).toThrow("store fingerprint");
+    expect(() => {
+      assertEndpointIdempotencyStoreArgs("k".repeat(1024), "id", "fp");
+    }).not.toThrow();
+    expect(() => {
       assertEndpointIdempotencyStoreArgs("key", "id", "fp");
     }).not.toThrow();
   });
@@ -177,6 +225,36 @@ describe("endpoint idempotency store declaration checks", () => {
     expect(() => {
       assertStoredEndpointResponse(null as unknown as typeof response);
     }).toThrow("integer status");
+    expect(() => {
+      assertStoredEndpointResponse({ body: "x", headers: [], status: 100 });
+    }).not.toThrow();
+    expect(() => {
+      assertStoredEndpointResponse({ body: "x", headers: [], status: 599 });
+    }).not.toThrow();
+    expect(() => {
+      assertStoredEndpointResponse({
+        body: "x",
+        headers: [["content-type", "application/json"], ["only-name"]] as unknown as [
+          string,
+          string,
+        ][],
+        status: 200,
+      });
+    }).toThrow("[name, value] pairs");
+    expect(() => {
+      assertStoredEndpointResponse({
+        body: "x",
+        headers: [["name", "value", "extra"]] as unknown as [string, string][],
+        status: 200,
+      });
+    }).toThrow("[name, value] pairs");
+    expect(() => {
+      assertStoredEndpointResponse({
+        body: "x",
+        headers: [[1, "value"]] as unknown as [string, string][],
+        status: 200,
+      });
+    }).toThrow("[name, value] pairs");
   });
 });
 
@@ -203,6 +281,58 @@ describe("deferred endpoint idempotency store", () => {
     );
     expect(() => {
       deferred.bind({});
-    }).toThrow('declares scope "shared"');
+    }).toThrow('defineDeferredEndpointIdempotencyStore declares scope "shared"');
+  });
+
+  it("rejects an undeclared scope naming the declaration", () => {
+    expect(() => {
+      defineDeferredEndpointIdempotencyStore(() => createMemoryEndpointIdempotencyStore(), {
+        scope: "bogus" as unknown as "process",
+      });
+    }).toThrow("defineDeferredEndpointIdempotencyStore must declare scope");
+  });
+
+  it("waits for the underlying store to complete and release", async () => {
+    let gate = Promise.withResolvers<undefined>();
+    const armGate = (): void => {
+      gate = Promise.withResolvers<undefined>();
+    };
+    const deferred = defineDeferredEndpointIdempotencyStore(
+      () => ({
+        claim: async () => ({ kind: "claimed" as const }),
+        complete: async () => {
+          await gate.promise;
+        },
+        peek: async () => null,
+        release: async () => {
+          await gate.promise;
+        },
+        scope: "process" as const,
+      }),
+      { scope: "process" },
+    );
+    deferred.bind({});
+    armGate();
+    let completed = false;
+    const completing = deferred.store.complete("key", "claim-1", response, 5000, 10).then(() => {
+      completed = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(completed).toBe(false);
+    gate.resolve(undefined);
+    await completing;
+    expect(completed).toBe(true);
+    armGate();
+    let released = false;
+    const releasing = deferred.store.release("key", "claim-1").then(() => {
+      released = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(released).toBe(false);
+    gate.resolve(undefined);
+    await releasing;
+    expect(released).toBe(true);
   });
 });

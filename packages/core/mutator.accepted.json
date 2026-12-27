@@ -3,6 +3,10 @@
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:72:21 \"\" -> \"Stryker was here!\""
   },
+  "10eji5r78rx": {
+    "reason": "等価: cloudflareCronExpressions は長さ 1 か 2 の配列しか返さず、長さ 1 のとき expressions[1] は undefined で、includes を通過した trigger は文字列のため trigger !== expressions[1] が必ず真になり、length < 2 を false にしても結果は変わらない",
+    "where": "src/cron.ts:143:7 expressions.length < 2 -> false"
+  },
   "11flibrgeex": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:58:23 url.username !== \"\" -> false"
@@ -14,6 +18,10 @@
   "12k9snrfmth": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:167:7 hooks.onResponse === undefined -> false"
+  },
+  "12m922maptk": {
+    "reason": "等価: ブランドシンボルは非公開で noContent() が返すオブジェクトにしか付かないため、object でない値がブランドを持つことはなく、typeof 判定を外しても結果は変わらない",
+    "where": "src/outputs.ts:250:5 typeof value === \"object\" -> true"
   },
   "12voluo9ogr": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -70,6 +78,10 @@
   "1fsehj3zwkg": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/hooks.ts:51:7 url === undefined -> true"
+  },
+  "1g3jl6mfwix": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/store-scope.ts:50:41 /^[aeiou]/u -> /^[aeiou]/"
   },
   "1g3p3wfa7yd": {
     "reason": "等価: 配列の正準な index キーは長さ未満であり、数値化すると長さ以上になるキーは非正準な綴りのため String(index) !== key の判定で捕まる",
