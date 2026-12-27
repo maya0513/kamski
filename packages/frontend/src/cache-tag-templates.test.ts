@@ -13,8 +13,11 @@ describe("declared cache tag templates", () => {
       "book:dune",
     ]);
     expect(
-      expandCacheTags("/docs/[...rest]", ["docs:{rest}", "docs:{rest}"], { rest: "a/b" }),
+      expandCacheTags("/docs/[...rest]", ["docs:{rest}", "docs:{rest}"], { rest: ["a", "b"] }),
     ).toEqual(["docs:a/b"]);
+    expect(expandCacheTags("/docs/[...rest]", ["docs:{rest}"], { rest: ["a/b"] })).toEqual([
+      "docs:a/b",
+    ]);
     expect(
       normalizePageCache("/docs/[...rest]", { tags: ["docs:{rest}"], ttlSeconds: 60 }).tags,
     ).toEqual(["docs:{rest}"]);

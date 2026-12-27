@@ -74,7 +74,7 @@ export interface InputParts {
 export function validateInputParts(
   spec: RuntimeInputSpec,
   raw: {
-    params: Record<string, string>;
+    params: Record<string, string | string[]>;
     query(): Record<string, string | string[]>;
     headers(): Record<string, string>;
   },

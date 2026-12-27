@@ -16,6 +16,7 @@ import { createDispatcher, defineEndpoint, defineRequirement, type Endpoint } fr
 import { v } from "@kamski-js/validation";
 import { parsePath } from "@kamski-js/core";
 
+const restSegments = v.array(v.string());
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);
 
@@ -145,7 +146,7 @@ describe("routeTableData and the access check", () => {
     const rest = defineEndpoint(
       {
         auth: "public",
-        input: { params: v.object({ path: v.string() }) },
+        input: { params: v.object({ path: restSegments }) },
         method: "GET",
         output,
         path: "/files/[...path]",
@@ -193,7 +194,7 @@ describe("routeTableData route identity and access check", () => {
     const rest = defineEndpoint(
       {
         auth: "public",
-        input: { params: v.object({ all: v.string() }) },
+        input: { params: v.object({ all: restSegments }) },
         method: "GET",
         output,
         path: "/[...all]",

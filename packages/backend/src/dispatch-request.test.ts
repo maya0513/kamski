@@ -199,7 +199,7 @@ describe("dispatchRequest route index (first-segment candidates)", () => {
     const restSecondEp = defineEndpoint(
       {
         auth: "public",
-        input: { params: v.object({ rest: v.string() }) },
+        input: { params: v.object({ rest: restSegments }) },
         method: "GET",
         output: v.object({ hit: v.string() }),
         path: "/a/[...rest]",
@@ -238,30 +238,31 @@ describe("dispatchRequest route index (first-segment candidates)", () => {
   });
 });
 
+const restSegments = v.array(v.string());
 const filesEp = defineEndpoint(
   {
     auth: "public",
-    input: { params: v.object({ path: v.string() }) },
+    input: { params: v.object({ path: restSegments }) },
     method: "GET",
-    output: v.object({ path: v.string() }),
+    output: v.object({ path: restSegments }),
     path: "/files/[...path]",
   },
-  async (input): Promise<{ path: string }> => ({ path: input.params.path }),
+  async (input): Promise<{ path: string[] }> => ({ path: input.params.path }),
 );
 
 const catchAllEp = defineEndpoint(
   {
     auth: "public",
-    input: { params: v.object({ all: v.string() }) },
+    input: { params: v.object({ all: restSegments }) },
     method: "GET",
-    output: v.object({ all: v.string() }),
+    output: v.object({ all: restSegments }),
     path: "/[...all]",
   },
-  async (input): Promise<{ all: string }> => ({ all: input.params.all }),
+  async (input): Promise<{ all: string[] }> => ({ all: input.params.all }),
 );
 
 describe("dispatchRequest rest segments", () => {
-  it("passes the remaining segments joined by / as one param", async () => {
+  it("passes the remaining segments as an array param", async () => {
     const response = await dispatchRequest(
       [entryOf(filesEp)],
       new Request("http://localhost/files/a/b/c"),
@@ -270,10 +271,9 @@ describe("dispatchRequest rest segments", () => {
       },
     );
     expect(response?.status).toBe(200);
-    await expect(response?.json()).resolves.toEqual({ path: "a/b/c" });
+    await expect(response?.json()).resolves.toEqual({ path: ["a", "b", "c"] });
   });
-
-  it("matches zero remaining segments as an empty string", async () => {
+  it("matches zero remaining segments as an empty array", async () => {
     const response = await dispatchRequest(
       [entryOf(filesEp)],
       new Request("http://localhost/files"),
@@ -282,27 +282,30 @@ describe("dispatchRequest rest segments", () => {
       },
     );
     expect(response?.status).toBe(200);
-    await expect(response?.json()).resolves.toEqual({ path: "" });
+    await expect(response?.json()).resolves.toEqual({ path: [] });
   });
-
-  it("decodes each segment before joining", async () => {
+  it("decodes each segment and keeps encoded slashes inside one segment", async () => {
     const response = await dispatchRequest(
       [entryOf(filesEp)],
       new Request("http://localhost/files/a%20b/c"),
       { ctx: null },
     );
-    await expect(response?.json()).resolves.toEqual({ path: "a b/c" });
+    await expect(response?.json()).resolves.toEqual({ path: ["a b", "c"] });
+    const encoded = await dispatchRequest(
+      [entryOf(filesEp)],
+      new Request("http://localhost/files/a%2Fb"),
+      { ctx: null },
+    );
+    await expect(encoded?.json()).resolves.toEqual({ path: ["a/b"] });
   });
-
   it("a rest-only path matches the root as well", async () => {
     const table = [entryOf(catchAllEp)];
     const root = await dispatchRequest(table, new Request("http://localhost/"), { ctx: null });
     expect(root?.status).toBe(200);
-    await expect(root?.json()).resolves.toEqual({ all: "" });
+    await expect(root?.json()).resolves.toEqual({ all: [] });
     const deep = await dispatchRequest(table, new Request("http://localhost/x/y"), { ctx: null });
-    await expect(deep?.json()).resolves.toEqual({ all: "x/y" });
+    await expect(deep?.json()).resolves.toEqual({ all: ["x", "y"] });
   });
-
   it("keeps table order between a param route and a rest route", async () => {
     const oneEp = defineEndpoint(
       {
@@ -322,7 +325,7 @@ describe("dispatchRequest rest segments", () => {
     const deep = await dispatchRequest(table, new Request("http://localhost/files/a/b"), {
       ctx: null,
     });
-    await expect(deep?.json()).resolves.toEqual({ path: "a/b" });
+    await expect(deep?.json()).resolves.toEqual({ path: ["a", "b"] });
   });
 });
 
@@ -331,12 +334,12 @@ const numbers = v.array(v.number());
 const searchQuery = v.object({
   n: v.optional(coercedNumbers),
   q: v.string(),
-  tag: v.array(v.string()),
+  tag: restSegments,
 });
 const searchOutput = v.object({
   n: v.optional(numbers),
   q: v.string(),
-  tag: v.array(v.string()),
+  tag: restSegments,
 });
 const searchEp = defineEndpoint(
   {

@@ -96,7 +96,7 @@ async function serveEntryModule(args: {
 async function handlePage(args: {
   state: DevState;
   pattern: string;
-  params: Record<string, string>;
+  params: Record<string, string | string[]>;
   pathname: string;
   request: Request;
   loaderSrc: string;

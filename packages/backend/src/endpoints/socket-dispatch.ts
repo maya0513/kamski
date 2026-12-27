@@ -57,7 +57,7 @@ export async function dispatchSocket(
 
 async function acceptSocket(args: {
   entry: RouteEntry;
-  params: Record<string, string>;
+  params: Record<string, string | string[]>;
   search: string;
   request: Request;
   options: SocketDispatchOptions;

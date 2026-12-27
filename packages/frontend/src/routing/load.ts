@@ -3,7 +3,7 @@ export type ReadonlyCtx<Ctx> = unknown extends Ctx ? Ctx : Readonly<Ctx>;
 export interface LoadContext<
   Ctx = unknown,
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   params: Params;
   request: Request;
@@ -41,7 +41,7 @@ export type LoadResult = object | RedirectResult | NotFoundResult | CacheTaggedR
 export type LoadFunction<
   Ctx = unknown,
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > = (context: LoadContext<Ctx, Locale, Params>) => Promise<LoadResult> | LoadResult;
 
 export type LoadProps<F extends LoadFunction<never, never, never>> =
@@ -53,7 +53,7 @@ export type LoadProps<F extends LoadFunction<never, never, never>> =
 
 export interface ClientLoadContext<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   params: Params;
   locale: Locale;
@@ -66,7 +66,7 @@ export type ClientLoadResult = object | RedirectResult | NotFoundResult;
 
 export type ClientLoadFunction<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > = (context: ClientLoadContext<Locale, Params>) => Promise<ClientLoadResult> | ClientLoadResult;
 
 export type ClientLoadProps<F extends ClientLoadFunction<never, never>> = Exclude<
@@ -211,7 +211,7 @@ function assertCacheTagTemplates(pattern: string, tags: readonly string[]): void
 export function expandCacheTags(
   pattern: string,
   tags: readonly string[],
-  params: Record<string, string>,
+  params: Record<string, string | string[]>,
 ): string[] {
   const expanded = tags.map((tag) =>
     tag.replaceAll(/\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/gu, (_placeholder, name: string) => {
@@ -221,7 +221,7 @@ export function expandCacheTags(
           `cache for ${pattern} tag ${tag} needs param ${name} and the route supplied none`,
         );
       }
-      return value;
+      return Array.isArray(value) ? value.join("/") : value;
     }),
   );
   for (const tag of expanded) {

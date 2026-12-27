@@ -17,6 +17,7 @@ import { bodyFieldShapes } from "./internal.ts";
 import { okHandler } from "./dispatch.test-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });
+const restSegments = v.array(v.string());
 
 describe("endpoint declaration", () => {
   it("records method, path, segments, input and access as declared", () => {
@@ -222,7 +223,11 @@ describe("endpoint params declarations", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() =>
       defineEndpoint(
-        { ...base, input: { params: v.object({ path: v.string() }) }, path: "/files/[...path]" },
+        {
+          ...base,
+          input: { params: v.object({ path: restSegments }) },
+          path: "/files/[...path]",
+        },
         okHandler,
       ),
     ).not.toThrow();

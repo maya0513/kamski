@@ -33,14 +33,14 @@ export interface RuntimeEntry {
   renderRuntimeRoute(
     pattern: string,
     pathname: string,
-    params: Record<string, string>,
+    params: Record<string, string | string[]>,
     request: Request,
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   renderRoute(
     pattern: string,
     pathname: string,
-    params: Record<string, string>,
+    params: Record<string, string | string[]>,
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;

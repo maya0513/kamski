@@ -8,7 +8,7 @@ export type ClientI18n = LocalePathConfig;
 
 export interface ClientRouteMatch {
   route: ClientRoute;
-  params: Record<string, string>;
+  params: Record<string, string | string[]>;
   locale: string;
   pathname: string;
 }

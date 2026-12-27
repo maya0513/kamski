@@ -16,7 +16,7 @@ describe("mutation security routing session validation", () => {
     const del = `a${String.fromCodePoint(127)}b`;
     expect(matchSegments([{ kind: "param", name: "id" }], [del])).toBeNull();
     expect(matchSegments([{ kind: "rest", name: "path" }], ["a", "b", "c"])).toEqual({
-      path: "a/b/c",
+      path: ["a", "b", "c"],
     });
     const tagArray = v.array(v.string());
     const schema = v.object({
@@ -177,7 +177,7 @@ describe("mutation security exact branches", () => {
         ],
         ["a", "b", "c"],
       ),
-    ).toEqual({ path: "b/c" });
+    ).toEqual({ path: ["b", "c"] });
     const tagArray = v.array(v.string());
     const schema = v.object({
       choice: v.union([v.string(), v.number()]),
@@ -224,7 +224,7 @@ describe("mutation dispatch clone without preset headers", () => {
         ],
         [prefix, "b"],
       ),
-    ).toEqual({ path: "b" });
+    ).toEqual({ path: ["b"] });
   });
 });
 

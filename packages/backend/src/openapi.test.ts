@@ -4,6 +4,8 @@ import { makeSchema, v } from "@kamski-js/validation";
 import { schemaToJsonSchema } from "./build/openapi.ts";
 import { entryOf } from "./dispatch.test-helpers.ts";
 
+const restSegments = v.array(v.string());
+
 describe("schemaToJsonSchema", () => {
   it("keeps prototype-named object properties", () => {
     const schema = v.object(Object.fromEntries([["__proto__", v.string()]])),
@@ -204,7 +206,7 @@ describe("generateOpenApi", () => {
     const files = defineEndpoint(
       {
         auth: "public",
-        input: { params: v.object({ path: v.string() }) },
+        input: { params: v.object({ path: restSegments }) },
         method: "GET",
         output: v.object({ ok: v.boolean() }),
         path: "/files/[...path]",

@@ -129,7 +129,7 @@ describe("expandStaticPaths", () => {
       { path: "/blog/b%20c", params: { slug: "b c" } },
     ]);
     expect(expandStaticPaths("/files/[...path]", [{ params: { path: ["x", "y z"] } }])).toEqual([
-      { path: "/files/x/y%20z", params: { path: "x/y z" } },
+      { path: "/files/x/y%20z", params: { path: ["x", "y z"] } },
     ]);
     expect(expandStaticPaths("/about", [{ params: {} }])).toEqual([{ path: "/about", params: {} }]);
     const proto = expandStaticPaths("/[__proto__]", [

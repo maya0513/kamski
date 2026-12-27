@@ -137,7 +137,7 @@ export function buildRouteManifest(files: string[], i18n?: MarkdownLocaleOptions
 
 export interface LayoutProps<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   children?: ComponentChildren;
   locale: Locale;
@@ -162,7 +162,7 @@ export type StaticPathsFunction<Ctx = unknown, Locale extends string = string> =
 
 export interface ExpandedPath {
   path: string;
-  params: Record<string, string>;
+  params: Record<string, string | string[]>;
 }
 
 export interface PageMeta {
@@ -253,7 +253,10 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
     const { params } = entry;
     const segments = pattern.split("/").filter((seg) => seg.length > 0);
     const out: string[] = [];
-    const concreteParams: Record<string, string> = Object.create(null) as Record<string, string>;
+    const concreteParams: Record<string, string | string[]> = Object.create(null) as Record<
+      string,
+      string | string[]
+    >;
     for (const segment of segments) {
       if (segment.startsWith("[...") && segment.endsWith("]")) {
         const name = segment.slice(4, -1);
@@ -267,7 +270,7 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
         for (const part of value) {
           assertStaticParam(name, part, pattern);
         }
-        concreteParams[name] = value.join("/");
+        concreteParams[name] = [...value];
         out.push(...value.map((v) => encodeURIComponent(v)));
       } else if (segment.startsWith("[") && segment.endsWith("]")) {
         const name = segment.slice(1, -1);

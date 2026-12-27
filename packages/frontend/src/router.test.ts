@@ -60,13 +60,15 @@ describe("matchPattern", () => {
     expect(matchPattern("/blog/[slug]", "/blog/%E0%A4%A")).toEqual({ slug: "%E0%A4%A" });
     expect(matchPattern("/%E0%A4%A", "/%E0%A4%A")).toEqual({});
     expect(matchPattern("/files/[...path]", "/files/%E0%A4%A/b")).toEqual({
-      path: "%E0%A4%A/b",
+      path: ["%E0%A4%A", "b"],
     });
     expect(matchPattern("/blog/[slug]", "/blog/%E0%A4")).toEqual({ slug: "%E0%A4" });
   });
   it("matches rest segments including empty", () => {
-    expect(matchPattern("/files/[...path]", "/files/a/b.txt")).toEqual({ path: "a/b.txt" });
-    expect(matchPattern("/files/[...path]", "/files")).toEqual({ path: "" });
+    expect(matchPattern("/files/[...path]", "/files/a/b.txt")).toEqual({ path: ["a", "b.txt"] });
+    expect(matchPattern("/files/[...path]", "/files")).toEqual({ path: [] });
+    expect(matchPattern("/files/[...path]", "/files/a%2Fb")).toEqual({ path: ["a/b"] });
+    expect(matchPattern("/files/[...path]", "/files/a/b")).toEqual({ path: ["a", "b"] });
   });
   it("returns null on static mismatch, missing and extra segments", () => {
     expect(matchPattern("/about", "/other")).toBeNull();
@@ -79,7 +81,7 @@ describe("matchPattern", () => {
     expect(Object.hasOwn(params ?? {}, "__proto__")).toBe(true);
     expect(matchPattern("/blog/[slug]", "/blog/%00")).toBeNull();
     expect(matchPattern("/files/[...path]", "/files/a/%1fb")).toBeNull();
-    expect(matchPattern("/files/[...path]", "/files/a/b")).toEqual({ path: "a/b" });
+    expect(matchPattern("/files/[...path]", "/files/a/b")).toEqual({ path: ["a", "b"] });
   });
   it("ignores trailing slashes", () => {
     expect(matchPattern("/about", "/about/")).toEqual({});
@@ -158,13 +160,13 @@ describe("createRouter", () => {
     expect(router.match("/")?.value).toBe("home");
     expect(router.match("/about")?.value).toBe("about");
     expect(router.match("/anything/else")).toEqual({
-      params: { rest: "anything/else" },
+      params: { rest: ["anything", "else"] },
       pattern: "/[...rest]",
       value: "rest",
     });
     const restOnly = createRouter([{ pattern: "/[...rest]", value: "rest" }]);
     expect(restOnly.match("/")).toEqual({
-      params: { rest: "" },
+      params: { rest: [] },
       pattern: "/[...rest]",
       value: "rest",
     });

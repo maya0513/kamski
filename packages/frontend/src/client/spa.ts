@@ -14,7 +14,7 @@ export interface ClientPageModule {
   default: ComponentType<Record<string, unknown>>;
   page?: {
     load?(context: {
-      params: Record<string, string>;
+      params: Record<string, string | string[]>;
       locale: string;
       pathname: string;
       searchParams: URLSearchParams;

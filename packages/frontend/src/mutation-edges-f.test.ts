@@ -17,7 +17,7 @@ import { fakeEntry, rendered } from "./runtime.test-helpers.ts";
 describe("router edges", () => {
   it("matches a rest route and the root route at the root", () => {
     const rest = createRouter([{ pattern: "/[...rest]", value: "rest" }]);
-    expect(rest.match("/")).toEqual({ params: { rest: "" }, pattern: "/[...rest]", value: "rest" });
+    expect(rest.match("/")).toEqual({ params: { rest: [] }, pattern: "/[...rest]", value: "rest" });
     const root = createRouter([{ pattern: "/", value: "root" }]);
     expect(root.match("//")?.value).toBe("root");
   });

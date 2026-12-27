@@ -64,8 +64,9 @@ describe("matchSegments", () => {
 
   it("matches rest segments including the empty rest", () => {
     const pattern = parsePath("/files/[...path]");
-    expect(matchSegments(pattern, ["files", "a", "b"])).toEqual({ path: "a/b" });
-    expect(matchSegments(pattern, ["files"])).toEqual({ path: "" });
+    expect(matchSegments(pattern, ["files", "a", "b"])).toEqual({ path: ["a", "b"] });
+    expect(matchSegments(pattern, ["files"])).toEqual({ path: [] });
+    expect(matchSegments(pattern, ["files", "a/b"])).toEqual({ path: ["a/b"] });
   });
 
   it("rejects control characters in params and rest parts", () => {

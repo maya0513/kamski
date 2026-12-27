@@ -69,18 +69,18 @@ const createUser = defineEndpoint(
   },
 );
 
+const tagList = v.array(v.string());
 const getFile = defineEndpoint(
   {
     auth: "public",
-    input: { params: v.object({ path: v.string() }) },
+    input: { params: v.object({ path: tagList }) },
     method: "GET",
-    output: v.object({ path: v.string() }),
+    output: v.object({ path: tagList }),
     path: "/files/[...path]",
   },
-  (input): { path: string } => ({ path: input.params.path }),
+  (input): { path: string[] } => ({ path: input.params.path }),
 );
 
-const tagList = v.array(v.string());
 const search = defineEndpoint(
   {
     auth: "public",

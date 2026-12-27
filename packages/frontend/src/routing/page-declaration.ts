@@ -22,7 +22,7 @@ export type SitemapDeclaration = boolean | readonly string[];
 
 export interface LoadingProps<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   params: Params;
   locale: Locale;
@@ -31,7 +31,7 @@ export interface LoadingProps<
 
 export interface PageErrorProps<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   error: unknown;
   retry(): void;
@@ -42,7 +42,7 @@ export interface PageErrorProps<
 
 export interface NotFoundProps<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   params: Params;
   locale: Locale;
@@ -51,7 +51,7 @@ export interface NotFoundProps<
 
 export interface LayoutDeclaration<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   loading?: ComponentType<LoadingProps<Locale, Params>>;
   error?: ComponentType<PageErrorProps<Locale, Params>>;
@@ -60,7 +60,7 @@ export interface LayoutDeclaration<
 
 export function defineLayout<
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 >(declaration: LayoutDeclaration<Locale, Params>): LayoutDeclaration<Locale, Params> {
   return declaration;
 }
@@ -68,7 +68,7 @@ export function defineLayout<
 interface PageDeclarationBase<
   Props,
   Locale extends string = string,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > {
   title?: PageTitle<Props & { locale: Locale; params: Params; pathname: string }>;
   meta?: PageMetaDeclaration<Props & { locale: Locale; params: Params; pathname: string }>;
@@ -80,7 +80,7 @@ export interface StaticPageDeclaration<
   Ctx = unknown,
   Locale extends string = string,
   Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > extends PageDeclarationBase<
   Load extends LoadFunction<never, never, never> ? LoadProps<Load> : Record<string, unknown>,
   Locale,
@@ -101,7 +101,7 @@ export interface ServerPageDeclaration<
   Ctx = unknown,
   Locale extends string = string,
   Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > extends PageDeclarationBase<
   Load extends LoadFunction<never, never, never> ? LoadProps<Load> : Record<string, unknown>,
   Locale,
@@ -121,7 +121,7 @@ export interface ServerPageDeclaration<
 export interface ClientPageDeclaration<
   Locale extends string = string,
   Load extends PageLoad | undefined = ClientLoadFunction<Locale> | undefined,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > extends PageDeclarationBase<
   Load extends ClientLoadFunction<never, never> ? ClientLoadProps<Load> : Record<string, unknown>,
   Locale,
@@ -142,7 +142,7 @@ export type PageDeclaration<
   Ctx = unknown,
   Locale extends string = string,
   Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
-  Params extends Record<string, string> = Record<string, string>,
+  Params extends Record<string, string | string[]> = Record<string, string>,
 > =
   | StaticPageDeclaration<Ctx, Locale, Load, Params>
   | ServerPageDeclaration<Ctx, Locale, Load, Params>
@@ -165,7 +165,7 @@ export type PageProps<Page> = Page extends { load?: infer Load }
 
 export function definePage<
   Locale extends string,
-  Params extends Record<string, string>,
+  Params extends Record<string, string | string[]>,
   Load extends ClientLoadFunction<Locale, Params>,
 >(
   declaration: ClientPageDeclaration<Locale, Load, Params>,
@@ -173,7 +173,7 @@ export function definePage<
 export function definePage<
   Ctx,
   Locale extends string,
-  Params extends Record<string, string>,
+  Params extends Record<string, string | string[]>,
   Load extends LoadFunction<Ctx, Locale, Params>,
 >(
   declaration:

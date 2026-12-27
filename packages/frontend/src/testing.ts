@@ -17,20 +17,33 @@ export {
   type LoadOutcome,
 } from "./routing/load.ts";
 
-export interface LoadContextOptions<Locale extends string = string> {
-  params?: Record<string, string>;
+export interface LoadContextOptions<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
+  params?: Params;
   request?: Request;
   locale?: Locale;
   pathname?: string;
   searchParams?: URLSearchParams;
 }
 
-export function loadContext<Ctx, Locale extends string>(
+export function loadContext<
+  Ctx,
+  Locale extends string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+>(
   ctx: Ctx,
-  options: LoadContextOptions<Locale> & { locale: Locale },
-): LoadContext<Ctx, Locale>;
-export function loadContext<Ctx>(ctx: Ctx, options?: LoadContextOptions): LoadContext<Ctx>;
-export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): LoadContext<Ctx> {
+  options: LoadContextOptions<Locale, Params> & { locale: Locale },
+): LoadContext<Ctx, Locale, Params>;
+export function loadContext<
+  Ctx,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+>(ctx: Ctx, options?: LoadContextOptions<string, Params>): LoadContext<Ctx, string, Params>;
+export function loadContext<Ctx>(
+  ctx: Ctx,
+  options: LoadContextOptions<string, Record<string, string | string[]>> = {},
+): LoadContext<Ctx, string, Record<string, string | string[]>> {
   const request = options.request ?? new Request("http://localhost/"),
     url = new URL(request.url);
   return {

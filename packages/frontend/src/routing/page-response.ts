@@ -25,7 +25,7 @@ export interface PageRenderer {
   renderRoute(
     pattern: string,
     pathname: string,
-    params: Record<string, string>,
+    params: Record<string, string | string[]>,
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
 }

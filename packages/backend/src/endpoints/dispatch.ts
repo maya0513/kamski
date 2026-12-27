@@ -74,7 +74,7 @@ export function defineRoute(spec: RouteEntry): RouteEntry {
 }
 
 interface RawInput {
-  params: Record<string, string>;
+  params: Record<string, string | string[]>;
   query: Record<string, string | string[]>;
   request: Request;
 }

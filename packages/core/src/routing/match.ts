@@ -44,8 +44,8 @@ export function splitPath(pathname: string): string[] {
 export function matchSegments(
   pattern: readonly Segment[],
   path: readonly string[],
-): Record<string, string> | null {
-  let params: Record<string, string> | null = null;
+): Record<string, string | string[]> | null {
+  let params: Record<string, string | string[]> | null = null;
   let i = 0;
   for (const segment of pattern) {
     if (segment.kind === "rest") {
@@ -53,8 +53,8 @@ export function matchSegments(
       if (rest.some((part) => hasControl(part))) {
         return null;
       }
-      params ??= Object.create(null) as Record<string, string>;
-      params[segment.name] = rest.join("/");
+      params ??= Object.create(null) as Record<string, string | string[]>;
+      params[segment.name] = rest;
       return params;
     }
     const actual = path[i];
@@ -69,7 +69,7 @@ export function matchSegments(
       if (hasControl(actual)) {
         return null;
       }
-      params ??= Object.create(null) as Record<string, string>;
+      params ??= Object.create(null) as Record<string, string | string[]>;
       params[segment.name] = actual;
     }
     i += 1;

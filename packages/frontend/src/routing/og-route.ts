@@ -10,7 +10,7 @@ export interface OgImageRouteArgs {
   pages: Router<string>;
   pathname: string;
   renderPage(
-    match: { pattern: string; params: Record<string, string> },
+    match: { pattern: string; params: Record<string, string | string[]> },
     pathname: string,
     request: Request,
   ): Promise<RuntimeRenderResult>;

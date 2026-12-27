@@ -117,7 +117,7 @@ describe("matchClientRoute", () => {
     expect(
       matchClientRoute(routes, "/app/other/deep", { i18n: undefined, lang: "en" })?.params,
     ).toEqual({
-      rest: "other/deep",
+      rest: ["other", "deep"],
     });
     expect(matchClientRoute(routes, "/missing", { i18n: undefined, lang: "en" })).toBeNull();
     expect(matchClientRoute(routes, "/", { i18n: undefined, lang: "ja" })?.locale).toBe("ja");
