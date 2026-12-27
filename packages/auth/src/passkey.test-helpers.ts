@@ -39,6 +39,22 @@ export function cborEncode(value: unknown): Uint8Array {
   throw new Error("unsupported test CBOR value");
 }
 
+export function attestationObject(
+  authData: Uint8Array,
+  fmt: string | null = "none",
+  attStmt: Map<string, unknown> | null = new Map(),
+): string {
+  const entries: [string, unknown][] = [];
+  if (fmt !== null) {
+    entries.push(["fmt", fmt]);
+  }
+  if (attStmt !== null) {
+    entries.push(["attStmt", attStmt]);
+  }
+  entries.push(["authData", authData]);
+  return base64UrlEncode(cborEncode(new Map<string, unknown>(entries)));
+}
+
 export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
 }
@@ -99,15 +115,9 @@ export async function registration(
       ...auth.credentialId,
       ...cose,
     ]),
-    attestation = cborEncode(
-      new Map<string, unknown>([
-        ["fmt", "none"],
-        ["attStmt", new Map()],
-        ["authData", authData],
-      ]),
-    );
+    attestation = attestationObject(authData);
   return {
-    attestationObject: base64UrlEncode(attestation),
+    attestationObject: attestation,
     clientDataJSON: base64UrlEncode(clientData("webauthn.create", challenge)),
     id: base64UrlEncode(auth.credentialId),
   };

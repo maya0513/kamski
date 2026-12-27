@@ -19,6 +19,7 @@ import { assertSessionVersion } from "./session-version.ts";
 import { cookiePair, requestWithCookie } from "./session.test-helpers.ts";
 import {
   assertion,
+  attestationObject,
   cborEncode,
   makeAuthenticator,
   policy,
@@ -91,7 +92,7 @@ describe("passkey validation", () => {
           ...auth.credentialId,
           ...cborEncode(cose),
         ]);
-        return base64UrlEncode(cborEncode(new Map<string, unknown>([["authData", authData]])));
+        return attestationObject(authData);
       };
     await Promise.all(
       [

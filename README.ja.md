@@ -187,7 +187,7 @@ preflight（`Origin` と `Access-Control-Request-Method` を持つ `OPTIONS`）�
 
 ## セッション
 
-セッションマネージャは読み取りのたびに走るバージョン検査を宣言できます。`version.of(data)` がセッションに保存されたバージョンを取り出し、`version.current(data, ctx)` がアプリの ctx からそのセッションの現在のバージョンを返し、任意の `version.refresh(data, ctx)` が古くなったセッションデータを再構築するか、`null` を返して失効させます。`refresh` が宣言されていない場合、古くなったセッションは次の読み取り時に遅延失効します。検査に ctx が必要なため、バージョン付きマネージャは `readSession(request, ctx)` と `requireSession(request, ctx, redirectTo)` で ctx を必須とします。バージョン宣言のないマネージャは ctx を取りません。セッション requirement は dispatch の ctx をそのまま渡すので、エンドポイントハンドラに追加の配線は要りません。
+セッションマネージャは読み取りのたびに走るバージョン検査を宣言できます。`version.of(data)` がセッションに保存されたバージョンを取り出し、`version.current(data, ctx)` がアプリの ctx からそのセッションの現在のバージョンを返し、任意の `version.refresh(data, ctx)` が古くなったセッションデータを再構築するか、`null` を返して失効させます。`refresh` が宣言されていない場合、古くなったセッションは次の読み取り時に遅延失効します。検査に ctx が必要なため、バージョン付きマネージャは `readSession(request, ctx)` と `requireSession(request, ctx, redirectTo)` で ctx を必須とします。バージョン宣言のないマネージャは ctx を取りません。セッション requirement は dispatch の ctx をそのまま渡すので、エンドポイントハンドラに追加の配線は要りません。パスキー登録は、生成される登録オプションが要求する `none` attestation 形式で空の attestation statement を持つものだけを受け付けます。フレームワークは attestation statement を検証しないため、`packed` など別の形式で登録された credential は、未検証のまま信頼されるのではなく弾かれます。
 
 ## ストアのスコープ
 

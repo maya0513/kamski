@@ -11,6 +11,7 @@ import { SESSION_REQUIREMENT_OPENAPI } from "./session-requirements.ts";
 import { resolveSlidingExpiration } from "./session-sliding.ts";
 import {
   assertion,
+  attestationObject,
   cborEncode,
   makeAuthenticator,
   policy,
@@ -116,16 +117,14 @@ describe("mutation anchors", () => {
         ...auth.credentialId,
         ...cose,
       ]),
-      attestationObject = base64UrlEncode(
-        cborEncode(new Map<string, unknown>([["authData", authData]])),
-      );
+      attestation = attestationObject(authData);
     await expect(
       verifyPasskeyRegistration({
         challenge: "c",
         policy,
         response: {
           ...good,
-          attestationObject,
+          attestationObject: attestation,
         },
       }),
     ).rejects.toThrow("rpIdHash does not match");

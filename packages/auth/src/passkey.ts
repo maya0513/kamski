@@ -178,6 +178,15 @@ export async function verifyPasskeyRegistration(args: {
   if (!(attestation instanceof Map)) {
     throw new TypeError("attestation object must be a CBOR map");
   }
+  if (attestation.get("fmt") !== "none") {
+    throw new TypeError(
+      'attestation format must be "none": kamski does not verify attestation statements',
+    );
+  }
+  const attStmt = attestation.get("attStmt");
+  if (!(attStmt instanceof Map) || attStmt.size > 0) {
+    throw new TypeError('attestation statement must be an empty map for format "none"');
+  }
   const authDataBytes = attestation.get("authData");
   if (!(authDataBytes instanceof Uint8Array)) {
     throw new TypeError("attestation object must carry authData bytes");

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { verifyPasskeyAssertion, verifyPasskeyRegistration } from "./index.ts";
 import { base64UrlDecode, base64UrlEncode } from "./auth-state.ts";
+import { decodeCbor } from "./cbor.ts";
 import {
+  attestationObject,
   cborEncode,
   clientData,
   makeAuthenticator,
@@ -34,7 +36,7 @@ describe("passkey invalid shapes", () => {
         policy,
         response: {
           ...good,
-          attestationObject: encode(new Map([["authData", "nope"]])),
+          attestationObject: attestationObject("nope" as never),
         },
       }),
     ).rejects.toThrow("must carry authData bytes");
@@ -44,7 +46,7 @@ describe("passkey invalid shapes", () => {
         policy,
         response: {
           ...good,
-          attestationObject: encode(new Map([["authData", new Uint8Array(10)]])),
+          attestationObject: attestationObject(new Uint8Array(10)),
         },
       }),
     ).rejects.toThrow("must be at least 37 bytes");
@@ -75,6 +77,30 @@ describe("passkey invalid shapes", () => {
         },
       }),
     ).rejects.toThrow('client data type must be "webauthn.create"');
+    const attested = decodeCbor(base64UrlDecode(good.attestationObject) as Uint8Array).value as Map<
+        string,
+        unknown
+      >,
+      authData = attested.get("authData") as Uint8Array,
+      sig = new Map<string, unknown>([["sig", new Uint8Array(4)]]);
+    await Promise.all(
+      (
+        [
+          [attestationObject(authData, "packed"), 'attestation format must be "none"'],
+          [attestationObject(authData, null), 'attestation format must be "none"'],
+          [attestationObject(authData, "none", sig), "attestation statement must be an empty map"],
+          [attestationObject(authData, "none", null), "attestation statement must be an empty map"],
+        ] as const
+      ).map(([attestation, message]) =>
+        expect(
+          verifyPasskeyRegistration({
+            challenge: "challenge-1",
+            policy,
+            response: { ...good, attestationObject: attestation },
+          }),
+        ).rejects.toThrow(message),
+      ),
+    );
   });
 });
 
@@ -90,27 +116,20 @@ describe("passkey attested data", () => {
     ).rejects.toThrow("did not carry attested credential data");
     const rpIdHash = await sha256(new TextEncoder().encode("app.example")),
       build = (cose: Map<number, unknown>, credentialId = auth.credentialId): string =>
-        base64UrlEncode(
-          cborEncode(
-            new Map<string, unknown>([
-              [
-                "authData",
-                new Uint8Array([
-                  ...rpIdHash,
-                  0x45,
-                  0,
-                  0,
-                  0,
-                  1,
-                  ...new Uint8Array(16),
-                  credentialId.length >> 8,
-                  credentialId.length & 0xff,
-                  ...credentialId,
-                  ...cborEncode(cose),
-                ]),
-              ],
-            ]),
-          ),
+        attestationObject(
+          new Uint8Array([
+            ...rpIdHash,
+            0x45,
+            0,
+            0,
+            0,
+            1,
+            ...new Uint8Array(16),
+            credentialId.length >> 8,
+            credentialId.length & 0xff,
+            ...credentialId,
+            ...cborEncode(cose),
+          ]),
         ),
       base = {
         clientDataJSON: base64UrlEncode(clientData("webauthn.create", "c")),
@@ -163,15 +182,8 @@ describe("passkey attested data", () => {
         },
       }),
     ).rejects.toThrow("must be a COSE map");
-    const truncated = base64UrlEncode(
-      cborEncode(
-        new Map<string, unknown>([
-          [
-            "authData",
-            new Uint8Array([...rpIdHash, 0x45, 0, 0, 0, 1, ...new Uint8Array(16), 0, 99, 1, 2]),
-          ],
-        ]),
-      ),
+    const truncated = attestationObject(
+      new Uint8Array([...rpIdHash, 0x45, 0, 0, 0, 1, ...new Uint8Array(16), 0, 99, 1, 2]),
     );
     await expect(
       verifyPasskeyRegistration({
@@ -180,13 +192,7 @@ describe("passkey attested data", () => {
         response: { ...base, attestationObject: truncated },
       }),
     ).rejects.toThrow("credential id is truncated");
-    const shortAttested = base64UrlEncode(
-      cborEncode(
-        new Map<string, unknown>([
-          ["authData", new Uint8Array([...rpIdHash, 0x45, 0, 0, 0, 1, 0, 0])],
-        ]),
-      ),
-    );
+    const shortAttested = attestationObject(new Uint8Array([...rpIdHash, 0x45, 0, 0, 0, 1, 0, 0]));
     await expect(
       verifyPasskeyRegistration({
         challenge: "c",
@@ -238,7 +244,13 @@ describe("passkey RS256", () => {
         policy,
         response: {
           attestationObject: base64UrlEncode(
-            cborEncode(new Map<string, unknown>([["authData", authData]])),
+            cborEncode(
+              new Map<string, unknown>([
+                ["fmt", "none"],
+                ["attStmt", new Map()],
+                ["authData", authData],
+              ]),
+            ),
           ),
           clientDataJSON: base64UrlEncode(clientData("webauthn.create", "c")),
           id: base64UrlEncode(credentialId),
