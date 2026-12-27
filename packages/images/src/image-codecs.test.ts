@@ -81,7 +81,7 @@ describe("defaultImageTransformer (sharp)", () => {
     expect(again.height).toBe(1);
   });
 
-  it("applies EXIF orientation when decoding", async () => {
+  it("does not apply EXIF orientation when decoding", async () => {
     const source = solidImage(4, 2);
     const jpeg = await sharp(
       Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength),
@@ -91,8 +91,8 @@ describe("defaultImageTransformer (sharp)", () => {
       .withMetadata({ orientation: 6 })
       .toBuffer();
     const decoded = await defaultImageTransformer.decode(new Uint8Array(jpeg), "jpeg");
-    expect(decoded.width).toBe(2);
-    expect(decoded.height).toBe(4);
+    expect(decoded.width).toBe(4);
+    expect(decoded.height).toBe(2);
   });
 
   it("encodes with the declared encoder options", async () => {
@@ -107,10 +107,16 @@ describe("defaultImageTransformer (sharp)", () => {
     };
     const buf = Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength);
     expect(await defaultImageTransformer.encode(source, "avif", 80)).toEqual(
-      new Uint8Array(await sharp(buf, raw).avif({ effort: 2, quality: 80 }).toBuffer()),
+      new Uint8Array(
+        await sharp(buf, raw)
+          .avif({ chromaSubsampling: "4:2:0", effort: 2, quality: 80 })
+          .toBuffer(),
+      ),
     );
     expect(await defaultImageTransformer.encode(source, "jpeg", 80)).toEqual(
-      new Uint8Array(await sharp(buf, raw).jpeg({ mozjpeg: true, quality: 80 }).toBuffer()),
+      new Uint8Array(
+        await sharp(buf, raw).removeAlpha().jpeg({ mozjpeg: true, quality: 80 }).toBuffer(),
+      ),
     );
     expect(await defaultImageTransformer.encode(source, "webp", 80)).toEqual(
       new Uint8Array(await sharp(buf, raw).webp({ effort: 4, quality: 80 }).toBuffer()),

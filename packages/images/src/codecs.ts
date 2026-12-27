@@ -65,16 +65,20 @@ export const defaultImageTransformer: ImageTransformer = {
         `image data is ${actual}, not the declared ${format}: declare the format the file actually carries`,
       );
     }
-    return rawOutput(pipeline.rotate());
+    return rawOutput(pipeline);
   },
   async encode(image, format, quality) {
     const sharp = await loadSharp(),
       pipeline = rawInput(sharp, image);
     if (format === "avif") {
-      return new Uint8Array(await pipeline.avif({ effort: 2, quality }).toBuffer());
+      return new Uint8Array(
+        await pipeline.avif({ chromaSubsampling: "4:2:0", effort: 2, quality }).toBuffer(),
+      );
     }
     if (format === "jpeg") {
-      return new Uint8Array(await pipeline.jpeg({ mozjpeg: true, quality }).toBuffer());
+      return new Uint8Array(
+        await pipeline.removeAlpha().jpeg({ mozjpeg: true, quality }).toBuffer(),
+      );
     }
     if (format === "png") {
       return new Uint8Array(await pipeline.png().toBuffer());
