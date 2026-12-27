@@ -64,6 +64,8 @@ describe("mimeTypeFor", () => {
     expect(mimeTypeFor("song.aac")).toBe("audio/aac");
     expect(mimeTypeFor("bundle.zip")).toBe("application/zip");
     expect(mimeTypeFor("bundle.tar.gz")).toBe("application/gzip");
+    expect(mimeTypeFor("bundle.tar")).toBe("application/x-tar");
+    expect(mimeTypeFor("scan.tif")).toBe("image/tiff");
     expect(mimeTypeFor("feed.rss")).toBe("application/rss+xml; charset=utf-8");
     expect(mimeTypeFor("feed.atom")).toBe("application/atom+xml; charset=utf-8");
     expect(mimeTypeFor("cursor.cur")).toBe("image/x-icon");

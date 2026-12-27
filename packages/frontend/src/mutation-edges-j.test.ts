@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { buildUrl, parseRouteSegments } from "./client/api-url.ts";
 import { applyStaticHeaders } from "./routing/security-headers.ts";
 import { deserialize, serialize } from "./serializer.ts";
 import { MIME_TYPES } from "./server/static-files.ts";
@@ -123,6 +124,20 @@ describe("route param control characters", () => {
     expect(matchSegments(parsePattern("/x/[id]"), ["x", "a\u007Fb"])).toBeNull();
     expect(matchSegments(parsePattern("/x/[id]"), ["x", "ab"])).toEqual({ id: "ab" });
     expect(matchSegments(parsePattern("/x/[...rest]"), ["x", "a\u007F"])).toBeNull();
+  });
+});
+
+describe("api url catch-all params", () => {
+  it("names the param when a catch-all segment is not a scalar", () => {
+    const path = "/api/files/[...path]",
+      prepared = {
+        route: { key: `GET ${path}`, method: "GET", path },
+        segments: parseRouteSegments(path),
+      };
+    expect(() => buildUrl(prepared, { params: { path: [{}] } })).toThrow(
+      'param "path" must be a string, number, boolean, or bigint',
+    );
+    expect(buildUrl(prepared, { params: { path: ["a", 1, true] } })).toBe("/api/files/a/1/true");
   });
 });
 

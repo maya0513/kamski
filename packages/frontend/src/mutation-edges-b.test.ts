@@ -12,6 +12,19 @@ describe("serializer decode edges", () => {
     expect(() => deserialize('["map2",0,["a"]]')).toThrow(invalid);
   });
 
+  it("rejects odd flat item lists before decoding any entry", () => {
+    let signals = 0;
+    const createSignal = (inner: unknown): unknown => {
+      signals += 1;
+      return inner;
+    };
+    expect(() => deserialize('["obj2",0,["a",["signal",1],"b"]]', { createSignal })).toThrow(
+      invalid,
+    );
+    expect(() => deserialize('["map2",0,[["signal",1]]]', { createSignal })).toThrow(invalid);
+    expect(signals).toBe(0);
+  });
+
   it("defines __proto__ as an own writable enumerable configurable property", () => {
     const value = deserialize('["obj2",0,["__proto__",1,"a",2]]') as Record<string, unknown>;
     expect(Object.getOwnPropertyDescriptor(value, "__proto__")).toEqual({

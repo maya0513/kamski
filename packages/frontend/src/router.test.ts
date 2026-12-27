@@ -234,6 +234,19 @@ describe("createRouter exact static routes", () => {
     expect(router.match("/blog/%68ello")?.value).toBe("static");
   });
 
+  it("does not exact-match a static pattern through its percent-encoded form", () => {
+    const router = createRouter([
+      { pattern: "/%41", value: "percent" },
+      { pattern: "/[slug]", value: "param" },
+    ]);
+    expect(router.match("/%41")).toEqual({
+      params: { slug: "A" },
+      pattern: "/[slug]",
+      value: "param",
+    });
+    expect(router.match("/A")?.value).toBe("param");
+  });
+
   it("keeps table priority for non-canonical static patterns", () => {
     const router = createRouter([
       { pattern: "/blog/", value: "trailing" },
