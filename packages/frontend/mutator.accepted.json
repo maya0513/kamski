@@ -121,7 +121,7 @@
   },
   "21ikil63s9e": {
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",
-    "where": "src/server/static-files.ts:71:28 { return null; } -> {}"
+    "where": "src/server/static-files.ts:91:28 { return null; } -> {}"
   },
   "23as6oi1hyg": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
@@ -245,7 +245,7 @@
   },
   "uju6g10bxc": {
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",
-    "where": "src/server/static-files.ts:71:9 rest.length === 0 -> false"
+    "where": "src/server/static-files.ts:91:9 rest.length === 0 -> false"
   },
   "wsktvt5ym5": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",

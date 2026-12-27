@@ -217,10 +217,11 @@ function managedHeaders(rules: readonly StaticHeaderRule[]): ReadonlySet<string>
 }
 
 function assetContentType(assetPath: string | undefined, declared: string): string {
-  if (assetPath?.endsWith(".html") === true) {
+  const lower = assetPath?.toLowerCase();
+  if (lower?.endsWith(".html") === true) {
     return "text/html; charset=utf-8";
   }
-  if (assetPath?.endsWith(".svg") === true) {
+  if (lower?.endsWith(".svg") === true) {
     return "image/svg+xml";
   }
   return declared;

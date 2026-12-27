@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { createStaticResolver, type StaticFileReader } from "./server/static-files.ts";
+import { createStaticResolver, mimeTypeFor, type StaticFileReader } from "./server/static-files.ts";
 import { applyStaticHeaders, parseHeadersFile } from "./routing/security-headers.ts";
 
 const outDir = "/out";
@@ -34,7 +34,38 @@ describe("createStaticResolver", () => {
     expect(xml?.status).toBe(200);
     expect(xml?.headers.get("content-type")).toBe("application/xml; charset=utf-8");
   });
+});
 
+describe("mimeTypeFor", () => {
+  it("names the content type of general static assets, case-insensitively", async () => {
+    expect(mimeTypeFor("pic.avif")).toBe("image/avif");
+    expect(mimeTypeFor("pic.GIF")).toBe("image/gif");
+    expect(mimeTypeFor("font.woff2")).toBe("font/woff2");
+    expect(mimeTypeFor("font.woff")).toBe("font/woff");
+    expect(mimeTypeFor("font.ttf")).toBe("font/ttf");
+    expect(mimeTypeFor("font.otf")).toBe("font/otf");
+    expect(mimeTypeFor("clip.mp4")).toBe("video/mp4");
+    expect(mimeTypeFor("clip.webm")).toBe("video/webm");
+    expect(mimeTypeFor("song.mp3")).toBe("audio/mpeg");
+    expect(mimeTypeFor("song.wav")).toBe("audio/wav");
+    expect(mimeTypeFor("song.ogg")).toBe("audio/ogg");
+    expect(mimeTypeFor("doc.pdf")).toBe("application/pdf");
+    expect(mimeTypeFor("mod.wasm")).toBe("application/wasm");
+    expect(mimeTypeFor("manifest.webmanifest")).toBe("application/manifest+json; charset=utf-8");
+    expect(mimeTypeFor("mod.mjs")).toBe("text/javascript; charset=utf-8");
+    expect(mimeTypeFor("data.csv")).toBe("text/csv; charset=utf-8");
+    expect(mimeTypeFor("app.js.map")).toBe("application/json");
+    expect(mimeTypeFor("photo.JPG")).toBe("image/jpeg");
+    expect(mimeTypeFor("archive.bin")).toBe("application/octet-stream");
+    expect(mimeTypeFor("no-extension")).toBe("application/octet-stream");
+    const { read } = readerFor({ [join(outDir, "pic.AVIF")]: "avif-bytes" }),
+      resolve = createStaticResolver(outDir, read),
+      avif = await resolve("/pic.AVIF", requestFor("/pic.AVIF"));
+    expect(avif?.headers.get("content-type")).toBe("image/avif");
+  });
+});
+
+describe("createStaticResolver assets", () => {
   it("caches generated JavaScript assets by chunk kind", async () => {
     const { read } = readerFor({
         [join(outDir, "assets/client.js")]: "loader",

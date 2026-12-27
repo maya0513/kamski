@@ -1,8 +1,8 @@
 import type { ServerResponse } from "node:http";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import type { DevContext } from "./dev-context.ts";
 import {
-  MIME_TYPES,
+  mimeTypeFor,
   applyStaticHeaders,
   readFileOrNull,
   staticFileCandidates,
@@ -45,7 +45,7 @@ async function fileResponse(
   if (body === null) {
     return null;
   }
-  const contentType = MIME_TYPES[extname(target)] ?? "application/octet-stream";
+  const contentType = mimeTypeFor(target);
   return applyStaticHeaders({
     assetPath: args.assetPath,
     cacheAssets: false,
@@ -99,7 +99,7 @@ async function generatedResponse(
         pathname,
         response: new Response(pluginOutput, {
           headers: {
-            "content-type": MIME_TYPES[extname(pathname)] ?? "application/octet-stream",
+            "content-type": mimeTypeFor(pathname),
           },
           status: 200,
         }),

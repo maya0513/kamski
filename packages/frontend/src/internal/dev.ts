@@ -16,6 +16,6 @@ export {
   textHeaders,
 } from "../routing/security-headers.ts";
 export { withHooks } from "../routing/with-hooks.ts";
-export { MIME_TYPES, readFileOrNull } from "../server/static-files.ts";
+export { MIME_TYPES, mimeTypeFor, readFileOrNull } from "../server/static-files.ts";
 export { ogImageResponse } from "../routing/og-route.ts";
 export { ogImagePagePath } from "../render/og-image.ts";
