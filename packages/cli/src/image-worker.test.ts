@@ -271,6 +271,28 @@ ${FAKE_TRANSFORMER}`,
     expect(existsSync(join(root, ".kamski", "internal", "images"))).toBe(false);
   });
 
+  it("converts a single jpeg and a single webp image in process", async () => {
+    const jpegRoot = await makeImageApp({
+      "fake-transformer.ts": FAKE_TRANSFORMER,
+      "images/photo.jpg": "400x200",
+    });
+    const jpeg = await runGenerate(
+      jpegRoot,
+      resolveConfig({ images: { transformer: "fake-transformer.ts", widths: [320] } }),
+    );
+    expect(jpeg.files).toContain("images/photo-320w.jpg");
+    expect(jpeg.files).toContain("images/photo-320w.webp");
+    const webpRoot = await makeImageApp({
+      "fake-transformer.ts": FAKE_TRANSFORMER,
+      "images/icon.webp": "64x64",
+    });
+    const webp = await runGenerate(
+      webpRoot,
+      resolveConfig({ images: { transformer: "fake-transformer.ts", widths: [320] } }),
+    );
+    expect(webp.files).toEqual(["images/icon.webp"]);
+  });
+
   it("loads the declared transformer once per worker task path", async () => {
     const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
