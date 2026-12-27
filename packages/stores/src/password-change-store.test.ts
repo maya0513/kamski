@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
+import { expectPending } from "../../../scripts/test-helpers/async-helpers.ts";
 import { createSqlitePasswordChangeStore } from "./account-stores-sqlite.ts";
 import { createSqliteDriver } from "./sqlite-driver.ts";
 import {
@@ -133,6 +134,20 @@ describe("password change store declaration", () => {
         scope: "everywhere",
       },
       { atomicity: "transactional", scope: "shared" },
+      {
+        atomicity: "single-process",
+        changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically: async () => ({
+          kind: "conflict",
+        }),
+        scope: "process",
+      },
+      Object.assign(() => {}, {
+        atomicity: "transactional",
+        changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically: async () => ({
+          kind: "conflict",
+        }),
+        scope: "process",
+      }),
     ]) {
       expect(() => assertPasswordChangeStore(value)).toThrow(
         "cannot change the password, bump the credential epoch, and invalidate reset tokens atomically is not accepted",
@@ -152,7 +167,13 @@ describe("password change store declaration", () => {
         change({ expectedPasswordHash: null, now: 0, passwordHash: "h", userId: "" }),
       ).rejects.toThrow("password change userId must be a non-empty string");
       await expect(
+        change({ expectedPasswordHash: null, now: 0, passwordHash: "h", userId: 7 as never }),
+      ).rejects.toThrow("password change userId must be a non-empty string");
+      await expect(
         change({ expectedPasswordHash: null, now: 0, passwordHash: "", userId: "u-1" }),
+      ).rejects.toThrow("password change passwordHash must be a non-empty string");
+      await expect(
+        change({ expectedPasswordHash: null, now: 0, passwordHash: 7 as never, userId: "u-1" }),
       ).rejects.toThrow("password change passwordHash must be a non-empty string");
       await expect(
         change({ expectedPasswordHash: "", now: 0, passwordHash: "h", userId: "u-1" }),
@@ -178,14 +199,68 @@ describe("password change store declaration", () => {
       stores.close();
     }
   });
+});
 
-  it("closes the sqlite password change store", () => {
+describe("sql password change store", () => {
+  it("closes the sqlite password change store", async () => {
     const store = createSqlitePasswordChangeStore({
       credentials: accountCredentials,
       driver: createSqliteDriver(new DatabaseSync(":memory:"), "process"),
     });
     expect(store.scope).toBe("process");
+    await expect(
+      store.changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically({
+        expectedPasswordHash: null,
+        now: 1000,
+        passwordHash: "hash-new",
+        userId: "u-1",
+      }),
+    ).resolves.toMatchObject({ kind: "changed" });
     store.close();
+    await expect(
+      store.changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically({
+        expectedPasswordHash: "hash-new",
+        now: 2000,
+        passwordHash: "hash-next",
+        userId: "u-1",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("names the sql password change factory when its scope is undeclared", () => {
+    const executor: AccountSqlExecutor = {
+      ensure: async () => undefined,
+      query: async () => [],
+      transact: async () => [],
+    };
+    expect(() => createSqlPasswordChangeStore(executor, accountCredentials, {} as never)).toThrow(
+      'createSqlPasswordChangeStore must declare scope "process", "host", or "shared"',
+    );
+  });
+
+  it("waits for schema creation before changing the password", async () => {
+    const gate = Promise.withResolvers<undefined>();
+    let transacted = false;
+    const executor: AccountSqlExecutor = {
+      ensure: async () => gate.promise,
+      query: async () => [],
+      transact: async () => {
+        transacted = true;
+        return [[], [{ epoch: 2, userId: "u-1" }]];
+      },
+    };
+    const store = createSqlPasswordChangeStore(executor, accountCredentials, { scope: "host" });
+    const changing = store.changePasswordUpdatingEpochAndInvalidatingResetTokensAtomically({
+      expectedPasswordHash: null,
+      now: 1000,
+      passwordHash: "hash-new",
+      userId: "u-1",
+    });
+    await expectPending(changing);
+    expect(transacted).toBe(false);
+    gate.resolve(undefined);
+    await expect(changing).resolves.toEqual({ epoch: 2, kind: "changed", userId: "u-1" });
+    expect(transacted).toBe(true);
   });
 
   it("names a corrupt credential row read back after the change", async () => {

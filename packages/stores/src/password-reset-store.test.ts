@@ -28,6 +28,7 @@ describe("password reset store declaration", () => {
       { ...store, scope: "global" },
       { ...store, issueReplacingPreviousAndEnqueueingMailAtomically: undefined },
       { ...store, redeemClaimingTokenUpdatingPasswordAndEpochAtomically: undefined },
+      Object.assign(() => {}, store),
     ]) {
       expect(() => assertPasswordResetStore(value)).toThrow("cannot issue and redeem atomically");
     }

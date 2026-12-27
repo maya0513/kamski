@@ -45,12 +45,20 @@ describe("relayMailOutbox corrupt rows", () => {
     );
     await expect(
       relayMailOutbox(
-        { ...claiming, claimDue: async () => ({ claimed: [], corrupt: ["row x is corrupt"] }) },
+        {
+          ...claiming,
+          claimDue: async () => ({
+            claimed: [],
+            corrupt: ["row x is corrupt", "row y is corrupt"],
+          }),
+        },
         send,
         policy,
         { now: 0 },
       ),
-    ).rejects.toThrow("row x is corrupt");
+    ).rejects.toThrow(
+      "mail outbox relay quarantined 2 corrupt row(s) as dead letters and processed the rest of the claim (0 sent, 0 cancelled, 0 failed, 0 dead, 0 lease-lost): row x is corrupt; row y is corrupt",
+    );
     expect(send).toHaveBeenCalledTimes(1);
     expect((await store.list())[0]).toMatchObject({ status: "sent" });
   });

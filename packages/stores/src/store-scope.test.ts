@@ -116,9 +116,16 @@ describe("store scope declarations", () => {
   it("derives the SQLite scope from the database path", () => {
     expect(sqliteStoreScope(":memory:")).toBe("process");
     expect(sqliteStoreScope("file::memory:")).toBe("process");
+    expect(sqliteStoreScope("file::memory:?cache=shared")).toBe("process");
     expect(sqliteStoreScope("file:app.db?mode=memory")).toBe("process");
+    expect(sqliteStoreScope("file:app.db?cache=shared&mode=memory")).toBe("process");
     expect(sqliteStoreScope("/tmp/app.db")).toBe("host");
+    expect(sqliteStoreScope("app.db")).toBe("host");
     expect(sqliteStoreScope("file:app.db")).toBe("host");
+    expect(sqliteStoreScope("file:app.db?cache=shared")).toBe("host");
+    expect(sqliteStoreScope("file::memory")).toBe("host");
+    expect(sqliteStoreScope("xfile::memory:")).toBe("host");
+    expect(sqliteStoreScope(":memory:extra")).toBe("host");
   });
 
   it("declares the driver scope from its database and rejects an undeclared one", () => {
@@ -168,6 +175,27 @@ describe("store scope rejection", () => {
     ).toThrow('password reset store must declare atomicity "transactional" and scope');
   });
 
+  it("rejects a session or auth state store missing exactly one operation", () => {
+    const session = createMemorySessionStore();
+    for (const operation of ["get", "set", "delete"] as const) {
+      expect(() =>
+        assertSessionStore({ ...session, [operation]: undefined }, "session manager store"),
+      ).toThrow("session manager store must be a session store with get, set, and delete");
+      expect(() =>
+        assertSessionStore({ ...session, [operation]: "yes" }, "session manager store"),
+      ).toThrow(TypeError);
+    }
+    const authState = createMemoryAuthStateStore();
+    for (const operation of ["put", "take"] as const) {
+      expect(() =>
+        assertAuthStateStore({ ...authState, [operation]: undefined }, "oauth stateStore"),
+      ).toThrow("oauth stateStore must be an auth state store with put and take");
+      expect(() =>
+        assertAuthStateStore({ ...authState, [operation]: "yes" }, "oauth stateStore"),
+      ).toThrow(TypeError);
+    }
+  });
+
   it("rejects a page cache store without a scope declaration", () => {
     const { scope: _scope, ...undeclared } = createMemoryPageCacheStore();
     expect(() => {
@@ -213,5 +241,24 @@ describe("store scope rejection", () => {
         atomicity: "single-process",
       } as never),
     ).toThrow("defineDeferredMailOutboxStore must declare scope");
+    const authState = defineDeferredAuthStateStore(() => createMemoryAuthStateStore(), {
+      scope: "shared",
+    });
+    expect(authState.store.scope).toBe("shared");
+    expect(() => {
+      authState.bind({});
+    }).toThrow(
+      'defineDeferredAuthStateStore declares scope "shared" but the store it resolves to declares scope "process"',
+    );
+    const scopedOutbox = defineDeferredMailOutboxStore(() => createMemoryMailOutboxStore(), {
+      atomicity: "single-process",
+      scope: "shared",
+    });
+    expect(scopedOutbox.store.scope).toBe("shared");
+    expect(() => {
+      scopedOutbox.bind({});
+    }).toThrow(
+      'defineDeferredMailOutboxStore declares scope "shared" but the store it resolves to declares scope "process"',
+    );
   });
 });

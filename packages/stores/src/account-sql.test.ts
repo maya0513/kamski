@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { expectPending } from "../../../scripts/test-helpers/async-helpers.ts";
 import { createSqlMailOutboxStore, type AccountSqlExecutor } from "./account-sql.ts";
 import { createSqlPasswordResetStore } from "./password-reset-sql.ts";
 
@@ -170,5 +171,75 @@ describe("account sql row decoding", () => {
     ).rejects.toThrow(
       'password reset row (userId "u-1") is corrupt: epoch does not match the table schema; fix or delete that credential row in user_credentials, then retry',
     );
+  });
+});
+
+describe("account sql store declarations and quarantine", () => {
+  it("names each sql store factory when its scope is undeclared", () => {
+    const executor = executorReturning([]);
+    expect(() => createSqlMailOutboxStore(executor, {} as never)).toThrow(
+      'createSqlMailOutboxStore must declare scope "process", "host", or "shared"',
+    );
+    expect(() => createSqlPasswordResetStore(executor, credentials, {} as never)).toThrow(
+      'createSqlPasswordResetStore must declare scope "process", "host", or "shared"',
+    );
+  });
+
+  it("names the rowId of a corrupt duplicate outbox row", async () => {
+    const outbox = createSqlMailOutboxStore(
+      executorReturning([[], [{ id: "entry-1", rowId: 7, status: "queued" }]]),
+      { scope: "host" },
+    );
+    await expect(
+      outbox.insertIfAbsent(
+        {
+          body: "reset link",
+          idempotencyKey: "key-1",
+          recipient: "mina@example.com",
+          subject: "Reset your password",
+        },
+        1000,
+      ),
+    ).rejects.toThrow(
+      'mail outbox row (id "entry-1", idempotencyKey "key-1", rowId 7) is corrupt: status does not match the table schema',
+    );
+  });
+
+  it("waits for the corrupt-row quarantine before returning the claim", async () => {
+    const gate = Promise.withResolvers<Record<string, unknown>[][]>();
+    let calls = 0;
+    const executor: AccountSqlExecutor = {
+      ensure: async () => undefined,
+      query: async () => [],
+      transact: async () => {
+        calls += 1;
+        return calls === 1 ? [[{ ...validRow, body: null }]] : gate.promise;
+      },
+    };
+    const outbox = createSqlMailOutboxStore(executor, { scope: "host" });
+    const claiming = outbox.claimDue(1000, 1, 5000);
+    await expectPending(claiming);
+    expect(calls).toBe(2);
+    gate.resolve([[]]);
+    const claim = await claiming;
+    expect(claim.claimed).toEqual([]);
+    expect(claim.corrupt).toHaveLength(1);
+  });
+
+  it("propagates a quarantine failure instead of returning the claim", async () => {
+    let calls = 0;
+    const executor: AccountSqlExecutor = {
+      ensure: async () => undefined,
+      query: async () => [],
+      transact: async () => {
+        calls += 1;
+        if (calls === 1) {
+          return [[{ ...validRow, body: null }]];
+        }
+        throw new Error("quarantine write failed");
+      },
+    };
+    const outbox = createSqlMailOutboxStore(executor, { scope: "host" });
+    await expect(outbox.claimDue(1000, 1, 5000)).rejects.toThrow("quarantine write failed");
   });
 });

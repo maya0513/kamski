@@ -29,6 +29,14 @@ describe("page cache store declaration", () => {
       assertPageCacheStoreDeclaration({ get: () => null });
     }).toThrow("pageCacheStore must be");
     expect(() => resolvePageCacheStore(() => null, {})).toThrow("must resolve to");
+    const functionStore = Object.assign(() => {}, createMemoryPageCacheStore());
+    expect(() => resolvePageCacheStore(() => functionStore, {})).toThrow("must resolve to");
+    expect(() => {
+      assertPageCacheStoreDeclaration("store");
+    }).toThrow("pageCacheStore must be");
+    expect(() => {
+      assertPageCacheStoreDeclaration(42);
+    }).toThrow("pageCacheStore must be");
   });
 
   it("rejects a non-positive byte bound", () => {

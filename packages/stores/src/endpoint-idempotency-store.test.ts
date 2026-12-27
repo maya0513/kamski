@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createD1EndpointIdempotencyStore } from "./d1.ts";
 import { createSqliteEndpointIdempotencyStore } from "./sqlite.ts";
+import { expectPending } from "../../../scripts/test-helpers/async-helpers.ts";
 import { createD1Compat } from "./d1-compat.test-helpers.ts";
+import { createGate, gatedDb } from "./d1.test-helpers.ts";
 
 const response = {
   body: '{"id":"order-1"}',
@@ -122,6 +124,9 @@ describe("createD1EndpointIdempotencyStore", () => {
       await corruptedHeaders('["name"]');
       await corruptedHeaders('[[1, "value"]]');
       await corruptedHeaders('[["name", 1]]');
+      await corruptedHeaders('[["name", "value"], ["bad"]]');
+      await corruptedHeaders('[["bad"], ["name", "value"]]');
+      await corruptedHeaders('[["name", "value", "extra"]]');
       compat.raw
         .prepare(
           "UPDATE endpoint_idempotency_keys SET response_headers = NULL, response_body = 'x' WHERE key = 'k'",
@@ -208,5 +213,158 @@ describe("createSqliteEndpointIdempotencyStore", () => {
     expect(() => createSqliteEndpointIdempotencyStore({ maxEntries: 0, path: ":memory:" })).toThrow(
       "maxEntries must be a positive integer",
     );
+  });
+});
+
+type IdempotencyStore = ReturnType<typeof createD1EndpointIdempotencyStore>;
+
+async function inBothStores(check: (store: IdempotencyStore) => Promise<void>): Promise<void> {
+  const compat = createD1Compat();
+  const sqlite = createSqliteEndpointIdempotencyStore({ path: ":memory:" });
+  try {
+    await check(createD1EndpointIdempotencyStore(compat.db));
+    await check(sqlite);
+  } finally {
+    compat.close();
+    sqlite.close();
+  }
+}
+
+describe("endpoint idempotency claim boundaries", () => {
+  it("lets exactly one of two competing claims win in d1 and sqlite", async () => {
+    await inBothStores(async (store) => {
+      const results = await Promise.all([
+        store.claim("k", { expiresAt: 9000, fingerprint: "fp-a", id: "claim-a" }, 1000),
+        store.claim("k", { expiresAt: 9000, fingerprint: "fp-b", id: "claim-b" }, 1000),
+      ]);
+      expect(results.map((result) => result.kind).toSorted()).toEqual(["claimed", "duplicate"]);
+      const winner = results[0].kind === "claimed" ? "claim-a" : "claim-b";
+      const duplicate = results.find((result) => result.kind === "duplicate");
+      expect(duplicate).toMatchObject({ record: { id: winner } });
+      await store.complete("k", winner === "claim-a" ? "claim-b" : "claim-a", response, 9500, 1000);
+      await expect(store.peek("k", 1000)).resolves.toMatchObject({ id: winner, response: null });
+      await store.release("k", winner);
+    });
+  });
+
+  it("hands an expired claim to the next claimant exactly at its expiry", async () => {
+    await inBothStores(async (store) => {
+      await store.claim("k", { expiresAt: 1000, fingerprint: "fp-a", id: "claim-a" }, 0);
+      await expect(
+        store.claim("k", { expiresAt: 2000, fingerprint: "fp-b", id: "claim-b" }, 999),
+      ).resolves.toMatchObject({ kind: "duplicate", record: { id: "claim-a" } });
+      await expect(store.peek("k", 1000)).resolves.toBeNull();
+      await expect(
+        store.claim("k", { expiresAt: 2000, fingerprint: "fp-b", id: "claim-b" }, 1000),
+      ).resolves.toEqual({ kind: "claimed" });
+      await expect(store.peek("k", 1000)).resolves.toEqual({
+        expiresAt: 2000,
+        fingerprint: "fp-b",
+        id: "claim-b",
+        response: null,
+      });
+      await store.release("k", "claim-b");
+    });
+  });
+
+  it("deletes the record when retention ends exactly now, in d1 and sqlite", async () => {
+    await inBothStores(async (store) => {
+      await store.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-1" }, 0);
+      await store.complete("k", "claim-1", response, 100, 100);
+      await expect(store.peek("k", 99)).resolves.toBeNull();
+      await store.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-2" }, 0);
+      await store.complete("k", "claim-2", response, 99, 100);
+      await expect(store.peek("k", 98)).resolves.toBeNull();
+      await store.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-3" }, 0);
+      await store.complete("k", "claim-3", response, 101, 100);
+      await expect(store.peek("k", 100)).resolves.toMatchObject({ expiresAt: 101, response });
+      await store.release("k", "claim-3");
+    });
+  });
+});
+
+describe("endpoint idempotency store lifecycle", () => {
+  it("creates the expiry index and closes the sqlite driver", async () => {
+    const compat = createD1Compat();
+    try {
+      const store = createD1EndpointIdempotencyStore(compat.db);
+      await store.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-1" }, 0);
+      const indexes = compat.raw
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ?")
+        .all("endpoint_idempotency_keys")
+        .map((row) => row.name);
+      expect(indexes).toContain("endpoint_idempotency_keys_expires_at");
+    } finally {
+      compat.close();
+    }
+    const sqlite = createSqliteEndpointIdempotencyStore({ path: ":memory:" });
+    await sqlite.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-1" }, 0);
+    sqlite.close();
+    await expect(sqlite.peek("k", 0)).rejects.toThrow();
+  });
+
+  it("waits for d1 schema creation before completing or releasing", async () => {
+    await Promise.all(
+      [
+        async (store: IdempotencyStore) => store.complete("k", "claim-1", response, 9000, 0),
+        async (store: IdempotencyStore) => store.release("k", "claim-1"),
+      ].map(async (call) => {
+        const compat = createD1Compat(),
+          gate = createGate(),
+          preparedSql: string[] = [],
+          store = createD1EndpointIdempotencyStore(
+            gatedDb({ compat, gate, gateBatch: (_sqls, count) => count === 1, preparedSql }),
+          );
+        try {
+          gate.arm();
+          const pending = call(store);
+          await expectPending(pending);
+          gate.release();
+          await pending;
+        } finally {
+          compat.close();
+        }
+      }),
+    );
+  });
+
+  it("waits for d1 complete and release writes", async () => {
+    const compat = createD1Compat(),
+      gate = createGate(),
+      preparedSql: string[] = [],
+      store = createD1EndpointIdempotencyStore(
+        gatedDb({
+          compat,
+          gate,
+          gateRun: (sql) =>
+            sql.startsWith("DELETE FROM endpoint_idempotency_keys") ||
+            sql.startsWith("UPDATE endpoint_idempotency_keys"),
+          preparedSql,
+        }),
+      );
+    try {
+      await store.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-1" }, 0);
+      gate.arm();
+      const completing = store.complete("k", "claim-1", response, 9500, 0);
+      await expectPending(completing);
+      gate.release();
+      await completing;
+      await expect(store.peek("k", 0)).resolves.toMatchObject({ expiresAt: 9500, response });
+      gate.arm();
+      const expiring = store.complete("k", "claim-1", response, 100, 100);
+      await expectPending(expiring);
+      gate.release();
+      await expiring;
+      await expect(store.peek("k", 99)).resolves.toBeNull();
+      await store.claim("k", { expiresAt: 9000, fingerprint: "fp", id: "claim-2" }, 0);
+      gate.arm();
+      const releasing = store.release("k", "claim-2");
+      await expectPending(releasing);
+      gate.release();
+      await releasing;
+      await expect(store.peek("k", 0)).resolves.toBeNull();
+    } finally {
+      compat.close();
+    }
   });
 });
