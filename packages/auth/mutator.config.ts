@@ -12,6 +12,7 @@ export default defineConfig({
     "src/auth-state.ts",
     "src/cbor.ts",
     "src/passkey.ts",
+    "src/password-change-endpoints.ts",
     "src/password-hasher.ts",
     "src/password-reset-endpoints.ts",
     "src/rate-limit-options.ts",

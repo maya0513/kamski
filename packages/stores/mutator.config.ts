@@ -46,6 +46,7 @@ export default defineConfig({
     "src/session-entry.ts",
     "src/session-store.ts",
     "src/sqlite-schema.ts",
+    "src/sqlite-scope.ts",
     "src/store-encryption.ts",
     "src/tag-generations.ts",
   ],

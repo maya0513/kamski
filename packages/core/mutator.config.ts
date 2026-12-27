@@ -33,6 +33,7 @@ export default defineConfig({
     "src/record.ts",
     "src/request-registry.ts",
     "src/relative-path.ts",
+    "src/store-scope.ts",
     "src/routing/**/*.ts",
   ],
 });

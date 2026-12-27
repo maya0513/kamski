@@ -20,6 +20,8 @@ export default defineConfig({
     "src/build/client-boundary.ts",
     "src/build/client-module-check.ts",
     "src/build/endpoint-orphans.ts",
+    "src/build/image-transformer-hash.ts",
+    "src/build/image-transformer.ts",
     "src/build/parse-module.ts",
   ],
   vitestConfig: "vitest.mutator.config.ts",
