@@ -12,6 +12,7 @@ export default defineConfig({
       "src/mutation-boundary-edges.test.ts",
       "src/mutation-endpoint-orphans.test.ts",
       "src/mutation-spa-boundary.test.ts",
+      "src/parse-module.test.ts",
     ],
     isolate: true,
   },

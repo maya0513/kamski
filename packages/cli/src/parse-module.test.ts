@@ -1,5 +1,6 @@
 import type { parseSync } from "vite";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { isNode } from "./build/ast-node.ts";
 import { parseModuleProgram } from "./build/parse-module.ts";
 
 const oxc = vi.hoisted(() => ({ labelLess: false }));
@@ -25,6 +26,12 @@ describe("parseModuleProgram", () => {
     expect(parseModuleProgram('import source x from "./y";', "x.ts").type).toBe("Program");
   });
 
+  it("does not keep parenthesized expression nodes", () => {
+    const program = parseModuleProgram("const a = (1 + 2) * 3;", "x.ts");
+    expect(JSON.stringify(program)).not.toContain("ParenthesizedExpression");
+    expect(JSON.stringify(program)).toContain('"left":{"type":"BinaryExpression"');
+  });
+
   it("throws the first parse error with its position", () => {
     expect(() => parseModuleProgram("const = ;", "x.ts")).toThrow("Unexpected token (1:6)");
     expect(() => parseModuleProgram("const a = 1;\nconst = ;", "x.ts")).toThrow(
@@ -39,5 +46,17 @@ describe("parseModuleProgram", () => {
     } finally {
       oxc.labelLess = false;
     }
+  });
+});
+
+describe("isNode", () => {
+  it("accepts only objects carrying a string type", () => {
+    expect(isNode({ type: "Program" })).toBe(true);
+    expect(isNode({ type: 1 })).toBe(false);
+    expect(isNode({})).toBe(false);
+    expect(isNode(null)).toBe(false);
+    expect(isNode("Program")).toBe(false);
+    expect(isNode(1)).toBe(false);
+    expect(isNode(undefined)).toBe(false);
   });
 });
