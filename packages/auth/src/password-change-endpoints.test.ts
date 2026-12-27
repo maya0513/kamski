@@ -230,6 +230,15 @@ describe("definePasswordChangeEndpoint declarations", () => {
         "password change endpoint passwordPolicy must declare integer lengths with 1 <= minLength <= maxLength",
       );
     }
+    for (const passwordPolicy of [
+      { maxLength: 1, minLength: 1 },
+      { maxLength: 8, minLength: 8 },
+      { maxLength: 128, minLength: 1 },
+    ]) {
+      expect(() =>
+        definePasswordChangeEndpoint(options(sessions, { passwordPolicy })),
+      ).not.toThrow();
+    }
   });
 
   it("names a broken userId or verifyCurrentPassword return", async () => {
@@ -237,15 +246,139 @@ describe("definePasswordChangeEndpoint declarations", () => {
       ctx = makeCtx(),
       body = { currentPassword: "current-password", newPassword: "new-password" },
       auth = await signedIn(sessions),
-      noUserEndpoint = definePasswordChangeEndpoint(options(sessions, { userId: () => "" })),
-      badExpectedEndpoint = definePasswordChangeEndpoint(
+      errors: unknown[] = [],
+      userIdMessage =
+        "password change endpoint userId(session) must return the signed-in user's non-empty id",
+      expectedMessage =
+        "password change endpoint verifyCurrentPassword must return null when the current password does not match, or { expectedPasswordHash } with the stored hash, or null expectedPasswordHash when no credential row exists yet";
+    const check = async (
+      overrides: Partial<PasswordChangeEndpointOptions<Ctx, SessionData>>,
+      message: string,
+    ): Promise<void> => {
+      const endpoint = definePasswordChangeEndpoint(options(sessions, overrides)),
+        handler = createDispatcher([entryOf(endpoint)], ctx, {
+          hooks: {
+            onError: (error) => {
+              errors.push(error);
+            },
+          },
+        });
+      expect((await handler(changeRequest(body, auth))).status).toBe(500);
+      expect((errors.at(-1) as Error).message).toBe(message);
+    };
+    await check({ userId: () => "" }, userIdMessage);
+    await check({ userId: () => 42 as never }, userIdMessage);
+    await check(
+      { verifyCurrentPassword: async () => ({ expectedPasswordHash: "" }) },
+      expectedMessage,
+    );
+    await check(
+      { verifyCurrentPassword: async () => ({ expectedPasswordHash: 42 as never }) },
+      expectedMessage,
+    );
+    expect(errors).toHaveLength(4);
+  });
+});
+
+describe("definePasswordChangeEndpoint boundaries", () => {
+  it("declares the password lengths and the invalid-current-password error", async () => {
+    const sessions = manager(),
+      ctx = makeCtx(),
+      endpoint = definePasswordChangeEndpoint(
         options(sessions, {
-          verifyCurrentPassword: async () => ({ expectedPasswordHash: "" }),
+          rateLimits: [{ limit: 20, store: (c) => c.rateLimitStore, windowSeconds: 60 }],
         }),
       ),
-      noUser = createDispatcher([entryOf(noUserEndpoint)], ctx),
-      badExpected = createDispatcher([entryOf(badExpectedEndpoint)], ctx);
-    expect((await noUser(changeRequest(body, auth))).status).toBe(500);
-    expect((await badExpected(changeRequest(body, auth))).status).toBe(500);
+      handler = createDispatcher([entryOf(endpoint)], ctx),
+      auth = await signedIn(sessions);
+    expect((endpoint.input.body as unknown as { description?: unknown }).description).toEqual({
+      kind: "object",
+      shape: {
+        currentPassword: { kind: "string", maxLength: 128, minLength: 1 },
+        newPassword: { kind: "string", maxLength: 128, minLength: 8 },
+      },
+    });
+    expect((endpoint.errors[400] as unknown as { description?: unknown }).description).toEqual({
+      kind: "object",
+      shape: { error: { kind: "literal", value: "invalid_current_password" } },
+    });
+    const bodies = [
+        { currentPassword: "", newPassword: "new-password" },
+        { currentPassword: "c".repeat(129), newPassword: "new-password" },
+        { currentPassword: "current-password", newPassword: "1234567" },
+        { currentPassword: "current-password", newPassword: "n".repeat(129) },
+      ],
+      responses = await Promise.all(bodies.map(async (body) => handler(changeRequest(body, auth)))),
+      payloads = await Promise.all(responses.map(async (response) => response.json()));
+    expect(responses.map((response) => response.status)).toEqual([400, 400, 400, 400]);
+    for (const payload of payloads) {
+      expect(payload).not.toEqual({ error: "invalid_current_password" });
+    }
+    const shortestCurrent = await handler(
+      changeRequest({ currentPassword: "c", newPassword: "new-password" }, auth),
+    );
+    expect(shortestCurrent.status).toBe(400);
+    await expect(shortestCurrent.json()).resolves.toEqual({
+      error: "invalid_current_password",
+    });
+    const longestNew = "n".repeat(128),
+      longest = await handler(
+        changeRequest({ currentPassword: "current-password", newPassword: longestNew }, auth),
+      );
+    expect(longest.status).toBe(200);
+  });
+
+  it("keys rate limits by the declared key function result", async () => {
+    const sessions = manager(),
+      ctx = makeCtx(),
+      seen: unknown[] = [];
+    let calls = 0;
+    const endpoint = definePasswordChangeEndpoint(
+        options(sessions, {
+          rateLimits: [
+            {
+              key: (keyCtx) => {
+                calls += 1;
+                seen.push(keyCtx);
+                return `key-${calls}`;
+              },
+              limit: 1,
+              store: (c) => c.rateLimitStore,
+              windowSeconds: 60,
+            },
+          ],
+        }),
+      ),
+      handler = createDispatcher([entryOf(endpoint)], ctx),
+      auth = await signedIn(sessions),
+      wrong = { currentPassword: "nope", newPassword: "new-password" };
+    expect((await handler(changeRequest(wrong, auth))).status).toBe(400);
+    expect((await handler(changeRequest(wrong, auth))).status).toBe(400);
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(seen.every((keyCtx) => keyCtx === ctx)).toBe(true);
+  });
+
+  it("waits for the onChanged hook to settle", async () => {
+    const sessions = manager(),
+      ctx = makeCtx(),
+      gate = Promise.withResolvers<undefined>(),
+      endpoint = definePasswordChangeEndpoint(
+        options(sessions, { onChanged: async () => gate.promise }),
+      ),
+      handler = createDispatcher([entryOf(endpoint)], ctx),
+      auth = await signedIn(sessions);
+    let settled = false;
+    const pending = handler(
+      changeRequest({ currentPassword: "current-password", newPassword: "new-password" }, auth),
+    ).then((response) => {
+      settled = true;
+      return response;
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(settled).toBe(false);
+    gate.resolve(undefined);
+    expect((await pending).status).toBe(200);
   });
 });

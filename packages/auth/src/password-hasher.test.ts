@@ -269,6 +269,12 @@ describe("password hasher transport declaration", () => {
     ).resolves.toBe(true);
   });
 
+  it("verifies a stored hash at exactly the Workers cap", async () => {
+    const hasher = definePasswordHasher({ iterations: 100_000, transport: "workers" }),
+      encoded = await hasher.hash("correct horse");
+    await expect(hasher.verify("correct horse", encoded)).resolves.toBe(true);
+  });
+
   it("names the cap when the runtime refuses the derivation", async () => {
     const refusal = new Error("iteration counts above 100000 are not supported");
     refusal.name = "NotSupportedError";
@@ -287,6 +293,8 @@ describe("password hasher transport declaration", () => {
       await expect(hasher.verifyDummy("correct horse")).rejects.toThrow(
         "password hasher dummy verification uses PBKDF2 with 600000 iterations",
       );
+      const failure = await hasher.hash("correct horse").catch((error: unknown) => error);
+      expect((failure as Error).cause).toBe(refusal);
     } finally {
       spy.mockRestore();
     }
@@ -354,6 +362,17 @@ describe("password hasher needsRehash", () => {
     expect(
       definePasswordHasher({ iterations: 600_000, transport: "node" }).needsRehash(stored),
     ).toBe(true);
+  });
+
+  it("reads the iteration bounds exactly", () => {
+    const salt = encodeBase64Url(new Uint8Array(16).fill(7)),
+      hash = encodeBase64Url(new Uint8Array(32).fill(9)),
+      stored = (iterations: number): string => `pbkdf2-sha256$${iterations}$${salt}$${hash}`,
+      workers = definePasswordHasher({ iterations: 100_000, transport: "workers" });
+    expect(definePasswordHasher({ iterations: 1000 }).needsRehash(stored(10_000_000))).toBe(false);
+    expect(definePasswordHasher({ iterations: 1000 }).needsRehash(stored(10_000_001))).toBe(true);
+    expect(workers.needsRehash(stored(100_000))).toBe(false);
+    expect(workers.needsRehash(stored(100_001))).toBe(true);
   });
 
   it("rejects a non-string stored hash", () => {

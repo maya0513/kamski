@@ -3,10 +3,6 @@
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
     "where": "src/session-requirements.ts:85:24 await resolve(request, ctx) -> resolve(request, ctx)"
   },
-  "10p9app0afk": {
-    "reason": "等価: attestedCredentialId が null のとき publicKeyJwk も null であり、後段の条件でも同じ例外になる",
-    "where": "src/passkey.ts:202:7 authData.attestedCredentialId === null -> false"
-  },
   "10wsfdqnjz1": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/session-cookies.ts:35:9 `cookie name ${JSON.stringify(name)} must be an RFC 6265 to… -> ``"
@@ -14,6 +10,10 @@
   "12p7o9ea59z": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:178:7 signCache.clear(); -> ;"
+  },
+  "157zazfezq1": {
+    "reason": "等価: attestedCredentialId が null のとき publicKeyJwk も null であり、後段の条件でも同じ例外になる",
+    "where": "src/passkey.ts:202:7 authData.attestedCredentialId === null -> false"
   },
   "17do89793zd": {
     "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
@@ -79,9 +79,17 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/auth-state.ts:14:8 /^[A-Za-z0-9_-]*$/u -> /^[A-Za-z0-9_-]*$/"
   },
+  "20alo96rdxj": {
+    "reason": "等価: 署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じ payload を再署名して同一の署名を返すため、観測できる結果は変わらない",
+    "where": "src/session-cookies.ts:180:5 signCache.set(payload, result); -> ;"
+  },
   "2185x0huily": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
     "where": "src/passkey.ts:288:9 false -> true"
+  },
+  "23mdrt0wmwv": {
+    "reason": "等価: 署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じ payload を再署名して同一の署名を返すため、観測できる結果は変わらない",
+    "where": "src/session-cookies.ts:177:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size > SIGN_CACHE_LIMIT"
   },
   "269a0jnuhf6": {
     "reason": "等価:importKeyのextractable flagは外部に露出せず署名結果を変えない",
@@ -103,6 +111,10 @@
     "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
     "where": "src/password-reset-endpoints.ts:149:8 /^\\/[^/?#][^?#]*$/u -> /^\\/[^/?#][^?#]*$/"
   },
+  "2b719i0fdnb": {
+    "reason": "等価: パターンは ASCII の数字だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/password-hasher.ts:116:22 /^[0-9]+$/u -> /^[0-9]+$/"
+  },
   "2bu6xj3fxjx": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/session-cookies.ts:220:10 /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}… -> /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}…"
@@ -114,6 +126,10 @@
   "2fhalcpqbyf": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
     "where": "src/auth-state.ts:24:25 index < binary.length -> index <= binary.length"
+  },
+  "6z1neii8nh": {
+    "reason": "等価: 署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じ payload を再署名して同一の署名を返すため、観測できる結果は変わらない",
+    "where": "src/session-cookies.ts:177:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
   },
   "94dqq0xz3k": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",

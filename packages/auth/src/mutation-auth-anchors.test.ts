@@ -53,6 +53,9 @@ describe("mutation anchors", () => {
     expect(() =>
       createSessionManager({ sameSite: "None" as never, secret: "s".repeat(32), store }),
     ).toThrow('sameSite must be "Lax" or "Strict"');
+    expect(() => createSessionManager({ secret: "s".repeat(32), store: {} as never })).toThrow(
+      "session manager store must be a session store with get, set, and delete",
+    );
   });
 
   it("keeps requirement OpenAPI on the requirement", () => {
