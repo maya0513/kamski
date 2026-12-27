@@ -54,6 +54,11 @@ function parseField(text: string, field: CronField, expression: string): Set<num
         );
       }
       step = Number(stepText);
+      if (range !== "*" && !range.includes("-")) {
+        throw new Error(
+          `cron expression ${JSON.stringify(expression)} has a ${field.name} step without a range ${JSON.stringify(token)}: write "*/${stepText}" for every ${stepText} from ${field.min}, or "${range}-${field.max}/${stepText}" for every ${stepText} from ${range}`,
+        );
+      }
     }
     let low = field.min,
       high = field.max;

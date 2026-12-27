@@ -86,6 +86,16 @@ describe("cron expressions", () => {
     expect(() => parseCron("5-2 * * * *")).toThrow("reversed minute range");
     expect(() => parseCron("1-2-3 * * * *")).toThrow("invalid minute range");
     expect(() => parseCron("1/2/3 * * * *")).toThrow("invalid minute field");
+    expect(() => parseCron("2/5 * * * *")).toThrow(
+      'minute step without a range "2/5": write "*/5" for every 5 from 0, or "2-59/5" for every 5 from 2',
+    );
+    expect(() => parseCron("0 0 1/2 * *")).toThrow(
+      'day of month step without a range "1/2": write "*/2" for every 2 from 1, or "1-31/2" for every 2 from 1',
+    );
+    expect(() => parseCron("0,2/5 * * * *")).toThrow("step without a range");
+    expect(parseCron("2-59/5 * * * *").minutes).toEqual(
+      new Set([2, 7, 12, 17, 22, 27, 32, 37, 42, 47, 52, 57]),
+    );
     expect(() => parseCron(", * * * *")).toThrow("invalid minute field");
     expect(() => parseCron(42 as never)).toThrow("must be a string");
     expect(() => nextCronTime("0 0 31 2 *", new Date("2026-01-01T00:00:00Z"))).toThrow(
