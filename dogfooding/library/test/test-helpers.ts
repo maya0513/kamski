@@ -71,6 +71,7 @@ function makeJobsHarness(today: string) {
   return createJobsHarness({
     createCtx: () => createCtx(undefined, { site: config.site }, today),
     jobs,
+    queue: "declared",
   });
 }
 

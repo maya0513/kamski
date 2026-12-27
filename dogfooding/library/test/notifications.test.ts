@@ -496,23 +496,12 @@ describe("overdue notices endpoint", () => {
 describe("custom node transport and notice stagger", () => {
   it("builds a working memory queue from the declared producer", async () => {
     const app = makeApp();
-    const node = jobs.queue.node;
-    if (node.transport !== "custom") {
-      throw new Error("expected the custom node transport");
-    }
-    const queue = node.producer({
-      binding: null,
-      ctx: async () => app.ctx,
-      env: undefined,
-      jobs,
-    });
-    expect(queue.delayPolicy).toEqual({ maxDelayMs: 2_147_483_647, rounding: "exact" });
-    const result = await queue.enqueue("queueOverdueNotices", null, { delayMs: 0 });
+    expect(app.jobs.queue.delayPolicy).toEqual({ maxDelayMs: 2_147_483_647, rounding: "exact" });
+    const result = await app.jobs.queue.enqueue("queueOverdueNotices", null, { delayMs: 0 });
     expect(result).toMatchObject({ effectiveDelayMs: 0, kind: "enqueued" });
-    const runtime = queue as unknown as { drain(): Promise<void>; pendingCount(): number };
-    await runtime.drain();
     await app.jobs.drain();
-    expect(runtime.pendingCount()).toBe(0);
+    expect(app.jobs.pendingCount()).toBe(0);
+    expect(app.jobs.deadLetters()).toEqual([]);
     expect(app.ctx.sentMessages).toHaveLength(1);
   });
 

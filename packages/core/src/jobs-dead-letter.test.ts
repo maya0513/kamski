@@ -119,7 +119,7 @@ describe("dead letter retention source", () => {
     }
   });
 
-  it("keeps harness dead letters for the internal default retention", async () => {
+  it("honors the declared dead letter retention in the harness memory queue", async () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
@@ -129,8 +129,27 @@ describe("dead letter retention source", () => {
         harness = createJobsHarness({ ctx: {}, jobs });
       await harness.queue.enqueue("hopeless", null, { id: "harness" });
       await harness.drain();
-      await vi.advanceTimersByTimeAsync(60_000);
       expect(harness.deadLetters().map((letter) => letter.id)).toEqual(["harness"]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(harness.deadLetters()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("honors the declared dead letter retention in the declared harness queue", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-21T00:00:00Z"));
+      const jobs = failingJobs({
+          node: { deadLetterRetainMs: 60_000, transport: "memory" },
+        }),
+        harness = createJobsHarness({ ctx: {}, jobs, queue: "declared" });
+      await harness.queue.enqueue("hopeless", null, { id: "declared" });
+      await harness.drain();
+      expect(harness.deadLetters().map((letter) => letter.id)).toEqual(["declared"]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(harness.deadLetters()).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

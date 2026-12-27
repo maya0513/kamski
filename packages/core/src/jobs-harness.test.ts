@@ -67,7 +67,7 @@ describe("jobs harness", () => {
     await expect(harness.fireCron("30 * * * *")).rejects.toThrow("no declared schedule");
   });
 
-  it("accepts a ready ctx and declared bounds overrides", async () => {
+  it("runs an isolated memory queue instead of the declared custom producer", async () => {
     const ctx: Ctx = { done: [] },
       jobs = defineJobs({
         jobs: {
@@ -97,13 +97,13 @@ describe("jobs harness", () => {
           },
         ],
       }),
-      harness = createJobsHarness({ concurrency: 1, ctx, jobs, maxPending: 1 });
+      harness = createJobsHarness({ concurrency: 1, ctx, jobs, maxPending: 1, queue: "memory" });
     const fired = await harness.fireCron("0 9 * * 2", new Date("2026-12-14T09:00:00Z"));
     expect(fired.map((result) => result.kind)).toEqual(["ran"]);
     expect(ctx.done).toEqual(["ran"]);
   });
 
-  it("rejects a ctx that already declares jobQueue", () => {
+  it("rejects a ctx that already declares jobQueue", async () => {
     const jobs = defineJobs({ jobs: { tick: { handler: () => {}, payload: v.null() } } });
     expect(() => createJobsHarness({ ctx: { done: [], jobQueue: {} }, jobs })).toThrow(
       "already declares jobQueue",
@@ -111,6 +111,7 @@ describe("jobs harness", () => {
     expect(() => createJobsHarness({ ctx: null as never, jobs })).toThrow(
       "createCtx must return an object ctx",
     );
+    await Promise.resolve();
   });
 });
 
