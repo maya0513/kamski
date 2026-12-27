@@ -159,7 +159,7 @@ describe("dev static user _headers rules", () => {
     const security = await devGeneratedAndPublicResponse(ctx, "/.well-known/security.txt");
     expect(await security?.text()).toBe("Contact: mailto:security@example.test\n");
     const manifest = await devGeneratedAndPublicResponse(ctx, "/manifest.webmanifest");
-    expect(manifest?.headers.get("content-type")).toBe("application/octet-stream");
+    expect(manifest?.headers.get("content-type")).toBe("application/manifest+json; charset=utf-8");
     expect(await devGeneratedAndPublicResponse(ctx, "/_headers")).toBeNull();
   });
 });
