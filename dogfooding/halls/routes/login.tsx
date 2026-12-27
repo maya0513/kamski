@@ -26,7 +26,7 @@ export default function Login(props: PageProps<typeof page>) {
     (values) => apiClient().request("POST /api/login", { body: values }),
     {
       messages: {
-        signedIn: (output) => t(locale, "signedInAs", { name: output.name }),
+        signedIn: (output) => t(locale, "signedInAs", { name: output.body.name }),
         signInFailed: (error) =>
           apiClient().isDeclaredError("POST /api/login", error)
             ? t(locale, "loginFailed")

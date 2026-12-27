@@ -18,7 +18,7 @@ export function BatchForm() {
         setMessage("The batch could not be sent. Sign in and check the files, then try again.");
       },
       onSubmit: async (values) => {
-        const output = await apiClient().request("POST /api/posts/batch", { body: values });
+        const { body: output } = await apiClient().request("POST /api/posts/batch", { body: values });
         setResult(output);
         setMessage("");
       },

@@ -5,7 +5,11 @@ import {
   isSocketOutput,
   isSseOutput,
 } from "@kamski-js/core";
-import { assertCorsDeclaration, type RuntimeCors } from "./cors-declaration.ts";
+import {
+  assertCorsDeclaration,
+  isCorsSafelistedResponseHeader,
+  type RuntimeCors,
+} from "./cors-declaration.ts";
 import { headerFieldNames } from "./declaration-checks-headers.ts";
 import type { AnyEndpointOptions } from "./endpoint.ts";
 import type { RuntimeIdempotency } from "./idempotency-declaration.ts";
@@ -140,6 +144,31 @@ function exposableResponseHeaders(args: {
   return names;
 }
 
+function requiredResponseHeaders(args: {
+  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
+  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
+}): { name: string; subject: string }[] {
+  const required: { name: string; subject: string }[] = [];
+  const collect = (declaration: ResponseHeadersDeclaration | undefined, subject: string): void => {
+    for (const [name, declared] of Object.entries(declaration ?? {})) {
+      if (typeof declared === "object" && declared.required === true) {
+        required.push({ name: name.toLowerCase(), subject });
+      }
+    }
+  };
+  collect(args.options.responseHeaders, "responseHeaders");
+  const errors = "errors" in args.options ? args.options.errors : undefined;
+  for (const [status, declared] of Object.entries(errors ?? {})) {
+    if ("schema" in declared) {
+      collect(declared.headers, `error response headers for status ${status}`);
+    }
+  }
+  if (args.declaredRateLimits !== undefined) {
+    required.push({ name: "retry-after", subject: "the rateLimits 429 error response headers" });
+  }
+  return required;
+}
+
 function assertCorsPlacement(args: {
   context: string;
   cors: RuntimeCors;
@@ -174,6 +203,16 @@ function assertCorsPlacement(args: {
     throw new Error(
       `${context} declares cors beside a session requirement without credentials: true: the browser would not send the session cookie cross-origin and every cross-origin request would answer 401, so declare credentials: true with named trusted origins or remove the cors declaration`,
     );
+  }
+  for (const required of requiredResponseHeaders(args)) {
+    if (
+      !isCorsSafelistedResponseHeader(required.name) &&
+      !cors.exposeHeaders.includes(required.name)
+    ) {
+      throw new Error(
+        `${context} declares cors beside the required header "${required.name}" in ${required.subject} without exposing it: cross-origin code cannot read that header, so add "${required.name}" to cors.exposeHeaders, make the header optional, or remove the cors declaration`,
+      );
+    }
   }
   const exposable = exposableResponseHeaders(args);
   for (const name of cors.exposeHeaders) {

@@ -19,7 +19,7 @@ export const page = definePage({
     const id = params.id;
     const client = apiClient();
     try {
-      const hall = await client.request("GET /api/halls/[id]", {
+      const { body: hall } = await client.request("GET /api/halls/[id]", {
         params: { id },
       });
       return { hall, locale };
@@ -59,7 +59,7 @@ export default function HallDetail(props: PageProps<typeof page>) {
           }
         },
         onSubmit: async (values) => {
-          const booking = await apiClient().request("POST /api/bookings", {
+          const { body: booking } = await apiClient().request("POST /api/bookings", {
             body: {
               date: values.date,
               hallId: props.hall.id,

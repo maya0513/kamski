@@ -192,7 +192,7 @@ describe("noContent declaration types and combinations", () => {
     const combined = defineEndpoint(
       {
         auth: "public",
-        cors: { origins: ["https://partner.example"] },
+        cors: { exposeHeaders: ["retry-after"], origins: ["https://partner.example"] },
         idempotency: {
           maxStoredResponseBytes: 1024,
           principal: () => "user-1",

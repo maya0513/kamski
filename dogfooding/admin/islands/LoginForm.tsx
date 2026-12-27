@@ -12,7 +12,7 @@ export function LoginForm(props: { next?: string | undefined }) {
     {
       csrfCookieName,
       messages: {
-        signedIn: (output) => `Signed in as ${output.name} (${output.role}).`,
+        signedIn: (output) => `Signed in as ${output.body.name} (${output.body.role}).`,
       },
       next: props.next,
       signOut: () => apiClient().request("POST /api/logout"),

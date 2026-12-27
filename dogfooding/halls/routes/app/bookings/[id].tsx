@@ -22,7 +22,7 @@ export const page = definePage({
     const id = params.id;
     const client = apiClient();
     try {
-      const booking = await client.request("GET /api/bookings/[id]", {
+      const { body: booking } = await client.request("GET /api/bookings/[id]", {
         params: { id },
       });
       return { booking, locale };
@@ -60,7 +60,7 @@ export default function BookingDetail(props: PageProps<typeof page>) {
     cancellingRef.current = true;
     setCancelling(true);
     try {
-      const booking = await apiClient().request("POST /api/bookings/[id]/cancel", {
+      const { body: booking } = await apiClient().request("POST /api/bookings/[id]/cancel", {
         params: { id: props.booking.id },
       });
       setStatus(booking.status);

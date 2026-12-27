@@ -7,7 +7,7 @@ export function BookActions(props: { slug: string }) {
 
   const borrow = async (): Promise<void> => {
     try {
-      const loan = await apiClient().request("POST /api/books/[slug]/borrow", {
+      const { body: loan } = await apiClient().request("POST /api/books/[slug]/borrow", {
         params: { slug: props.slug },
       });
       setMessage(`Borrowed. Due back on ${loan.dueAt}.`);
@@ -18,7 +18,7 @@ export function BookActions(props: { slug: string }) {
 
   const reserve = async (): Promise<void> => {
     try {
-      const reservation = await apiClient().request("POST /api/books/[slug]/reserve", {
+      const { body: reservation } = await apiClient().request("POST /api/books/[slug]/reserve", {
         params: { slug: props.slug },
       });
       setMessage(`Reserved. You are number ${reservation.position} in the queue.`);

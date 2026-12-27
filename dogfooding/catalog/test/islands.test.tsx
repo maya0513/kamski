@@ -49,19 +49,19 @@ describe("typed client", () => {
   it("requests the search and detail endpoints through the generated client", async () => {
     const app = makeApp();
     installFetch(app);
-    const list = await apiClient().request("GET /api/products", {
+    const { body: list } = await apiClient().request("GET /api/products", {
       query: { category: ["kitchen"], inStock: "true" },
     });
     expect(list.total).toBe(995);
     expect(list.items).toHaveLength(24);
     expect(list.totalPages).toBe(42);
-    const second = await apiClient().request("GET /api/products", {
+    const { body: second } = await apiClient().request("GET /api/products", {
       query: { page: "2", perPage: "48" },
     });
     expect(second.page).toBe(2);
     expect(second.perPage).toBe(48);
     expect(second.items).toHaveLength(48);
-    const detail = await apiClient().request("GET /api/products/[slug]", {
+    const { body: detail } = await apiClient().request("GET /api/products/[slug]", {
       params: { slug: "ceramic-vase" },
     });
     expect(detail.name).toBe("Ceramic vase");

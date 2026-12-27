@@ -289,8 +289,11 @@ describe("declared response marking", () => {
       () => ({ ok: true }),
     );
     expect(declaredErrorInfo(many)).toEqual({
+      errorHeaders: {},
       errorStatuses: [301, 404, 500, 503],
+      noContent: false,
       rawErrorStatuses: [404, 503],
+      responseHeaders: [],
     });
   });
 });

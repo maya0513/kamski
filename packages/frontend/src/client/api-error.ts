@@ -16,8 +16,13 @@ export type ApiError<Status extends number = number, Body = unknown> = Error & {
   readonly status: Status;
 };
 
-export type DeclaredApiError<Status extends number = number, Body = unknown> = Error & {
+export type DeclaredApiError<
+  Status extends number = number,
+  Body = unknown,
+  Headers = Record<never, never>,
+> = Error & {
   readonly body: Body;
+  readonly headers: Headers;
   readonly key: string;
   readonly kind: "declared";
   readonly name: "DeclaredApiError";
@@ -45,13 +50,19 @@ export function createApiError<Status extends number, Body>(
   });
 }
 
-export function createDeclaredApiError<Status extends number, Body>(
+export function createDeclaredApiError<
+  Status extends number,
+  Body,
+  Headers extends Record<string, string | undefined> = Record<never, never>,
+>(
   key: string,
   status: Status,
   body: Body,
-): DeclaredApiError<Status, Body> {
+  headers: Headers = {} as Headers,
+): DeclaredApiError<Status, Body, Headers> {
   return Object.assign(new Error(`api request failed with status ${status}`), {
     body,
+    headers,
     key,
     kind: "declared" as const,
     name: "DeclaredApiError" as const,
@@ -96,7 +107,11 @@ export function isDeclaredApiError(error: unknown): error is DeclaredApiError {
     isApiError(error) &&
     error.kind === "declared" &&
     "key" in error &&
-    typeof error.key === "string"
+    typeof error.key === "string" &&
+    "headers" in error &&
+    typeof error.headers === "object" &&
+    error.headers !== null &&
+    !Array.isArray(error.headers)
   );
 }
 

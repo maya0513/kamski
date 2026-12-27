@@ -262,7 +262,7 @@ describe("version bumps across write paths", () => {
       fetch: async (url, init) => app.dispatch(new Request(url, init)),
       headers: { cookie: member.cookie, "x-csrf-token": member.csrf },
     });
-    const updated = await client.request("PATCH /api/records/[id]", {
+    const { body: updated } = await client.request("PATCH /api/records/[id]", {
       body: { title: "Written through the generated client" },
       headers: { "if-match": '"record-5-v1"' },
       params: { id: "record-5" },

@@ -22,4 +22,5 @@ export {
   declaredCsrfCookieName,
   declaredErrorInfo,
   type DeclaredErrorInfo,
+  type DeclaredHeaderInfo,
 } from "./endpoints/declared-response.ts";

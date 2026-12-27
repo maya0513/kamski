@@ -19,7 +19,7 @@ export function PostForm() {
         setMessage("The submission could not be sent. Sign in and try again.");
       },
       onSubmit: async (values) => {
-        const output = await apiClient().request("POST /api/posts", { body: values });
+        const { body: output } = await apiClient().request("POST /api/posts", { body: values });
         setResult(output);
         setMessage("");
       },

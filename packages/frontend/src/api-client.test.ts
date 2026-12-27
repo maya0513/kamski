@@ -30,7 +30,10 @@ describe("createApiClient", () => {
   it("calls a parameterless endpoint and returns the parsed JSON", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { status: "ok" })),
       client = makeClient(routes, { fetch });
-    await expect(client.request("GET /api/health")).resolves.toEqual({ status: "ok" });
+    await expect(client.request("GET /api/health")).resolves.toEqual({
+      body: { status: "ok" },
+      headers: {},
+    });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe("/api/health");
     expect(calls[0]?.init.method).toBe("GET");
@@ -81,7 +84,8 @@ describe("createApiClient", () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { echo: "hi" })),
       client = makeClient(routes, { fetch, headers: { authorization: "Bearer token" } });
     await expect(client.request("POST /api/echo", { body: { text: "hi" } })).resolves.toEqual({
-      echo: "hi",
+      body: { echo: "hi" },
+      headers: {},
     });
     expect(calls[0]?.init.body).toBe(JSON.stringify({ text: "hi" }));
     expect(calls[0]?.init.headers).toEqual({
@@ -99,7 +103,9 @@ describe("createApiClient", () => {
     );
     expect(calls).toHaveLength(0);
   });
+});
 
+describe("createApiClient failures", () => {
   it("throws a ValidationError carrying the issues for a validation failure", async () => {
     const failure = {
         error: "validation_failed",
@@ -149,10 +155,16 @@ describe("createApiClient", () => {
   it("returns undefined for an empty success body and text for a non-JSON body", async () => {
     const empty = stubFetch(new Response(null, { status: 204 })),
       client = makeClient(routes, { fetch: empty.fetch });
-    await expect(client.request("GET /api/health")).resolves.toBeUndefined();
+    await expect(client.request("GET /api/health")).resolves.toEqual({
+      body: undefined,
+      headers: {},
+    });
     const text = stubFetch(new Response("plain", { status: 200 })),
       textClient = makeClient(routes, { fetch: text.fetch });
-    await expect(textClient.request("GET /api/health")).resolves.toBe("plain");
+    await expect(textClient.request("GET /api/health")).resolves.toEqual({
+      body: "plain",
+      headers: {},
+    });
   });
 
   it("uses globalThis.fetch when no fetch is injected", async () => {
@@ -163,7 +175,10 @@ describe("createApiClient", () => {
     vi.stubGlobal("fetch", spy);
     try {
       const client = makeClient(routes);
-      await expect(client.request("GET /api/health")).resolves.toEqual({ ok: true });
+      await expect(client.request("GET /api/health")).resolves.toEqual({
+        body: { ok: true },
+        headers: {},
+      });
       expect(spy).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
@@ -379,20 +394,5 @@ describe("api client types", () => {
       query?: { since?: string };
     }>();
     expectTypeOf<Record<string, never>>().toExtend<ApiCallInput<Resume>>();
-  });
-});
-
-describe("createApiClient declared headers", () => {
-  it("sends declared input headers, skipping absent ones", async () => {
-    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient(routes, { fetch, headers: { "x-base": "1" } });
-    await client.request("GET /api/health", {
-      headers: { "x-count": 3, "x-skip": undefined, "x-token": "abc" },
-    });
-    expect(calls[0]?.init.headers).toEqual({
-      "x-base": "1",
-      "x-count": "3",
-      "x-token": "abc",
-    });
   });
 });

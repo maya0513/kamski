@@ -118,6 +118,8 @@ export default defineConfig({
       // 検証失敗の応答形の判定は動的境界のため型表明を解く。
       files: ["src/client/api-error.ts"],
       rules: {
+        "max-params": "off",
+        "typescript/no-generated-empty-object-type": "off",
         "typescript/no-unsafe-type-assertion": "off",
       },
     },
@@ -163,7 +165,11 @@ export default defineConfig({
     },
     {
       // 入力なしの呼び出し型が空の型になること自体を検証するテスト。
-      files: ["src/api-client.test.ts", "src/api-client-idempotency.test.ts"],
+      files: [
+        "src/api-client.test.ts",
+        "src/api-client-idempotency.test.ts",
+        "src/api-client-response-headers.test.ts",
+      ],
       rules: {
         "typescript/no-generated-empty-object-type": "off",
       },

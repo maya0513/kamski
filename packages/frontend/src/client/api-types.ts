@@ -70,6 +70,36 @@ export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O 
 
 type MethodOf<E> = E extends { readonly __types?: { method: infer M } } ? M : never;
 
+type HeaderValueOf<D> = D extends { readonly required: true } ? string : string | undefined;
+
+type DeclaredHeadersOf<H> = [H] extends [never]
+  ? Record<never, never>
+  : NonNullable<H> extends Record<string, unknown>
+    ? {
+        [K in keyof NonNullable<H> & string as Lowercase<K>]: HeaderValueOf<NonNullable<H>[K]>;
+      }
+    : Record<never, never>;
+
+type ResponseHeadersOf<E> = E extends { readonly __types?: { responseHeaders: infer H } }
+  ? DeclaredHeadersOf<H>
+  : Record<never, never>;
+
+type IdempotencyOf<E> = E extends { readonly __types?: { idempotency: infer I } } ? I : never;
+
+type IdempotencyReplayHeaderOf<E> =
+  true extends IdempotencyOf<E>
+    ? IdempotencyOf<E> extends true
+      ? { "idempotency-replayed"?: "true" }
+      : Record<never, never>
+    : Record<never, never>;
+
+export type ApiCallHeaders<E> = Flatten<ResponseHeadersOf<E> & IdempotencyReplayHeaderOf<E>>;
+
+export interface ApiCallResult<E> {
+  body: ApiCallOutput<E>;
+  headers: ApiCallHeaders<E>;
+}
+
 type SocketMessagesOf<E> = E extends { readonly __types?: { output: infer O } }
   ? O extends SocketOutput<infer Receive, infer Send>
     ? { receive: Receive; send: Send }
@@ -97,6 +127,10 @@ type DeclaredErrorBodyOf<X> = X extends { readonly schema: infer S }
 
 type ErrorsOf<E> = E extends { readonly __types?: { errors: infer Err } } ? Err : never;
 
+type DeclaredErrorHeadersOf<X> = X extends { readonly headers?: infer H }
+  ? DeclaredHeadersOf<H>
+  : Record<never, never>;
+
 export type ApiCallErrors<E> =
   ErrorsOf<E> extends Record<number, unknown>
     ? {
@@ -106,7 +140,8 @@ export type ApiCallErrors<E> =
             ? MethodOf<E> extends "HEAD"
               ? null
               : DeclaredErrorBodyOf<ErrorsOf<E>[Status]>
-            : DeclaredErrorBodyOf<ErrorsOf<E>[Status]>
+            : DeclaredErrorBodyOf<ErrorsOf<E>[Status]>,
+          Flatten<DeclaredErrorHeadersOf<ErrorsOf<E>[Status]> & IdempotencyReplayHeaderOf<E>>
         >;
       }[keyof ErrorsOf<E> & number]
     : never;
@@ -164,6 +199,11 @@ export type ApiEventSourceFactory = (url: string, init?: ApiEventSourceInit) => 
 
 export type ApiBodyField = BodyFieldShape;
 
+export interface ApiDeclaredHeader {
+  name: string;
+  required: boolean;
+}
+
 export interface ApiRouteData {
   key: string;
   method: string;
@@ -174,10 +214,13 @@ export interface ApiRouteData {
   cors?: { credentials: boolean };
   socket?: boolean;
   sse?: boolean;
+  noContent?: boolean;
   bodyFields?: Record<string, ApiBodyField>;
   formUnavailable?: boolean;
   errorStatuses?: readonly number[];
   rawErrorStatuses?: readonly number[];
+  responseHeaders?: readonly ApiDeclaredHeader[];
+  errorHeaders?: Readonly<Record<string, readonly ApiDeclaredHeader[]>>;
 }
 
 export interface ApiRequestInput {

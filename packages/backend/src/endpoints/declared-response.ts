@@ -119,14 +119,29 @@ export async function declaredResponse(
   }
 }
 
+export interface DeclaredHeaderInfo {
+  name: string;
+  required: boolean;
+}
+
 export interface DeclaredErrorInfo {
+  errorHeaders: Record<string, DeclaredHeaderInfo[]>;
   errorStatuses: number[];
+  noContent: boolean;
   rawErrorStatuses: number[];
+  responseHeaders: DeclaredHeaderInfo[];
+}
+
+function headerInfoList(normalized: NormalizedResponseHeaders): DeclaredHeaderInfo[] {
+  return Object.entries(normalized)
+    .map(([name, header]) => ({ name, required: header.required }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 export function declaredErrorInfo(endpoint: Endpoint): DeclaredErrorInfo {
   const errorStatuses: number[] = [],
-    rawErrorStatuses: number[] = [];
+    rawErrorStatuses: number[] = [],
+    errorHeaders: Record<string, DeclaredHeaderInfo[]> = {};
   for (const [statusText, entry] of Object.entries(endpoint.errors)) {
     const status = Number(statusText),
       declared = "schema" in entry ? entry.schema : entry;
@@ -134,10 +149,22 @@ export function declaredErrorInfo(endpoint: Endpoint): DeclaredErrorInfo {
     if (isRawOutput(declared)) {
       rawErrorStatuses.push(status);
     }
+    if ("schema" in entry) {
+      const headers = headerInfoList(normalizedResponseHeaders(entry.headers));
+      if (headers.length > 0) {
+        errorHeaders[statusText] = headers;
+      }
+    }
   }
   errorStatuses.sort((a, b) => a - b);
   rawErrorStatuses.sort((a, b) => a - b);
-  return { errorStatuses, rawErrorStatuses };
+  return {
+    errorHeaders,
+    errorStatuses,
+    noContent: isNoContentOutput(endpoint.output),
+    rawErrorStatuses,
+    responseHeaders: headerInfoList(endpoint.responseHeaders),
+  };
 }
 
 export function declaredCsrfCookieName(endpoint: Endpoint): string | null {

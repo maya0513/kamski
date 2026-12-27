@@ -10,7 +10,7 @@ export function LoginForm(props: { next?: string | undefined }) {
     (values) => apiClient().request("POST /api/login", { body: values }),
     {
       messages: {
-        signedIn: (output) => `Signed in as ${output.name} (${output.role}).`,
+        signedIn: (output) => `Signed in as ${output.body.name} (${output.body.role}).`,
         signInFailed: (error) => {
           const client = apiClient();
           if (client.isDeclaredError("POST /api/login", error)) {

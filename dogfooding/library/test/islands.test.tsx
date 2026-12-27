@@ -129,7 +129,7 @@ describe("LoginForm island", () => {
       limited
         ? Response.json(
             { error: "rate_limited" },
-            { headers: { "x-kamski-declared-error": "1" }, status: 429 },
+            { headers: { "retry-after": "30", "x-kamski-declared-error": "1" }, status: 429 },
           )
         : new Response("nope", { status: 500 });
     vi.stubGlobal("fetch", stub);

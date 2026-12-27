@@ -193,8 +193,11 @@ describe("declared error info ordering", () => {
       },
     });
     expect(declaredErrorInfo(endpoint)).toEqual({
+      errorHeaders: {},
       errorStatuses: [400, 404, 409, 500],
+      noContent: false,
       rawErrorStatuses: [400, 404],
+      responseHeaders: [],
     });
   });
 });

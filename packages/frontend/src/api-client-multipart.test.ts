@@ -29,7 +29,7 @@ describe("multipart requests", () => {
           title: "A fossil",
         },
       }),
-    ).resolves.toEqual({ id: "a1" });
+    ).resolves.toEqual({ body: { id: "a1" }, headers: {} });
     expect(calls).toHaveLength(1);
     const init = calls[0]?.init;
     expect(init?.headers).not.toHaveProperty("content-type");

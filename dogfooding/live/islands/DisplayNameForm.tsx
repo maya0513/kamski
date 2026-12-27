@@ -18,7 +18,7 @@ export function DisplayNameForm(props: DisplayNameFormProps) {
         setMessage("Could not save that display name.");
       },
       onSubmit: async (values) => {
-        const output = await apiClient().request("POST /api/display-name", { body: values });
+        const { body: output } = await apiClient().request("POST /api/display-name", { body: values });
         setMessage(`Saved. The board will greet you as ${output.displayName}.`);
       },
     });

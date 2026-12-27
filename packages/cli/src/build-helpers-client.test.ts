@@ -107,6 +107,9 @@ describe("assertDiscoveryModule", () => {
           cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
         },
       ],
     };
@@ -144,6 +147,9 @@ describe("assertDiscoveryModule", () => {
       cors: null,
       errorStatuses: [],
       rawErrorStatuses: [],
+      errorHeaders: {},
+      noContent: false,
+      responseHeaders: [],
     };
     for (const bad of [
       null,
@@ -160,6 +166,14 @@ describe("assertDiscoveryModule", () => {
       { ...entry, errorStatuses: "no" },
       { ...entry, errorStatuses: [401, "x"] },
       { ...entry, rawErrorStatuses: null },
+      { ...entry, noContent: "no" },
+      { ...entry, responseHeaders: "no" },
+      { ...entry, responseHeaders: [{ name: 1, required: true }] },
+      { ...entry, responseHeaders: [{ name: "etag", required: "yes" }] },
+      { ...entry, responseHeaders: [null] },
+      { ...entry, errorHeaders: [] },
+      { ...entry, errorHeaders: null },
+      { ...entry, errorHeaders: { 412: "no" } },
       { ...entry, csrfCookieName: 42 },
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
@@ -185,6 +199,9 @@ describe("checkClientFreshness", () => {
       cors: null,
       errorStatuses: [],
       rawErrorStatuses: [],
+      errorHeaders: {},
+      noContent: false,
+      responseHeaders: [],
     },
   ];
 
@@ -273,6 +290,9 @@ describe("expectedClientSource idempotency", () => {
           multipart: false,
           path: "/api/orders",
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
           socket: false,
           sse: false,
           undescribedBody: false,
@@ -288,6 +308,9 @@ describe("expectedClientSource idempotency", () => {
           multipart: false,
           path: "/api/health",
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
           socket: false,
           sse: false,
           undescribedBody: false,
@@ -317,6 +340,9 @@ describe("expectedClientSource webhook", () => {
           multipart: false,
           path: "/api/webhooks/payment",
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
           socket: false,
           sse: false,
           undescribedBody: false,
@@ -333,19 +359,22 @@ describe("expectedClientSource webhook", () => {
 });
 
 describe("expectedClientSource cors", () => {
-  it("carries the declared credentials mode in the generated route data", () => {
+  it("carries the credentials mode, no-content mark, and declared headers", () => {
     const source = expectedClientSource(
       [
         {
           cors: { credentials: true },
           csrfCookieName: null,
-          errorStatuses: [],
+          errorHeaders: { 412: [{ name: "etag", required: true }] },
+          errorStatuses: [412],
           file: "me.ts",
           idempotent: false,
-          method: "GET",
+          method: "DELETE",
           multipart: false,
+          noContent: true,
           path: "/api/me",
           rawErrorStatuses: [],
+          responseHeaders: [{ name: "etag", required: true }],
           socket: false,
           sse: false,
           undescribedBody: false,
@@ -355,7 +384,7 @@ describe("expectedClientSource cors", () => {
       "/app/endpoints",
     );
     expect(source).toContain(
-      '{ key: "GET /api/me", method: "GET", path: "/api/me", cors: { credentials: true } }',
+      '{ key: "DELETE /api/me", method: "DELETE", path: "/api/me", cors: { credentials: true }, noContent: true, errorStatuses: [412], responseHeaders: [{"name":"etag","required":true}], errorHeaders: {"412":[{"name":"etag","required":true}]} },',
     );
   });
 });

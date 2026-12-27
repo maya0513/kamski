@@ -3,7 +3,7 @@ import { readApiResponse } from "./api-response.ts";
 import type {
   ApiCallErrors,
   ApiCallInput,
-  ApiCallOutput,
+  ApiCallResult,
   ApiClientOptions,
   ApiEventSource,
   ApiEventSourceFactory,
@@ -50,8 +50,11 @@ export type {
   ApiBodyField,
   ApiCallEvents,
   ApiCallErrors,
+  ApiCallHeaders,
   ApiCallInput,
   ApiCallOutput,
+  ApiCallResult,
+  ApiDeclaredHeader,
   ApiCallStreamError,
   ApiClientOptions,
   ApiEventSource,
@@ -72,7 +75,7 @@ export interface ApiClient<Map> {
   request<K extends keyof Map & string>(
     key: K,
     input?: ApiCallInput<Map[K]>,
-  ): Promise<ApiCallOutput<Map[K]>>;
+  ): Promise<ApiCallResult<Map[K]>>;
   isDeclaredError<K extends keyof Map & string>(
     key: K,
     error: unknown,
@@ -232,7 +235,7 @@ export function createApiClient<Map>(
     request: async <K extends keyof Map & string>(
       key: K,
       input?: ApiCallInput<Map[K]>,
-    ): Promise<ApiCallOutput<Map[K]>> => {
+    ): Promise<ApiCallResult<Map[K]>> => {
       const prepared = routeFor(key),
         { route } = prepared;
       if (route.webhook === true) {
@@ -285,7 +288,7 @@ export function createApiClient<Map>(
           options?.locale ??
             (typeof document === "undefined" ? undefined : document.documentElement.lang),
         ),
-      )) as ApiCallOutput<Map[K]>;
+      )) as ApiCallResult<Map[K]>;
     },
     subscribe: <K extends SseKeyOf<Map>>(
       key: K,

@@ -117,7 +117,7 @@ describe("api client helper", () => {
   it("calls the API through the generated client", async () => {
     const app = makeApp();
     const jar = installFetch(app);
-    const health = await apiClient().request("GET /api/health");
+    const { body: health } = await apiClient().request("GET /api/health");
     expect(health.status).toBe("ok");
     expect(jar.cookie()).toBe("");
   });

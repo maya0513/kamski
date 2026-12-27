@@ -32,7 +32,7 @@ export function Cart() {
     }
     try {
       const code = couponRef.current.trim();
-      const result = await apiClient().request("POST /api/cart/quote", {
+      const { body: result } = await apiClient().request("POST /api/cart/quote", {
         body: code === "" ? { items } : { couponCode: code, items },
       });
       setQuote(result);
@@ -86,7 +86,7 @@ export function Cart() {
         if (checkoutKeyRef.current?.payload !== payload) {
           checkoutKeyRef.current = { key: crypto.randomUUID(), payload };
         }
-        const order = await apiClient().request("POST /api/orders", {
+        const { body: order } = await apiClient().request("POST /api/orders", {
           body,
           idempotencyKey: checkoutKeyRef.current.key,
         });

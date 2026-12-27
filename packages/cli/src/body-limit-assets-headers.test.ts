@@ -40,6 +40,9 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
     cors: null,
     errorStatuses: [],
     rawErrorStatuses: [],
+    errorHeaders: {},
+    noContent: false,
+    responseHeaders: [],
   };
 }
 

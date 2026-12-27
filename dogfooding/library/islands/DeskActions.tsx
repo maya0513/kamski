@@ -9,7 +9,7 @@ export function DeskActions() {
 
   const invalidate = async (): Promise<void> => {
     try {
-      const output = await apiClient().request("POST /api/admin/cache/invalidate", {
+      const { body: output } = await apiClient().request("POST /api/admin/cache/invalidate", {
         body: { tag },
       });
       setMessage(`Cache tag "${output.tag}" invalidated.`);

@@ -285,12 +285,18 @@ describe("response header declaration validation", () => {
       },
     });
     expect(declaredErrorInfo(ep)).toEqual({
+      errorHeaders: {},
       errorStatuses: [400, 404, 410, 429],
+      noContent: false,
       rawErrorStatuses: [404, 410],
+      responseHeaders: [],
     });
     expect(declaredErrorInfo(epWith(async () => ({ ok: true })))).toEqual({
+      errorHeaders: {},
       errorStatuses: [],
+      noContent: false,
       rawErrorStatuses: [],
+      responseHeaders: [],
     });
   });
 });

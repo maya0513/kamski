@@ -211,3 +211,55 @@ describe("cors expose framework headers", () => {
     expect(endpoint.cors?.exposeHeaders).toEqual(["retry-after"]);
   });
 });
+
+describe("cors required response headers", () => {
+  it("requires exposing required headers cross-origin code must read", () => {
+    expect(() =>
+      declare({
+        cors: { origins: ["https://partner.example"] },
+        responseHeaders: { etag: { description: "Tag.", required: true } },
+      }),
+    ).toThrow('required header "etag" in responseHeaders without exposing it');
+    expect(() =>
+      declare({
+        cors: { origins: ["https://partner.example"] },
+        errors: {
+          412: {
+            description: "Stale.",
+            headers: { etag: { description: "Tag.", required: true } },
+            schema: v.object({ error: v.literal("stale") }),
+          },
+        },
+      }),
+    ).toThrow('required header "etag" in error response headers for status 412');
+    expect(() =>
+      declare({
+        cors: { origins: ["https://partner.example"] },
+        rateLimits: [
+          {
+            key: "ip",
+            limit: 5,
+            onMissingIp: "reject",
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 60,
+          },
+        ],
+      }),
+    ).toThrow('required header "retry-after" in the rateLimits 429 error response headers');
+    const exposed = declare({
+      cors: { exposeHeaders: ["etag"], origins: ["https://partner.example"] },
+      responseHeaders: { etag: { description: "Tag.", required: true } },
+    });
+    expect(exposed.cors?.exposeHeaders).toEqual(["etag"]);
+    const optional = declare({
+      cors: { origins: ["https://partner.example"] },
+      responseHeaders: { etag: "Tag." },
+    });
+    expect(optional.cors?.exposeHeaders).toEqual([]);
+    const safelisted = declare({
+      cors: { origins: ["https://partner.example"] },
+      responseHeaders: { "last-modified": { description: "Changed.", required: true } },
+    });
+    expect(safelisted.cors?.exposeHeaders).toEqual([]);
+  });
+});

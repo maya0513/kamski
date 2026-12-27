@@ -13,7 +13,7 @@ import { apiClient } from "../../../lib/api.ts";
 export const page = definePage({
   load: async ({ locale, pathname, searchParams }: ClientLoadContext<Locale>) => {
     try {
-      const output = await apiClient().request("GET /api/bookings");
+      const { body: output } = await apiClient().request("GET /api/bookings");
       return { bookings: output.bookings, locale };
     } catch (error) {
       if (isUnauthorized(error)) {

@@ -161,7 +161,7 @@ describe("HEAD and no-content client responses", () => {
       okClient = makeClient(headRoutes, { fetch: ok.fetch });
     await expect(
       okClient.request("HEAD /api/things/[id]", { params: { id: "1" } }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ body: undefined, headers: {} });
 
     const missing = stubFetch(markedResponse(404, "<svg/>", "image/svg+xml")),
       missingClient = makeClient(headRoutes, { fetch: missing.fetch });

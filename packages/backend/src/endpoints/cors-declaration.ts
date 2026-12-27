@@ -28,6 +28,10 @@ const SAFELISTED_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
 
 const MAX_AGE_SECONDS = 86_400;
 
+export function isCorsSafelistedResponseHeader(name: string): boolean {
+  return SAFELISTED_RESPONSE_HEADERS.has(name.toLowerCase());
+}
+
 function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

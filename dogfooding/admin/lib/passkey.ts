@@ -33,7 +33,7 @@ function descriptors(
 }
 
 export async function signInWithPasskey(): Promise<void> {
-  const options = await apiClient().request("POST /api/auth/passkey/authenticate/options", {
+  const { body: options } = await apiClient().request("POST /api/auth/passkey/authenticate/options", {
       body: {},
     }),
     credential = (await navigator.credentials.get({
@@ -64,7 +64,7 @@ export async function signInWithPasskey(): Promise<void> {
 }
 
 export async function registerPasskey(): Promise<void> {
-  const options = await apiClient().request("POST /api/auth/passkey/register/options"),
+  const { body: options } = await apiClient().request("POST /api/auth/passkey/register/options"),
     credential = (await navigator.credentials.create({
       publicKey: {
         attestation: options.attestation,

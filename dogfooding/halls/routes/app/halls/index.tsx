@@ -4,7 +4,7 @@ import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
   load: async ({ locale }: ClientLoadContext<Locale>) => {
-    const output = await apiClient().request("GET /api/halls");
+    const { body: output } = await apiClient().request("GET /api/halls");
     return { halls: output.halls, locale };
   },
   render: "client",

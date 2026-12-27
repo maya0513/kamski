@@ -5,11 +5,11 @@
   },
   "14vbwruy2h2": {
     "reason": "等価:UTF-8長高速判定の等値境界と、iteratorでないobjectのCSV直列化失敗は同じ結果になる",
-    "where": "src/endpoints/declared-response.ts:171:5 typeof (value as { [Symbol.iterator]?: unknown })[Symbol.it… -> true"
+    "where": "src/endpoints/declared-response.ts:198:5 typeof (value as { [Symbol.iterator]?: unknown })[Symbol.it… -> true"
   },
   "16nb9i69tto": {
     "reason": "等価:done後にbufferへ入るundefinedはstream pullで空として扱われ、同じCSV本文で閉じる",
-    "where": "src/endpoints/declared-response.ts:219:13 next.done === true -> false"
+    "where": "src/endpoints/declared-response.ts:246:13 next.done === true -> false"
   },
   "17s76tlrsuk": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
@@ -45,11 +45,11 @@
   },
   "1wbw8vt3c3o": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
-    "where": "src/endpoints/declared-response.ts:138:32 a - b -> a + b"
+    "where": "src/endpoints/declared-response.ts:159:32 a - b -> a + b"
   },
   "1ysf5dvevng": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
-    "where": "src/endpoints/declared-response.ts:138:35 a - b -> a + b"
+    "where": "src/endpoints/declared-response.ts:159:35 a - b -> a + b"
   },
   "20iq0dp5z9e": {
     "reason": "等価: mergeByOrder の二つのリストは互いに素なルート集合で order は一意であり、等号が成立することはない",
@@ -85,7 +85,7 @@
   },
   "3w3m94giwr": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
-    "where": "src/endpoints/declared-response.ts:139:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
+    "where": "src/endpoints/declared-response.ts:160:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
   },
   "75orzbu0x2": {
     "reason": "等価:改行なしdataをsplit経路で整形しても同じSSE文字列になる",
@@ -117,11 +117,11 @@
   },
   "uu9sq4k6e8": {
     "reason": "等価:done後にbufferへ入るundefinedはstream pullで空として扱われ、同じCSV本文で閉じる",
-    "where": "src/endpoints/declared-response.ts:215:33 { return; } -> {}"
+    "where": "src/endpoints/declared-response.ts:242:33 { return; } -> {}"
   },
   "xgf7weny7m": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
-    "where": "src/endpoints/declared-response.ts:138:3 errorStatuses.sort((a, b) => a - b) -> errorStatuses"
+    "where": "src/endpoints/declared-response.ts:159:3 errorStatuses.sort((a, b) => a - b) -> errorStatuses"
   },
   "ylwjf7m4hb": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",

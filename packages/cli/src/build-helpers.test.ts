@@ -193,6 +193,9 @@ describe("writeClientModule", () => {
           cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
         },
       ],
       endpointsAbsDir: "/app/endpoints",
@@ -222,6 +225,9 @@ describe("writeClientModule", () => {
           cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
         },
         {
           csrfCookieName: null,
@@ -237,6 +243,9 @@ describe("writeClientModule", () => {
           cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
         },
       ],
       endpointsAbsDir: "/app/endpoints",
@@ -249,7 +258,9 @@ describe("writeClientModule", () => {
       '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true }',
     );
   });
+});
 
+describe("writeClientModule route data", () => {
   it("carries body field shapes into the generated route data", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
     await writeClientModule({
@@ -270,6 +281,9 @@ describe("writeClientModule", () => {
           cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
         },
       ],
       endpointsAbsDir: "/app/endpoints",
@@ -299,6 +313,9 @@ describe("writeClientModule", () => {
           cors: null,
           errorStatuses: [],
           rawErrorStatuses: [],
+          errorHeaders: {},
+          noContent: false,
+          responseHeaders: [],
         },
       ],
       endpointsAbsDir: "/app/endpoints",

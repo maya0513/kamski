@@ -7,7 +7,7 @@ export function LoanActions(props: { desk: boolean; loanId: string }) {
 
   const returnLoan = async (): Promise<void> => {
     try {
-      const loan = await apiClient().request("POST /api/loans/[id]/return", {
+      const { body: loan } = await apiClient().request("POST /api/loans/[id]/return", {
         params: { id: props.loanId },
       });
       setMessage(
@@ -20,7 +20,7 @@ export function LoanActions(props: { desk: boolean; loanId: string }) {
 
   const renew = async (): Promise<void> => {
     try {
-      const loan = await apiClient().request("POST /api/loans/[id]/renew", {
+      const { body: loan } = await apiClient().request("POST /api/loans/[id]/renew", {
         params: { id: props.loanId },
       });
       setMessage(`Renewed. New due date: ${loan.dueAt}.`);
@@ -31,7 +31,7 @@ export function LoanActions(props: { desk: boolean; loanId: string }) {
 
   const markLost = async (): Promise<void> => {
     try {
-      const loan = await apiClient().request("POST /api/loans/[id]/lost", {
+      const { body: loan } = await apiClient().request("POST /api/loans/[id]/lost", {
         params: { id: props.loanId },
       });
       setMessage(`Marked lost. Fee due: ¥${loan.fineYen}.`);

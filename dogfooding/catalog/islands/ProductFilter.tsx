@@ -91,7 +91,7 @@ export function ProductFilter(props: ProductFilterProps) {
       if (q !== "") {
         query.q = q;
       }
-      const output = await apiClient().request("GET /api/products", { query });
+      const { body: output } = await apiClient().request("GET /api/products", { query });
       setResults(output.items);
       setTotal(output.total);
       setPage(output.page);
