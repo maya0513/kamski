@@ -5,11 +5,11 @@
   },
   "14vbwruy2h2": {
     "reason": "等価:UTF-8長高速判定の等値境界と、iteratorでないobjectのCSV直列化失敗は同じ結果になる",
-    "where": "src/endpoints/declared-response.ts:152:5 typeof (value as { [Symbol.iterator]?: unknown })[Symbol.it… -> true"
+    "where": "src/endpoints/declared-response.ts:171:5 typeof (value as { [Symbol.iterator]?: unknown })[Symbol.it… -> true"
   },
   "16nb9i69tto": {
     "reason": "等価:done後にbufferへ入るundefinedはstream pullで空として扱われ、同じCSV本文で閉じる",
-    "where": "src/endpoints/declared-response.ts:185:13 next.done === true -> false"
+    "where": "src/endpoints/declared-response.ts:219:13 next.done === true -> false"
   },
   "17s76tlrsuk": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
@@ -45,11 +45,11 @@
   },
   "1wbw8vt3c3o": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
-    "where": "src/endpoints/declared-response.ts:119:32 a - b -> a + b"
+    "where": "src/endpoints/declared-response.ts:138:32 a - b -> a + b"
   },
   "1ysf5dvevng": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
-    "where": "src/endpoints/declared-response.ts:120:35 a - b -> a + b"
+    "where": "src/endpoints/declared-response.ts:138:35 a - b -> a + b"
   },
   "20iq0dp5z9e": {
     "reason": "等価: mergeByOrder の二つのリストは互いに素なルート集合で order は一意であり、等号が成立することはない",
@@ -61,7 +61,7 @@
   },
   "23ij64h2e5k": {
     "reason": "等価: notifyDispatchErrorとnotifyErrorの両方がonError未定義をガードするため、観測結果は変わらない",
-    "where": "src/endpoints/dispatch.ts:214:11 run.hooks?.onError === undefined -> false"
+    "where": "src/endpoints/dispatch.ts:219:11 run.hooks?.onError === undefined -> false"
   },
   "26bffih225p": {
     "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",
@@ -77,7 +77,7 @@
   },
   "2bjbxn0utvx": {
     "reason": "等価:未宣言error statusはschemaなしで常に500になり、isErrorとrawEssencesの値は観測できない",
-    "where": "src/endpoints/declared-response.ts:48:51 [] -> [\"Stryker was here!\"]"
+    "where": "src/endpoints/declared-response.ts:55:51 [] -> [\"Stryker was here!\"]"
   },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
@@ -85,7 +85,7 @@
   },
   "3w3m94giwr": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
-    "where": "src/endpoints/declared-response.ts:120:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
+    "where": "src/endpoints/declared-response.ts:139:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
   },
   "75orzbu0x2": {
     "reason": "等価:改行なしdataをsplit経路で整形しても同じSSE文字列になる",
@@ -97,7 +97,7 @@
   },
   "kixuk2x0yl": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
-    "where": "src/build/openapi-access.ts:329:22 declared.length === 1 -> false"
+    "where": "src/build/openapi-access.ts:334:22 declared.length === 1 -> false"
   },
   "l7o2lplcm9": {
     "reason": "等価:UTF-8長高速判定の等値境界と、iteratorでないobjectのCSV直列化失敗は同じ結果になる",
@@ -105,11 +105,11 @@
   },
   "l8a34ieb4y": {
     "reason": "等価:未宣言error statusはschemaなしで常に500になり、isErrorとrawEssencesの値は観測できない",
-    "where": "src/endpoints/declared-response.ts:48:32 true -> false"
+    "where": "src/endpoints/declared-response.ts:55:32 true -> false"
   },
   "n9c95qdb70": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
-    "where": "src/build/openapi-access.ts:328:76 a[0] - b[0] -> a[0] + b[0]"
+    "where": "src/build/openapi-access.ts:333:76 a[0] - b[0] -> a[0] + b[0]"
   },
   "szrwn6rvry": {
     "reason": "等価: 正規表現はASCIIのみで構成され、uフラグの有無でマッチ結果は変わらない",
@@ -117,11 +117,11 @@
   },
   "uu9sq4k6e8": {
     "reason": "等価:done後にbufferへ入るundefinedはstream pullで空として扱われ、同じCSV本文で閉じる",
-    "where": "src/endpoints/declared-response.ts:185:33 { return; } -> {}"
+    "where": "src/endpoints/declared-response.ts:215:33 { return; } -> {}"
   },
   "xgf7weny7m": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
-    "where": "src/endpoints/declared-response.ts:119:3 errorStatuses.sort((a, b) => a - b) -> errorStatuses"
+    "where": "src/endpoints/declared-response.ts:138:3 errorStatuses.sort((a, b) => a - b) -> errorStatuses"
   },
   "ylwjf7m4hb": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
