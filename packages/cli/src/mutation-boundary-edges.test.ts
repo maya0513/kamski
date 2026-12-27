@@ -330,6 +330,13 @@ describe("content alias boundary", () => {
       { find: "@kamski-js/content", replacement: "C:/fw/content/src/index.ts" },
     ]);
     expect(windows.serverOnlyPaths).toContain("/fw/content/src");
+    expect(windows.serverOnlyPaths).toContain("/fw/content/dist");
+    const nested = clientBoundaryOptions(boundaryOptions, [
+      { find: "@kamski-js/content", replacement: "/fw/C:/content/src/index.ts" },
+    ]);
+    expect(nested.serverOnlyPaths).toContain("/fw/C:/content/src");
+    expect(nested.serverOnlyPaths).toContain("/fw/C:/content/dist");
+    expect(nested.serverOnlyPaths).not.toContain("/fw//content/src");
     expect(() => {
       assertClientImport({
         importer: "/app/routes/app.tsx",

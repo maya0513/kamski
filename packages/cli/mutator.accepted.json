@@ -35,6 +35,10 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/endpoint-orphans.ts:247:20 /\\.cjs$/u -> /\\.cjs$/"
   },
+  "199a80pikep": {
+    "reason": "等価: default 節の break を消しても switch の末尾へ落ちるだけで、後続の子ノード走査は変わらない",
+    "where": "src/build/image-transformer-hash.ts:99:14 { break; } -> {}"
+  },
   "1a26o9t6nfr": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:210:5 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./"
@@ -66,6 +70,10 @@
   "1hrxgl8e9gj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/endpoint-orphans.ts:271:7 /\\.workers\\.(?:ts|tsx)$/u -> /\\.workers\\.(?:ts|tsx)$/"
+  },
+  "1ij0qxkjm20": {
+    "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
+    "where": "src/build/image-transformer-hash.ts:36:5 /^[a-zA-Z]:[\\\\/]/u -> /^[a-zA-Z]:[\\\\/]/"
   },
   "1jvuhiswaq6": {
     "reason": "等価: literalText が読む位置（import source、computed member property）に現れるノードで文字列 value を持つのは Literal だけであり、型判定の変異は観測できない",
@@ -218,6 +226,10 @@
   "b98ltqeavh": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:189:26 \"@kamski-js\" -> \"\""
+  },
+  "bcivl120v0": {
+    "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
+    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
   "cm4brc9wmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",

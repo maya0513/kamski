@@ -158,7 +158,8 @@ async function makeGraphApp(): Promise<string> {
     "lazy.ts": "export const lazy = 1;\n",
     "lib/index.ts": "export const lib = 1;\n",
     "mapped.ts": "export const mapped = 1;\n",
-    "notes.txt": "not javascript {{{\n",
+    "notes.txt": 'import "./missing.ts"; {{{\n',
+    "only-parent.ts": "export const onlyParent = 1;\n",
     "reexport.ts": 'import { shared } from "./shared.ts";\nexport const reexported = shared;\n',
     "shared.ts": "export const shared = 1;\n",
     "star.ts": "export const star = 1;\n",
@@ -193,7 +194,7 @@ async function makeGraphApp(): Promise<string> {
   await mkdir(join(root, "sub"), { recursive: true });
   await writeFile(
     join(root, "sub", "deep.ts"),
-    `import "../helper.ts";\nimport ${JSON.stringify(absolute)};\nimport ${JSON.stringify(fileUrl)};\nexport const deep = 1;\n`,
+    `import "../helper.ts";\nimport "../only-parent.ts";\nimport ${JSON.stringify(absolute)};\nimport ${JSON.stringify(fileUrl)};\nexport const deep = 1;\n`,
   );
   return root;
 }
@@ -230,8 +231,27 @@ describe("imageTransformerHash", () => {
     );
     await expectChange("types.ts", "export interface Shape { value: string }\n");
     await expectChange("data.json", '{"value":2}\n');
-    await expectChange("notes.txt", "changed {{{\n");
+    await expectChange("notes.txt", 'import "./other-missing.ts"; changed {{{\n');
     await expectChange("shared.ts", "export const shared = 2;\n");
+    await expectChange("a.ts", 'import { b } from "./b.ts";\nexport const a = () => b + 1;\n');
+    await expectChange("b.ts", 'import { a } from "./a.ts";\nexport const b = () => a + 1;\n');
+    await expectChange("abs.ts", "export const abs = 2;\n");
+    await expectChange("fileurl.ts", "export const fileUrl = 2;\n");
+    await expectChange("only-parent.ts", "export const onlyParent = 2;\n");
+    await expectChange("lib/index.ts", "export const lib = 2;\n");
+    await expectChange("mapped.ts", "export const mapped = 2;\n");
+    await expectChange("exact.js", "export const exact = 2;\n");
+    await expectChange("exact.mjs", "export const exactMjs = 2;\n");
+    await expectChange("exact.mts", "export const exactMts = 2;\n");
+    await expectChange("exact.tsx", "export const exactTsx = 2;\n");
+    await expectChange(
+      "reexport.ts",
+      'import { shared } from "./shared.ts";\nexport const reexported = shared + 1;\n',
+    );
+    await expectChange("star.ts", "export const star = 2;\n");
+    await expectChange("lazy.ts", "export const lazy = 2;\n");
+    await expectChange("typeonly.ts", "export interface Loaded { value: string }\n");
+    await expectChange("sub/deep.ts", "export const deep = 2;\n");
     await writeFile(join(root, "exact.ts"), "export const exactTs = 2;\n");
     expect(await imageTransformerHash(transformerPath)).toBe(hash);
     const source = await readFile(transformerPath, "utf8");
@@ -273,15 +293,18 @@ describe("imageTransformerHash", () => {
     );
   });
 
-  it("names a transformer file it cannot parse", async () => {
+  it("names a transformer file it cannot parse and keeps the cause", async () => {
     const root = await makeImageApp({
       "transformer.ts": "export const = ;\n",
     });
-    await expect(imageTransformerHash(join(root, "transformer.ts"))).rejects.toThrow(
-      "cannot parse",
+    const failure = await imageTransformerHash(join(root, "transformer.ts")).then(
+      () => null,
+      (error: unknown) => error,
     );
-    await expect(imageTransformerHash(join(root, "transformer.ts"))).rejects.toThrow(
-      "transformer.ts",
-    );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain("cannot parse");
+    expect((failure as Error).message).toContain("transformer.ts");
+    expect((failure as Error).cause).toBeInstanceOf(Error);
+    expect(((failure as Error).cause as Error).message).not.toBe("");
   });
 });
