@@ -192,8 +192,9 @@ describe("DELETE /api/records/[id]", () => {
       csrf: admin.csrf,
       headers: { "if-match": '"record-3-v1"' },
     });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ deleted: true, id: "record-3", version: 1 });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("etag")).toBe('"record-3-v1"');
+    expect(await response.text()).toBe("");
     expect(app.ctx.records.some((record) => record.id === "record-3")).toBe(false);
     expect(app.ctx.auditLog.at(-1)).toMatchObject({
       action: "record.delete",
@@ -254,7 +255,7 @@ describe("version bumps across write paths", () => {
     expect(await stale.json()).toEqual({ currentVersion: 2, error: "version_conflict" });
   });
 
-  it("the generated client sends If-Match as a declared header", async () => {
+  it("the generated client carries the entity tag in typed headers", async () => {
     const app = makeApp();
     const member = await directSession(app, "member@console.example");
     const client = createClient({
@@ -262,17 +263,50 @@ describe("version bumps across write paths", () => {
       fetch: async (url, init) => app.dispatch(new Request(url, init)),
       headers: { cookie: member.cookie, "x-csrf-token": member.csrf },
     });
-    const { body: updated } = await client.request("PATCH /api/records/[id]", {
-      body: { title: "Written through the generated client" },
-      headers: { "if-match": '"record-5-v1"' },
+    const detail = await client.request("GET /api/records/[id]", {
       params: { id: "record-5" },
     });
-    expect(updated).toMatchObject({ id: "record-5", version: 2 });
+    expect(detail.headers.etag).toBe('"record-5-v1"');
+    const updated = await client.request("PATCH /api/records/[id]", {
+      body: { title: "Written through the generated client" },
+      headers: { "if-match": detail.headers.etag },
+      params: { id: "record-5" },
+    });
+    expect(updated.body).toMatchObject({ id: "record-5", version: 2 });
+    expect(updated.headers.etag).toBe('"record-5-v2"');
+    const stale: unknown = await client
+      .request("PATCH /api/records/[id]", {
+        body: { title: "Stale write through the generated client" },
+        headers: { "if-match": detail.headers.etag },
+        params: { id: "record-5" },
+      })
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    if (!client.isDeclaredError("PATCH /api/records/[id]", stale) || stale.status !== 412) {
+      throw new Error("expected a declared 412 version conflict");
+    }
+    expect(stale.headers.etag).toBe('"record-5-v2"');
+    expect(stale.body).toEqual({ currentVersion: 2, error: "version_conflict" });
     await expect(
       client.request("DELETE /api/records/[id]", {
-        headers: { "if-match": '"record-5-v2"' },
+        headers: { "if-match": updated.headers.etag },
         params: { id: "record-5" },
       }),
     ).rejects.toMatchObject({ status: 403 });
+    const admin = await directSession(app, "admin@console.example");
+    const adminClient = createClient({
+      baseUrl: "http://localhost",
+      fetch: async (url, init) => app.dispatch(new Request(url, init)),
+      headers: { cookie: admin.cookie, "x-csrf-token": admin.csrf },
+    });
+    const deleted = await adminClient.request("DELETE /api/records/[id]", {
+      headers: { "if-match": stale.headers.etag },
+      params: { id: "record-5" },
+    });
+    expect(deleted.body).toBeUndefined();
+    expect(deleted.headers.etag).toBe('"record-5-v2"');
+    expect(app.ctx.records.some((record) => record.id === "record-5")).toBe(false);
   });
 });

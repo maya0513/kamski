@@ -8,7 +8,7 @@ export const recordEtagHeader = {
     description: "The record version as a strong entity tag, for If-Match on the next write.",
     required: true,
   },
-};
+} as const;
 
 export const versionConflictErrors = {
   404: v.object({ error: v.literal("record_not_found") }),
@@ -28,7 +28,7 @@ export const versionConflictErrors = {
       error: v.literal("if_match_required"),
     }),
   },
-};
+} as const;
 
 export function recordEtag(record: ConsoleRecord): string {
   return `"${record.id}-v${record.version}"`;

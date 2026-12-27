@@ -1,8 +1,14 @@
-import { defineEndpoint, json } from "@kamski-js/backend";
+import { defineEndpoint, json, noContent, withResponse } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import { recordAudit } from "../server/audit.ts";
 import { adminRequirement, csrfRequirement, sessionRequirement } from "../server/auth.ts";
-import { checkIfMatch, ifMatchHeaders, versionConflictErrors } from "../server/record-version.ts";
+import {
+  checkIfMatch,
+  ifMatchHeaders,
+  recordEtag,
+  recordEtagHeader,
+  versionConflictErrors,
+} from "../server/record-version.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(
@@ -14,12 +20,9 @@ export default defineEndpoint(
       params: v.object({ id: v.string({ minLength: 1 }) }),
     },
     method: "DELETE",
-    output: v.object({
-      deleted: v.literal(true),
-      id: v.string(),
-      version: v.number({ int: true, min: 1 }),
-    }),
+    output: noContent(),
     path: "/api/records/[id]",
+    responseHeaders: recordEtagHeader,
   },
   (input, ctx: Readonly<AppCtx>, [session]) => {
     const index = ctx.records.findIndex((entry) => entry.id === input.params.id);
@@ -39,6 +42,6 @@ export default defineEndpoint(
       record.id,
       `deleted at v${record.version}`,
     );
-    return { deleted: true as const, id: record.id, version: record.version };
+    return withResponse(undefined, { headers: { etag: recordEtag(record) } });
   },
 );
