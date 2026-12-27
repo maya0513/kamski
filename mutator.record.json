@@ -17,18 +17,17 @@
     },
     "backend": {
       "acceptedInReport": 56,
-      "acceptedRecords": 59,
-      "commit": "6df72005e7456ba2b535a1671b9ddf871fbbe3a3",
+      "acceptedRecords": 57,
+      "commit": "a167d096e4af75678902d7ab77205dcc9c817216",
       "counts": {
         "CompileError": 2422,
-        "Killed": 3802,
+        "Killed": 3800,
         "Ignored": 56,
-        "Timeout": 10,
-        "Survived": 2
+        "Timeout": 10
       },
-      "rawKillRate": 0.9849740932642487,
+      "rawKillRate": 0.9854771784232366,
       "recordedAt": "2026-12-27",
-      "score": 0.9994756161510225
+      "score": 1
     },
     "cli": {
       "acceptedInReport": 87,
