@@ -12,7 +12,7 @@ import {
 import { loadImageTransformer } from "./image-transformer.ts";
 import { imageTransformerHash } from "./image-transformer-hash.ts";
 import { prepareRemoteSource } from "./image-remote.ts";
-import { copyFileWithDirs, writeFileWithDirs } from "@kamski-js/core/node";
+import { writeFileWithDirs } from "@kamski-js/core/node";
 import {
   type ImageFormat,
   type ImageTransformer,
@@ -207,11 +207,10 @@ async function finishSourceImage(args: {
       stagingDir,
     });
   }
-  await copyFileWithDirs(prepared.sourcePath, join(stagingDir, "images", prepared.file));
   return {
     entry: generated.entry,
     file: prepared.file,
-    files: [...generated.files, `images/${prepared.file}`],
+    files: generated.files,
   };
 }
 

@@ -47,13 +47,10 @@ export async function generateVariants(args: {
   );
   const results = await Promise.all(
     pairs.map(async ({ image, targetFormat, width }) => {
-      if (width === decoded.width && targetFormat === format) {
-        return {
-          file: null,
-          variant: { format, src: `/images/${file}`, width },
-        };
-      }
-      const name = variantFileName(file, width, targetFormat);
+      const name =
+        width === decoded.width && targetFormat === format
+          ? file
+          : variantFileName(file, width, targetFormat);
       const encoded = await transformer.encode(image, targetFormat, quality);
       await writeFileWithDirs(join(stagingDir, "images", name), encoded);
       return {
@@ -68,7 +65,7 @@ export async function generateVariants(args: {
       variants: results.map((result) => result.variant),
       width: decoded.width,
     },
-    files: results.flatMap((result) => (result.file === null ? [] : [result.file])),
+    files: results.map((result) => result.file),
   };
 }
 

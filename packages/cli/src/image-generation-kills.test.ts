@@ -169,15 +169,21 @@ describe("generateImages cache placement", () => {
 });
 
 describe("generateImages cache restore", () => {
-  it("restores the staged variants and the original from the cache", async () => {
+  it("restores the staged variants including the source-size variant from the cache", async () => {
     const root = await makeCacheApp(true);
     const config = resolveConfig({ images: { widths: [4] } });
-    await runGenerate(root, config);
+    const first = await runGenerate(root, config);
+    const firstSourceSize = await readFile(join(root, ".kamski", "internal", "images", "hero.png"));
     await rm(join(root, ".kamski"), { force: true, recursive: true });
     const second = await runGenerate(root, config);
+    expect(second.files).toEqual(first.files);
     expect(second.files).toContain("images/hero-4w.webp");
+    expect(second.files).toContain("images/hero.png");
     expect(existsSync(join(root, ".kamski", "internal", "images", "hero-4w.webp"))).toBe(true);
-    expect(existsSync(join(root, ".kamski", "internal", "images", "hero.png"))).toBe(true);
+    const secondSourceSize = await readFile(
+      join(root, ".kamski", "internal", "images", "hero.png"),
+    );
+    expect(secondSourceSize).toEqual(firstSourceSize);
   });
 
   it("regenerates when a cached variant file was deleted", async () => {

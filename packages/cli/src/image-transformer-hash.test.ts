@@ -58,17 +58,17 @@ describe("generateImages with a custom transformer cache", () => {
       "transformer.ts": countingTransformer("", '"enc"'),
     });
     const first = await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     expect(await cacheEntries(root)).toHaveLength(1);
     const second = await runGenerate(root, customConfig());
     expect(second.manifest).toEqual(first.manifest);
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     await writeFile(join(root, "transformer.ts"), countingTransformer("", '"enc2"'));
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(6);
+    expect(await encodeCount(root)).toBe(8);
     expect(await cacheEntries(root)).toHaveLength(2);
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(6);
+    expect(await encodeCount(root)).toBe(8);
   });
 
   it("regenerates after a transitive helper changes", async () => {
@@ -77,12 +77,12 @@ describe("generateImages with a custom transformer cache", () => {
       "transformer.ts": countingTransformer('import { marker } from "./helper.ts";', "marker"),
     });
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     await writeFile(join(root, "helper.ts"), 'export const marker = "two";\n');
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(6);
+    expect(await encodeCount(root)).toBe(8);
     expect(await cacheEntries(root)).toHaveLength(2);
   });
 
@@ -91,13 +91,13 @@ describe("generateImages with a custom transformer cache", () => {
       "transformer.ts": countingTransformer('import "node:path";', '"enc"'),
     });
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     await writeFile(
       join(root, "transformer.ts"),
       countingTransformer('import "node:os";', '"enc"'),
     );
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(6);
+    expect(await encodeCount(root)).toBe(8);
     expect(await cacheEntries(root)).toHaveLength(2);
   });
 
@@ -108,9 +108,9 @@ describe("generateImages with a custom transformer cache", () => {
       "transformer.ts": countingTransformer('import "./a.ts";', '"enc"'),
     });
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     await runGenerate(root, customConfig());
-    expect(await encodeCount(root)).toBe(3);
+    expect(await encodeCount(root)).toBe(4);
     expect(await cacheEntries(root)).toHaveLength(1);
   });
 

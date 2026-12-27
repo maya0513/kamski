@@ -66,8 +66,8 @@ describe("generateImages with a custom transformer", () => {
     ]);
     const variant = await readFile(join(staging, "images", "hero-320w.webp"), "utf8");
     expect(variant).toBe("enc:webp:320x160:q70");
-    const original = await readFile(join(staging, "images", "hero.png"), "utf8");
-    expect(original).toBe("1000x500");
+    const sourceSize = await readFile(join(staging, "images", "hero.png"), "utf8");
+    expect(sourceSize).toBe("enc:png:1000x500:q70");
     const manifestSource = await readFile(join(staging, "images.ts"), "utf8");
     expect(manifestSource).toContain('"/images/hero-640w.png"');
   });
@@ -121,7 +121,12 @@ describe("generateImages with a custom transformer", () => {
       },
     });
     expect(files).toContain("images/blog/photo-320w.jpg");
-    expect(existsSync(join(staging, "images", "blog", "photo.jpg"))).toBe(true);
+    expect(files).toContain("images/blog/photo.jpg");
+    expect(files).toContain("images/icon.webp");
+    const photo = await readFile(join(staging, "images", "blog", "photo.jpg"), "utf8");
+    expect(photo).toBe("enc:jpeg:400x200:q80");
+    const icon = await readFile(join(staging, "images", "icon.webp"), "utf8");
+    expect(icon).toBe("enc:webp:64x64:q80");
   });
 
   it("accepts a default export as the transformer", async () => {
@@ -132,6 +137,46 @@ describe("generateImages with a custom transformer", () => {
     const config = resolveConfig({ images: { transformer: "fake-transformer.ts" } });
     const { manifest } = await runGenerate(root, config);
     expect(Object.keys(manifest as object)).toEqual(["hero.png"]);
+  });
+});
+
+describe("generateImages with the default transformer", () => {
+  it("re-encodes the source-size source-format variant without source metadata", async () => {
+    const encoded = await defaultImageTransformer.encode(
+      { data: new Uint8ClampedArray(8 * 6 * 4).fill(180), height: 6, width: 8 },
+      "jpeg",
+      90,
+    );
+    const marker = new TextEncoder().encode("kamski-metadata-marker");
+    const comment = new Uint8Array(marker.length + 4);
+    comment.set([255, 254, 0, marker.length + 2], 0);
+    comment.set(marker, 4);
+    const source = new Uint8Array(encoded.length + comment.length);
+    source.set(encoded.subarray(0, 2), 0);
+    source.set(comment, 2);
+    source.set(encoded.subarray(2), comment.length + 2);
+    expect(new TextDecoder().decode(source)).toContain("kamski-metadata-marker");
+    const root = await makeImageApp({});
+    await mkdir(join(root, "images"), { recursive: true });
+    await writeFile(join(root, "images", "hero.jpg"), source);
+    const config = resolveConfig({ images: { quality: 70, widths: [4] } });
+    const { files, manifest, staging } = await runGenerate(root, config);
+    expect(files).toContain("images/hero.jpg");
+    expect(manifest).toEqual({
+      "hero.jpg": {
+        height: 6,
+        variants: [
+          { format: "webp", src: "/images/hero-4w.webp", width: 4 },
+          { format: "jpeg", src: "/images/hero-4w.jpg", width: 4 },
+          { format: "webp", src: "/images/hero-8w.webp", width: 8 },
+          { format: "jpeg", src: "/images/hero.jpg", width: 8 },
+        ],
+        width: 8,
+      },
+    });
+    const output = await readFile(join(staging, "images", "hero.jpg"));
+    expect(new TextDecoder().decode(output)).not.toContain("kamski-metadata-marker");
+    expect(output).not.toEqual(Buffer.from(source));
   });
 });
 
@@ -209,12 +254,15 @@ describe("generateImages with the variant cache", () => {
     const firstVariant = await readFile(
       join(root, ".kamski", "internal", "images", "hero-4w.webp"),
     );
+    const firstSourceSize = await readFile(join(root, ".kamski", "internal", "images", "hero.png"));
+    expect(first.files).toContain("images/hero.png");
     const descriptor = Object.getOwnPropertyDescriptor(defaultImageTransformer, "decode");
     Object.defineProperty(defaultImageTransformer, "decode", {
       value: async () => {
         await Promise.reject(new Error("decode must not be called on a cache hit"));
       },
     });
+    await rm(join(root, ".kamski", "internal", "images"), { recursive: true });
     try {
       const second = await runGenerate(root, cacheConfig());
       expect(second.manifest).toEqual(first.manifest);
@@ -228,6 +276,10 @@ describe("generateImages with the variant cache", () => {
       join(root, ".kamski", "internal", "images", "hero-4w.webp"),
     );
     expect(secondVariant).toEqual(firstVariant);
+    const secondSourceSize = await readFile(
+      join(root, ".kamski", "internal", "images", "hero.png"),
+    );
+    expect(secondSourceSize).toEqual(firstSourceSize);
   });
 
   const corruptions: [string, string][] = [
