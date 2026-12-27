@@ -5,7 +5,7 @@
   },
   "10p9app0afk": {
     "reason": "等価: attestedCredentialId が null のとき publicKeyJwk も null であり、後段の条件でも同じ例外になる",
-    "where": "src/passkey.ts:193:7 authData.attestedCredentialId === null -> false"
+    "where": "src/passkey.ts:202:7 authData.attestedCredentialId === null -> false"
   },
   "10wsfdqnjz1": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -45,7 +45,7 @@
   },
   "1nfgrir17dy": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:267:9 false -> true"
+    "where": "src/passkey.ts:276:9 false -> true"
   },
   "1nm38y78kt4": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -61,7 +61,7 @@
   },
   "1pzda3f501w": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/passkey.ts:309:5 args.credential.signCount !== 0 -> true"
+    "where": "src/passkey.ts:318:5 args.credential.signCount !== 0 -> true"
   },
   "1qjkqev7rk5": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
@@ -81,7 +81,7 @@
   },
   "2185x0huily": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:279:9 false -> true"
+    "where": "src/passkey.ts:288:9 false -> true"
   },
   "269a0jnuhf6": {
     "reason": "等価:importKeyのextractable flagは外部に露出せず署名結果を変えない",
@@ -117,7 +117,7 @@
   },
   "94dqq0xz3k": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
-    "where": "src/passkey.ts:229:25 end > signature.length -> false"
+    "where": "src/passkey.ts:238:25 end > signature.length -> false"
   },
   "ak8bgxbrbz": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -157,7 +157,7 @@
   },
   "l3youp289": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
-    "where": "src/passkey.ts:236:9 bytes.length > 1 -> bytes.length >= 1"
+    "where": "src/passkey.ts:245:9 bytes.length > 1 -> bytes.length >= 1"
   },
   "ltjgf44h6m": {
     "reason": "等価:署名cacheの再計算・clear時期・単一signer短絡はいずれも同じ署名と検証結果を返す性能のみの差",
@@ -177,7 +177,7 @@
   },
   "qsij7idmx3": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
-    "where": "src/passkey.ts:219:7 signature.length < 8 -> false"
+    "where": "src/passkey.ts:228:7 signature.length < 8 -> false"
   },
   "t613h7hxm6": {
     "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
@@ -185,7 +185,7 @@
   },
   "v6resumkp3": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
-    "where": "src/passkey.ts:236:9 bytes.length > 1 -> true"
+    "where": "src/passkey.ts:245:9 bytes.length > 1 -> true"
   },
   "wo2rhqgy3j": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
