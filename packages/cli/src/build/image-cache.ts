@@ -6,7 +6,7 @@ import { copyFileWithDirs } from "@kamski-js/core/node";
 import type { ImageFormat } from "@kamski-js/images";
 import type { ImageManifestEntry } from "@kamski-js/frontend/internal/build";
 
-const IMAGE_CACHE_VERSION = "3";
+const IMAGE_CACHE_VERSION = "4";
 
 export function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

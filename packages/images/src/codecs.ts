@@ -65,7 +65,7 @@ export const defaultImageTransformer: ImageTransformer = {
         `image data is ${actual}, not the declared ${format}: declare the format the file actually carries`,
       );
     }
-    return rawOutput(pipeline);
+    return rawOutput(pipeline.autoOrient());
   },
   async encode(image, format, quality) {
     const sharp = await loadSharp(),

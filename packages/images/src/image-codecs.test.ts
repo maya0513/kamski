@@ -81,18 +81,64 @@ describe("defaultImageTransformer (sharp)", () => {
     expect(again.height).toBe(1);
   });
 
-  it("does not apply EXIF orientation when decoding", async () => {
-    const source = solidImage(4, 2);
-    const jpeg = await sharp(
-      Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength),
-      { raw: { channels: 4, height: source.height, width: source.width } },
-    )
-      .jpeg()
+  it("applies EXIF orientation when decoding", async () => {
+    const labels = "ABCDEFGH";
+    const values = labels.split("").map((_, index) => 10 + index * 30);
+    const source: DecodedImage = { data: new Uint8ClampedArray(4 * 2 * 4), height: 2, width: 4 };
+    for (const [index, value] of values.entries()) {
+      source.data[index * 4] = value;
+      source.data[index * 4 + 1] = value;
+      source.data[index * 4 + 2] = value;
+      source.data[index * 4 + 3] = 255;
+    }
+    const expected: Record<number, string[]> = {
+      1: ["ABCD", "EFGH"],
+      2: ["DCBA", "HGFE"],
+      3: ["HGFE", "DCBA"],
+      4: ["EFGH", "ABCD"],
+      5: ["AE", "BF", "CG", "DH"],
+      6: ["EA", "FB", "GC", "HD"],
+      7: ["HD", "GC", "FB", "EA"],
+      8: ["DH", "CG", "BF", "AE"],
+    };
+    const buf = Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength);
+    const raw = { raw: { channels: 4 as const, height: source.height, width: source.width } };
+    const decodedAll = await Promise.all(
+      [1, 2, 3, 4, 5, 6, 7, 8].map(async (orientation) => {
+        const png = await sharp(buf, raw).png().withMetadata({ orientation }).toBuffer();
+        return defaultImageTransformer.decode(new Uint8Array(png), "png");
+      }),
+    );
+    for (const [index, decoded] of decodedAll.entries()) {
+      const rows: string[] = [];
+      for (let y = 0; y < decoded.height; y += 1) {
+        let row = "";
+        for (let x = 0; x < decoded.width; x += 1) {
+          row += labels[values.indexOf(decoded.data[(y * decoded.width + x) * 4] ?? -1)];
+        }
+        rows.push(row);
+      }
+      expect(rows).toEqual(expected[index + 1]);
+    }
+    const jpeg = await sharp(buf, raw)
+      .jpeg({ chromaSubsampling: "4:4:4", quality: 100 })
       .withMetadata({ orientation: 6 })
       .toBuffer();
-    const decoded = await defaultImageTransformer.decode(new Uint8Array(jpeg), "jpeg");
-    expect(decoded.width).toBe(4);
-    expect(decoded.height).toBe(2);
+    const decodedJpeg = await defaultImageTransformer.decode(new Uint8Array(jpeg), "jpeg");
+    expect(decodedJpeg.width).toBe(2);
+    expect(decodedJpeg.height).toBe(4);
+    let nearest = "";
+    for (let index = 0; index < 8; index += 1) {
+      const value = decodedJpeg.data[index * 4] ?? -1;
+      let best = 0;
+      for (const [i, candidate] of values.entries()) {
+        if (Math.abs(candidate - value) < Math.abs((values[best] ?? 0) - value)) {
+          best = i;
+        }
+      }
+      nearest += labels[best];
+    }
+    expect(nearest).toBe("EAFBGCHD");
   });
 
   it("encodes with the declared encoder options", async () => {

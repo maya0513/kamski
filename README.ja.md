@@ -488,7 +488,7 @@ Markdown エントリは `body` を一度だけ格納します。`html` は初�
 
 ## 画像
 
-`images/`（`imagesDir` が宣言するディレクトリ）配下の画像は、ビルド時に `images.widths` が宣言する幅、`images.formats` が宣言する形式と元の形式、`images.quality` の品質でレスポンシブなバリアントへ変換されます。変換は `@kamski-js/images` のデフォルト変換器が、そのパッケージの任意依存である sharp を通じて行います。独自の変換器を宣言するアプリには sharp は不要で、sharp が無い場合は、インストールするか `images.transformer` 宣言で置き換えるかを名指しするビルドエラーになります。デコードでは EXIF orientation を適用せずに EXIF と ICC のメタデータを落とすため、orientation フラグに頼るスマホ写真は、元画像を先に回転しておかないと横倒しのまま出ます。パスが宣言する形式と実際のデータが違う場合は、誤った名前のまま変換せず弾きます。宣言した品質は JPEG（mozjpeg）、WebP、AVIF の各エンコーダへ品質値として渡ります。PNG は可逆のため品質を使いません。エンコード結果のバイト列が sharp のバージョンやプラットフォームをまたいで同一であることは約束しません。そのためバリアントのキャッシュキーには、デフォルト変換器が変わると変わるバージョンが含まれます。アプリケーションは独自の変換器を `kamski.config.ts` にモジュールパスとして宣言します。
+`images/`（`imagesDir` が宣言するディレクトリ）配下の画像は、ビルド時に `images.widths` が宣言する幅、`images.formats` が宣言する形式と元の形式、`images.quality` の品質でレスポンシブなバリアントへ変換されます。変換は `@kamski-js/images` のデフォルト変換器が、そのパッケージの任意依存である sharp を通じて行います。独自の変換器を宣言するアプリには sharp は不要で、sharp が無い場合は、インストールするか `images.transformer` 宣言で置き換えるかを名指しするビルドエラーになります。デコードでは EXIF orientation をピクセルへ適用してから EXIF と ICC のメタデータを落とすため、orientation フラグに頼るスマホ写真も正しい向きで出ます。パスが宣言する形式と実際のデータが違う場合は、誤った名前のまま変換せず弾きます。元寸法・元形式のバリアントは、メタデータを含め元ファイルそのままです。宣言した品質は JPEG（mozjpeg）、WebP、AVIF の各エンコーダへ品質値として渡ります。PNG は可逆のため品質を使いません。エンコード結果のバイト列が sharp のバージョンやプラットフォームをまたいで同一であることは約束しません。そのためバリアントのキャッシュキーには、デフォルト変換器が変わると変わるバージョンが含まれます。アプリケーションは独自の変換器を `kamski.config.ts` にモジュールパスとして宣言します。
 
 ```ts
 import { defineConfig } from "@kamski-js/frontend";
@@ -498,7 +498,7 @@ export default defineConfig({
 });
 ```
 
-モジュールは変換器を `transformer` という名前付き export、または default export として export します。変換器は3つの async 関数を持つオブジェクトです。`decode(data, format)` はデコード済み画像（RGBA ピクセルを持つ `{ data, width, height }`）を返し、`resize(image, targetWidth)` はその幅へ縮小した画像を返し、`encode(image, format, quality)` はエンコード済みバイト列を返します。デフォルトのままにする部分を委譲するのは通常の書き方です。
+モジュールは変換器を `transformer` という名前付き export、または default export として export します。変換器は3つの async 関数を持つオブジェクトです。`decode(data, format)` は EXIF orientation を適用済みのデコード画像（RGBA ピクセルを持つ `{ data, width, height }`）を返し、`width` と `height` は表示上の寸法です。`resize(image, targetWidth)` はその幅へ縮小した画像を返し、`encode(image, format, quality)` はエンコード済みバイト列を返します。デフォルトのままにする部分を委譲するのは通常の書き方です。
 
 ```ts
 import { defaultImageTransformer, type ImageTransformer } from "@kamski-js/images";
