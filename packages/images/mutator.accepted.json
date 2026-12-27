@@ -17,7 +17,7 @@
   },
   "9wy1ha9t88": {
     "reason": "等価: quality 80 と effort 4 は sharp の WebP 既定値そのものであり、オプションを空にしても出力バイト列は同じ。宣言品質が変わる経路はエンコーダオプションのテストで固定済み",
-    "where": "src/codecs.ts:82:47 { effort: 4, quality } -> {}"
+    "where": "src/codecs.ts:86:47 { effort: 4, quality } -> {}"
   },
   "clqqtqptqv": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
