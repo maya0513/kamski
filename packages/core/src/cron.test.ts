@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   assertCronExpression,
   cloudflareCronExpressions,
+  cronTriggerFires,
   nextCronTime,
   parseCron,
   prevCronTime,
@@ -81,6 +82,28 @@ describe("cron expressions", () => {
       "0 9 */2 3 *",
       "0 9 * 3 2,3,4,5,6",
     ]);
+  });
+
+  it("treats a field covering every day as unrestricted, however it is spelled", () => {
+    expect(parseCron("0 0 */1 * 1").dayOfMonthRestricted).toBe(false);
+    expect(parseCron("0 0 1-31 * 1").dayOfMonthRestricted).toBe(false);
+    expect(parseCron("0 0 1 * 0-6").dayOfWeekRestricted).toBe(false);
+    expect(parseCron("0 0 */2 * 1").dayOfMonthRestricted).toBe(true);
+    expect(cloudflareCronExpressions("0 9 */1 * 1")).toEqual(["0 9 * * 2"]);
+    expect(cloudflareCronExpressions("0 9 1 * 0-6")).toEqual(["0 9 1 * *"]);
+    expect(nextCronTime("0 0 */1 * 1", new Date("2026-12-15T00:00:00Z")).toISOString()).toBe(
+      "2026-12-21T00:00:00.000Z",
+    );
+  });
+
+  it("fires a split schedule once on a day matching both fields", () => {
+    const mondayTheFirst = new Date("2026-06-01T09:00:00Z");
+    expect(mondayTheFirst.getUTCDay()).toBe(1);
+    expect(cronTriggerFires("0 9 1 * 1", "0 9 1 * *", mondayTheFirst)).toBe(true);
+    expect(cronTriggerFires("0 9 1 * 1", "0 9 * * 2", mondayTheFirst)).toBe(false);
+    expect(cronTriggerFires("0 9 1 * 1", "0 9 * * 2", new Date("2026-06-08T09:00:00Z"))).toBe(true);
+    expect(cronTriggerFires("0 9 1 * 1", "0 9 2 * *", mondayTheFirst)).toBe(false);
+    expect(cronTriggerFires("0 9 * * 1", "0 9 * * 2", mondayTheFirst)).toBe(true);
   });
 
   it("rejects invalid expressions", () => {

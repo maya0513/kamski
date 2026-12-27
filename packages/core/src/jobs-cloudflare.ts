@@ -1,4 +1,4 @@
-import { assertCronExpression, cloudflareCronExpressions } from "./cron.ts";
+import { assertCronExpression, cloudflareCronExpressions, cronTriggerFires } from "./cron.ts";
 import {
   assertDedupeStoreDeclared,
   claimJobEnqueue,
@@ -337,9 +337,15 @@ export async function handleScheduled<Ctx, Payloads extends Record<string, unkno
       `cron trigger ${JSON.stringify(normalized)} has no declared schedule: declare it once in defineJobs({ schedules: [{ cron, job, payload, timeZone: "UTC" }] }) and rebuild so the generated Cloudflare cron triggers match the schedules`,
     );
   }
+  const firing = matching.filter((schedule) =>
+    cronTriggerFires(schedule.cron, normalized, scheduledAt),
+  );
+  if (firing.length === 0) {
+    return;
+  }
   const resolvedCtx = await args.ctx();
   await Promise.all(
-    matching.map(async (schedule) => {
+    firing.map(async (schedule) => {
       await fireScheduledOccurrence({
         ctx: resolvedCtx,
         jobs,

@@ -1,5 +1,5 @@
 import { assertKnownKeys } from "./assert.ts";
-import { assertCronExpression, cloudflareCronExpressions } from "./cron.ts";
+import { assertCronExpression, cloudflareCronExpressions, cronTriggerFires } from "./cron.ts";
 import { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-occurrence.ts";
 import type { JobQueue, JobQueueCtx } from "./job-queue.ts";
 import { attachJobQueueProducer, createJobQueueRuntime, narrowJobQueue } from "./job-runtime.ts";
@@ -179,8 +179,12 @@ export function createJobsHarness<
           `cron trigger ${JSON.stringify(normalized)} has no declared schedule: declared schedules are ${options.jobs.schedules.map((schedule) => `${schedule.id} (${schedule.cron})`).join(", ")}`,
         );
       }
+      const firing = matching.filter(
+        (schedule) =>
+          schedule.cron === normalized || cronTriggerFires(schedule.cron, normalized, scheduledAt),
+      );
       return Promise.all(
-        matching.map(async (schedule) =>
+        firing.map(async (schedule) =>
           fireScheduledOccurrence({ ctx, jobs: options.jobs as never, schedule, scheduledAt }),
         ),
       );

@@ -101,11 +101,13 @@ export function parseCron(expression: string): CronSchedule {
     string,
     string,
   ];
+  const daysOfMonth = parseField(dayOfMonth, FIELDS[2], expression),
+    daysOfWeek = parseField(dayOfWeek, FIELDS[4], expression);
   return {
-    dayOfMonthRestricted: dayOfMonth !== "*",
-    dayOfWeekRestricted: dayOfWeek !== "*",
-    daysOfMonth: parseField(dayOfMonth, FIELDS[2], expression),
-    daysOfWeek: parseField(dayOfWeek, FIELDS[4], expression),
+    dayOfMonthRestricted: daysOfMonth.size < 31,
+    dayOfWeekRestricted: daysOfWeek.size < 7,
+    daysOfMonth,
+    daysOfWeek,
     hours: parseField(hour, FIELDS[1], expression),
     minutes: parseField(minute, FIELDS[0], expression),
     months: parseField(month, FIELDS[3], expression),
@@ -121,16 +123,27 @@ export function cloudflareCronExpressions(expression: string): string[] {
   const schedule = parseCron(expression),
     fields = assertCronExpression(expression).split(" ");
   if (!schedule.dayOfWeekRestricted) {
-    return [fields.join(" ")];
+    return [[...fields.slice(0, 4), "*"].join(" ")];
   }
   const days = [...schedule.daysOfWeek].toSorted((a, b) => a - b).map((day) => day + 1),
-    byDayOfWeek = [...fields.slice(0, 4), days.join(",")].join(" ");
+    byDayOfWeek = [...fields.slice(0, 2), "*", fields[3] as string, days.join(",")].join(" ");
   if (!schedule.dayOfMonthRestricted) {
     return [byDayOfWeek];
   }
   const byDayOfMonth = [...fields.slice(0, 4), "*"].join(" "),
     byDayOfWeekOnly = [...fields.slice(0, 2), "*", fields[3] as string, days.join(",")].join(" ");
   return [byDayOfMonth, byDayOfWeekOnly];
+}
+
+export function cronTriggerFires(expression: string, trigger: string, scheduledAt: Date): boolean {
+  const expressions = cloudflareCronExpressions(expression);
+  if (!expressions.includes(trigger)) {
+    return false;
+  }
+  if (expressions.length < 2 || trigger !== expressions[1]) {
+    return true;
+  }
+  return !parseCron(expression).daysOfMonth.has(scheduledAt.getUTCDate());
 }
 
 function dayMatches(schedule: CronSchedule, date: Date): boolean {

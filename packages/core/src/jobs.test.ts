@@ -166,6 +166,39 @@ describe("schedule payload snapshot", () => {
   });
 });
 
+describe("split cron triggers", () => {
+  it("runs a both-restricted schedule once when both triggers fire", async () => {
+    const ctx: Ctx = { done: [] },
+      jobs = defineJobs({
+        jobs: {
+          greet: {
+            handler: (c: Ctx) => {
+              c.done.push("ran");
+            },
+            payload: v.null(),
+          },
+        },
+        schedules: [{ cron: "0 9 1 * 1", job: "greet", payload: null, timeZone: "UTC" }],
+      }),
+      queue = createMemoryJobQueue({ ctx: () => ctx, jobs }),
+      scheduledAt = new Date("2026-06-01T09:00:00Z");
+    await handleScheduled({
+      cron: "0 9 1 * *",
+      ctx: () => ({ ...ctx, jobQueue: queue }),
+      jobs,
+      scheduledAt,
+    });
+    await handleScheduled({
+      cron: "0 9 * * 2",
+      ctx: () => ({ ...ctx, jobQueue: queue }),
+      jobs,
+      scheduledAt,
+    });
+    await queue.drain();
+    expect(ctx.done).toEqual(["ran"]);
+  });
+});
+
 describe("assertJobsDeclaration", () => {
   it("rejects hand-made declarations whose schedules lack the declared shape", () => {
     const handMade = {
