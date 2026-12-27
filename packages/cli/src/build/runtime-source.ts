@@ -4,10 +4,10 @@ export function renderFunctionsSource(
 ): string[] {
   return [
     `const pageMessages: PageMessages | undefined = ${pageMessages === undefined ? "undefined" : JSON.stringify(pageMessages)};`,
-    "function clientLoadingComponent(mod: RouteModule, layoutChain: string[]): ComponentType<LoadingProps> | undefined {",
+    "function clientLoadingComponent(mod: RouteModule, layoutChain: string[]): ComponentType<LoadingProps<string, Record<string, string | string[]>>> | undefined {",
     "  if (mod.loading !== undefined) return mod.loading;",
     "  for (const layoutPattern of layoutChain) {",
-    "    const declaration = layoutDeclarationValues[layoutPattern] as { loading?: ComponentType<LoadingProps> } | undefined;",
+    "    const declaration = layoutDeclarationValues[layoutPattern] as { loading?: ComponentType<LoadingProps<string, Record<string, string | string[]>>> } | undefined;",
     "    if (declaration?.loading !== undefined) return declaration.loading;",
     "  }",
     "  return undefined;",
@@ -88,7 +88,7 @@ export function renderFunctionsSource(
     '    return { cacheTags: [], kind: "props", props: {} };',
     "  }",
     "  const url = new URL(request.url);",
-    "  const value: unknown = await (mod.load as LoadFunction)({ ctx: await ensureCtx(), locale, params, pathname: url.pathname, request, searchParams: url.searchParams });",
+    "  const value: unknown = await (mod.load as LoadFunction<unknown, string, Record<string, string | string[]>>)({ ctx: await ensureCtx(), locale, params, pathname: url.pathname, request, searchParams: url.searchParams });",
     "  return resolveLoadOutcome(pattern, value);",
     "}",
     "async function outcomeToResult(",

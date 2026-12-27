@@ -189,12 +189,14 @@ export interface RouteModule {
   render?: RenderKind;
   navigation?: NavigationKind;
   getStaticPaths?: StaticPathsFunction;
-  load?: LoadFunction | ClientLoadFunction;
+  load?:
+    | LoadFunction<unknown, string, Record<string, string | string[]>>
+    | ClientLoadFunction<string, Record<string, string | string[]>>;
   cache?: PageCacheDeclaration;
   streaming?: boolean;
-  loading?: ComponentType<LoadingProps>;
-  error?: ComponentType<PageErrorProps>;
-  notFound?: ComponentType<NotFoundProps>;
+  loading?: ComponentType<LoadingProps<string, Record<string, string | string[]>>>;
+  error?: ComponentType<PageErrorProps<string, Record<string, string | string[]>>>;
+  notFound?: ComponentType<NotFoundProps<string, Record<string, string | string[]>>>;
   sitemap?: SitemapDeclaration;
   title?: PageTitle;
   meta?: PageMetaDeclaration;

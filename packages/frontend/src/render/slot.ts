@@ -110,11 +110,13 @@ function isLayoutFunction(
 
 export function layoutElement(
   component: ComponentType<LayoutProps<never>>,
-  props: LayoutProps,
+  props: LayoutProps<string, Record<string, string | string[]>>,
   content: ComponentChildren,
-): VNode<LayoutProps> {
+): VNode<LayoutProps<string, Record<string, string | string[]>>> {
   if (!isLayoutFunction(component)) {
     throw new TypeError("layout must be a component function");
   }
-  return h(component, props, content);
+  return h(component, props as LayoutProps, content) as VNode<
+    LayoutProps<string, Record<string, string | string[]>>
+  >;
 }
