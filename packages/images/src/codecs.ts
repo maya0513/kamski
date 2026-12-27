@@ -1,6 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import type sharp from "sharp";
 import type { DecodedImage, ImageFormat, ImageTransformer } from "./types.ts";
 
 export function imageFormatFromPath(path: string): ImageFormat | null {
@@ -20,208 +18,71 @@ export function imageFormatFromPath(path: string): ImageFormat | null {
   return null;
 }
 
-interface Codec {
-  decode(data: Uint8Array): Promise<DecodedImage>;
-  encode(data: DecodedImage, quality: number): Promise<Uint8Array>;
-}
+type SharpFactory = typeof sharp;
+type SharpInstance = ReturnType<SharpFactory>;
 
-interface WasmBindgenModule {
-  init(input: Uint8Array): Promise<unknown>;
-  default: unknown;
-}
+let sharpCache: Promise<SharpFactory> | null = null;
 
-interface EmscriptenModule {
-  init(module: WebAssembly.Module): Promise<unknown>;
-  default: unknown;
-}
-
-const nodeRequire = createRequire(import.meta.url);
-
-function missingDependency(packageName: string): Error {
-  return new Error(
-    `the default image transformer requires the optional dependency ${packageName}: install it, or configure images.transformer with your own transformer`,
-  );
-}
-
-function resolvePackageJson(packageName: string): string {
-  try {
-    return nodeRequire.resolve(`${packageName}/package.json`);
-  } catch {
-    throw missingDependency(packageName);
-  }
-}
-
-export async function readCodecWasm(
-  packageName: string,
-  rel: string,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const packageJson = resolvePackageJson(packageName);
-  const bytes = await readFile(join(dirname(packageJson), rel));
-  return new Uint8Array(bytes);
-}
-
-export async function importCodecModule<T>(specifier: string, packageName: string): Promise<T> {
-  try {
-    return (await import(specifier)) as T;
-  } catch {
-    throw missingDependency(packageName);
-  }
-}
-
-interface ImageDataShim {
-  colorSpace: "srgb";
-  data: Uint8ClampedArray;
-  height: number;
-  width: number;
-}
-
-function ImageData(
-  this: ImageDataShim,
-  ...args: [data: Uint8ClampedArray, width: number, height: number]
-): void {
-  const [data, width, height] = args;
-  if (data.length !== width * height * 4) {
-    throw new RangeError(
-      `ImageData data length must be width * height * 4 (${width * height * 4}): received ${data.length}`,
-    );
-  }
-  Object.assign(this, { colorSpace: "srgb", data, height, width });
-}
-
-function ensureImageData(): void {
-  const global = globalThis as { ImageData?: unknown };
-  if (global.ImageData !== undefined) {
-    return;
-  }
-  global.ImageData = ImageData;
-}
-
-function copyImage(image: DecodedImage): DecodedImage {
-  return { data: image.data, height: image.height, width: image.width };
-}
-
-async function loadPngCodec(): Promise<Codec> {
-  const bytes = await readCodecWasm("@jsquash/png", "codec/pkg/squoosh_png_bg.wasm");
-  const decodeModule = await importCodecModule<WasmBindgenModule>(
-    "@jsquash/png/decode.js",
-    "@jsquash/png",
-  );
-  const encodeModule = await importCodecModule<WasmBindgenModule>(
-    "@jsquash/png/encode.js",
-    "@jsquash/png",
-  );
-  await decodeModule.init(bytes);
-  await encodeModule.init(bytes);
-  const decode = decodeModule.default as Codec["decode"];
-  const encode = encodeModule.default as (data: DecodedImage) => Promise<ArrayBuffer>;
-  return {
-    decode,
-    encode: async (data) => new Uint8Array(await encode(data)),
-  };
-}
-
-async function loadEmscriptenCodec(
-  packageName: string,
-  decodeWasm: string,
-  encodeWasm: string,
-): Promise<Codec> {
-  const decodeModule = await importCodecModule<EmscriptenModule>(
-    `${packageName}/decode.js`,
-    packageName,
-  );
-  const encodeModule = await importCodecModule<EmscriptenModule>(
-    `${packageName}/encode.js`,
-    packageName,
-  );
-  await decodeModule.init(await WebAssembly.compile(await readCodecWasm(packageName, decodeWasm)));
-  await encodeModule.init(await WebAssembly.compile(await readCodecWasm(packageName, encodeWasm)));
-  const decode = decodeModule.default as Codec["decode"];
-  const encode = encodeModule.default as (
-    data: DecodedImage,
-    options: { quality: number },
-  ) => Promise<ArrayBuffer | Uint8Array>;
-  return {
-    decode,
-    encode: async (data, quality) => new Uint8Array(await encode(data, { quality })),
-  };
-}
-
-function emscriptenLoader(
-  packageName: string,
-  decodeWasm: string,
-  encodeWasm: string,
-): () => Promise<Codec> {
-  return async (): Promise<Codec> => {
-    const codec = await loadEmscriptenCodec(packageName, decodeWasm, encodeWasm);
-    return codec;
-  };
-}
-
-const codecLoaders: Record<ImageFormat, () => Promise<Codec>> = {
-  avif: emscriptenLoader("@jsquash/avif", "codec/dec/avif_dec.wasm", "codec/enc/avif_enc.wasm"),
-  jpeg: emscriptenLoader(
-    "@jsquash/jpeg",
-    "codec/dec/mozjpeg_dec.wasm",
-    "codec/enc/mozjpeg_enc.wasm",
-  ),
-  png: loadPngCodec,
-  webp: emscriptenLoader("@jsquash/webp", "codec/dec/webp_dec.wasm", "codec/enc/webp_enc.wasm"),
-};
-
-const codecCache = new Map<ImageFormat, Promise<Codec>>();
-
-async function loadCodec(format: ImageFormat): Promise<Codec> {
-  let cached = codecCache.get(format);
-  if (cached === undefined) {
-    cached = codecLoaders[format]();
-    codecCache.set(format, cached);
-  }
-  const codec = await cached;
-  return codec;
-}
-
-interface ResizeModule {
-  initResize(input: Uint8Array): Promise<unknown>;
-  default(
-    data: DecodedImage,
-    options: { width: number; height: number; method: "lanczos3" },
-  ): Promise<DecodedImage>;
-}
-
-let resizeCache: Promise<ResizeModule> | null = null;
-
-async function loadResize(): Promise<ResizeModule> {
-  resizeCache ??= (async (): Promise<ResizeModule> => {
-    const bytes = await readCodecWasm("@jsquash/resize", "lib/resize/pkg/squoosh_resize_bg.wasm");
-    const mod = await importCodecModule<ResizeModule>("@jsquash/resize", "@jsquash/resize");
-    await mod.initResize(bytes);
-    return mod;
+async function loadSharp(): Promise<SharpFactory> {
+  sharpCache ??= (async (): Promise<SharpFactory> => {
+    try {
+      const mod = await import("sharp");
+      return mod.default;
+    } catch {
+      throw new Error(
+        "the default image transformer requires the optional dependency sharp: install it, or configure images.transformer with your own transformer",
+      );
+    }
   })();
-  const resize = await resizeCache;
-  return resize;
+  const sharp = await sharpCache;
+  return sharp;
+}
+
+function rawInput(factory: SharpFactory, image: DecodedImage): SharpInstance {
+  return factory(Buffer.from(image.data.buffer, image.data.byteOffset, image.data.byteLength), {
+    raw: { channels: 4, height: image.height, width: image.width },
+  });
+}
+
+async function rawOutput(pipeline: SharpInstance): Promise<DecodedImage> {
+  const { data, info } = await pipeline.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return {
+    data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength),
+    height: info.height,
+    width: info.width,
+  };
 }
 
 export const defaultImageTransformer: ImageTransformer = {
   async decode(data, format) {
-    ensureImageData();
-    const codec = await loadCodec(format);
-    return copyImage(await codec.decode(data));
+    const sharp = await loadSharp(),
+      pipeline = sharp(data),
+      metadata = await pipeline.metadata();
+    const actual =
+      metadata.format === "heif" && metadata.compression === "av1" ? "avif" : metadata.format;
+    if (actual !== format) {
+      throw new Error(
+        `image data is ${actual}, not the declared ${format}: declare the format the file actually carries`,
+      );
+    }
+    return rawOutput(pipeline.rotate());
   },
   async encode(image, format, quality) {
-    ensureImageData();
-    const codec = await loadCodec(format);
-    return codec.encode(copyImage(image), quality);
+    const sharp = await loadSharp(),
+      pipeline = rawInput(sharp, image);
+    if (format === "avif") {
+      return new Uint8Array(await pipeline.avif({ effort: 2, quality }).toBuffer());
+    }
+    if (format === "jpeg") {
+      return new Uint8Array(await pipeline.jpeg({ mozjpeg: true, quality }).toBuffer());
+    }
+    if (format === "png") {
+      return new Uint8Array(await pipeline.png().toBuffer());
+    }
+    return new Uint8Array(await pipeline.webp({ effort: 4, quality }).toBuffer());
   },
   async resize(image, targetWidth) {
-    ensureImageData();
-    const resize = await loadResize();
-    const targetHeight = Math.max(1, Math.round((image.height * targetWidth) / image.width));
-    return copyImage(
-      await resize.default(copyImage(image), {
-        height: targetHeight,
-        method: "lanczos3",
-        width: targetWidth,
-      }),
-    );
+    const sharp = await loadSharp();
+    return rawOutput(rawInput(sharp, image).resize({ kernel: "lanczos3", width: targetWidth }));
   },
 };

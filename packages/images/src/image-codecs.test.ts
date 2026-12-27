@@ -1,10 +1,6 @@
+import sharp from "sharp";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  defaultImageTransformer,
-  imageFormatFromPath,
-  importCodecModule,
-  readCodecWasm,
-} from "./codecs.ts";
+import { defaultImageTransformer, imageFormatFromPath } from "./codecs.ts";
 import type { DecodedImage } from "./types.ts";
 
 function solidImage(width: number, height: number): DecodedImage {
@@ -16,14 +12,6 @@ function solidImage(width: number, height: number): DecodedImage {
     data[i + 3] = 255;
   }
   return { data, height, width };
-}
-
-function SentinelImageData(
-  this: { colorSpace: string; data: Uint8ClampedArray; height: number; width: number },
-  ...args: [data: Uint8ClampedArray, width: number, height: number]
-): void {
-  const [data, width, height] = args;
-  Object.assign(this, { colorSpace: "srgb", data, height, width });
 }
 
 describe("imageFormatFromPath", () => {
@@ -42,7 +30,7 @@ describe("imageFormatFromPath", () => {
   });
 });
 
-describe("defaultImageTransformer (WASM codecs)", () => {
+describe("defaultImageTransformer (sharp)", () => {
   it("round-trips PNG losslessly", async () => {
     const source = solidImage(4, 3);
     const encoded = await defaultImageTransformer.encode(source, "png", 80);
@@ -73,7 +61,16 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     expect(decodedWebp.height).toBe(4);
   });
 
-  it("resizes while keeping the aspect ratio, and reuses the loaded resizer", async () => {
+  it("round-trips AVIF with matching dimensions", async () => {
+    const source = solidImage(8, 6);
+    const encoded = await defaultImageTransformer.encode(source, "avif", 80);
+    expect(new TextDecoder().decode(encoded.slice(4, 12))).toContain("ftyp");
+    const decoded = await defaultImageTransformer.decode(encoded, "avif");
+    expect(decoded.width).toBe(8);
+    expect(decoded.height).toBe(6);
+  });
+
+  it("resizes while keeping the aspect ratio", async () => {
     const source = solidImage(8, 4);
     const resized = await defaultImageTransformer.resize(source, 4);
     expect(resized.width).toBe(4);
@@ -84,66 +81,27 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     expect(again.height).toBe(1);
   });
 
-  it("installs a minimal ImageData shim when the global is missing", async () => {
-    const before = (globalThis as { ImageData?: unknown }).ImageData;
-    expect(typeof before).toBe("function");
-    const ImageDataCtor = before as new (
-      data: Uint8ClampedArray,
-      width: number,
-      height: number,
-    ) => { data: Uint8ClampedArray; width: number; height: number; colorSpace: string };
-    const valid = new ImageDataCtor(new Uint8ClampedArray(4), 1, 1);
-    expect(valid.width).toBe(1);
-    expect(valid.colorSpace).toBe("srgb");
-    expect(() => new ImageDataCtor(new Uint8ClampedArray(3), 1, 1)).toThrow(RangeError);
-    await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
-    expect((globalThis as { ImageData?: unknown }).ImageData).toBe(before);
-    const holder = globalThis as { ImageData?: unknown };
-    holder.ImageData = SentinelImageData;
-    await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
-    expect(holder.ImageData).toBe(SentinelImageData);
-    holder.ImageData = before;
-    holder.ImageData = undefined;
-    const encoded = await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
-    expect(typeof holder.ImageData).toBe("function");
-    holder.ImageData = undefined;
-    await defaultImageTransformer.decode(encoded, "png");
-    expect(typeof holder.ImageData).toBe("function");
-    holder.ImageData = undefined;
-    await defaultImageTransformer.resize(solidImage(2, 2), 1);
-    expect(typeof holder.ImageData).toBe("function");
+  it("applies EXIF orientation when decoding", async () => {
+    const source = solidImage(4, 2);
+    const jpeg = await sharp(
+      Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength),
+      { raw: { channels: 4, height: source.height, width: source.width } },
+    )
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+    const decoded = await defaultImageTransformer.decode(new Uint8Array(jpeg), "jpeg");
+    expect(decoded.width).toBe(2);
+    expect(decoded.height).toBe(4);
   });
-});
 
-describe("codec loading failures", () => {
-  it("reports a missing optional dependency with guidance", async () => {
-    await expect(readCodecWasm("@jsquash/does-not-exist", "x.wasm")).rejects.toThrow(
-      "the default image transformer requires the optional dependency @jsquash/does-not-exist",
+  it("rejects data that is not the declared format", async () => {
+    const png = await defaultImageTransformer.encode(solidImage(2, 2), "png", 80);
+    await expect(defaultImageTransformer.decode(png, "jpeg")).rejects.toThrow(
+      "image data is png, not the declared jpeg",
     );
     await expect(
-      importCodecModule("./no-such-module.js", "@jsquash/does-not-exist"),
-    ).rejects.toThrow(
-      "the default image transformer requires the optional dependency @jsquash/does-not-exist",
-    );
-  });
-
-  it("reads a real codec wasm through the package layout", async () => {
-    const bytes = await readCodecWasm("@jsquash/png", "codec/pkg/squoosh_png_bg.wasm");
-    expect(bytes.length).toBeGreaterThan(1000);
-    expect(bytes[0]).toBe(0);
-    expect(bytes[1]).toBe(97);
-    expect(bytes[2]).toBe(115);
-    expect(bytes[3]).toBe(109);
-  });
-});
-
-describe("defaultImageTransformer AVIF", () => {
-  it("round-trips AVIF with matching dimensions", async () => {
-    const source = solidImage(8, 6);
-    const encoded = await defaultImageTransformer.encode(source, "avif", 80);
-    expect(new TextDecoder().decode(encoded.slice(4, 12))).toContain("ftyp");
-    const decoded = await defaultImageTransformer.decode(encoded, "avif");
-    expect(decoded.width).toBe(8);
-    expect(decoded.height).toBe(6);
+      defaultImageTransformer.decode(new Uint8Array([1, 2, 3]), "png"),
+    ).rejects.toThrow();
   });
 });
