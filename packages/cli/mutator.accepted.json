@@ -37,7 +37,7 @@
   },
   "199a80pikep": {
     "reason": "等価: default 節の break を消しても switch の末尾へ落ちるだけで、後続の子ノード走査は変わらない",
-    "where": "src/build/image-transformer-hash.ts:99:14 { break; } -> {}"
+    "where": "src/build/image-transformer-hash.ts:113:14 { break; } -> {}"
   },
   "1a26o9t6nfr": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -118,6 +118,10 @@
   "1u3ew9gfofu": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/endpoint-orphans.ts:27:19 /\\.(?:test|spec|test-helpers|test-contract)\\.[^.]+$/u -> /\\.(?:test|spec|test-helpers|test-contract)\\.[^.]+$/"
+  },
+  "1w39efr36mo": {
+    "reason": "等価: 動的importのsource位置に現れるノードで文字列valueを持つのはLiteralだけであり、Literalでないsource（識別子・テンプレートリテラル・TSAsExpression等）はvalueを持たないため、後段のtypeof判定が同じくエラーを投げる",
+    "where": "src/build/image-transformer-hash.ts:105:11 source.type !== \"Literal\" -> false"
   },
   "1xtoffr2ebl": {
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",

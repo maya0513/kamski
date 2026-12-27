@@ -103,7 +103,7 @@ describe("imageTransformerHash resolution", () => {
   it("does not invent a .ts file for an extensionless import that cannot resolve", async () => {
     await expect(
       hashOf({
-        "mis.ts": "export const mis = 1;\n",
+        "miss.ts": "export const miss = 1;\n",
         "transformer.ts": 'import "./missing";\nexport const transformer = 1;\n',
       }),
     ).rejects.toThrow('"./missing"');
@@ -167,6 +167,19 @@ describe("imageTransformerHash specifier forms", () => {
         ).rejects.toThrow(`"${specifier}"`);
       }),
     );
+  });
+
+  it("names a file URL it cannot convert to a path and keeps the cause", async () => {
+    const failure = await hashOf({
+      "transformer.ts": 'import "file:///%zz";\nexport const transformer = 1;\n',
+    }).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain('"file:///%zz"');
+    expect((failure as Error).message).toContain("transformer.ts");
+    expect((failure as Error).cause).toBeInstanceOf(Error);
   });
 
   it("names a transitive import it cannot resolve and the file importing it", async () => {

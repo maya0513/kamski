@@ -37,10 +37,26 @@ function isFileSpecifier(specifier: string): boolean {
   );
 }
 
+function cannotResolve(specifier: string, importerFile: string, cause?: unknown): Error {
+  return new Error(
+    `images.transformer cache key cannot resolve "${specifier}" imported from ${importerFile}: declare the import with a relative path to a file that exists, or remove the import`,
+    { cause },
+  );
+}
+
+function resolveBase(importerDir: string, specifier: string, importerFile: string): string {
+  if (!specifier.startsWith("file:")) {
+    return resolve(importerDir, specifier);
+  }
+  try {
+    return fileURLToPath(specifier);
+  } catch (error) {
+    throw cannotResolve(specifier, importerFile, error);
+  }
+}
+
 function resolveSpecifier(importerDir: string, specifier: string, importerFile: string): string {
-  const base = specifier.startsWith("file:")
-    ? fileURLToPath(specifier)
-    : resolve(importerDir, specifier);
+  const base = resolveBase(importerDir, specifier, importerFile);
   const candidates = [
     base,
     ...RESOLVE_EXTENSIONS.map((extension) => `${base}${extension}`),
@@ -54,9 +70,7 @@ function resolveSpecifier(importerDir: string, specifier: string, importerFile: 
       return realpathSync(candidate);
     }
   }
-  throw new Error(
-    `images.transformer cache key cannot resolve "${specifier}" imported from ${importerFile}: declare the import with a relative path to a file that exists, or remove the import`,
-  );
+  throw cannotResolve(specifier, importerFile);
 }
 
 function literalSpecifier(node: AstNode): string {
