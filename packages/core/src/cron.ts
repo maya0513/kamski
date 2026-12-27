@@ -117,15 +117,20 @@ export function assertCronExpression(expression: string): string {
   return expression.trim().replaceAll(/\s+/gu, " ");
 }
 
-export function cloudflareCronExpression(expression: string): string {
+export function cloudflareCronExpressions(expression: string): string[] {
   const schedule = parseCron(expression),
     fields = assertCronExpression(expression).split(" ");
   if (!schedule.dayOfWeekRestricted) {
-    return fields.join(" ");
+    return [fields.join(" ")];
   }
-  const days = [...schedule.daysOfWeek].toSorted((a, b) => a - b).map((day) => day + 1);
-  fields[4] = days.join(",");
-  return fields.join(" ");
+  const days = [...schedule.daysOfWeek].toSorted((a, b) => a - b).map((day) => day + 1),
+    byDayOfWeek = [...fields.slice(0, 4), days.join(",")].join(" ");
+  if (!schedule.dayOfMonthRestricted) {
+    return [byDayOfWeek];
+  }
+  const byDayOfMonth = [...fields.slice(0, 4), "*"].join(" "),
+    byDayOfWeekOnly = [...fields.slice(0, 2), "*", fields[3] as string, days.join(",")].join(" ");
+  return [byDayOfMonth, byDayOfWeekOnly];
 }
 
 function dayMatches(schedule: CronSchedule, date: Date): boolean {

@@ -232,7 +232,7 @@ export {
 } from "./jobs-cloudflare.ts";
 export {
   assertCronExpression,
-  cloudflareCronExpression,
+  cloudflareCronExpressions,
   nextCronTime,
   prevCronTime,
   parseCron,

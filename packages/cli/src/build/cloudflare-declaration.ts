@@ -1,4 +1,4 @@
-import { cloudflareCronExpression, type ResolvedJobQueueConsumer } from "@kamski-js/core";
+import { cloudflareCronExpressions, type ResolvedJobQueueConsumer } from "@kamski-js/core";
 import { jobQueueBindingOf } from "@kamski-js/core/internal";
 
 export interface CloudflareWorkerDeclaration {
@@ -133,7 +133,7 @@ export function cloudflareWorkerDeclaration(
     r2Bindings: [...(args.r2Bindings ?? [])],
     queueBindings: [...(args.queueBindings ?? [])],
     jobsQueue,
-    crons: [...new Set((args.schedules ?? []).map((cron) => cloudflareCronExpression(cron)))],
+    crons: [...new Set((args.schedules ?? []).flatMap((cron) => cloudflareCronExpressions(cron)))],
     name: args.name,
   };
 }

@@ -77,7 +77,7 @@
   },
   "1gtveagxtvh": {
     "reason": "等価: guard は安全上限で、一致するスケジュールは日・月単位の跳躍により上限のはるか手前で一致し、一致しないスケジュールはどちらでも例外になるため、1 回の追加反復は結果を変えない",
-    "where": "src/cron.ts:193:23 guard < 600_000 -> guard <= 600_000"
+    "where": "src/cron.ts:198:23 guard < 600_000 -> guard <= 600_000"
   },
   "1hgn28jwjec": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -145,7 +145,7 @@
   },
   "1swq5ik7ne0": {
     "reason": "等価: 時刻の後退を分刻みにしても到達する一致時刻は同じで、歩数だけが増える。日・月の不一致は日単位で跳ぶため guard には届かない",
-    "where": "src/cron.ts:181:7 schedule.hours.has(candidate.getUTCHours()) -> true"
+    "where": "src/cron.ts:186:7 schedule.hours.has(candidate.getUTCHours()) -> true"
   },
   "1syd7sxr58j": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -269,7 +269,7 @@
   },
   "27u4dhp7tjt": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/cron.ts:166:7 candidate.setUTCHours(0, 0, 0, 0); -> ;"
+    "where": "src/cron.ts:171:7 candidate.setUTCHours(0, 0, 0, 0); -> ;"
   },
   "27z5h1zroiu": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -285,7 +285,7 @@
   },
   "29m1yi97xbs": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/cron.ts:145:7 schedule.hours.has(candidate.getUTCHours()) -> true"
+    "where": "src/cron.ts:150:7 schedule.hours.has(candidate.getUTCHours()) -> true"
   },
   "29yn8wzpa0x": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -369,7 +369,7 @@
   },
   "9ie2gtw833": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/cron.ts:170:7 candidate.setUTCDate(1); -> ;"
+    "where": "src/cron.ts:175:7 candidate.setUTCDate(1); -> ;"
   },
   "9x8d3o0f3j": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -489,7 +489,7 @@
   },
   "w80jeqqsc2": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/cron.ts:158:23 guard < 600_000 -> guard <= 600_000"
+    "where": "src/cron.ts:163:23 guard < 600_000 -> guard <= 600_000"
   },
   "wyfetv7eu9": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { assertKnownKeys } from "./assert.ts";
 import { normalizeClientIp } from "./client-ip.ts";
-import { cloudflareCronExpression, prevCronTime } from "./cron.ts";
+import { cloudflareCronExpressions, prevCronTime } from "./cron.ts";
 import { csv, csvContentDisposition, serializeCsv } from "./csv.ts";
 import { envVar } from "./env-declaration.ts";
 import { createOrderLog, recordOrder, shiftOrderLog } from "./order-log.ts";
@@ -31,8 +31,8 @@ describe("client ip forms", () => {
 
 describe("cron retreat boundaries", () => {
   it("sorts converted Cloudflare days of week", () => {
-    expect(cloudflareCronExpression("0 9 * * 5,1")).toBe("0 9 * * 2,6");
-    expect(cloudflareCronExpression("0 9 * * 6,0,3")).toBe("0 9 * * 1,4,7");
+    expect(cloudflareCronExpressions("0 9 * * 5,1")).toEqual(["0 9 * * 2,6"]);
+    expect(cloudflareCronExpressions("0 9 * * 6,0,3")).toEqual(["0 9 * * 1,4,7"]);
   });
 
   it("retreats to the last minute of the previous matching hour", () => {

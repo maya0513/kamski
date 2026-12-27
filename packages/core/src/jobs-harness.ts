@@ -1,5 +1,5 @@
 import { assertKnownKeys } from "./assert.ts";
-import { assertCronExpression, cloudflareCronExpression } from "./cron.ts";
+import { assertCronExpression, cloudflareCronExpressions } from "./cron.ts";
 import { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-occurrence.ts";
 import type { JobQueue, JobQueueCtx } from "./job-queue.ts";
 import { attachJobQueueProducer, createJobQueueRuntime, narrowJobQueue } from "./job-runtime.ts";
@@ -171,7 +171,8 @@ export function createJobsHarness<
       const normalized = assertCronExpression(cron),
         matching = options.jobs.schedules.filter(
           (schedule) =>
-            schedule.cron === normalized || cloudflareCronExpression(schedule.cron) === normalized,
+            schedule.cron === normalized ||
+            cloudflareCronExpressions(schedule.cron).includes(normalized),
         );
       if (matching.length === 0) {
         throw new Error(

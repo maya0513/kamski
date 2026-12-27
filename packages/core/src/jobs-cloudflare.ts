@@ -1,4 +1,4 @@
-import { assertCronExpression, cloudflareCronExpression } from "./cron.ts";
+import { assertCronExpression, cloudflareCronExpressions } from "./cron.ts";
 import {
   assertDedupeStoreDeclared,
   claimJobEnqueue,
@@ -329,8 +329,8 @@ export async function handleScheduled<Ctx, Payloads extends Record<string, unkno
   const { jobs } = args,
     scheduledAt = args.scheduledAt ?? new Date(),
     normalized = assertCronExpression(args.cron),
-    matching = jobs.schedules.filter(
-      (schedule) => cloudflareCronExpression(schedule.cron) === normalized,
+    matching = jobs.schedules.filter((schedule) =>
+      cloudflareCronExpressions(schedule.cron).includes(normalized),
     );
   if (matching.length === 0) {
     throw new Error(

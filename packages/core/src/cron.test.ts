@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   assertCronExpression,
-  cloudflareCronExpression,
+  cloudflareCronExpressions,
   nextCronTime,
   parseCron,
   prevCronTime,
@@ -68,13 +68,19 @@ describe("cron expressions", () => {
   });
 
   it("converts the day of week to the Cloudflare numbering", () => {
-    expect(cloudflareCronExpression("0 * * * *")).toBe("0 * * * *");
-    expect(cloudflareCronExpression("0 9 * * 0")).toBe("0 9 * * 1");
-    expect(cloudflareCronExpression("0 9 * * 1")).toBe("0 9 * * 2");
-    expect(cloudflareCronExpression("0 9 * * 6")).toBe("0 9 * * 7");
-    expect(cloudflareCronExpression("0 9 * * 7")).toBe("0 9 * * 1");
-    expect(cloudflareCronExpression("0 9 * * 1-5")).toBe("0 9 * * 2,3,4,5,6");
-    expect(cloudflareCronExpression("0 9 * * 0,6")).toBe("0 9 * * 1,7");
+    expect(cloudflareCronExpressions("0 * * * *")).toEqual(["0 * * * *"]);
+    expect(cloudflareCronExpressions("0 9 * * 0")).toEqual(["0 9 * * 1"]);
+    expect(cloudflareCronExpressions("0 9 * * 1")).toEqual(["0 9 * * 2"]);
+    expect(cloudflareCronExpressions("0 9 * * 6")).toEqual(["0 9 * * 7"]);
+    expect(cloudflareCronExpressions("0 9 * * 7")).toEqual(["0 9 * * 1"]);
+    expect(cloudflareCronExpressions("0 9 * * 1-5")).toEqual(["0 9 * * 2,3,4,5,6"]);
+    expect(cloudflareCronExpressions("0 9 * * 0,6")).toEqual(["0 9 * * 1,7"]);
+    expect(cloudflareCronExpressions("0 9 1 * *")).toEqual(["0 9 1 * *"]);
+    expect(cloudflareCronExpressions("0 9 1 * 1")).toEqual(["0 9 1 * *", "0 9 * * 2"]);
+    expect(cloudflareCronExpressions("0 9 */2 3 1-5")).toEqual([
+      "0 9 */2 3 *",
+      "0 9 * 3 2,3,4,5,6",
+    ]);
   });
 
   it("rejects invalid expressions", () => {
