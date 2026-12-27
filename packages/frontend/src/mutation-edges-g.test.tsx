@@ -149,9 +149,21 @@ describe("api url edges", () => {
     expect(
       buildUrl(
         { route, segments: parseRouteSegments(route.path) },
-        { params: { id: ".", rest: "a/./b" } },
+        { params: { id: ".", rest: ["a", ".", "b"] } },
       ),
     ).toBe("/x/%2E/a/%2E/b");
+  });
+  it("encodes a slash inside one rest segment and rejects malformed rest params", () => {
+    const route = { key: "GET /x", method: "GET", path: "/x/[...rest]" },
+      prepared = { route, segments: parseRouteSegments(route.path) };
+    expect(buildUrl(prepared, { params: { rest: ["a/b"] } })).toBe("/x/a%2Fb");
+    expect(buildUrl(prepared, { params: { rest: [".."] } })).toBe("/x/%2E%2E");
+    expect(() => buildUrl(prepared, { params: { rest: "a/b" } })).toThrow(
+      new TypeError('param "rest" must be an array of segment strings'),
+    );
+    expect(() => buildUrl(prepared, { params: { rest: [""] } })).toThrow(
+      new TypeError('param "rest" must not contain an empty segment string'),
+    );
   });
 });
 

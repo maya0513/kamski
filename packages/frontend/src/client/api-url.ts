@@ -52,15 +52,22 @@ export function buildUrl(prepared: PreparedRoute, input: ApiRequestInput): strin
   const segments: string[] = [];
   for (const segment of prepared.segments) {
     if (segment.kind === "catchAll") {
-      const text = scalarText(
-        paramValue(input, segment.name, prepared.route.path),
-        `param "${segment.name}"`,
-      );
-      if (text !== "") {
+      const value = paramValue(input, segment.name, prepared.route.path);
+      if (!Array.isArray(value)) {
+        throw new TypeError(`param "${segment.name}" must be an array of segment strings`);
+      }
+      if (value.length > 0) {
         segments.push(
-          text
-            .split("/")
-            .map((part) => encodeParamPart(part))
+          value
+            .map((part) => {
+              const text = scalarText(part, `param "${segment.name}"`);
+              if (text === "") {
+                throw new TypeError(
+                  `param "${segment.name}" must not contain an empty segment string`,
+                );
+              }
+              return encodeParamPart(text);
+            })
             .join("/"),
         );
       }

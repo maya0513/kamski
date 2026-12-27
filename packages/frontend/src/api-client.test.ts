@@ -50,7 +50,7 @@ describe("createApiClient", () => {
     expect(calls[0]?.url).toBe("http://api.example/api/users/a%2Fb?n=2&q=x+y");
   });
 
-  it("expands a rest param keeping its slashes, and drops it when empty", async () => {
+  it("expands a rest param array segment by segment, and drops it when empty", async () => {
     const urls: string[] = [];
     const fetch: ApiFetch = async (url) => {
       urls.push(url);
@@ -58,9 +58,9 @@ describe("createApiClient", () => {
       return jsonResponse(200, {});
     };
     const client = makeClient(routes, { fetch });
-    await client.request("GET /api/files/[...path]", { params: { path: "a/b c" } });
+    await client.request("GET /api/files/[...path]", { params: { path: ["a", "b c"] } });
     expect(urls[0]).toBe("/api/files/a/b%20c");
-    await client.request("GET /api/files/[...path]", { params: { path: "" } });
+    await client.request("GET /api/files/[...path]", { params: { path: [] } });
     expect(urls[1]).toBe("/api/files");
     await expect(client.request("GET /api/files/[...path]", { params: {} })).rejects.toThrow(
       'missing param "path"',
@@ -292,7 +292,7 @@ describe("createApiClient literal segments and error shapes", () => {
     ).rejects.toThrow('param "id" must be a string, number, boolean, or bigint');
     await expect(
       client.request("GET /api/files/[...path]", { params: { path: { nested: true } } }),
-    ).rejects.toThrow('param "path" must be a string, number, boolean, or bigint');
+    ).rejects.toThrow('param "path" must be an array of segment strings');
     await expect(
       client.request("GET /api/health", { query: { bad: { nested: true } } }),
     ).rejects.toThrow('query "bad" must be a string, number, boolean, or bigint');

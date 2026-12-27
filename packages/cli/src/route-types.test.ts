@@ -19,7 +19,7 @@ describe("routeTypesSource", () => {
         "  export interface RouteParamsMap {",
         '    "/": Record<string, never>;',
         '    "/blog/[slug]": { "slug": string };',
-        '    "/docs/[...rest]": { "rest": string };',
+        '    "/docs/[...rest]": { "rest": string[] };',
         "  }",
         "  export type RouteParams<P extends RoutePath> = RouteParamsMap[P];",
         "}",

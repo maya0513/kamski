@@ -60,18 +60,18 @@ function unionOfPatterns(patterns: string[]): string {
 }
 
 function paramsTypeFor(pattern: string): string {
-  const names: string[] = [];
+  const fields: string[] = [];
   for (const segment of pattern.split("/")) {
     if (segment.startsWith("[...") && segment.endsWith("]")) {
-      names.push(segment.slice(4, -1));
+      fields.push(`${JSON.stringify(segment.slice(4, -1))}: string[]`);
     } else if (segment.startsWith("[") && segment.endsWith("]")) {
-      names.push(segment.slice(1, -1));
+      fields.push(`${JSON.stringify(segment.slice(1, -1))}: string`);
     }
   }
-  if (names.length === 0) {
+  if (fields.length === 0) {
     return "Record<string, never>";
   }
-  return `{ ${names.map((name) => `${JSON.stringify(name)}: string`).join("; ")} }`;
+  return `{ ${fields.join("; ")} }`;
 }
 
 export function serverEntryTypesSource(frameworkInternal: string): string {
