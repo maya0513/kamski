@@ -143,6 +143,10 @@
     "reason": "等価:未宣言error statusはschemaなしで常に500になり、isErrorとrawEssencesの値は観測できない",
     "where": "src/endpoints/declared-response.ts:55:51 [] -> [\"Stryker was here!\"]"
   },
+  "2e2b6awwatn": {
+    "reason": "等価: noContent成功応答ではrawEssencesが空でoutputSchemaがnullのため、clone読み取り失敗時にcatchで500を返しても、catchを空にして後続のschema判定に進んでも同じ500 response_validation_failedになる",
+    "where": "src/endpoints/declared-response.ts:103:13 { return failed; } -> {}"
+  },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:103:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"

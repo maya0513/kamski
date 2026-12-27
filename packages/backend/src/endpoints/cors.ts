@@ -73,10 +73,7 @@ function appendVary(headers: Headers, values: readonly string[]): void {
   if (missing.length === 0) {
     return;
   }
-  headers.set(
-    "vary",
-    existing === null ? missing.join(", ") : `${existing}, ${missing.join(", ")}`,
-  );
+  headers.set("vary", [...(existing === null ? [] : [existing]), ...missing].join(", "));
 }
 
 export function applyCorsActualHeaders(
