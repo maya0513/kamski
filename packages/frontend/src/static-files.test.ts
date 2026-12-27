@@ -56,6 +56,17 @@ describe("mimeTypeFor", () => {
     expect(mimeTypeFor("data.csv")).toBe("text/csv; charset=utf-8");
     expect(mimeTypeFor("app.js.map")).toBe("application/json");
     expect(mimeTypeFor("photo.JPG")).toBe("image/jpeg");
+    expect(mimeTypeFor("pic.bmp")).toBe("image/bmp");
+    expect(mimeTypeFor("scan.tiff")).toBe("image/tiff");
+    expect(mimeTypeFor("clip.mov")).toBe("video/quicktime");
+    expect(mimeTypeFor("song.opus")).toBe("audio/opus");
+    expect(mimeTypeFor("song.flac")).toBe("audio/flac");
+    expect(mimeTypeFor("song.aac")).toBe("audio/aac");
+    expect(mimeTypeFor("bundle.zip")).toBe("application/zip");
+    expect(mimeTypeFor("bundle.tar.gz")).toBe("application/gzip");
+    expect(mimeTypeFor("feed.rss")).toBe("application/rss+xml; charset=utf-8");
+    expect(mimeTypeFor("feed.atom")).toBe("application/atom+xml; charset=utf-8");
+    expect(mimeTypeFor("cursor.cur")).toBe("image/x-icon");
     expect(mimeTypeFor("archive.bin")).toBe("application/octet-stream");
     expect(mimeTypeFor("no-extension")).toBe("application/octet-stream");
     const { read } = readerFor({ [join(outDir, "pic.AVIF")]: "avif-bytes" }),
