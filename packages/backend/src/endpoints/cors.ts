@@ -70,9 +70,6 @@ function appendVary(headers: Headers, values: readonly string[]): void {
   }
   const present = new Set((existing ?? "").split(",").map((value) => value.trim().toLowerCase()));
   const missing = values.filter((value) => !present.has(value.toLowerCase()));
-  if (missing.length === 0) {
-    return;
-  }
   headers.set("vary", [...(existing === null ? [] : [existing]), ...missing].join(", "));
 }
 
