@@ -89,7 +89,7 @@ status_is 428 /api/records/record-9 -b "$JAR" -X PATCH \
 body_has '"version":3' /api/records/record-9 -b "$JAR" -X PATCH \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" -H 'if-match: "record-9-v2"' \
   -d '{"status":"paused"}'
-body_has '"deleted":true' /api/records/record-9 -b "$JAR" -X DELETE \
+header_has 'etag: "record-9-v3"' /api/records/record-9 -b "$JAR" -X DELETE \
   -H "x-csrf-token: $CSRF" -H 'if-match: "record-9-v3"'
 status_is 404 /api/records/record-9
 body_has "Audit log" /admin -b "$JAR"
