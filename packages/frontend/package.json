@@ -64,7 +64,7 @@
     "@kamski-js/i18n": "workspace:*",
     "@kamski-js/stores": "workspace:*",
     "@kamski-js/validation": "workspace:*",
-    "marked": "^18.4.1",
+    "marked": "^18.4.4",
     "preact-render-to-string": "^6.8.4"
   },
   "devDependencies": {

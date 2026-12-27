@@ -1164,8 +1164,8 @@ importers:
         specifier: workspace:*
         version: link:../validation
       marked:
-        specifier: ^18.4.1
-        version: 18.4.1
+        specifier: ^18.4.4
+        version: 18.4.4
       preact-render-to-string:
         specifier: ^6.8.4
         version: 6.8.4(preact@11.3.0)
@@ -4794,8 +4794,8 @@ packages:
   manage-path@2.0.0:
     resolution: {integrity: sha512-NJhyB+PJYTpxhxZJ3lecIGgh4kwIY2RAh44XvAz9UlqthlQwtPBf62uBVR8XaD8CRuSjQ6TnZH2lNJkbLPZM2A==}
 
-  marked@18.4.1:
-    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
+  marked@18.4.4:
+    resolution: {integrity: sha512-ckL5Z3LCJOwBqkBvc8CyXeLTQEuudO3UPs7aqAt//ffRQX8vsX/T5aIHmyl4ppMXUwQbZCRzGCQVtlYRgPbGkA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -9104,7 +9104,7 @@ snapshots:
 
   manage-path@2.0.0: {}
 
-  marked@18.4.1: {}
+  marked@18.4.4: {}
 
   math-intrinsics@1.1.0: {}
 
