@@ -102,16 +102,16 @@
       "score": 1
     },
     "images": {
-      "acceptedInReport": 14,
-      "acceptedRecords": 14,
-      "commit": "8bf2e8a555d015c44a303c86416d419c1284d292",
+      "acceptedInReport": 7,
+      "acceptedRecords": 7,
+      "commit": "412bf9440ec3fc6cdf0b9bacfd1698b74c08de8f",
       "counts": {
-        "Killed": 160,
-        "CompileError": 86,
-        "Ignored": 14
+        "Killed": 136,
+        "CompileError": 69,
+        "Ignored": 7
       },
-      "rawKillRate": 0.9195402298850575,
-      "recordedAt": "2026-12-25",
+      "rawKillRate": 0.951048951048951,
+      "recordedAt": "2026-12-27",
       "score": 1
     },
     "stores": {

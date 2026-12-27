@@ -95,6 +95,28 @@ describe("defaultImageTransformer (sharp)", () => {
     expect(decoded.height).toBe(4);
   });
 
+  it("encodes with the declared encoder options", async () => {
+    const source = solidImage(16, 12);
+    for (let i = 0; i < source.data.length; i += 4) {
+      source.data[i] = (i * 37) % 256;
+      source.data[i + 1] = (i * 91) % 256;
+      source.data[i + 2] = (i * 53) % 256;
+    }
+    const raw = {
+      raw: { channels: 4 as const, height: source.height, width: source.width },
+    };
+    const buf = Buffer.from(source.data.buffer, source.data.byteOffset, source.data.byteLength);
+    expect(await defaultImageTransformer.encode(source, "avif", 80)).toEqual(
+      new Uint8Array(await sharp(buf, raw).avif({ effort: 2, quality: 80 }).toBuffer()),
+    );
+    expect(await defaultImageTransformer.encode(source, "jpeg", 80)).toEqual(
+      new Uint8Array(await sharp(buf, raw).jpeg({ mozjpeg: true, quality: 80 }).toBuffer()),
+    );
+    expect(await defaultImageTransformer.encode(source, "webp", 80)).toEqual(
+      new Uint8Array(await sharp(buf, raw).webp({ effort: 4, quality: 80 }).toBuffer()),
+    );
+  });
+
   it("rejects data that is not the declared format", async () => {
     const png = await defaultImageTransformer.encode(solidImage(2, 2), "png", 80);
     await expect(defaultImageTransformer.decode(png, "jpeg")).rejects.toThrow(

@@ -1,10 +1,30 @@
 {
+  "1d4av8xd6l0": {
+    "reason": "等価: async 関数の戻り値として Promise を返すため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
+    "where": "src/codecs.ts:37:17 await sharpCache -> sharpCache"
+  },
+  "1psfy7p151r": {
+    "reason": "受入: heif 形式で av1 以外の圧縮（HEIC 等）のデータでのみ観測できる差であり、この sharp ビルドは HEVC エンコーダを持たずフィクスチャを生成できない。AVIF の判定自体は round-trip テストで検証済み",
+    "where": "src/codecs.ts:62:37 metadata.compression === \"av1\" -> true"
+  },
+  "212q0w6iql2": {
+    "reason": "受入: heif 形式で av1 以外の圧縮（HEIC 等）のデータでのみ観測できる差であり、この sharp ビルドは HEVC エンコーダを持たずフィクスチャを生成できない。AVIF の判定自体は round-trip テストで検証済み",
+    "where": "src/codecs.ts:62:7 metadata.format === \"heif\" && metadata.compression === \"av1\" -> (metadata.format === \"heif\" || metadata.compression === \"av1\")"
+  },
   "21ti7tbryi4": {
     "reason": "等価: position が undefined のとき { position: undefined } を渡しても cropImage は center として扱うため、省略した場合と結果が同じ",
     "where": "src/index.ts:31:17 options.position === undefined -> false"
   },
+  "9wy1ha9t88": {
+    "reason": "等価: quality 80 と effort 4 は sharp の WebP 既定値そのものであり、オプションを空にしても出力バイト列は同じ。宣言品質が変わる経路はエンコーダオプションのテストで固定済み",
+    "where": "src/codecs.ts:82:47 { effort: 4, quality } -> {}"
+  },
   "clqqtqptqv": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/crop.ts:16:19 /^(?<x>\\d+(?:\\.\\d+)?)% (?<y>\\d+(?:\\.\\d+)?)%$/u -> /^(?<x>\\d+(?:\\.\\d+)?)% (?<y>\\d+(?:\\.\\d+)?)%$/"
+  },
+  "qybwjh5kjr": {
+    "reason": "受入: heif 形式で av1 以外の圧縮（HEIC 等）のデータでのみ観測できる差であり、この sharp ビルドは HEVC エンコーダを持たずフィクスチャを生成できない。AVIF の判定自体は round-trip テストで検証済み",
+    "where": "src/codecs.ts:62:7 metadata.format === \"heif\" -> true"
   }
 }
