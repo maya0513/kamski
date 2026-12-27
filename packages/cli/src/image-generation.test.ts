@@ -143,6 +143,24 @@ describe("resolveImageTransformer", () => {
     );
   });
 
+  it("names the declaration when the transformer module fails to load", async () => {
+    const root = await makeImageApp({
+      "throwing-transformer.ts": 'throw new Error("transformer exploded");\n',
+    });
+    const failure = await resolveImageTransformer(
+      root,
+      resolveConfig({ images: { transformer: "throwing-transformer.ts" } }),
+    ).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain(
+      "images.transformer module throwing-transformer.ts failed to load",
+    );
+    expect((failure as Error).message).toContain("transformer exploded");
+  });
+
   it("rejects modules that do not export a transformer", async () => {
     const root = await makeImageApp({
       "bad-empty.ts": "export const nothing = 1;\n",

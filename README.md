@@ -486,6 +486,34 @@ A markdown entry stores its `body` once. `html` is rendered from the body on fir
 
 Embedded content grows linearly with entry count and size, across every locale. The build warns in its notes when `"server"` collections embed more than 512 KiB of content, naming the largest collection, and when the server or Workers bundle passes 1 MiB. `kamski analyze` reports the client bundle per file together with the server, Workers, and generated content sizes. Collections read only at build time belong in `"build"` at any scale; `"server"` collections suit request-time search and lookup over a bounded set, and a collection that outgrows that belongs in a store or database behind an endpoint rather than in the bundle.
 
+## Images
+
+Images under `images/` (the directory `imagesDir` declares) are converted during the build into responsive variants at the widths `images.widths` declares, in the formats `images.formats` declares plus the source format, at `images.quality`. The default transformer from `@kamski-js/images` performs the conversion. An application declares its own transformer as a module path in `kamski.config.ts`:
+
+```ts
+import { defineConfig } from "@kamski-js/frontend";
+
+export default defineConfig({
+  images: { transformer: "./lib/image-transformer.ts", widths: [320, 640, 960], quality: 80 },
+});
+```
+
+The module exports the transformer as a named `transformer` export or as the default export. A transformer is an object with three async functions: `decode(data, format)` returns the decoded image (`{ data, width, height }` with RGBA pixels), `resize(image, targetWidth)` returns the image scaled to that width, and `encode(image, format, quality)` returns the encoded bytes. Delegating the parts that stay default is ordinary:
+
+```ts
+import { defaultImageTransformer, type ImageTransformer } from "@kamski-js/images";
+
+export const transformer: ImageTransformer = {
+  decode: (data, format) => defaultImageTransformer.decode(data, format),
+  resize: async (image, targetWidth) => resizeByBoxAverage(image, targetWidth),
+  encode: (image, format, quality) => defaultImageTransformer.encode(image, format, quality),
+};
+```
+
+When more than one image needs conversion, the build converts them in parallel worker threads, up to eight. The transformer module is imported once in the main thread, where it is validated, and once in each worker thread that converts an image, so top-level initialization runs per worker and no state is shared between workers or with the main thread. A transformer therefore keeps any state per worker, avoids main-thread-only APIs and singletons that assume a single instance, and produces the same output for the same input in any thread. A single image converts in the main thread, so the module must work in both places. If the module fails to load or does not export a transformer in a worker, the build fails with an error naming `images.transformer`; the build does not fall back to the default transformer or to in-process conversion.
+
+Generated variants are cached under `node_modules/.cache/kamski/images` when the application has `node_modules`. The cache currently applies to the default transformer only: with a custom `images.transformer`, variants are regenerated on every build.
+
 ## Styles
 
 CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. The collected stylesheet merges the server bundle's CSS first and the client bundle's CSS second, in both build and dev, dropping empty files and files whose whole content repeats an earlier one. A rule imported by both a page and an island therefore appears twice, and the client copy wins a cascade tie against a server-only rule between the two copies; order inside each bundle follows the module graph as Vite emits it. A stylesheet generated into `public/` is a separate link the app places itself, so its cascade position against the collected stylesheet is wherever that link sits in the document. Because every collected rule is served from the app's own origin as a stylesheet, an app using these approaches can declare a strict `style-src 'self'` in `csp.directives` without `'unsafe-inline'`, as long as its own markup carries no inline `style` attributes. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, are declared as prepare plugins: the generator runs before the build scans the app, writes into `public/`, and `requiredAssets` declares that the file must be there.

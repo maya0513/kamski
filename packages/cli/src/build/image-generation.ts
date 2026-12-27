@@ -1,16 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import { quotedPath } from "./posix-path.ts";
 import {
   copyImageCache,
   imageCacheDir,
   imageCacheKey,
-  isObjectLike,
   readImageCache,
   writeImageCache,
 } from "./image-cache.ts";
+import { loadImageTransformer } from "./image-transformer.ts";
 import { prepareRemoteSource } from "./image-remote.ts";
 import { copyFileWithDirs, writeFileWithDirs } from "@kamski-js/core/node";
 import {
@@ -41,41 +40,30 @@ export interface GeneratedImages {
   files: string[];
 }
 
-function isTransformer(value: unknown): value is ImageTransformer {
-  if (
-    !isObjectLike(value) ||
-    !("decode" in value) ||
-    !("resize" in value) ||
-    !("encode" in value)
-  ) {
-    return false;
+interface ResolvedImageTransformer {
+  path: string | null;
+  transformer: ImageTransformer;
+}
+
+async function resolveImageTransformerModule(
+  root: string,
+  config: KamskiConfig,
+): Promise<ResolvedImageTransformer> {
+  const specifier = config.images?.transformer;
+  if (specifier === undefined) {
+    return { path: null, transformer: defaultImageTransformer };
   }
-  return (
-    typeof value.decode === "function" &&
-    typeof value.resize === "function" &&
-    typeof value.encode === "function"
-  );
+  const path = join(root, specifier);
+  const transformer = await loadImageTransformer(path, specifier);
+  return { path, transformer };
 }
 
 export async function resolveImageTransformer(
   root: string,
   config: KamskiConfig,
 ): Promise<ImageTransformer> {
-  const specifier = config.images?.transformer;
-  if (specifier === undefined) {
-    return defaultImageTransformer;
-  }
-  const imported = (await import(pathToFileURL(join(root, specifier)).href)) as {
-    default?: unknown;
-    transformer?: unknown;
-  };
-  const candidate = imported.transformer ?? imported.default;
-  if (!isTransformer(candidate)) {
-    throw new TypeError(
-      `images.transformer module ${specifier} must export a transformer (a "transformer" named export or a default export) with decode/resize/encode functions`,
-    );
-  }
-  return candidate;
+  const resolved = await resolveImageTransformerModule(root, config);
+  return resolved.transformer;
 }
 
 function normalizedWidths(config: KamskiConfig): number[] {
@@ -149,10 +137,11 @@ async function generateMisses(args: {
   quality: number;
   stagingDir: string;
   transformer: ImageTransformer;
+  transformerPath: string | null;
   widths: number[];
 }): Promise<void> {
-  const { formats, misses, quality, stagingDir, transformer, widths } = args;
-  const workerUrl = transformer === defaultImageTransformer ? imageWorkerUrl() : null;
+  const { formats, misses, quality, stagingDir, transformer, transformerPath, widths } = args;
+  const workerUrl = imageWorkerUrl();
   const workerCount = imageWorkerCount(misses.length);
   if (workerUrl !== null && misses.length > 1 && workerCount > 1) {
     const tasks: ImageWorkerTask[] = misses.map((prepared) => ({
@@ -162,6 +151,7 @@ async function generateMisses(args: {
       quality,
       sourcePath: prepared.sourcePath,
       stagingDir,
+      transformerPath,
       widths,
     }));
     const results = await runWorkerPool<GeneratedVariants>({
@@ -245,7 +235,10 @@ export async function generateImages(args: {
   const manifest: Record<string, ImageManifestEntry> = {};
   const written: string[] = [];
   if (sources.length > 0) {
-    const transformer = await resolveImageTransformer(root, config);
+    const { path: transformerPath, transformer } = await resolveImageTransformerModule(
+      root,
+      config,
+    );
     const widths = normalizedWidths(config);
     const quality = config.images?.quality ?? DEFAULT_IMAGE_QUALITY;
     const formats: ImageFormat[] = config.images?.formats ?? ["webp"];
@@ -278,6 +271,7 @@ export async function generateImages(args: {
       quality,
       stagingDir,
       transformer,
+      transformerPath,
       widths,
     });
     const generated = await Promise.all(

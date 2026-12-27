@@ -55,6 +55,7 @@ export default defineConfig({
         "src/build/image-generation.ts",
         "src/build/image-cache.ts",
         "src/build/image-remote.ts",
+        "src/build/image-transformer.ts",
       ],
       rules: {
         "no-await-in-loop": "off",

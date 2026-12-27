@@ -486,6 +486,34 @@ Markdown エントリは `body` を一度だけ格納します。`html` は初�
 
 埋め込まれるコンテンツは、全ロケールを通じてエントリ数とサイズに比例して増えます。ビルドは、`"server"` コレクションの埋め込みが 512 KiB を超えたとき最大のコレクションを名指して notes に警告し、サーバーまたは Workers バンドルが 1 MiB を超えたときも警告します。`kamski analyze` はクライアントバンドルをファイルごとに、サーバー、Workers、生成コンテンツのサイズとともに報告します。ビルド時にだけ読むコレクションは規模によらず `"build"` が適し、`"server"` コレクションは上限のある集合に対する実行時検索と参照に適します。それを超えるコレクションは、バンドルではなくエンドポイントの背後のストアやデータベースに置くべきものです。
 
+## 画像
+
+`images/`（`imagesDir` が宣言するディレクトリ）配下の画像は、ビルド時に `images.widths` が宣言する幅、`images.formats` が宣言する形式と元の形式、`images.quality` の品質でレスポンシブなバリアントへ変換されます。変換は `@kamski-js/images` のデフォルト変換器が行います。アプリケーションは独自の変換器を `kamski.config.ts` にモジュールパスとして宣言します。
+
+```ts
+import { defineConfig } from "@kamski-js/frontend";
+
+export default defineConfig({
+  images: { transformer: "./lib/image-transformer.ts", widths: [320, 640, 960], quality: 80 },
+});
+```
+
+モジュールは変換器を `transformer` という名前付き export、または default export として export します。変換器は3つの async 関数を持つオブジェクトです。`decode(data, format)` はデコード済み画像（RGBA ピクセルを持つ `{ data, width, height }`）を返し、`resize(image, targetWidth)` はその幅へ縮小した画像を返し、`encode(image, format, quality)` はエンコード済みバイト列を返します。デフォルトのままにする部分を委譲するのは通常の書き方です。
+
+```ts
+import { defaultImageTransformer, type ImageTransformer } from "@kamski-js/images";
+
+export const transformer: ImageTransformer = {
+  decode: (data, format) => defaultImageTransformer.decode(data, format),
+  resize: async (image, targetWidth) => resizeByBoxAverage(image, targetWidth),
+  encode: (image, format, quality) => defaultImageTransformer.encode(image, format, quality),
+};
+```
+
+変換が必要な画像が複数ある場合、ビルドは最大8つのワーカースレッドで並列に変換します。変換器モジュールは、検証されるメインスレッドで1回、画像を変換する各ワーカースレッドで1回 import されるため、トップレベルの初期化はワーカーごとに走り、ワーカー間やメインスレッドとの間で状態は共有されません。そのため変換器は、状態をワーカーごとに保ち、メインスレッド専用の API や単一インスタンスを前提とするシングルトンを避け、どのスレッドでも同じ入力に同じ出力を返します。画像が1枚だけの場合はメインスレッドで変換するため、モジュールは両方で動作しなければなりません。ワーカーでモジュールの読み込みに失敗した場合や変換器を export していない場合、ビルドは `images.transformer` を名指すエラーで失敗します。デフォルト変換器や同一プロセス内変換へのフォールバックは行いません。
+
+生成されたバリアントは、アプリケーションに `node_modules` がある場合、`node_modules/.cache/kamski/images` 配下にキャッシュされます。キャッシュは現在デフォルト変換器にのみ適用されます。独自の `images.transformer` を使う場合、バリアントはビルドごとに再生成されます。
+
 ## スタイル
 
 ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。 集められたスタイルシートは、build でも dev でも、server bundle の CSS を先に、client bundle の CSS を後にマージし、空のファイルと、内容全体が先行するファイルと重複するファイルを落とします。そのため、ページとアイランドの両方から import されたルールは2回現れ、2つの複製の間にある server だけのルールとのカスケードの同点では client 側の複製が勝ちます。各 bundle の内部の順序は、Vite が出力するモジュールグラフの順序に従います。`public/` へ生成されるスタイルシートはアプリ自身が置く別のリンクなので、集められたスタイルシートに対するカスケード位置は、そのリンクがドキュメント内に置かれた場所です。集められたルールはすべてアプリ自身の origin からスタイルシートとして配信されるため、これらの方式を使うアプリは、自身のマークアップにインラインの `style` 属性が無い限り、`csp.directives` に `'unsafe-inline'` の無い厳しい `style-src 'self'` を宣言できます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは prepare プラグインとして宣言します。生成器はビルドがアプリを走査する前に走って `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。

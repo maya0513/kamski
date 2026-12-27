@@ -8,6 +8,7 @@ import {
   defaultImageTransformer,
 } from "@kamski-js/images";
 import type { ImageManifestEntry } from "@kamski-js/frontend/internal/build";
+import { loadImageTransformer } from "./image-transformer.ts";
 
 export interface GeneratedVariants {
   entry: ImageManifestEntry;
@@ -78,12 +79,30 @@ export interface ImageWorkerTask {
   quality: number;
   sourcePath: string;
   stagingDir: string;
+  transformerPath: string | null;
   widths: number[];
 }
 
+let cachedTransformer: { path: string; promise: Promise<ImageTransformer> } | null = null;
+
+async function workerTransformer(transformerPath: string | null): Promise<ImageTransformer> {
+  if (transformerPath === null) {
+    return defaultImageTransformer;
+  }
+  if (cachedTransformer?.path !== transformerPath) {
+    cachedTransformer = {
+      path: transformerPath,
+      promise: loadImageTransformer(transformerPath, transformerPath),
+    };
+  }
+  const transformer = await cachedTransformer.promise;
+  return transformer;
+}
+
 export async function runImageWorkerTask(task: ImageWorkerTask): Promise<GeneratedVariants> {
+  const transformer = await workerTransformer(task.transformerPath);
   const source = await readFile(task.sourcePath);
-  const decoded = await defaultImageTransformer.decode(source, task.format);
+  const decoded = await transformer.decode(source, task.format);
   const generated = await generateVariants({
     decoded,
     file: task.file,
@@ -91,7 +110,7 @@ export async function runImageWorkerTask(task: ImageWorkerTask): Promise<Generat
     formats: task.formats,
     quality: task.quality,
     stagingDir: task.stagingDir,
-    transformer: defaultImageTransformer,
+    transformer,
     widths: task.widths,
   });
   return generated;
