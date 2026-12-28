@@ -1,11 +1,337 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "maya0513/kamski-auth"
 
+import {
+  "maya0513/kamski-backend",
+  "maya0513/kamski-core",
+  "maya0513/kamski-stores",
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
 // Values
+pub fn cbor_decode(Bytes) -> CborValue?
+
+pub fn check_none_attestation(Bytes) -> Bytes?
+
+pub fn credential_epoch_check(current_epoch~ : async (String) -> Result[Int64?, String]) -> async (@json.Json) -> Result[Bool, String]
+
+pub fn csrf_requirement(SessionManager, name? : String, header? : String, check_origin? : Bool, origin_scheme? : String) -> @kamski-backend.RequirementRunner
+
+pub fn login_account(user_id~ : String, password_hash~ : String?, session_data~ : @json.Json, epoch? : Int64) -> LoginAccount
+
+pub fn login_endpoint(manager~ : SessionManager, hasher~ : PasswordHasher, find_account~ : async (String) -> LoginAccount?, rate_limits~ : Array[@kamski-backend.RateLimitDecl], path? : String, default_return_path? : String, email_schema? : @kamski-validation.Schema?, on_rehash? : (async (String, String) -> Result[Unit, String])?) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub fn login_rate_limits(&@kamski-stores.RateLimitStore) -> Array[@kamski-backend.RateLimitDecl]
+
+pub fn logout_endpoint(manager~ : SessionManager, path? : String, origin_scheme? : String, on_logout? : (async (@json.Json) -> Unit)?) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub fn logout_requirements(SessionManager, origin_scheme? : String) -> Array[@kamski-backend.RequirementRunner]
+
+pub fn mail_relay(store~ : &@kamski-stores.MailOutboxStore, policy~ : MailRelayPolicy, send~ : async (MailToSend) -> Result[Unit, String], owner? : String, should_send? : (async (@kamski-stores.MailEntry) -> Result[Bool, String])?, table_name? : String) -> Result[MailRelay, @kamski-validation.DeclarationError]
+
+pub fn mail_relay_policy(backoff_base_ms? : Int64, backoff_max_ms? : Int64, lease_ms? : Int64, max_attempts? : Int32, body_retention? : BodyRetention, batch_limit? : Int32) -> Result[MailRelayPolicy, @kamski-validation.DeclarationError]
+
+pub fn oauth_callback_rate_limits(&@kamski-stores.RateLimitStore) -> Array[@kamski-backend.RateLimitDecl]
+
+pub fn oauth_flow(provider~ : OAuthProvider, manager~ : SessionManager, state_store~ : &@kamski-stores.AuthStateStore, site~ : @kamski-core.SiteOrigin, http~ : async (OAuthHttpRequest) -> Result[OAuthHttpResponse, String], identify~ : async (@json.Json) -> OAuthIdentity?, callback_path? : String, success_path? : String, failure_path? : String, state_cookie_name? : String, state_ttl_ms? : Int64, random? : (Int32) -> Bytes) -> Result[OAuthFlow, @kamski-validation.DeclarationError]
+
+pub fn oauth_identity(user_id~ : String, session_data~ : @json.Json, epoch? : Int64) -> OAuthIdentity
+
+pub fn oauth_provider(name~ : String, authorization_url~ : String, token_url~ : String, client_id~ : String, client_secret? : String?, scopes? : Array[String], extra_params? : Array[(String, String)]) -> Result[OAuthProvider, @kamski-validation.DeclarationError]
+
+pub fn parse_authenticator_data(Bytes) -> AuthenticatorData?
+
+pub fn passkey_credential(credential_id~ : String, public_key_cose~ : Bytes, user_id~ : String, sign_count? : Int64) -> PasskeyCredential
+
+pub fn passkey_flow(rp_id~ : String, origin~ : String, manager~ : SessionManager, state_store~ : &@kamski-stores.AuthStateStore, find_credential~ : async (String) -> PasskeyCredential?, save_credential~ : async (PasskeyCredential) -> Result[Unit, String], session_for~ : async (PasskeyCredential) -> OAuthIdentity?, challenge_ttl_ms? : Int64, random? : (Int32) -> Bytes) -> Result[PasskeyFlow, @kamski-validation.DeclarationError]
+
+pub fn passkey_rate_limits(&@kamski-stores.RateLimitStore) -> Array[@kamski-backend.RateLimitDecl]
+
+pub fn password_change_endpoint(manager~ : SessionManager, store~ : &@kamski-stores.PasswordChangeStore, hasher~ : PasswordHasher, password_schema~ : @kamski-validation.Schema, verify_current~ : async (@json.Json, String) -> CurrentPasswordCheck, rate_limits~ : Array[@kamski-backend.RateLimitDecl], path? : String, origin_scheme? : String, on_changed? : (async (@json.Json, Int64) -> @json.Json?)?) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub fn password_change_rate_limits(&@kamski-stores.RateLimitStore) -> Array[@kamski-backend.RateLimitDecl]
+
+pub fn password_hasher(transport? : PasswordTransport?, iterations? : Int32?, salt_bytes? : Int32, hash_bytes? : Int32, random? : (Int32) -> Bytes) -> Result[PasswordHasher, @kamski-validation.DeclarationError]
+
+pub fn password_policy_schema(min_length~ : Int32, max_length~ : Int32) -> Result[@kamski-validation.Schema, @kamski-validation.DeclarationError]
+
+pub fn reset_account(user_id~ : String, email~ : String) -> ResetAccount
+
+pub fn reset_confirm_endpoint(store~ : &@kamski-stores.PasswordResetStore, hasher~ : PasswordHasher, password_schema~ : @kamski-validation.Schema, rate_limits~ : Array[@kamski-backend.RateLimitDecl], path? : String) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub fn reset_confirm_rate_limits(&@kamski-stores.RateLimitStore) -> Array[@kamski-backend.RateLimitDecl]
+
+pub fn reset_request_endpoint(store~ : &@kamski-stores.PasswordResetStore, site~ : @kamski-core.SiteOrigin?, find_account~ : async (String) -> ResetAccount?, rate_limits~ : Array[@kamski-backend.RateLimitDecl], path? : String, confirm_path? : String, token_ttl_ms? : Int64, mail_subject? : String, mail_body? : ((String) -> String)?, after_issue? : (async (String) -> Unit)?, random? : (Int32) -> Bytes) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub fn reset_request_rate_limits(&@kamski-stores.RateLimitStore) -> Array[@kamski-backend.RateLimitDecl]
+
+pub fn resolved_session(@kamski-core.Resolved[@json.Json]) -> @json.Json?
+
+pub fn role_requirement(SessionManager, roles~ : Array[String], required~ : String, name? : String, role_of? : ((@json.Json) -> String?)?) -> Result[@kamski-backend.RequirementRunner, @kamski-validation.DeclarationError]
+
+pub fn safe_return_path(String, String) -> String
+
+pub fn session_options(secret~ : Bytes, previous_secrets? : Array[Bytes], cookie_name? : String, csrf_cookie_name? : String, path? : String, same_site? : @kamski-backend.SameSite, secure? : Bool, ttl_ms? : Int64?, absolute_cap_ms? : Int64?, sliding? : Bool, version? : VersionDecl?, epoch_check? : (async (@json.Json) -> Result[Bool, String])?, random? : (Int32) -> Bytes) -> SessionOptions
+
+pub fn session_requirement(SessionManager, name? : String, optional? : Bool) -> @kamski-backend.RequirementRunner
+
+pub fn sign_in_path(String, String?, String) -> String
+
+pub async fn verify_passkey_assertion(Bytes, Bytes, Bytes) -> Bool
 
 // Errors
 
 // Types and methods
+pub(all) struct AuthenticatorData {
+  rp_id_hash : Bytes
+  flags : Int32
+  sign_count : Int64
+  credential_id : Bytes?
+  public_key_cose : Bytes?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BodyRetention {
+  ClearOnTerminal
+  ClearOnSent
+  RetainBody
+}
+
+pub(all) enum CborValue {
+  CborInt(Int64)
+  CborBytes(Bytes)
+  CborText(String)
+  CborArray(Array[CborValue])
+  CborMap(Array[(CborValue, CborValue)])
+  CborBool(Bool)
+  CborNull
+}
+pub fn CborValue::as_bytes(Self) -> Bytes?
+pub fn CborValue::as_int(Self) -> Int64?
+pub fn CborValue::as_text(Self) -> String?
+pub fn CborValue::map_get(Self, Self) -> Self?
+
+pub(all) enum CurrentPasswordCheck {
+  CurrentMismatch
+  CurrentMatch(String?)
+}
+
+pub(all) struct LoginAccount {
+  user_id : String
+  password_hash : String?
+  epoch : Int64
+  session_data : @json.Json
+}
+
+pub struct MailRelay {
+  store : &@kamski-stores.MailOutboxStore
+  policy : MailRelayPolicy
+  owner : String
+  send : async (MailToSend) -> Result[Unit, String]
+  should_send : (async (@kamski-stores.MailEntry) -> Result[Bool, String])?
+  table_name : String
+}
+pub async fn MailRelay::enqueue(Self, @kamski-stores.MailEntry) -> Result[@kamski-stores.MailEntry, @kamski-stores.StoreError]
+pub async fn MailRelay::requeue(Self, String, Int64) -> Result[Bool, @kamski-stores.StoreError]
+pub async fn MailRelay::run_once(Self, Int64) -> Result[RelayReport, RelayFailure]
+
+pub(all) struct MailRelayPolicy {
+  backoff_base_ms : Int64
+  backoff_max_ms : Int64
+  lease_ms : Int64
+  max_attempts : Int32
+  body_retention : BodyRetention
+  batch_limit : Int32
+}
+
+pub(all) struct MailToSend {
+  id : String
+  idempotency_key : String
+  to : String
+  subject : String
+  body : String
+}
+
+pub struct OAuthFlow {
+  provider : OAuthProvider
+  manager : SessionManager
+  state_store : &@kamski-stores.AuthStateStore
+  site : @kamski-core.SiteOrigin
+  callback_path : String
+  success_path : String
+  failure_path : String
+  state_cookie_name : String
+  state_ttl_ms : Int64
+  http : async (OAuthHttpRequest) -> Result[OAuthHttpResponse, String]
+  identify : async (@json.Json) -> OAuthIdentity?
+  random : (Int32) -> Bytes
+}
+pub fn OAuthFlow::authorize_endpoint(Self, path? : String) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+pub fn OAuthFlow::callback_endpoint(Self, rate_limits~ : Array[@kamski-backend.RateLimitDecl]) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub(all) struct OAuthHttpRequest {
+  method : String
+  url : String
+  headers : Array[(String, String)]
+  body : String
+}
+
+pub(all) struct OAuthHttpResponse {
+  status : Int32
+  body : @json.Json
+}
+
+pub(all) struct OAuthIdentity {
+  user_id : String
+  epoch : Int64
+  session_data : @json.Json
+}
+
+pub(all) struct OAuthProvider {
+  name : String
+  authorization_url : String
+  token_url : String
+  client_id : String
+  client_secret : String?
+  scopes : Array[String]
+  extra_params : Array[(String, String)]
+}
+
+pub(all) struct PasskeyCredential {
+  credential_id : String
+  public_key_cose : Bytes
+  sign_count : Int64
+  user_id : String
+}
+
+pub struct PasskeyFlow {
+  rp_id : String
+  origin : String
+  manager : SessionManager
+  state_store : &@kamski-stores.AuthStateStore
+  challenge_ttl_ms : Int64
+  find_credential : async (String) -> PasskeyCredential?
+  save_credential : async (PasskeyCredential) -> Result[Unit, String]
+  session_for : async (PasskeyCredential) -> OAuthIdentity?
+  random : (Int32) -> Bytes
+}
+pub fn PasskeyFlow::authenticate_challenge_endpoint(Self, path? : String) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+pub fn PasskeyFlow::authenticate_endpoint(Self, rate_limits~ : Array[@kamski-backend.RateLimitDecl], path? : String) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+pub fn PasskeyFlow::register_challenge_endpoint(Self, path? : String, origin_scheme? : String) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+pub fn PasskeyFlow::register_endpoint(Self, rate_limits~ : Array[@kamski-backend.RateLimitDecl], path? : String, origin_scheme? : String) -> Result[@kamski-backend.Endpoint, @kamski-validation.DeclarationError]
+
+pub(all) enum PasswordFailure {
+  WorkersCapExceeded(Int32, Int32)
+  DeriveFailed(String)
+}
+pub fn PasswordFailure::message(Self) -> String
+
+pub struct PasswordHasher {
+  transport : PasswordTransport?
+  iterations : Int32
+  salt_bytes : Int32
+  hash_bytes : Int32
+  random : (Int32) -> Bytes
+}
+pub async fn PasswordHasher::hash(Self, String) -> Result[String, PasswordFailure]
+pub fn PasswordHasher::iterations(Self) -> Int32
+pub fn PasswordHasher::needs_rehash(Self, String) -> Bool
+pub async fn PasswordHasher::verify(Self, String, String) -> Result[Bool, PasswordFailure]
+pub async fn PasswordHasher::verify_dummy(Self, String) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PasswordTransport {
+  WorkersTransport
+  NodeTransport
+}
+pub fn PasswordTransport::to_string(Self) -> String
+
+pub(all) struct RelayFailure {
+  report : RelayReport
+  message : String
+}
+
+pub(all) struct RelayReport {
+  sent : Int32
+  failed : Int32
+  dead_lettered : Int32
+  cancelled : Int32
+  quarantined : Array[String]
+}
+
+pub(all) struct ResetAccount {
+  user_id : String
+  email : String
+}
+
+pub(all) struct SessionGrant {
+  session : SessionInfo
+  set_cookies : Array[String]
+}
+
+pub(all) struct SessionInfo {
+  id : String
+  data : @json.Json
+  created_at_ms : Int64
+  expires_at_ms : Int64
+  csrf_token : String
+}
+
+pub struct SessionManager {
+  options : SessionOptions
+  store : @ref.Ref[&@kamski-stores.SessionStore?]
+  declared_scope : @kamski-stores.Scope?
+  instance : @kamski-core.Instance
+}
+pub fn SessionManager::bind(Self, &@kamski-stores.SessionStore) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn SessionManager::clearing_cookies(Self) -> Array[String]
+pub fn SessionManager::cookie_name(Self) -> String
+pub async fn SessionManager::create(Self, @json.Json, Int64) -> Result[SessionGrant, @kamski-stores.StoreError]
+pub fn SessionManager::deferred(SessionOptions, @kamski-stores.Scope) -> Result[Self, @kamski-validation.DeclarationError]
+pub async fn SessionManager::destroy(Self, @kamski-core.Request, Int64) -> Result[Array[String], @kamski-stores.StoreError]
+pub async fn SessionManager::destroy_by_id(Self, String) -> Result[Array[String], @kamski-stores.StoreError]
+pub fn SessionManager::instance(Self) -> @kamski-core.Instance
+pub fn SessionManager::new(SessionOptions, &@kamski-stores.SessionStore) -> Result[Self, @kamski-validation.DeclarationError]
+pub async fn SessionManager::read(Self, @kamski-core.Request, Int64) -> Result[SessionRead, @kamski-stores.StoreError]
+pub async fn SessionManager::read_cookie_value(Self, String, Int64, @kamski-core.Request?) -> Result[SessionRead, @kamski-stores.StoreError]
+pub async fn SessionManager::rotate(Self, @kamski-core.Request, Int64) -> Result[SessionGrant?, @kamski-stores.StoreError]
+pub fn SessionManager::store_scope(Self) -> @kamski-stores.Scope
+pub async fn SessionManager::update(Self, String, @json.Json, Int64) -> Result[Bool, @kamski-stores.StoreError]
+
+pub(all) struct SessionOptions {
+  secret : Bytes
+  previous_secrets : Array[Bytes]
+  cookie_name : String
+  csrf_cookie_name : String
+  path : String
+  same_site : @kamski-backend.SameSite
+  secure : Bool
+  ttl_ms : Int64?
+  absolute_cap_ms : Int64?
+  sliding : Bool
+  version : VersionDecl?
+  epoch_check : (async (@json.Json) -> Result[Bool, String])?
+  random : (Int32) -> Bytes
+}
+
+pub(all) struct SessionRead {
+  session : SessionInfo?
+  set_cookies : Array[String]
+}
+
+pub(all) struct VersionContext {
+  request : @kamski-core.Request?
+  now_ms : Int64
+}
+
+pub(all) struct VersionDecl {
+  of : (@json.Json) -> @json.Json
+  current : async (@json.Json, VersionContext) -> @json.Json
+  refresh : (async (@json.Json, VersionContext) -> @json.Json?)?
+}
 
 // Type aliases
 
