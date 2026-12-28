@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use kamski_auth::{SessionConfig, SessionManager, csrf_requirement, session_requirement};
-use kamski_backend::{Endpoint, HandlerResult, Router};
+use kamski_auth::{Clock, SessionConfig, SessionManager, csrf_requirement, session_requirement};
+use kamski_backend::{Endpoint, HandlerResult, RateCounting, RateLimit, RateLimitKey, Router};
 use kamski_core::DeclarationError;
-use kamski_stores::{MemorySessionStore, MemoryStore};
+use kamski_stores::{MemoryRateLimitStore, MemorySessionStore, MemoryStore};
 use kamski_validation::{
     Schema, Value, array, boolean, date, email, literal, number, object, string, union,
 };
@@ -112,13 +112,42 @@ pub fn build_router() -> Result<Router, DeclarationError> {
 }
 
 pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, DeclarationError> {
-    let session_store = Arc::new(MemorySessionStore::new());
+    build_router_inner(ttl_seconds, None)
+}
+
+/// Build with an injected session clock, so expiry is testable
+/// without sleeping.
+pub fn build_router_with_clock(
+    ttl_seconds: Option<u64>,
+    clock: Clock,
+) -> Result<Router, DeclarationError> {
+    build_router_inner(ttl_seconds, Some(clock))
+}
+
+/// Adapts the auth clock seam to the store clock seam, so one
+/// injected clock drives both session expiry and store expiry.
+struct SharedClock(Clock);
+impl kamski_stores::Clock for SharedClock {
+    fn now_ms(&self) -> u64 {
+        (self.0)()
+    }
+}
+
+fn build_router_inner(
+    ttl_seconds: Option<u64>,
+    clock: Option<Clock>,
+) -> Result<Router, DeclarationError> {
+    let session_store = Arc::new(match &clock {
+        Some(clock) => MemorySessionStore::with_clock(Arc::new(SharedClock(clock.clone()))),
+        None => MemorySessionStore::new(),
+    });
     let mut config = SessionConfig::new(
         b"example-halls-secret-key-0123456789abcdef".to_vec(),
         session_store,
     );
     config.cookie_name = "community_halls_session".to_string();
     config.ttl_seconds = ttl_seconds;
+    config.clock = clock;
     let sessions = Arc::new(SessionManager::new(config)?);
     let state = Arc::new(AppState {
         bookings: MemoryStore::new(None)?,
@@ -158,6 +187,7 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
     )?;
 
     let login_sessions = sessions.clone();
+    let login_rate_store = Arc::new(MemoryRateLimitStore::new());
     router.register(
         Endpoint::builder()
             .method("POST")
@@ -166,6 +196,19 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
             .body(object(vec![("email", email()), ("password", string())]))
             .output(object(vec![("name", string())]))
             .error(401, error_output("invalid_credentials"))
+            .error(500, error_output("internal_error"))
+            // Failed logins are limited per normalized email; a
+            // success clears the window (spec A-10/B-17).
+            .rate_limit(
+                RateLimit::new(5, 900, login_rate_store)
+                    .counting(RateCounting::Failures)
+                    .reset_on_success(true)
+                    .key(RateLimitKey::custom(|info| {
+                        info.input.body["email"]
+                            .as_str()
+                            .map(|email| email.trim().to_ascii_lowercase())
+                    })),
+            )
             .build(move |input, _| {
                 let email = input.body["email"].as_str().unwrap_or_default();
                 let password = input.body["password"].as_str().unwrap_or_default();
@@ -175,12 +218,16 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
                 let Some(user) = user else {
                     return HandlerResult::error(401, json!({ "error": "invalid_credentials" }));
                 };
-                let created =
-                    login_sessions.create_session(json!({ "userId": user.id, "name": user.name }));
-                HandlerResult::with_cookies(
-                    json!({ "name": user.name }),
-                    vec![created.set_cookie, created.csrf_set_cookie],
-                )
+                match login_sessions.create_session(json!({ "userId": user.id, "name": user.name }))
+                {
+                    Ok(created) => HandlerResult::with_cookies(
+                        json!({ "name": user.name }),
+                        vec![created.set_cookie, created.csrf_set_cookie],
+                    ),
+                    // A store failure issues no cookie and is not
+                    // disguised as a credential failure.
+                    Err(_) => HandlerResult::error(500, json!({ "error": "internal_error" })),
+                }
             })?,
     )?;
 
@@ -261,13 +308,16 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
                 Box::new(csrf_requirement(sessions.clone())),
             ])
             .output(object(vec![("ok", boolean())]))
+            .error(500, error_output("internal_error"))
             .build(move |_, resolved| {
                 let session_id = resolved
                     .get("session")
                     .and_then(|session| session["id"].as_str())
                     .unwrap_or_default();
-                let clearing = logout_sessions.destroy_session_by_id(session_id);
-                HandlerResult::with_cookies(json!({ "ok": true }), clearing)
+                match logout_sessions.destroy_session_by_id(session_id) {
+                    Ok(clearing) => HandlerResult::with_cookies(json!({ "ok": true }), clearing),
+                    Err(_) => HandlerResult::error(500, json!({ "error": "internal_error" })),
+                }
             })?,
     )?;
 

@@ -67,3 +67,35 @@ fn csrf_from_another_session_manager_is_a_declaration_error() {
     assert!(message.contains("\"csrf\" requires"), "{message}");
     assert!(message.contains("same instance"), "{message}");
 }
+
+#[test]
+fn login_failures_are_rate_limited_per_email_and_reset_on_success() {
+    use serde_json::json;
+
+    let router = build_router().unwrap();
+    let login = |email: &str, password: &str| {
+        router.dispatch(&Request {
+            method: Method::Post,
+            path: "/api/login".to_string(),
+            query: String::new(),
+            headers: vec![("content-type".into(), "application/json".into())],
+            body: json!({ "email": email, "password": password })
+                .to_string()
+                .into_bytes(),
+        })
+    };
+    for _ in 0..4 {
+        assert_eq!(login("mina@example.com", "wrong").status, 401);
+    }
+    // Success clears the failures window.
+    assert_eq!(login("mina@example.com", "correct").status, 200);
+    for _ in 0..5 {
+        assert_eq!(login("mina@example.com", "wrong").status, 401);
+    }
+    // The sixth attempt is refused before the handler, even with
+    // the right password; another email has its own bucket.
+    let denied = login("mina@example.com", "correct");
+    assert_eq!(denied.status, 429);
+    assert!(denied.header("retry-after").is_some());
+    assert_eq!(login("aya@example.com", "correct-too").status, 200);
+}
