@@ -91,10 +91,7 @@ async function closeHttpServer(server: Server): Promise<void> {
 }
 
 function attachWatcher(ctx: DevContext, watcher: ReturnType<typeof createWatcherState>): void {
-  const vite = ctx.vite;
-  if (vite === null) {
-    return;
-  }
+  const vite = ctx.vite as NonNullable<DevContext["vite"]>;
   vite.watcher.on("all", (event: string, file: string) => {
     if (!watcher.started || watcher.closed) {
       return;
@@ -200,9 +197,7 @@ export async function startDevServer(
         setTimeout(resolvePromise, 10);
       });
     }
-    const address = server.address();
-    const port =
-      typeof address === "object" && address !== null ? address.port : (options.port ?? 5173);
+    const port = (server.address() as { port: number }).port;
     return {
       async close(): Promise<void> {
         watcher.closed = true;
@@ -216,7 +211,7 @@ export async function startDevServer(
         }
         ctx.clients.clear();
         await Promise.race([
-          ctx.vite?.close() ?? Promise.resolve(),
+          (ctx.vite as NonNullable<DevContext["vite"]>).close(),
           new Promise<void>((resolvePromise) => {
             setTimeout(resolvePromise, 2000);
           }),

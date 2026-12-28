@@ -118,11 +118,8 @@ export async function generateContentModule(args: {
       }
       const byId = new Map<string, Set<string>>();
       for (const entry of collection.entries) {
-        if (entry.locale === undefined) {
-          continue;
-        }
         const locales = byId.get(entry.id) ?? new Set<string>();
-        locales.add(entry.locale);
+        locales.add(entry.locale as string);
         byId.set(entry.id, locales);
       }
       for (const [id, locales] of [...byId.entries()].toSorted((a, b) =>

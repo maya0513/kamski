@@ -12,19 +12,17 @@ export interface Recorded {
 
 export function recordedEntry(state: DevState, recorded: Recorded): typeof state.module {
   const record = <T>(fn: T): T =>
-    typeof fn === "function"
-      ? ((async (...args: unknown[]) => {
-          try {
-            return await (fn as (...a: unknown[]) => unknown)(...args);
-          } catch (error) {
-            if (!recorded.hasError) {
-              recorded.error = error;
-            }
-            recorded.hasError = true;
-            throw error;
-          }
-        }) as T)
-      : fn;
+    (async (...args: unknown[]) => {
+      try {
+        return await (fn as (...a: unknown[]) => unknown)(...args);
+      } catch (error) {
+        if (!recorded.hasError) {
+          recorded.error = error;
+        }
+        recorded.hasError = true;
+        throw error;
+      }
+    }) as T;
   const targetFor = (pattern: string): typeof state.module => {
     const declaration = state.module.pageDeclarations[pattern];
     return declaration === undefined || declaration.render === "static"

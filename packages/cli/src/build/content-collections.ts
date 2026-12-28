@@ -218,7 +218,7 @@ export async function collectContentData(args: {
       0,
       entries.length,
       ...entries.toSorted(
-        (a, b) => a.id.localeCompare(b.id) || (a.locale ?? "").localeCompare(b.locale ?? ""),
+        (a, b) => a.id.localeCompare(b.id) || `${a.locale}`.localeCompare(`${b.locale}`),
       ),
     );
     const collection: CollectedCollection = { definition, entries, name };

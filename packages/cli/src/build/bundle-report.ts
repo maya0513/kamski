@@ -26,9 +26,7 @@ export function bundleImports(source: string): string[] {
   const pattern =
     /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bexport\s+[^"']*?\bfrom\s*)["'](\.[^"']+)["']/gu;
   for (const match of source.matchAll(pattern)) {
-    if (match[1] !== undefined) {
-      imports.add(match[1]);
-    }
+    imports.add(match[1] as string);
   }
   return [...imports].toSorted();
 }

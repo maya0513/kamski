@@ -88,13 +88,10 @@ export async function errorResponse(args: {
         return response;
       }
     } catch {
-      return devErrorResponse(
-        devErrorInfo("Page error", args.error, args.pathname),
-        args.accept ?? undefined,
-      );
+      return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
     }
   }
-  if (!wantsHtml(args.accept ?? undefined)) {
+  if (!wantsHtml(args.accept)) {
     return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
   }
   return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);

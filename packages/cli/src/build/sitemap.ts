@@ -111,7 +111,10 @@ export function sitemapPlan(args: {
           add(route.path);
         } else {
           add(route.path, [
-            { locale: args.i18n.defaultLocale ?? args.i18n.locales[0] ?? "en", path: route.path },
+            {
+              locale: args.i18n.defaultLocale ?? (args.i18n.locales[0] as string),
+              path: route.path,
+            },
           ]);
         }
       }

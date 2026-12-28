@@ -134,9 +134,7 @@ export function findNodeSpecifiers(source: string): string[] {
   const found = new Set<string>();
   const pattern = /\b(?:from|import|require)\s*\(?\s*["'](node:[^"']+)["']/gu;
   for (const match of source.matchAll(pattern)) {
-    if (match[1] !== undefined) {
-      found.add(match[1]);
-    }
+    found.add(match[1] as string);
   }
   return [...found].toSorted();
 }

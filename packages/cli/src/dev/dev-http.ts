@@ -6,7 +6,7 @@ import { applyQueuedSetCookies, requestSnapshot, responseSnapshot } from "@kamsk
 import { textResponse } from "@kamski-js/frontend/internal";
 import { applyMiddleware } from "@kamski-js/frontend/internal/dev";
 import { toPosix } from "../build/shared.ts";
-import type { DevContext } from "./dev-context.ts";
+import type { DevContext, DevState } from "./dev-context.ts";
 import { devErrorInfo, devErrorResponse } from "./dev-error.ts";
 import { injectDevScripts, loaderSrc, sendResponse, toRequest } from "./dev-http-helpers.ts";
 import { errorResponse } from "./dev-render.ts";
@@ -93,7 +93,7 @@ function isViteOwned(
     pathname.startsWith("/node_modules/") ||
     pathname.startsWith("/.kamski/") ||
     (entryIsland !== null && existsSync(entryIsland)) ||
-    (/\.(?:tsx|ts|jsx|js|mts|mjs|css)(?:\?|$)/u.test(req.url ?? "") &&
+    (/\.(?:tsx|ts|jsx|js|mts|mjs|css)(?:\?|$)/u.test(req.url as string) &&
       !/\/_[^/]+$/u.test(pathname) &&
       (existsSync(sourcePath) ||
         pathname.startsWith(`/${ctx.config.islandsDir}/`) ||
@@ -120,11 +120,11 @@ async function handleVite(
     transformRequest?(url: string): Promise<{ code: string } | null>;
   };
   if (vite.transformRequest !== undefined && !pathname.startsWith("/@vite/")) {
-    let decoded = req.url ?? pathname;
+    let decoded = req.url as string;
     try {
       decoded = decodeURIComponent(decoded);
     } catch {
-      decoded = req.url ?? pathname;
+      decoded = req.url as string;
     }
     let transformed: { code: string } | null;
     try {
@@ -179,7 +179,7 @@ async function handleBroken(
   await send(
     devErrorResponse(
       {
-        message: "error" in ctx.status ? ctx.status.error : "not built",
+        message: (ctx.status as { error: string }).error,
         pathname,
         title: "Build failed",
       },
@@ -195,10 +195,7 @@ async function handleState(
   pathname: string,
   send: Send,
 ): Promise<void> {
-  if (!("state" in ctx.status)) {
-    return;
-  }
-  const { state } = ctx.status;
+  const { state } = ctx.status as { state: DevState };
   const request = await toRequest(req);
   const { hooks } = state.module;
   const hasCallbacks =
@@ -273,7 +270,7 @@ export function createRequestHandler(
 ): (req: IncomingMessage, res: ServerResponse) => void {
   return (req, res) => {
     void (async (): Promise<void> => {
-      const url = new URL(req.url ?? "/", "http://localhost");
+      const url = new URL(req.url as string, "http://localhost");
       const { pathname } = url;
       const send: Send = async (response) =>
         sendResponse(res, response, pathname, req.headers.accept);

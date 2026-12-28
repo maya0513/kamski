@@ -148,7 +148,7 @@ export function createWatcherState(ctx: DevContext): WatcherState {
     }
     await classifyOnce(events);
     while (pendingClassify.length > 0) {
-      await classifyOnce(pendingClassify.shift() ?? []);
+      await classifyOnce(pendingClassify.shift() as { event: string; file: string }[]);
     }
   };
   state.schedule = (): void => {

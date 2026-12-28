@@ -172,7 +172,7 @@ function cloudflareCron(expression: string): string {
   if (fields.length !== 5) {
     return expression;
   }
-  const dayOfWeek = fields[4] ?? "*";
+  const dayOfWeek = fields[4] as string;
   if (dayOfWeek === "*") {
     return expression;
   }

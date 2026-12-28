@@ -3,9 +3,7 @@ import { childNodes, isNode, type AstNode } from "../build/ast-node.ts";
 import { parseModuleProgram } from "../build/parse-module.ts";
 
 function identifierName(node: unknown): string | null {
-  return isNode(node) && node.type === "Identifier" && typeof node.name === "string"
-    ? node.name
-    : null;
+  return isNode(node) && node.type === "Identifier" ? (node.name as string) : null;
 }
 
 function isComponentName(name: string): boolean {
@@ -29,10 +27,7 @@ function collectComponents(code: string, id: string): string[] {
     if (node.type === "FunctionDeclaration") {
       add(identifierName(node.id));
     } else if (node.type === "VariableDeclaration") {
-      for (const declaration of childNodes(node)) {
-        if (declaration.type !== "VariableDeclarator") {
-          continue;
-        }
+      for (const declaration of node.declarations as AstNode[]) {
         const { init } = declaration;
         if (
           isNode(init) &&

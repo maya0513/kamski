@@ -8,7 +8,7 @@ function nodeOf(value: unknown): AstNode | null {
 }
 
 function identifierName(node: AstNode | null): string | null {
-  return node?.type === "Identifier" && typeof node.name === "string" ? node.name : null;
+  return node?.type === "Identifier" ? (node.name as string) : null;
 }
 
 function literalString(node: AstNode | null): string | null {
@@ -18,16 +18,9 @@ function literalString(node: AstNode | null): string | null {
   if (node.type === "Literal" && typeof node.value === "string") {
     return node.value;
   }
-  if (
-    node.type === "TemplateLiteral" &&
-    Array.isArray(node.expressions) &&
-    node.expressions.length === 0 &&
-    Array.isArray(node.quasis) &&
-    node.quasis.length === 1
-  ) {
-    const quasi = nodeOf(node.quasis[0]);
-    const cooked = (quasi?.value as { cooked?: unknown } | undefined)?.cooked;
-    return typeof cooked === "string" ? cooked : null;
+  if (node.type === "TemplateLiteral" && (node.expressions as unknown[]).length === 0) {
+    const quasi = (node.quasis as AstNode[])[0] as AstNode;
+    return (quasi.value as { cooked: string }).cooked;
   }
   return null;
 }
@@ -55,7 +48,7 @@ function memberParts(node: AstNode): {
 function propertyName(node: AstNode): string | null {
   const { computed, property } = memberParts(node);
   if (!computed) {
-    return identifierName(property) ?? (property?.type === "PrivateIdentifier" ? "#private" : null);
+    return identifierName(property) ?? "#private";
   }
   return literalString(property);
 }
@@ -145,7 +138,7 @@ function failCodegen(state: CheckState, label: string): never {
 }
 
 function checkGlob(state: CheckState, node: AstNode): void {
-  const args = Array.isArray(node.arguments) ? node.arguments : [];
+  const args = node.arguments as unknown[];
   const first = nodeOf(args[0]);
   const ok =
     literalString(first) !== null ||

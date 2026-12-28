@@ -107,7 +107,9 @@ async function buildDevState(ctx: DevContext, changedFiles: string[] | null): Pr
   const pageEntryFiles = new Map<string, string>();
   for (const page of plan.pageFiles) {
     const route = plan.loader.routes.find((candidate) => candidate.pattern === page.pattern);
-    const name = (route?.src ?? "").replace(/^\/assets\/pages\//u, "").replace(/\.js$/u, "");
+    const name = (route as { src: string }).src
+      .replace(/^\/assets\/pages\//u, "")
+      .replace(/\.js$/u, "");
     const entryPath = join(clientEntryDir, `page-${name}.ts`);
     await writeFile(
       entryPath,
@@ -149,7 +151,9 @@ async function buildDevState(ctx: DevContext, changedFiles: string[] | null): Pr
   }
   for (const [pattern, entryPath] of pageEntryFiles) {
     const route = plan.loader.routes.find((candidate) => candidate.pattern === pattern);
-    const name = (route?.src ?? "").replace(/^\/assets\/pages\//u, "").replace(/\.js$/u, "");
+    const name = (route as { src: string }).src
+      .replace(/^\/assets\/pages\//u, "")
+      .replace(/\.js$/u, "");
     inputs[`pages/${name}`] = entryPath;
   }
   inputs.client = join(workDir, "internal", "entry-client.tsx");

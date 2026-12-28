@@ -61,7 +61,8 @@ function socketTransport(socket: Duplex, head: Buffer): SocketTransport {
       const payload = Buffer.from(buffer.subarray(offset, offset + length));
       if (mask !== undefined) {
         for (let index = 0; index < payload.length; index += 1) {
-          payload[index] = (payload[index] ?? 0) ^ (mask[index % 4] ?? 0);
+          const current = payload[index] as number;
+          payload[index] = current ^ (mask[index % 4] as number);
         }
       }
       buffer = buffer.subarray(offset + length);

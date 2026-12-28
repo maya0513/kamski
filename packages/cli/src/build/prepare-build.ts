@@ -20,5 +20,5 @@ export async function loadAppConfig(
     configFile,
     root,
   );
-  return resolveConfig((loaded?.config ?? {}) as KamskiConfig);
+  return resolveConfig((loaded as unknown as { config: KamskiConfig }).config);
 }

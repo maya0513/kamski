@@ -179,7 +179,7 @@ export function assertClientImport(args: {
       `plugin module "${clean}" is declared for the build or the server and runs outside the browser`,
     );
   }
-  const builtinName = clean.replace(/^node:/u, "").split("/")[0] ?? "";
+  const builtinName = clean.replace(/^node:/u, "").split("/")[0] as string;
   if (clean.startsWith("node:") || BUILTINS.has(builtinName)) {
     fail(source, importer, `"${clean}" is a Node.js builtin and runs on the server only`);
   }
@@ -291,7 +291,7 @@ export function clientBoundaryOptions(
     }
     const { layout, root } = packageRootOf(entry.replacement);
     const normalizedReplacement = entry.replacement.split("\\").join("/");
-    const pkgShort = specifier.split("/")[1] ?? "";
+    const pkgShort = specifier.split("/")[1] as string;
     if (
       normalizedReplacement.includes("/@kamski-js/") ||
       normalizedReplacement.includes("/packages/") ||

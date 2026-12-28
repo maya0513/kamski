@@ -19,7 +19,7 @@ function significantLines(source: string, file: string): YamlLine[] {
   const rawLines = source.split("\n");
   for (const [offset, raw] of rawLines.entries()) {
     const text = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-    const leading = /^[ \t]*/u.exec(text)?.[0] ?? "";
+    const leading = (/^[ \t]*/u.exec(text) as RegExpExecArray)[0];
     if (leading.includes("\t")) {
       throw new Error(
         `indentation must use spaces: tabs are not supported (${file} line ${offset + 1})`,
@@ -42,7 +42,7 @@ function parseDoubleQuoted(parser: Parser, line: number, text: string): string {
   let value = "";
   let index = 1;
   while (index < text.length) {
-    const char = text[index] ?? "";
+    const char = text[index] as string;
     if (char === '"') {
       return value;
     }
@@ -77,7 +77,7 @@ function parseSingleQuoted(parser: Parser, line: number, text: string): string {
   let value = "";
   let index = 1;
   while (index < text.length) {
-    const char = text[index] ?? "";
+    const char = text[index] as string;
     if (char === "'") {
       if (text[index + 1] === "'") {
         value += "'";
@@ -105,7 +105,7 @@ function parseScalar(parser: Parser, line: number, rawText: string): unknown {
     return parseSingleQuoted(parser, line, text);
   }
   const plain = stripComment(text);
-  const first = plain[0] ?? "";
+  const first = plain[0] as string;
   if (UNSUPPORTED.has(first)) {
     fail(parser, line, `unsupported YAML construct starting with "${first}"`);
   }
@@ -131,7 +131,7 @@ function splitKey(parser: Parser, line: YamlLine): { key: string; rest: string }
   const { content } = line;
   if (content.startsWith('"') || content.startsWith("'")) {
     const key = parseScalar(parser, line.line, content) as string;
-    const after = content.slice(content.indexOf(content[0] ?? "", 1) + 1);
+    const after = content.slice(content.indexOf(content[0] as string, 1) + 1);
     if (!after.startsWith(":")) {
       return null;
     }
@@ -153,13 +153,7 @@ function peek(parser: Parser): YamlLine | undefined {
 }
 
 function parseBlock(parser: Parser, indent: number, nested: boolean): unknown {
-  const first = peek(parser);
-  if (first === undefined || first.indent < indent) {
-    return undefined;
-  }
-  if (first.indent > indent) {
-    fail(parser, first.line, "indentation does not match the surrounding block");
-  }
+  const first = peek(parser) as YamlLine;
   if (first.content === "-" || first.content.startsWith("- ")) {
     return parseSequence(parser, indent, nested);
   }

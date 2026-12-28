@@ -17,6 +17,7 @@ import { toPosix } from "./shared.ts";
 import { serverBundleSizeNotesForWorkDir } from "./size-warnings.ts";
 import { sitemapPlan } from "./sitemap.ts";
 import { collectBuildStylesheets } from "./stylesheets.ts";
+import { localizePath } from "@kamski-js/i18n";
 import { writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import type { BuildContext } from "./build-context.ts";
 import type { BuildResult } from "./build.ts";
@@ -77,7 +78,9 @@ async function buildClientAssets(ctx: BuildContext) {
     }
     for (const page of plan.pageFiles) {
       const route = plan.loader.routes.find((candidate) => candidate.pattern === page.pattern);
-      const name = (route?.src ?? "").replace(/^\/assets\/pages\//u, "").replace(/\.js$/u, "");
+      const name = (route as { src: string }).src
+        .replace(/^\/assets\/pages\//u, "")
+        .replace(/\.js$/u, "");
       const entryPath = join(clientEntryDir, `page-${name}.ts`);
       await writeFile(
         entryPath,
@@ -197,23 +200,21 @@ export async function buildOutputs(ctx: BuildContext): Promise<BuildResult> {
               defaultLocale: config.i18n.defaultLocale,
               locales: config.i18n.locales,
               localize: (path: string, locale: string): string =>
-                locale === config.i18n?.defaultLocale && !config.i18n.prefixDefaultLocale
-                  ? path
-                  : `/${locale}${path === "/" ? "" : path}`,
+                localizePath(path, locale, config.i18n as never),
             },
       routes: (
         routes as {
-          alternates?: { href?: string; locale: string; path?: string }[];
+          alternates?: { href: string; locale: string }[];
           path: string;
-          pattern?: string;
+          pattern: string;
         }[]
       ).map((route) => ({
         alternates: (route.alternates ?? []).map((a) => ({
           locale: a.locale,
-          path: a.path ?? a.href ?? route.path,
+          path: a.href,
         })),
         path: route.path,
-        pattern: route.pattern ?? route.path,
+        pattern: route.pattern,
       })),
     }).paths.toSorted(),
     publicFiles,
@@ -233,7 +234,7 @@ export async function buildOutputs(ctx: BuildContext): Promise<BuildResult> {
   const pluginPaths = await writePluginOutputs({ outDir, outputs: pluginOutputs, root, written });
   await writePwaFiles({ config, outDir, publicFiles, root, written });
   const userHeaders = publicFiles.includes("_headers")
-    ? await readFile(join(root, config.publicDir, "_headers"), "utf8").catch(() => null)
+    ? await readFile(join(root, config.publicDir, "_headers"), "utf8")
     : null;
   await writeBuildManifest(root, {
     config,

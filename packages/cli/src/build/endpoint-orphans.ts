@@ -61,33 +61,19 @@ function scanCodeFiles(root: string, config: ResolvedKamskiConfig): string[] {
   return files.toSorted();
 }
 
-function literalValue(node: unknown): string | null {
-  if (!isNode(node)) {
-    return null;
+function literalValue(node: AstNode): string | null {
+  if (node.type === "Literal") {
+    return typeof node.value === "string" ? node.value : null;
   }
-  if (node.type === "Literal" && typeof node.value === "string") {
-    return node.value;
-  }
-  if (
-    node.type === "TemplateLiteral" &&
-    Array.isArray(node.expressions) &&
-    node.expressions.length === 0 &&
-    Array.isArray(node.quasis) &&
-    node.quasis.length === 1
-  ) {
-    const quasi = node.quasis[0];
-    const cooked = isNode(quasi)
-      ? (quasi.value as { cooked?: unknown } | undefined)?.cooked
-      : undefined;
-    return typeof cooked === "string" ? cooked : null;
+  if (node.type === "TemplateLiteral" && (node.expressions as unknown[]).length === 0) {
+    const quasi = (node.quasis as AstNode[])[0] as AstNode;
+    return (quasi.value as { cooked: string }).cooked;
   }
   return null;
 }
 
 function identifierName(node: unknown): string | null {
-  return isNode(node) && node.type === "Identifier" && typeof node.name === "string"
-    ? node.name
-    : null;
+  return isNode(node) && node.type === "Identifier" ? (node.name as string) : null;
 }
 
 interface ModuleInfo {
@@ -100,29 +86,20 @@ function analyzeModule(program: AstNode): ModuleInfo {
   const namespaces = new Set<string>();
   const imports: string[] = [];
   const declarations: string[] = [];
-  const body = Array.isArray(program.body) ? program.body : [];
-  for (const entry of body) {
-    if (!isNode(entry)) {
-      continue;
-    }
+  for (const entry of program.body as AstNode[]) {
     if (entry.type === "ImportDeclaration") {
-      const source = literalValue(entry.source);
-      if (source !== null && entry.importKind !== "type") {
+      const source = literalValue(entry.source as AstNode) as string;
+      if (entry.importKind !== "type") {
         imports.push(source);
       }
-      if (source !== null && DECLARATION_SOURCES.has(source) && Array.isArray(entry.specifiers)) {
-        for (const specifier of entry.specifiers) {
-          if (!isNode(specifier)) {
-            continue;
-          }
-          const local = identifierName(specifier.local);
-          if (local === null) {
-            continue;
-          }
+      if (DECLARATION_SOURCES.has(source)) {
+        for (const specifier of entry.specifiers as AstNode[]) {
+          const local = identifierName(specifier.local) as string;
           if (specifier.type === "ImportNamespaceSpecifier") {
             namespaces.add(local);
           } else if (specifier.type === "ImportSpecifier") {
-            const imported = identifierName(specifier.imported) ?? literalValue(specifier.imported);
+            const imported =
+              identifierName(specifier.imported) ?? literalValue(specifier.imported as AstNode);
             if (imported !== null && DECLARATION_NAME.test(imported)) {
               aliases.set(local, imported);
             }
@@ -135,28 +112,25 @@ function analyzeModule(program: AstNode): ModuleInfo {
       entry.source !== null &&
       entry.source !== undefined
     ) {
-      const source = literalValue(entry.source);
-      if (source !== null) {
-        imports.push(source);
-      }
+      imports.push(literalValue(entry.source as AstNode) as string);
     }
   }
   const visit = (node: AstNode): void => {
     if (node.type === "ImportExpression") {
-      const source = literalValue(node.source);
+      const source = literalValue(node.source as AstNode);
       if (source !== null) {
         imports.push(source);
       }
     }
     if (node.type === "CallExpression") {
-      const callee = isNode(node.callee) ? node.callee : null;
+      const callee = node.callee as AstNode;
       const direct = identifierName(callee);
       let declared: string | null = direct === null ? null : (aliases.get(direct) ?? null);
-      if (declared === null && callee?.type === "MemberExpression") {
+      if (declared === null && callee.type === "MemberExpression") {
         const object = identifierName(callee.object);
         const property =
           callee.computed === true
-            ? literalValue(callee.property)
+            ? literalValue(callee.property as AstNode)
             : identifierName(callee.property);
         if (
           object !== null &&
@@ -288,13 +262,8 @@ export async function assertNoOrphanEndpointDeclarations(args: {
   const { config, endpointsFiles, root } = args;
   const files = scanCodeFiles(root, config);
   const imports = packageImports(root);
-  const infos = new Map<string, ModuleInfo>();
   const parseFailures = new Map<string, Error>();
   const infoOf = (path: string): ModuleInfo | null => {
-    const cached = infos.get(path);
-    if (cached !== undefined) {
-      return cached;
-    }
     let source: string | undefined;
     try {
       source = readFileSync(path, "utf8");
@@ -302,11 +271,9 @@ export async function assertNoOrphanEndpointDeclarations(args: {
       return null;
     }
     try {
-      const info = analyzeModule(parseModuleProgram(source, path));
-      infos.set(path, info);
-      return info;
+      return analyzeModule(parseModuleProgram(source, path));
     } catch (error) {
-      parseFailures.set(path, error instanceof Error ? error : new Error(String(error)));
+      parseFailures.set(path, error as Error);
       return null;
     }
   };
@@ -318,8 +285,10 @@ export async function assertNoOrphanEndpointDeclarations(args: {
     }
     reachable.add(path);
     queue.push(path);
-    mark(variantOf(path) !== null && existsSync(variantOf(path) ?? "") ? variantOf(path) : null);
-    mark(baseOf(path) !== null && existsSync(baseOf(path) ?? "") ? baseOf(path) : null);
+    const variant = variantOf(path);
+    mark(variant !== null && existsSync(variant) ? variant : null);
+    const base = baseOf(path);
+    mark(base !== null && existsSync(base) ? base : null);
   };
   for (const file of endpointsFiles) {
     mark(join(root, config.endpointsDir, file));
@@ -361,9 +330,9 @@ export async function assertNoOrphanEndpointDeclarations(args: {
     }
     const info = infoOf(path);
     if (info === null) {
-      const failure = parseFailures.get(path);
+      const failure = parseFailures.get(path) as Error;
       throw new Error(
-        `the endpoint orphan check cannot parse "${relativeOf(path)}" (mentions an endpoint declaration name): ${failure?.message ?? "parse failure"}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/"`,
+        `the endpoint orphan check cannot parse "${relativeOf(path)}" (mentions an endpoint declaration name): ${failure.message}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/"`,
         { cause: failure },
       );
     }

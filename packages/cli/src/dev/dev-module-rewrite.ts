@@ -22,7 +22,7 @@ export function rewriteDevModuleImports(args: {
       const query = queryParts.length > 0 ? `?${queryParts.join("?")}` : "";
       let decoded: string | undefined;
       try {
-        decoded = decodeURIComponent(pathPart ?? specifier);
+        decoded = decodeURIComponent(pathPart as string);
       } catch {
         return match;
       }

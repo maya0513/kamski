@@ -110,9 +110,7 @@ export function assertNoPublicRuntimeCollisions(
 }
 
 function identifierName(node: unknown): string | null {
-  return isNode(node) && node.type === "Identifier" && typeof node.name === "string"
-    ? node.name
-    : null;
+  return isNode(node) && node.type === "Identifier" ? (node.name as string) : null;
 }
 
 export function islandFileHasDefaultExport(source: string): boolean {
@@ -122,17 +120,13 @@ export function islandFileHasDefaultExport(source: string): boolean {
   } catch {
     return false;
   }
-  const body = Array.isArray(program.body) ? program.body : [];
-  for (const entry of body) {
-    if (!isNode(entry)) {
-      continue;
-    }
+  for (const entry of program.body as AstNode[]) {
     if (entry.type === "ExportDefaultDeclaration") {
       return true;
     }
-    if (entry.type === "ExportNamedDeclaration" && Array.isArray(entry.specifiers)) {
-      for (const specifier of entry.specifiers) {
-        if (isNode(specifier) && identifierName(specifier.exported) === "default") {
+    if (entry.type === "ExportNamedDeclaration") {
+      for (const specifier of entry.specifiers as AstNode[]) {
+        if (identifierName(specifier.exported) === "default") {
           return true;
         }
       }
