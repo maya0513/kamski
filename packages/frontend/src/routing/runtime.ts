@@ -170,6 +170,40 @@ async function staticResponseFor(args: {
   return response;
 }
 
+async function dispatchWithHooks(args: {
+  entry: RuntimeEntry;
+  errorPage(): Promise<Response>;
+  finish(response: Response): Response;
+  hooks: DispatchHooks;
+  produce(onPagePhase: (() => void) | null): Promise<{ backend: boolean; response: Response }>;
+  request: Request;
+}): Promise<Response> {
+  const { entry, hooks, request } = args,
+    snapshot = requestSnapshot(request);
+  const held: { ctx: unknown } = { ctx: undefined };
+  let requestNotified = false;
+  const notifyPageRequest = (): void => {
+    if (!requestNotified) {
+      requestNotified = true;
+      notifyRequest(hooks, { ctx: held.ctx, snapshot });
+    }
+  };
+  try {
+    held.ctx = entry.getCtx === undefined ? undefined : await entry.getCtx();
+    const { backend, response } = await args.produce(notifyPageRequest);
+    if (backend) {
+      return response;
+    }
+    notifyPageRequest();
+    const identified = applyRequestId(args.finish(response), snapshot);
+    notifyResponse(hooks, { ctx: held.ctx, response: identified, snapshot });
+    return identified;
+  } catch (error) {
+    notifyError(hooks, { ctx: held.ctx, error, snapshot });
+    return applyRequestId(args.finish(await args.errorPage()), snapshot);
+  }
+}
+
 export function createRuntimeHandler(
   app: RuntimeApp,
   staticResolver: StaticResolver,
@@ -256,7 +290,9 @@ export function createRuntimeHandler(
         renderer,
       });
     };
-    const produce = async (): Promise<{ backend: boolean; response: Response }> => {
+    const produce = async (
+      onPagePhase: (() => void) | null,
+    ): Promise<{ backend: boolean; response: Response }> => {
       if (entry.health !== null && entry.health !== undefined) {
         const health = await healthResponse(entry.health, request, entry.getCtx);
         if (health !== null) {
@@ -267,6 +303,7 @@ export function createRuntimeHandler(
       if (backend !== null) {
         return { backend: true, response: backend };
       }
+      onPagePhase?.();
       const response =
         entry.middleware === null
           ? await producePage()
@@ -291,27 +328,12 @@ export function createRuntimeHandler(
     };
     if (hooks === null) {
       try {
-        const { backend, response } = await produce();
+        const { backend, response } = await produce(null);
         return backend ? response : finish(response);
       } catch {
         return finish(await errorPage());
       }
     }
-    const snapshot = requestSnapshot(request),
-      ctx = entry.getCtx === undefined ? undefined : await entry.getCtx();
-    try {
-      const { backend, response } = await produce();
-      if (backend) {
-        return response;
-      }
-      notifyRequest(hooks, { ctx, snapshot });
-      const identified = applyRequestId(finish(response), snapshot);
-      notifyResponse(hooks, { ctx, response: identified, snapshot });
-      return identified;
-    } catch (error) {
-      notifyRequest(hooks, { ctx, snapshot });
-      notifyError(hooks, { ctx, error, snapshot });
-      return applyRequestId(finish(await errorPage()), snapshot);
-    }
+    return dispatchWithHooks({ entry, errorPage, finish, hooks, produce, request });
   };
 }

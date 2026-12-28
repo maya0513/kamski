@@ -361,6 +361,20 @@ describe("coverage rewrite a headers", () => {
     });
     expect(hookFailed.status).toBe(500);
     expect(events).toEqual(["request", "response", "request", "error"]);
+    const ctxFailed = await withHooks({
+      entry: {
+        getCtx: async () => {
+          await Promise.resolve();
+          throw new Error("ctx boom");
+        },
+      },
+      errorResponse,
+      hooks,
+      produce: async () => new Response("ok"),
+      request,
+    });
+    expect(ctxFailed.status).toBe(500);
+    expect(events).toEqual(["request", "response", "request", "error", "error"]);
   });
 
   it("static hit cache touch ignores mismatched hits", () => {

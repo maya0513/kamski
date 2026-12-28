@@ -172,6 +172,8 @@ async function toRequest(req: IncomingMessage, host: string): Promise<Request> {
 }
 
 async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
+  const reader = response.body?.getReader();
+  const first = reader === undefined ? undefined : await reader.read();
   const headers: Record<string, string | string[]> = {};
   for (const [name, value] of response.headers) {
     headers[name] = value;
@@ -181,12 +183,18 @@ async function sendResponse(res: ServerResponse, response: Response): Promise<vo
     headers["set-cookie"] = setCookies;
   }
   res.writeHead(response.status, headers);
-  if (response.body === null) {
+  if (reader === undefined || first === undefined) {
     res.end();
     return;
   }
-  for await (const chunk of response.body) {
-    res.write(chunk);
+  try {
+    let step = first;
+    while (!step.done) {
+      res.write(step.value);
+      step = await reader.read();
+    }
+  } catch {
+    res.end();
   }
   res.end();
 }
@@ -274,9 +282,11 @@ async function handleHttp(args: {
     setClientIp(request, ip as string);
     await sendResponse(res, await handler(request));
   } catch {
-    if (!res.headersSent) {
-      res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+    if (res.headersSent) {
+      res.end();
+      return;
     }
+    res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
     res.end("internal error");
   }
 }
@@ -347,7 +357,8 @@ export async function startServer(
   server.on("upgrade", (req, socket, head) => {
     fireAndForget(handleUpgrade({ app, head, host, req, socket }));
   });
-  await new Promise<void>((resolvePromise) => {
+  await new Promise<void>((resolvePromise, rejectPromise) => {
+    server.once("error", rejectPromise);
     server.listen(options.port ?? 3000, host, resolvePromise);
   });
   const { port } = server.address() as { port: number };

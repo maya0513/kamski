@@ -28,15 +28,21 @@ export async function withHooks(args: {
       return args.errorResponse(error);
     }
   }
-  const snapshot = requestSnapshot(args.request),
-    ctx = args.entry.getCtx === undefined ? undefined : await args.entry.getCtx();
-  notifyRequest(hooks, { ctx, snapshot });
+  const snapshot = requestSnapshot(args.request);
+  const held: { ctx: unknown } = { ctx: undefined };
+  try {
+    held.ctx = args.entry.getCtx === undefined ? undefined : await args.entry.getCtx();
+  } catch (error) {
+    notifyError(hooks, { ctx: held.ctx, error, snapshot });
+    return applyRequestId(await args.errorResponse(error), snapshot);
+  }
+  notifyRequest(hooks, { ctx: held.ctx, snapshot });
   try {
     const response = applyRequestId(await args.produce(args.request), snapshot);
-    notifyResponse(hooks, { ctx, response, snapshot });
+    notifyResponse(hooks, { ctx: held.ctx, response, snapshot });
     return response;
   } catch (error) {
-    notifyError(hooks, { ctx, error, snapshot });
+    notifyError(hooks, { ctx: held.ctx, error, snapshot });
     return applyRequestId(await args.errorResponse(error), snapshot);
   }
 }

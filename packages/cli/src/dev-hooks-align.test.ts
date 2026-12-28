@@ -145,7 +145,7 @@ async function observeBoth(
 }
 
 describe("dev hooks aligned with the runtime", () => {
-  it.skip("fails before the backend when getCtx throws, with an undefined ctx on error", async () => {
+  it("fails before the backend when getCtx throws, with an undefined ctx on error", async () => {
     const { dev, runtime } = await observeBoth(async (recorder) => {
       await Promise.resolve();
       return {
@@ -168,7 +168,7 @@ describe("dev hooks aligned with the runtime", () => {
     expect(runtime.calls).toEqual(dev.calls);
   });
 
-  it.skip("notifies onError once when the backend throws", async () => {
+  it("notifies onError once when the backend throws", async () => {
     const { dev, runtime } = await observeBoth(async () => {
       await Promise.resolve();
       return {

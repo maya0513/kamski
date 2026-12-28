@@ -23,6 +23,9 @@ describe("coverage rewrite f http", () => {
         "  if (pathname === '/api/stream-error') {",
         "    return new Response(new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode('partial')); setTimeout(() => controller.error(new Error('stream boom')), 20); } }));",
         "  }",
+        "  if (pathname === '/api/stream-fail') {",
+        "    return new Response(new ReadableStream({ start(controller) { controller.error(new Error('stream boom')); } }));",
+        "  }",
         "  if (pathname === '/api/empty') return new Response(null, { status: 204 });",
         "  return null;",
         "}",
@@ -58,6 +61,11 @@ describe("coverage rewrite f http", () => {
       expect(await thrown.text()).toBe("internal error");
       const streamed = await fetch(`http://127.0.0.1:${server.port}/api/stream-error`);
       expect(await streamed.text()).toContain("partial");
+      const streamFailed = await fetch(`http://127.0.0.1:${server.port}/api/stream-fail`);
+      expect(streamFailed.status).toBe(500);
+      expect(streamFailed.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(await streamFailed.text()).toBe("internal error");
+      await expect(startServer(root, { port: server.port })).rejects.toThrow();
       const empty = await fetch(`http://127.0.0.1:${server.port}/api/empty`);
       expect(empty.status).toBe(204);
       const head = await fetch(`http://127.0.0.1:${server.port}/live`, { method: "HEAD" });

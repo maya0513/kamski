@@ -147,6 +147,57 @@ describe("runtime observability hooks", () => {
     expect(seen).toEqual([undefined]);
   });
 
+  it("notifies onError with an undefined ctx when getCtx throws", async () => {
+    const seen: string[] = [];
+    const hooks: DispatchHooks = {
+      onError: (error, _request, innerCtx) => {
+        seen.push(`error:${(error as Error).message}:ctx=${String(innerCtx)}`);
+      },
+      onRequest: () => {
+        seen.push("request");
+      },
+    };
+    const entry = fakeEntry({
+      executeBackend: async () => {
+        await Promise.resolve();
+        seen.push("backend");
+        return null;
+      },
+      getCtx: async () => {
+        await Promise.resolve();
+        throw new Error("ctx boom");
+      },
+    });
+    const handler = createRuntimeHandler(fakeApp(entry, hooks), noStatic);
+    expect((await handler(new Request("http://localhost/live"))).status).toBe(500);
+    expect(seen).toEqual(["error:ctx boom:ctx=undefined"]);
+  });
+
+  it("notifies onError without onRequest when the backend throws", async () => {
+    const seen: string[] = [];
+    const hooks: DispatchHooks = {
+      onError: (error, _request, innerCtx) => {
+        seen.push(`error:${(error as Error).message}:ctx=${String(innerCtx)}`);
+      },
+      onRequest: () => {
+        seen.push("request");
+      },
+    };
+    const entry = fakeEntry({
+      executeBackend: async () => {
+        await Promise.resolve();
+        throw new Error("backend boom");
+      },
+      getCtx: async () => {
+        await Promise.resolve();
+        return "app-ctx";
+      },
+    });
+    const handler = createRuntimeHandler(fakeApp(entry, hooks), noStatic);
+    expect((await handler(new Request("http://localhost/live"))).status).toBe(500);
+    expect(seen).toEqual(["error:backend boom:ctx=app-ctx"]);
+  });
+
   it("stays silent when hooks are null or absent", async () => {
     const withNull = createRuntimeHandler(fakeApp(fakeEntry(), null), noStatic);
     expect((await withNull(new Request("http://localhost/live"))).status).toBe(200);

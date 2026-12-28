@@ -107,7 +107,7 @@ describe("runtime server", () => {
     expect(withCookies).toContain("live page /live via GET");
   }, 15_000);
 
-  it.skip("answers 500 when writing the response body fails", async () => {
+  it("answers 500 when writing the response body fails", async () => {
     const errorRes = await fetch(`${base}/fail-error`);
     expect(errorRes.status).toBe(500);
     expect(errorRes.headers.get("content-type")).toBe("text/plain; charset=utf-8");
@@ -137,7 +137,7 @@ describe("runtime server", () => {
     }
   }, 60_000);
 
-  it.skip("rejects when the port is already in use", async () => {
+  it("rejects when the port is already in use", async () => {
     await expect(startServer(app, { port: server.port })).rejects.toThrow();
   }, 60_000);
 });
