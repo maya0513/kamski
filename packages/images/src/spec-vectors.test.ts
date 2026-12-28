@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { cropImage } from "./crop.ts";
 import { transformImage, type ImageTransformer } from "./index.ts";
 
 const transformer: ImageTransformer = {
@@ -24,5 +25,12 @@ describe("image transform declaration vectors", () => {
     await expect(
       transformImage(new Uint8Array([1]), { from: "png", height: 2, transformer }),
     ).rejects.toThrow("height requires a width");
+  });
+});
+
+describe("crop position vectors", () => {
+  it("accepts the center keyword", () => {
+    const image = { data: new Uint8ClampedArray(8 * 4 * 4), height: 4, width: 8 };
+    expect(cropImage(image, { height: 4, position: "center", width: 4 }).width).toBe(4);
   });
 });
