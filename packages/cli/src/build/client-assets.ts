@@ -5,6 +5,7 @@ import type { ClientBoundaryOptions } from "./client-boundary.ts";
 import type { LoaderRoute } from "./entry-sources.ts";
 import type { PageMessages } from "./i18n-messages.ts";
 import { declaredPluginModules } from "./plugin-outputs.ts";
+import { toPosix } from "./shared.ts";
 
 export function appClientBoundary(
   root: string,
@@ -18,7 +19,7 @@ export function appClientBoundary(
     pluginPaths: pluginModules.paths,
     pluginSpecifiers: pluginModules.specifiers,
     root,
-    serverAbsDir: join(root, config.serverDir),
+    serverAbsDir: toPosix(join(root, config.serverDir)),
     serverFile: backendInputs.serverFile,
   };
 }

@@ -136,7 +136,7 @@ export function watchChangeKind(
     return "structural";
   }
   const pluginPaths = declaredPluginModules(ctx.root, ctx.config).paths;
-  if (pluginPaths.includes(file)) {
+  if (pluginPaths.includes(toPosix(file))) {
     return "structural";
   }
   if (
@@ -155,6 +155,8 @@ export function watchChangeKind(
   if (rel.startsWith(`${ctx.config.islandsDir}/`)) {
     return "hmr";
   }
-  const modules = ctx.vite?.moduleGraph.getModulesByFile(file);
+  const modules =
+    ctx.vite?.moduleGraph.getModulesByFile(file) ??
+    ctx.vite?.moduleGraph.getModulesByFile(toPosix(file));
   return modules !== undefined && modules.size > 0 ? "hmr" : "structural";
 }

@@ -184,10 +184,15 @@ describe("plugin build outputs", () => {
     expect(hasBuildPlugins(config)).toBe(true);
     expect(hasBuildPlugins(resolveConfig())).toBe(false);
     expect(declaredPluginModules(root, config)).toEqual({
-      paths: [join(root, "lib/robots.ts"), join(root, "lib/server.ts")],
+      paths: [
+        join(root, "lib/robots.ts").split("\\").join("/"),
+        join(root, "lib/server.ts").split("\\").join("/"),
+      ],
       specifiers: ["@acme/security/build"],
     });
-    expect(pluginModuleSpecifier(root, "./lib/robots.ts")).toBe(join(root, "lib/robots.ts"));
+    expect(pluginModuleSpecifier(root, "./lib/robots.ts")).toBe(
+      join(root, "lib/robots.ts").split("\\").join("/"),
+    );
     expect(pluginModuleSpecifier(root, "@acme/security/build")).toBe("@acme/security/build");
     const outputs = await collect(root, config);
     expect(outputs.map((output) => output.path)).toEqual([

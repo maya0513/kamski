@@ -148,7 +148,7 @@ describe("prepare plugin declaration reach", () => {
       ],
     });
     expect(declaredPluginModules("/app", config)).toEqual({
-      paths: [join("/app", "lib/css.ts")],
+      paths: ["/app/lib/css.ts"],
       specifiers: ["@acme/css/prepare"],
     });
   });
