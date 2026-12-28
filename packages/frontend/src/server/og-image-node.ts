@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { ResolvedKamskiConfig } from "../config.ts";
 import type { OgImageOptions } from "../render/og-image.ts";
 import { createOgImageRenderer, type OgImageRenderer, type ResvgModule } from "../render/og-png.ts";
@@ -30,9 +30,10 @@ export function resolveOgImageResvgFiles(
   resolve: (specifier: string) => string = createRequire(import.meta.url).resolve,
 ): { modulePath: string; wasmPath: string } {
   try {
+    const wasmPath = resolve("@resvg/resvg-wasm/index_bg.wasm");
     return {
-      modulePath: resolve("@resvg/resvg-wasm"),
-      wasmPath: resolve("@resvg/resvg-wasm/index_bg.wasm"),
+      modulePath: join(dirname(wasmPath), "index.mjs"),
+      wasmPath,
     };
   } catch {
     throw new Error(
