@@ -4,6 +4,7 @@ import { build, type Plugin } from "vite";
 import { clientBoundaryPlugin, type ClientBoundaryOptions } from "./client-boundary.ts";
 import { frameworkModuleSideEffects, type FrameworkAlias } from "./framework-paths.ts";
 import { generatedImportsPlugin } from "./generated-imports.ts";
+import { toPosix } from "./shared.ts";
 import {
   assertWorkersBundleFreeOfNodeBuiltins,
   buildWorkersVariantBundle,
@@ -19,7 +20,7 @@ export function pageCachePlugin(root: string): Plugin {
     name: "kamski-page-cache",
     resolveId(source: string): string | null {
       return source.split("?")[0] === "#kamski/page-cache"
-        ? join(root, ".kamski", "page-cache.ts")
+        ? toPosix(join(root, ".kamski", "page-cache.ts"))
         : null;
     },
   };
@@ -31,14 +32,14 @@ export function contentRuntimePlugin(contentRuntimeFile: string): Plugin {
     name: "kamski-content-runtime",
     resolveId(source: string): string | null {
       const clean = source.split("?")[0] as string;
-      return clean === "#kamski/content" ? contentRuntimeFile : null;
+      return clean === "#kamski/content" ? toPosix(contentRuntimeFile) : null;
     },
   };
 }
 
 function serverClientPlugin(alias: readonly FrameworkAlias[]): Plugin {
   const clientAlias = alias.find((entry) => entry.find.test("@kamski-js/frontend/client")),
-    replacement = (clientAlias as FrameworkAlias).replacement.replace(
+    replacement = toPosix((clientAlias as FrameworkAlias).replacement).replace(
       /client\/client\.(?:ts|js)$/u,
       (match) => match.replace("client/client", "client/server-client"),
     );
@@ -46,9 +47,10 @@ function serverClientPlugin(alias: readonly FrameworkAlias[]): Plugin {
     enforce: "pre",
     name: "kamski-server-client",
     resolveId(source: string): string | null {
-      const clean = source.split("?")[0];
-      return clean === "@kamski-js/frontend/client" || clean === clientAlias?.replacement
-        ? replacement
+      const clean = toPosix(source.split("?")[0] as string);
+      return clean === "@kamski-js/frontend/client" ||
+        clean === toPosix(clientAlias?.replacement ?? "")
+        ? toPosix(replacement)
         : null;
     },
   };

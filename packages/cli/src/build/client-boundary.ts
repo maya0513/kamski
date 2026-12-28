@@ -3,7 +3,7 @@ import { builtinModules } from "node:module";
 import { dirname, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { assertClientModule } from "./client-module-check.ts";
-import { toPosix } from "./shared.ts";
+import { comparisonPath } from "./shared.ts";
 
 export { assertClientModule } from "./client-module-check.ts";
 
@@ -78,7 +78,7 @@ function generatedReason(
   resolved: string,
   importer: string,
 ): string | null {
-  const generatedDir = `${toPosix(options.root)}/.kamski`;
+  const generatedDir = `${comparisonPath(options.root)}/.kamski`;
   if (!underOrEqual(resolved, generatedDir)) {
     return null;
   }
@@ -88,7 +88,7 @@ function generatedReason(
     return "the generated content module embeds every collection entry: pass entries to islands through page props instead";
   }
   if (name === "client" || name === "i18n" || name === "images") {
-    if (underOrEqual(toPosix(importer), generatedDir)) {
+    if (underOrEqual(comparisonPath(importer), generatedDir)) {
       return null;
     }
     return `use "#kamski/${name}" instead of a relative path to the generated module`;
@@ -133,12 +133,14 @@ export function assertClientImport(args: {
     return;
   }
   if (
-    (options.frameworkPaths ?? []).some((path) => underOrEqual(toPosix(importer), toPosix(path)))
+    (options.frameworkPaths ?? []).some((path) =>
+      underOrEqual(comparisonPath(importer), comparisonPath(path)),
+    )
   ) {
     return;
   }
   const [clean = source, query = ""] = source.split("?", 2);
-  const basename = clean.split("/").at(-1) as string;
+  const basename = clean.split(/[\\/]/u).at(-1) as string;
   if (
     basename === ".env" ||
     basename.startsWith(".env.") ||
@@ -189,12 +191,16 @@ export function assertClientImport(args: {
   if (/\.workers\.(?:ts|tsx|js|jsx|mts|mjs)$/u.test(clean)) {
     fail(source, importer, "Workers variant modules run on the server only");
   }
-  const isPath = clean.startsWith(".") || clean.startsWith("/") || clean.startsWith("/@fs/");
+  const isPath =
+    clean.startsWith(".") ||
+    clean.startsWith("/") ||
+    clean.startsWith("\\") ||
+    /^[A-Za-z]:[\\/]/u.test(clean);
   const resolved = isPath
-    ? toPosix(
+    ? comparisonPath(
         clean.startsWith("/@fs/")
           ? clean.slice("/@fs".length)
-          : clean.startsWith("/")
+          : clean.startsWith("/") || clean.startsWith("\\") || /^[A-Za-z]:[\\/]/u.test(clean)
             ? clean
             : resolve(dirname(importer), clean),
       )
@@ -204,37 +210,37 @@ export function assertClientImport(args: {
     if (generated !== null) {
       fail(source, importer, generated);
     }
-    if (underOrEqual(resolved, toPosix(options.endpointsAbsDir))) {
+    if (underOrEqual(resolved, comparisonPath(options.endpointsAbsDir))) {
       fail(source, importer, "endpoint declarations run on the server");
     }
     for (const pluginPath of options.pluginPaths ?? []) {
-      if (samePathOrExtensionless(resolved, toPosix(pluginPath))) {
+      if (samePathOrExtensionless(resolved, comparisonPath(pluginPath))) {
         fail(source, importer, "the declared plugin module runs at build time or on the server");
       }
     }
     if (
       options.serverFile !== null &&
-      samePathOrExtensionless(resolved, toPosix(options.serverFile))
+      samePathOrExtensionless(resolved, comparisonPath(options.serverFile))
     ) {
       fail(source, importer, "the server declaration file runs on the server");
     }
-    const contentBase = stripExtension(options.contentFile.split("/").at(-1) as string);
+    const contentBase = stripExtension(options.contentFile.split(/[\\/]/u).at(-1) as string);
     if (stripExtension(basename) === contentBase) {
       fail(source, importer, "the content declaration file runs at build time");
     }
     if (stripExtension(basename) === "kamski.config") {
       fail(source, importer, "the config declaration file runs at build time");
     }
-    if (underOrEqual(resolved, toPosix(options.serverAbsDir))) {
-      const dirName = toPosix(options.serverAbsDir).split("/").at(-1) as string;
+    if (underOrEqual(resolved, comparisonPath(options.serverAbsDir))) {
+      const dirName = comparisonPath(options.serverAbsDir).split("/").at(-1) as string;
       fail(source, importer, `server-only modules (the "${dirName}/" directory) run on the server`);
     }
     const allowed = (options.allowedPaths ?? []).some((path) =>
-      samePathOrExtensionless(resolved, toPosix(path)),
+      samePathOrExtensionless(resolved, comparisonPath(path)),
     );
     if (!allowed) {
       for (const serverOnlyPath of options.serverOnlyPaths ?? []) {
-        if (underOrEqual(resolved, toPosix(serverOnlyPath))) {
+        if (underOrEqual(resolved, comparisonPath(serverOnlyPath))) {
           fail(source, importer, "the resolved path is a server-only entry point");
         }
       }

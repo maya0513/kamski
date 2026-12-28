@@ -109,6 +109,12 @@ describe("assertGeneratedImportName", () => {
     expect(() => {
       check("../.kamski/images", "/app/routes/index.tsx");
     }).toThrow('use "#kamski/images"');
+    expect(() => {
+      check(String.raw`C:\app\.kamski\client.ts`, "/app/routes/index.tsx");
+    }).toThrow('use "#kamski/client"');
+    expect(() => {
+      check(String.raw`\\app\.kamski\i18n.ts`, "/app/routes/index.tsx");
+    }).toThrow('use "#kamski/i18n"');
   });
 
   it("rejects framework-owned generated modules from app code", () => {

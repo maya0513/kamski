@@ -8,7 +8,7 @@ import { makeBuildBundle } from "./server-bundle.ts";
 import { errorMessage, toPosix } from "./shared.ts";
 
 export function pluginModuleSpecifier(root: string, module: string): string {
-  return module.startsWith("./") ? join(root, module.slice(2)) : module;
+  return module.startsWith("./") ? toPosix(join(root, module.slice(2))) : module;
 }
 
 export function declaredPluginModules(

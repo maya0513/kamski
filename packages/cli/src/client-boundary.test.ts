@@ -10,7 +10,6 @@ import { boundaryOptions, checkBoundaryImport } from "./boundary.test-helpers.ts
 
 const options = boundaryOptions;
 const check = checkBoundaryImport;
-
 describe("assertClientImport", () => {
   it("rejects Node.js builtins with and without the node: prefix", () => {
     expect(() => {
@@ -63,6 +62,12 @@ describe("assertClientImport", () => {
     expect(() => {
       check("../endpoints");
     }).toThrow("endpoint declarations");
+    expect(() => {
+      check(String.raw`C:\app\endpoints\halls.ts`);
+    }).toThrow("endpoint declarations");
+    expect(() => {
+      check(String.raw`\\app\server\secret.ts`);
+    }).toThrow("server-only modules");
   });
 
   it("rejects the server and content declaration files with or without extension", () => {

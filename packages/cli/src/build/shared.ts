@@ -1,9 +1,15 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 
 export function toPosix(path: string): string {
-  return path.split(sep).join("/");
+  return path.split(/[\\/]/u).join("/");
+}
+
+export function comparisonPath(path: string): string {
+  return toPosix(path)
+    .replace(/^[A-Za-z]:/u, "")
+    .replace(/^\/+/u, "/");
 }
 
 export function relativePosix(from: string, to: string): string {

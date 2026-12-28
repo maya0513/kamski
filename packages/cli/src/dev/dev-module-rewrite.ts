@@ -9,7 +9,7 @@ export function rewriteDevModuleImports(args: {
 }): string {
   const rootPosix = toPosix(args.root);
   return args.code.replaceAll(
-    /(\bfrom\s*|\bimport\s*\(?\s*|\bexport\s+default\s+)(["'])(\/(?:[^"'\s]+))\2/gu,
+    /(\bfrom\s*|\bimport\s*\(?\s*|\bexport\s+default\s+)(["'])((?:\/|[A-Za-z]:[\\/])(?:[^"'\s]+))\2/gu,
     (match: string, prefix: string, quote: string, specifier: string) => {
       if (
         !/\.(?:tsx|ts|jsx|js|mts|mjs|cts|cjs|css|json|svg|png|jpg|jpeg|webp|avif|gif|md)(?:\?|$)/u.test(
@@ -22,12 +22,12 @@ export function rewriteDevModuleImports(args: {
       const query = queryParts.length > 0 ? `?${queryParts.join("?")}` : "";
       let decoded: string | undefined;
       try {
-        decoded = decodeURIComponent(pathPart as string);
+        decoded = toPosix(decodeURIComponent(pathPart as string));
       } catch {
         return match;
       }
       let absolute: string | undefined;
-      if (isAbsolute(decoded) && (decoded === rootPosix || decoded.startsWith(`${rootPosix}/`))) {
+      if (decoded === rootPosix || decoded.startsWith(`${rootPosix}/`)) {
         absolute = decoded;
       } else if (
         decoded.startsWith("/@") ||

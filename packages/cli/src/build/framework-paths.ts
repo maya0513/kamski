@@ -229,9 +229,8 @@ export function frameworkRoots(alias: readonly { find: unknown; replacement: str
         const index = normalized.indexOf(marker);
         if (index !== -1) {
           const root = normalized.slice(0, index + pkg.length + layout.length + 2);
-          const restored = entry.replacement.includes("\\") ? root.split("/").join("\\") : root;
-          if (!roots.includes(restored)) {
-            roots.push(restored);
+          if (!roots.includes(root)) {
+            roots.push(root);
           }
         }
       }

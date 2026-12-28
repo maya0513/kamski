@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
-import { isRecord, toPosix } from "./shared.ts";
+import { comparisonPath, isRecord } from "./shared.ts";
 
 export const GENERATED_MODULES = ["client", "content", "i18n", "images", "page-cache"] as const;
 
@@ -37,15 +37,15 @@ function generatedRelative(root: string, importer: string, source: string): stri
   const clean = source.split("?")[0] as string;
   let resolved: string | undefined;
   if (clean.startsWith("/@fs/")) {
-    resolved = `/${clean.slice("/@fs/".length)}`;
-  } else if (clean.startsWith("/")) {
-    resolved = clean;
+    resolved = comparisonPath(`/${clean.slice("/@fs/".length)}`);
+  } else if (clean.startsWith("/") || clean.startsWith("\\") || /^[A-Za-z]:[\\/]/u.test(clean)) {
+    resolved = comparisonPath(clean);
   } else if (clean.startsWith(".")) {
-    resolved = toPosix(resolve(dirname(importer), clean));
+    resolved = comparisonPath(resolve(dirname(importer), clean));
   } else {
     return null;
   }
-  const generatedDir = `${toPosix(root)}/.kamski`;
+  const generatedDir = `${comparisonPath(root)}/.kamski`;
   if (resolved === generatedDir) {
     return "";
   }
@@ -74,14 +74,17 @@ export function assertGeneratedImportName(args: {
       );
     }
   }
-  if (args.checkAbsolutePaths === false && (clean.startsWith("/") || clean.startsWith("/@fs/"))) {
+  if (
+    args.checkAbsolutePaths === false &&
+    (clean.startsWith("/") || clean.startsWith("\\") || /^[A-Za-z]:[\\/]/u.test(clean))
+  ) {
     return;
   }
   const relative = generatedRelative(root, importer, source);
   if (relative === null) {
     return;
   }
-  const importerRelative = generatedRelative(root, join(root, "x.ts"), toPosix(importer));
+  const importerRelative = generatedRelative(root, join(root, "x.ts"), comparisonPath(importer));
   if (importerRelative !== null) {
     return;
   }
