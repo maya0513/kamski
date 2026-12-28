@@ -1,4 +1,11 @@
-import { defineRequirement, json, type Endpoint, type Requirement } from "@kamski-js/backend";
+import {
+  defineRequirement,
+  json,
+  type DeclaredEndpoint,
+  type EmptyDeclaration,
+  type RateLimitDeclaration,
+  type Requirement,
+} from "@kamski-js/backend";
 import { v, type Schema } from "@kamski-js/validation";
 import {
   assertNoSingularRateLimit,
@@ -26,6 +33,10 @@ export interface LoginEndpointOptions<Ctx, Principal, Data, Output> {
   sessions: SessionManager<Data, Ctx, boolean>;
 }
 
+const loginErrors = {
+  401: v.object({ error: v.literal("invalid_credentials") }),
+};
+
 const loginInput = {
   body: v.object({
     email: v.email(),
@@ -33,9 +44,21 @@ const loginInput = {
   }),
 };
 
+export type LoginEndpoint<Ctx, Output> = DeclaredEndpoint<
+  typeof loginInput,
+  Output,
+  Ctx,
+  {
+    errors: typeof loginErrors;
+    rateLimits: readonly RateLimitDeclaration<typeof loginInput, Ctx>[];
+  },
+  "POST",
+  EmptyDeclaration
+>;
+
 export function defineLoginEndpoint<Ctx, Principal, Data, Output>(
   options: LoginEndpointOptions<Ctx, Principal, Data, Output>,
-): Endpoint {
+): LoginEndpoint<Ctx, Output> {
   assertNoSingularRateLimit("login endpoint", options);
   const requestRequirement = defineRequirement<Request, Ctx>("login-request", async (request) => ({
       ok: true,
@@ -58,9 +81,7 @@ export function defineLoginEndpoint<Ctx, Principal, Data, Output>(
   return defineAuthEndpoint(
     {
       auth: { requires: [requestRequirement] },
-      errors: {
-        401: v.object({ error: v.literal("invalid_credentials") }),
-      },
+      errors: loginErrors,
       input: loginInput,
       method: "POST",
       output: options.output,
@@ -89,7 +110,7 @@ export function defineLoginEndpoint<Ctx, Principal, Data, Output>(
       response.headers.append("set-cookie", created.csrfSetCookie);
       return response;
     },
-  );
+  ) as LoginEndpoint<Ctx, Output>;
 }
 
 export interface LogoutEndpointOptions<Ctx, Data> {
@@ -99,9 +120,18 @@ export interface LogoutEndpointOptions<Ctx, Data> {
   sessionRequirement: Requirement<SessionContext<Data>, Ctx>;
 }
 
+export type LogoutEndpoint<Ctx> = DeclaredEndpoint<
+  EmptyDeclaration,
+  { ok: boolean },
+  Ctx,
+  { errors: EmptyDeclaration },
+  "POST",
+  EmptyDeclaration
+>;
+
 export function defineLogoutEndpoint<Ctx, Data>(
   options: LogoutEndpointOptions<Ctx, Data>,
-): Endpoint {
+): LogoutEndpoint<Ctx> {
   assertRequirementPair(options.sessionRequirement, options.csrfRequirement, "logout endpoint");
   return defineAuthEndpoint(
     {
@@ -118,7 +148,7 @@ export function defineLogoutEndpoint<Ctx, Data>(
       }
       return { ok: true };
     },
-  );
+  ) as LogoutEndpoint<Ctx>;
 }
 
 export interface RoleRequirementOptions<Data> {

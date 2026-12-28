@@ -125,6 +125,7 @@ export type {
   EndpointCallInput,
   EndpointCallOutput,
   EndpointHandler,
+  EmptyDeclaration,
   EndpointOptions,
   ErrorsDeclaration,
   IdempotencyDeclaration,

@@ -133,7 +133,7 @@ export interface IdempotencyDeclaration<
 export interface WebhookVerifyArgs<Ctx = unknown> {
   ctx: Readonly<Ctx>;
   headers: Headers;
-  rawBody: Uint8Array;
+  rawBody: Uint8Array<ArrayBuffer>;
   signature: string;
 }
 
