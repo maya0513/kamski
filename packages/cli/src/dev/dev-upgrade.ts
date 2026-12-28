@@ -96,6 +96,7 @@ function pendingSocket(socket: Duplex, head: Buffer): PendingSocket {
     buffer = Buffer.concat([buffer, chunk]);
     drain();
   });
+  socket.on("error", () => {});
   socket.on("close", () => {
     for (const handler of closeHandlers) {
       handler();
