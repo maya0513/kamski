@@ -69,7 +69,7 @@
   },
   "1iwghsmmpt0": {
     "reason": "等価: 正規表現はASCIIのみで構成され、uフラグの有無でマッチ結果は変わらない",
-    "where": "src/sse.ts:91:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
+    "where": "src/sse.ts:84:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
   },
   "1jrgp0nxxyi": {
     "reason": "等価: rest は常に最終セグメントであり、後続のキー文字は | (124) で c (99) より大きいため、c: プレフィックスを消してもセグメント間の順序は変わらない",
@@ -93,7 +93,7 @@
   },
   "1wa1qmt3b7z": {
     "reason": "等価: JSON.stringify(-0)は\"0\"であり、0への正規化の有無で正準形は変わらない",
-    "where": "src/endpoints/idempotency.ts:59:27 value === 0 -> false"
+    "where": "src/endpoints/idempotency.ts:47:29 value === 0 -> false"
   },
   "1wbw8vt3c3o": {
     "reason": "等価:整数statusキーはobject順序で昇順に並び、単一partのmerged整形も同じ応答になる",
