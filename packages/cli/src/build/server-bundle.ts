@@ -46,7 +46,10 @@ function serverClientPlugin(alias: readonly FrameworkAlias[]): Plugin {
     enforce: "pre",
     name: "kamski-server-client",
     resolveId(source: string): string | null {
-      return source.split("?")[0] === "@kamski-js/frontend/client" ? replacement : null;
+      const clean = source.split("?")[0];
+      return clean === "@kamski-js/frontend/client" || clean === clientAlias?.replacement
+        ? replacement
+        : null;
     },
   };
 }
