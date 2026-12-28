@@ -2,7 +2,7 @@ import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { attachJobQueue, createJobQueueRuntime } from "./job-runtime.ts";
 import { createJobsHarness } from "./jobs-harness.ts";
-import { defineJobs, type JobProducer } from "./jobs.ts";
+import { createMemoryJobDedupeStore, defineJobs, type JobProducer } from "./jobs.ts";
 
 interface Ctx {
   done: string[];
@@ -101,6 +101,35 @@ describe("jobs harness", () => {
     const fired = await harness.fireCron("0 9 * * 2", new Date("2026-12-14T09:00:00Z"));
     expect(fired.map((result) => result.kind)).toEqual(["ran"]);
     expect(ctx.done).toEqual(["ran"]);
+  });
+
+  it("isolates the declared dedupe store between harnesses", async () => {
+    const jobs = defineJobs({
+      dedupeStore: createMemoryJobDedupeStore(),
+      jobs: {
+        send: {
+          handler: (ctx: Ctx) => {
+            ctx.done.push("sent");
+          },
+          idempotency: {
+            onPayloadMismatch: "reject",
+            retainCompletedMs: 60_000,
+            retainPendingMs: 60_000,
+            scope: "job",
+          },
+          payload: v.null(),
+        },
+      },
+      queue: { node: { concurrency: 1, maxPending: 5, transport: "memory" } },
+    });
+    const runHarness = async (): Promise<string[]> => {
+      const harness = createJobsHarness({ createCtx: (): Ctx => ({ done: [] }), jobs });
+      await harness.queue.enqueue("send", null, { idempotencyKey: "notice-1" });
+      await harness.drain();
+      return harness.ctx.done;
+    };
+    expect(await runHarness()).toEqual(["sent"]);
+    expect(await runHarness()).toEqual(["sent"]);
   });
 
   it("rejects a ctx that already declares jobQueue", async () => {

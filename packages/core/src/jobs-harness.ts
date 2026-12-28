@@ -5,14 +5,15 @@ import { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-o
 import { createMemoryJobQueue } from "./jobs-memory.ts";
 import { attachOccurrenceEnqueue, type JobQueue } from "./job-queue.ts";
 import type { DeadLetter } from "./job-transitions.ts";
-import { assertJobsDeclaration, type JobsDeclaration } from "./jobs.ts";
+import { createMemoryJobDedupeStore } from "./job-dedupe.ts";
+import { assertJobsDeclaration, type AnyJobsDeclaration, type JobsDeclaration } from "./jobs.ts";
 
 export interface JobsHarnessOptions<Ctx, Payloads extends Record<string, unknown>> {
   concurrency?: number;
   createCtx?(): Ctx;
   ctx?: Ctx;
   env?: unknown;
-  jobs: JobsDeclaration<NoInfer<Ctx>, Payloads>;
+  jobs: JobsDeclaration<NoInfer<Ctx> & { jobQueue: JobQueue<Payloads> }, Payloads>;
   maxPending?: number;
   payloads?: Payloads;
   queue?: "declared" | "memory";
@@ -82,6 +83,13 @@ function validateHarnessOptions<Ctx, Payloads extends Record<string, unknown>>(
   }
 }
 
+function isolateDedupeStore(jobs: ReturnType<typeof assertJobsDeclaration>): AnyJobsDeclaration {
+  if (jobs.dedupeStore === null) {
+    return jobs;
+  }
+  return { ...jobs, dedupeStore: createMemoryJobDedupeStore() };
+}
+
 function createHarnessRuntime<Ctx, Payloads extends Record<string, unknown>>(
   options: JobsHarnessOptions<Ctx, Payloads>,
   jobs: ReturnType<typeof assertJobsDeclaration>,
@@ -143,8 +151,9 @@ export function createJobsHarness<Ctx, Payloads extends Record<string, unknown>>
   if (typeof optionsCandidate !== "object" || optionsCandidate === null) {
     throw new TypeError("createJobsHarness options must be an object");
   }
-  const jobs = assertJobsDeclaration(options.jobs, "createJobsHarness jobs");
-  validateHarnessOptions(options, jobs);
+  const declaredJobs = assertJobsDeclaration(options.jobs, "createJobsHarness jobs");
+  validateHarnessOptions(options, declaredJobs);
+  const jobs = isolateDedupeStore(declaredJobs);
   const baseCtx = options.createCtx === undefined ? options.ctx : options.createCtx();
   if (typeof baseCtx !== "object" || baseCtx === null) {
     throw new TypeError("createJobsHarness createCtx must return an object ctx");
