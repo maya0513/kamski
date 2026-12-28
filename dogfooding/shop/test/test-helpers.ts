@@ -91,6 +91,7 @@ export interface LoggedIn {
 }
 
 export async function logIn(app: TestApp, email: string, password: string): Promise<LoggedIn> {
+  app.client.clearCookies();
   const response = await call(app, "POST", "/api/login", { body: { email, password } });
   if (response.status !== 200) {
     throw new Error(`login failed with status ${response.status}`);
