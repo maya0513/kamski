@@ -10,7 +10,9 @@ import {
   createMemorySessionStore,
   defineDeferredRateLimitStore,
 } from "./index.ts";
+import { decodeCachedPageRow } from "./internal.ts";
 import { createKvPageCacheStore } from "./kv.ts";
+import { createR2ObjectStore } from "./r2.ts";
 
 describe("store error contract: absence and failure stay separate", () => {
   it("answers absence as an empty result and backend failure as an error", async () => {
@@ -72,6 +74,10 @@ describe("store error contract: absence and failure stay separate", () => {
     expect(() => createMemorySessionStore({ maxEntries: 0 })).toThrow(
       "memory session store maxEntries must be a positive integer",
     );
+    await expect(
+      limiter.consume("k", { limit: "1" as never, now: 0, windowMs: 1000 }),
+    ).rejects.toThrow(TypeError);
+    expect(decodeCachedPageRow("{not json", Date.now() + 1000)).toBeUndefined();
   });
 
   it("rejects a store without a scope declaration and names both scopes on a mismatch", () => {
@@ -110,5 +116,21 @@ describe("store error contract: absence and failure stay separate", () => {
       read[0] = 9;
     }
     await expect((await objects.get("a.bin"))?.bytes()).resolves.toEqual(new Uint8Array([1, 2, 3]));
+    await objects.put("stream.txt", new Response("streamed").body as ReadableStream<Uint8Array>);
+    await expect((await objects.get("stream.txt"))?.text?.()).resolves.toBe("streamed");
+
+    const r2 = createR2ObjectStore({
+      delete: async () => {},
+      get: async () => null,
+      head: async () => ({ etag: "etag-1", key: "bare.txt", size: 4 }),
+      list: async () => ({ objects: [], truncated: false }),
+      put: async () => null,
+    });
+    await expect(r2.head("bare.txt")).resolves.toMatchObject({
+      contentType: "application/octet-stream",
+      etag: "etag-1",
+      metadata: {},
+      size: 4,
+    });
   });
 });
