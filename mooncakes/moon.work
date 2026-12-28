@@ -2,4 +2,6 @@ members = [
   "kamski-validation",
   "kamski-core",
   "kamski-stores",
+  "kamski-backend",
+  "kamski-auth",
 ]

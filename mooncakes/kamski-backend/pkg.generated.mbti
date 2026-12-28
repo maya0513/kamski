@@ -1,0 +1,748 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-backend"
+
+import {
+  "maya0513/kamski-core",
+  "maya0513/kamski-stores",
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn absolute_url(@kamski-core.SiteOrigin?, String) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn base64url_decode(String) -> Bytes?
+
+pub fn base64url_encode(Bytes) -> String
+
+pub fn bind_deferred(Array[DeferredEntry], Array[(String, String)]) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub fn canonical_json(@json.Json) -> String
+
+pub fn check_client_expressible(@json.Json) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub fn check_cookie_name(String, CookieAttrs, String) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub fn constant_time_equal(Bytes, Bytes) -> Bool
+
+pub fn constant_time_equal_text(String, String) -> Bool
+
+pub fn cookie_attrs(path? : String, http_only? : Bool, same_site? : SameSite, secure? : Bool, max_age_seconds? : Int64?) -> CookieAttrs
+
+pub fn cookie_values(@kamski-core.Headers, String) -> Array[String]
+
+pub fn cors(origins~ : Array[String], credentials? : Bool, expose_headers? : Array[String], max_age_seconds? : Int64) -> Result[CorsDecl, @kamski-validation.DeclarationError]
+
+pub fn cors_from_json(@json.Json) -> Result[CorsDecl, @kamski-validation.DeclarationError]
+
+pub fn csv_response(Array[Array[String]]) -> HandlerResponse
+
+pub fn declared_error(Int32, @kamski-validation.Schema, headers? : Array[HeaderDecl]) -> DeclaredError
+
+pub fn declared_error_response(Int32, @json.Json) -> HandlerResponse
+
+pub fn deferred_entry(id~ : String, name~ : String, bind~ : (Array[(String, String)]) -> Result[Unit, @kamski-validation.DeclarationError]) -> DeferredEntry
+
+pub fn dispatch_context(now_ms~ : Int64, client_ip? : String?, request_id? : String?, env? : Array[(String, String)]) -> DispatchContext
+
+pub fn encode_sse_event(Array[(String, @kamski-validation.Schema)], SseEvent) -> Result[String, @kamski-validation.Issue]
+
+pub fn endpoint(method~ : @kamski-core.Method, path~ : String, input~ : InputDecl, output~ : OutputDecl, auth~ : AuthDecl, handler~ : async (HandlerContext) -> HandlerResponse, status? : Int32, errors? : Array[DeclaredError], response_headers? : Array[HeaderDecl], rate_limits? : Array[RateLimitDecl], idempotency? : IdempotencyDecl?, webhook? : WebhookDecl?, cors? : CorsDecl?, max_body_bytes? : Int64, key_input_redact? : Array[String]) -> Result[Endpoint, @kamski-validation.DeclarationError]
+
+pub fn env_var(String, kind? : EnvKind, required? : Bool, default_value? : String?) -> EnvVarDecl
+
+pub fn extra_page_numbers(Int32) -> Array[Int32]
+
+pub fn fail_handler(String) -> HandlerResponse raise
+
+pub fn file_bytes(@json.Json) -> Bytes?
+
+pub fn form_input(@kamski-validation.Schema, params? : @kamski-validation.Schema?, query? : @kamski-validation.Schema?, headers? : @kamski-validation.Schema?) -> InputDecl
+
+pub fn header_decl(String, @kamski-validation.Schema, required? : Bool) -> HeaderDecl
+
+pub fn health_decl(liveness_path? : String?, readiness_path? : String?, readiness? : (async () -> Bool)?) -> Result[HealthDecl, @kamski-validation.DeclarationError]
+
+pub async fn hmac_sha256(Bytes, Bytes) -> Bytes
+
+pub fn idempotency(store~ : &@kamski-stores.IdempotencyStore, principal~ : (@kamski-core.Resolved[@json.Json]) -> Result[String, String] raise, pending_ms~ : Int64, completed_ms~ : Int64, max_response_bytes~ : Int64) -> Result[IdempotencyDecl, @kamski-validation.DeclarationError]
+
+pub fn is_socket_upgrade(@kamski-core.Request) -> Bool
+
+pub fn is_uuid(String) -> Bool
+
+pub fn job_decl(name~ : String, payload_schema~ : @kamski-validation.Schema, handler~ : async (JobContext) -> Unit, max_attempts? : Int32, retry_delay_ms? : Int64, idempotency? : JobIdempotencyDecl?) -> Result[JobDecl, @kamski-validation.DeclarationError]
+
+pub fn job_idempotency(scope? : DedupeScope, pending_ms~ : Int64, completed_ms~ : Int64, on_mismatch? : MismatchPolicy) -> Result[JobIdempotencyDecl, @kamski-validation.DeclarationError]
+
+pub fn job_payload_max_bytes() -> Int64
+
+pub fn jobs_harness(JobQueue, mode~ : JobsHarnessMode) -> Result[JobsHarness, @kamski-validation.DeclarationError]
+
+pub fn json_input(@kamski-validation.Schema, params? : @kamski-validation.Schema?, query? : @kamski-validation.Schema?, headers? : @kamski-validation.Schema?) -> InputDecl
+
+pub fn json_response(@json.Json) -> HandlerResponse
+
+pub fn multipart_input(@kamski-validation.Schema, params? : @kamski-validation.Schema?, query? : @kamski-validation.Schema?, headers? : @kamski-validation.Schema?) -> InputDecl
+
+pub fn no_content_response() -> HandlerResponse
+
+pub fn no_input(params? : @kamski-validation.Schema?, query? : @kamski-validation.Schema?, headers? : @kamski-validation.Schema?) -> InputDecl
+
+pub fn normalize_host(String) -> String
+
+pub fn normalize_ip(String) -> String?
+
+pub fn origin_matches_host(String, String, String) -> Bool
+
+pub fn page_to_json(Page[@json.Json]) -> @json.Json
+
+pub fn[T] paginate(Array[T], page~ : Int32, per_page~ : Int32) -> Page[T] raise PaginationError
+
+pub fn pagination_decl(default_per_page? : Int32, max_per_page? : Int32) -> Result[PaginationDecl, @kamski-validation.DeclarationError]
+
+pub fn parse_authority(String, String) -> OriginParts?
+
+pub fn parse_cookie_headers(@kamski-core.Headers) -> Array[(String, String)]
+
+pub fn parse_cron(String, time_zone~ : String) -> Result[CronExpr, @kamski-validation.DeclarationError]
+
+pub fn parse_origin(String) -> OriginParts?
+
+pub async fn pbkdf2_sha256(Bytes, Bytes, Int32, Int32) -> Bytes
+
+pub fn producer_decl(transport~ : QueueTransport, hooks~ : ProducerHooks, send? : (async (JobEnvelope) -> Result[Unit, String])?, dead_letter_retain_ms? : Int64) -> Result[ProducerDecl, @kamski-validation.DeclarationError]
+
+pub fn producer_hooks(dead_letters~ : (async () -> Array[@json.Json])?, drain~ : (async (Int64) -> Unit)?, enqueue_occurrence~ : (async (JobEnvelope) -> Unit)?, pending_count~ : (async () -> Int32)?) -> ProducerHooks
+
+pub fn[T] raise_failure(String) -> T raise
+
+pub fn random_bytes(Int32) -> Bytes
+
+pub fn random_hex(Int32) -> String
+
+pub fn random_uuid() -> String
+
+pub fn rate_limit(store~ : &@kamski-stores.RateLimitStore, limit~ : Int32, window_seconds~ : Int64, key? : RateKey, counting? : RateCounting, reset_on_success? : Bool) -> Result[RateLimitDecl, @kamski-validation.DeclarationError]
+
+pub fn raw_response(Bytes) -> HandlerResponse
+
+pub fn redirect_response(String) -> HandlerResponse
+
+pub fn render_clearing_cookie(String, CookieAttrs) -> String
+
+pub fn render_csv(Array[String], Array[Array[String]]) -> String?
+
+pub fn render_set_cookie(String, String, CookieAttrs) -> String
+
+pub fn requirement_failure(Int32, String, set_cookies? : Array[String]) -> RequirementFailure
+
+pub fn requirement_outcome(@json.Json, set_cookies? : Array[String]) -> RequirementOutcome
+
+pub fn requirement_runner(@kamski-core.Requirement, async (RequirementContext) -> Result[RequirementOutcome, RequirementFailure], store_scopes? : Array[(String, @kamski-stores.Scope)]) -> RequirementRunner
+
+pub fn resolve_env(Array[EnvVarDecl], Array[(String, String)]) -> Result[@json.Json, @kamski-validation.DeclarationError]
+
+pub fn schedule_decl(job~ : String, cron~ : CronExpr, payload~ : @json.Json, id? : String?, delivery? : ScheduleDelivery, overlap? : ScheduleOverlap, catch_up? : ScheduleCatchUp) -> ScheduleDecl
+
+pub async fn sha256(Bytes) -> Bytes
+
+pub async fn sha256_hex(Bytes) -> String
+
+pub fn site_decl(origin? : @kamski-core.SiteOrigin?, override_env? : String?) -> SiteDecl
+
+pub fn socket_response() -> HandlerResponse
+
+pub fn sse_event(String, @json.Json, id? : String?, retry_ms? : Int64?) -> SseEvent
+
+pub fn sse_response(Array[SseEvent]) -> HandlerResponse
+
+pub fn test_client(Router, client_ip? : String?, now_ms? : Int64) -> TestClient
+
+pub fn text_input(@kamski-validation.Schema, params? : @kamski-validation.Schema?, query? : @kamski-validation.Schema?, headers? : @kamski-validation.Schema?) -> InputDecl
+
+pub fn transport_decl(processes? : ProcessModel, ip_source? : IpSource) -> TransportDecl
+
+pub fn validate_job_payload(JobDecl, @json.Json) -> Result[@json.Json, @kamski-validation.DeclarationError]
+
+pub fn validate_socket_message(@kamski-validation.Schema, String) -> Result[@json.Json, Array[@kamski-validation.Issue]]
+
+pub fn webhook(signature_header~ : String, verify~ : async (WebhookContext) -> Bool, media_types? : Array[String]) -> Result[WebhookDecl, @kamski-validation.DeclarationError]
+
+// Errors
+pub suberror DeclarationRaised {
+  DeclarationRaised(@kamski-validation.DeclarationError)
+}
+
+pub suberror HandlerError {
+  HandlerFailed(String)
+}
+
+pub suberror PaginationError {
+  InvalidPage(String)
+}
+
+pub suberror TestHarnessError {
+  TestHarnessFailed(String)
+}
+
+// Types and methods
+pub(all) enum AuthDecl {
+  Public
+  Requirements(Array[RequirementRunner])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BodyKind {
+  NoBody
+  JsonBody
+  FormBody
+  MultipartBody
+  TextBody
+}
+pub fn BodyKind::to_string(Self) -> String
+
+pub(all) struct CookieAttrs {
+  path : String
+  http_only : Bool
+  same_site : SameSite
+  secure : Bool
+  max_age_seconds : Int64?
+}
+
+pub struct CorsDecl {
+  origins : Array[String]
+  credentials : Bool
+  expose_headers : Array[String]
+  max_age_seconds : Int64
+}
+
+pub struct CronExpr {
+  source : String
+  minutes : Array[Int32]
+  hours : Array[Int32]
+  days_of_month : Array[Int32]
+  months : Array[Int32]
+  days_of_week : Array[Int32]
+  dom_restricted : Bool
+  dow_restricted : Bool
+}
+pub fn CronExpr::matches(Self, Int64) -> Bool
+pub fn CronExpr::next_after(Self, Int64) -> Int64
+pub fn CronExpr::prev_at_or_before(Self, Int64) -> Int64?
+pub fn CronExpr::source(Self) -> String
+pub fn CronExpr::trigger_expressions(Self) -> Array[String]
+
+pub(all) struct DeadLetter {
+  attempts : Int32
+  dead_at_ms : Int64
+  error_name : String
+  id : String
+  idempotency_key : String?
+  name : String
+  payload : @json.Json
+  schedule_id : String?
+  scheduled_at_ms : Int64?
+}
+pub fn DeadLetter::to_json(Self) -> @json.Json
+
+pub(all) struct DeclaredError {
+  status : Int32
+  schema : @kamski-validation.Schema
+  headers : Array[HeaderDecl]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DedupeScope {
+  JobScope
+  QueueScope
+}
+
+pub(all) struct DeferredEntry {
+  id : String
+  name : String
+  bind : (Array[(String, String)]) -> Result[Unit, @kamski-validation.DeclarationError]
+}
+
+pub(all) struct DispatchContext {
+  now_ms : Int64
+  client_ip : String?
+  request_id : String?
+  env : Array[(String, String)]
+}
+
+pub(all) struct DispatchEvent {
+  method : String
+  path : String
+  status : Int32
+  request_id : String?
+  endpoint : String?
+  now_ms : Int64
+}
+
+pub struct Endpoint {
+  method : @kamski-core.Method
+  pattern : @kamski-core.RoutePattern
+  input : InputDecl
+  output : OutputDecl
+  auth : AuthDecl
+  status : Int32
+  errors : Array[DeclaredError]
+  response_headers : Array[HeaderDecl]
+  rate_limits : Array[RateLimitDecl]
+  idempotency : IdempotencyDecl?
+  webhook : WebhookDecl?
+  cors : CorsDecl?
+  max_body_bytes : Int64
+  key_input_redact : Array[String]
+  handler : async (HandlerContext) -> HandlerResponse
+}
+pub fn Endpoint::declaration(Self) -> @json.Json
+pub fn Endpoint::method(Self) -> @kamski-core.Method
+pub fn Endpoint::path(Self) -> String
+
+pub(all) enum EnqueueResult {
+  Enqueued(String, Int64)
+  DuplicateEnqueue(String)
+}
+
+pub(all) enum EnvKind {
+  EnvString
+  EnvInt
+  EnvBool
+}
+
+pub(all) struct EnvVarDecl {
+  name : String
+  kind : EnvKind
+  required : Bool
+  default_value : String?
+}
+
+pub(all) struct ErrorReport {
+  kind : String
+  message : String
+  method : String
+  path : String
+  status : Int32
+}
+
+pub(all) enum FireResult {
+  Fired(String)
+  DuplicateFire
+  DroppedOverlap
+}
+
+pub(all) struct HandlerContext {
+  request : @kamski-core.Request
+  params : @json.Json
+  query : @json.Json
+  headers : @json.Json
+  body : @json.Json
+  raw_body : Bytes
+  resolved : @kamski-core.Resolved[@json.Json]
+  now_ms : Int64
+  client_ip : String?
+  request_id : String?
+}
+
+pub(all) struct HandlerResponse {
+  result : HandlerResult
+  headers : Array[(String, String)]
+  set_cookies : Array[String]
+}
+pub fn HandlerResponse::with_cookie(Self, String) -> Self
+pub fn HandlerResponse::with_cookies(Self, Array[String]) -> Self
+pub fn HandlerResponse::with_header(Self, String, String) -> Self
+
+pub(all) enum HandlerResult {
+  JsonResult(@json.Json)
+  DeclaredErrorResult(Int32, @json.Json)
+  NoContentResult
+  RawResult(Bytes)
+  CsvResult(Array[Array[String]])
+  SseResult(Array[SseEvent])
+  SocketResult
+  RedirectResult(String)
+}
+
+pub(all) struct HeaderDecl {
+  name : String
+  schema : @kamski-validation.Schema
+  required : Bool
+}
+
+pub(all) struct HealthDecl {
+  liveness_path : String?
+  readiness_path : String?
+  readiness : (async () -> Bool)?
+}
+
+pub struct IdempotencyDecl {
+  store : &@kamski-stores.IdempotencyStore
+  principal : (@kamski-core.Resolved[@json.Json]) -> Result[String, String] raise
+  pending_ms : Int64
+  completed_ms : Int64
+  max_response_bytes : Int64
+}
+pub fn IdempotencyDecl::store_scope(Self) -> @kamski-stores.Scope
+
+pub(all) struct InputDecl {
+  params : @kamski-validation.Schema?
+  query : @kamski-validation.Schema?
+  headers : @kamski-validation.Schema?
+  body_kind : BodyKind
+  body : @kamski-validation.Schema?
+}
+
+pub(all) enum IpSource {
+  NoIpSource
+  TransportIp
+  ForwardedHeader(String)
+}
+
+type JarCookie
+
+pub(all) struct JobContext {
+  id : String
+  name : String
+  payload : @json.Json
+  attempts : Int32
+  idempotency_key : String?
+  schedule_id : String?
+  scheduled_at_ms : Int64?
+  now_ms : Int64
+}
+
+pub struct JobDecl {
+  name : String
+  payload_schema : @kamski-validation.Schema
+  handler : async (JobContext) -> Unit
+  max_attempts : Int32
+  retry_delay_ms : Int64
+  idempotency : JobIdempotencyDecl?
+}
+pub fn JobDecl::name(Self) -> String
+
+type JobEntry
+
+pub(all) struct JobEnvelope {
+  id : String
+  name : String
+  payload : @json.Json
+  idempotency_key : String?
+  schedule_id : String?
+  scheduled_at_ms : Int64?
+  delay_ms : Int64
+}
+
+pub(all) enum JobFailure {
+  JobDeclaration(@kamski-validation.DeclarationError)
+  JobStore(@kamski-stores.StoreError)
+  JobSend(String)
+}
+pub fn JobFailure::message(Self) -> String
+
+pub(all) struct JobIdempotencyDecl {
+  scope : DedupeScope
+  pending_ms : Int64
+  completed_ms : Int64
+  on_mismatch : MismatchPolicy
+}
+
+pub struct JobQueue {
+  jobs : Array[JobDecl]
+  producer : ProducerDecl
+  schedules : Array[ScheduleDecl]
+  dedupe_store : &@kamski-stores.JobDedupeStore?
+  on_error : ((ErrorReport) -> Unit raise)?
+  entries : @ref.Ref[Array[JobEntry]]
+  dead : @ref.Ref[Array[DeadLetter]]
+  local_dedupe : @ref.Ref[Array[LocalDedupe]]
+  fired : @ref.Ref[Array[String]]
+  last_tick_ms : @ref.Ref[Int64?]
+  counter : @ref.Ref[Int32]
+}
+pub async fn JobQueue::dead_letters(Self) -> Result[Array[DeadLetter], JobFailure]
+pub async fn JobQueue::drain(Self, Int64) -> Result[TickReport, JobFailure]
+pub async fn JobQueue::enqueue(Self, String, @json.Json, idempotency_key? : String?, delay_ms? : Int64, now_ms~ : Int64) -> Result[EnqueueResult, JobFailure]
+pub async fn JobQueue::fire_cron(Self, String, Int64) -> Result[Array[FireResult], JobFailure]
+pub async fn JobQueue::fire_schedule(Self, String, Int64) -> Result[FireResult, JobFailure]
+pub fn JobQueue::new(Array[JobDecl], producer~ : ProducerDecl, schedules? : Array[ScheduleDecl], dedupe_store? : &@kamski-stores.JobDedupeStore?, on_error? : ((ErrorReport) -> Unit raise)?) -> Result[Self, @kamski-validation.DeclarationError]
+pub async fn JobQueue::pending_count(Self) -> Result[Int32, JobFailure]
+pub fn JobQueue::restore_pending(Self, id~ : String, name~ : String, payload~ : @json.Json, attempts? : Int32, run_at_ms~ : Int64, idempotency_key? : String?, schedule_id? : String?, scheduled_at_ms? : Int64?) -> Result[Unit, JobFailure]
+pub async fn JobQueue::tick(Self, Int64) -> TickReport
+
+pub struct JobsHarness {
+  queue : JobQueue
+  mode : JobsHarnessMode
+}
+pub async fn JobsHarness::dead_letters(Self) -> Array[DeadLetter]
+pub async fn JobsHarness::drain(Self, Int64) -> TickReport
+pub async fn JobsHarness::enqueue(Self, String, @json.Json, idempotency_key? : String?, delay_ms? : Int64, now_ms~ : Int64) -> Result[EnqueueResult, JobFailure]
+pub async fn JobsHarness::fire_cron(Self, String, Int64) -> Array[FireResult]
+pub async fn JobsHarness::fire_schedule(Self, String, Int64) -> FireResult
+pub async fn JobsHarness::pending_count(Self) -> Int32
+pub async fn JobsHarness::tick(Self, Int64) -> TickReport
+
+pub(all) enum JobsHarnessMode {
+  MemoryHarness
+  DeclaredHarness
+}
+
+pub(all) struct KeyContext {
+  request : @kamski-core.Request
+  input : @json.Json
+  resolved : @kamski-core.Resolved[@json.Json]
+  client_ip : String?
+  now_ms : Int64
+}
+
+type LocalDedupe
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MismatchPolicy {
+  RejectMismatch
+  DuplicateMismatch
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MissingIp {
+  RejectMissingIp
+  SharedBucket
+}
+
+pub(all) struct OriginParts {
+  scheme : String
+  host : String
+  port : Int32?
+}
+pub fn OriginParts::effective_port(Self) -> Int32
+pub fn OriginParts::to_string(Self) -> String
+
+pub(all) enum OutputDecl {
+  JsonOutput(@kamski-validation.Schema)
+  NoContentOutput
+  RawOutput(String)
+  CsvOutput(Array[String])
+  SseOutput(Array[(String, @kamski-validation.Schema)])
+  SocketOutput(@kamski-validation.Schema)
+  RedirectOutput
+}
+pub fn OutputDecl::kind_name(Self) -> String
+
+pub(all) struct Page[T] {
+  items : Array[T]
+  page : Int32
+  per_page : Int32
+  total : Int32
+  total_pages : Int32
+}
+
+pub struct PaginationDecl {
+  default_per_page : Int32
+  max_per_page : Int32
+}
+pub fn PaginationDecl::apply(Self, Array[@json.Json], @json.Json) -> @json.Json raise PaginationError
+pub fn PaginationDecl::output_schema(Self, @kamski-validation.Schema) -> Result[@kamski-validation.Schema, @kamski-validation.DeclarationError]
+pub fn PaginationDecl::query_schema(Self) -> @kamski-validation.Schema
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ProcessModel {
+  SingleProcess
+  MultiProcess
+}
+
+pub struct ProducerDecl {
+  transport : QueueTransport
+  hooks : ProducerHooks
+  send : (async (JobEnvelope) -> Result[Unit, String])?
+  dead_letter_retain_ms : Int64
+}
+pub fn ProducerDecl::effective_delay_ms(Self, Int64) -> Result[Int64, @kamski-validation.DeclarationError]
+
+pub(all) struct ProducerHooks {
+  dead_letters : (async () -> Array[@json.Json])?
+  drain : (async (Int64) -> Unit)?
+  enqueue_occurrence : (async (JobEnvelope) -> Unit)?
+  pending_count : (async () -> Int32)?
+}
+
+pub(all) enum QueueTransport {
+  MemoryQueue
+  CloudflareQueue
+  CustomQueue(String)
+}
+pub fn QueueTransport::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RateCounting {
+  CountRequests
+  CountFailures
+}
+pub fn RateCounting::to_string(Self) -> String
+
+pub(all) enum RateKey {
+  PrincipalKey
+  IpKey(MissingIp)
+  SessionKey
+  CustomKey((KeyContext) -> Result[String, String] raise)
+}
+pub fn RateKey::kind_name(Self) -> String
+
+pub struct RateLimitDecl {
+  limit : Int32
+  window_seconds : Int64
+  store : &@kamski-stores.RateLimitStore
+  key : RateKey
+  counting : RateCounting
+  reset_on_success : Bool
+}
+pub fn RateLimitDecl::counting(Self) -> RateCounting
+pub fn RateLimitDecl::key(Self) -> RateKey
+pub fn RateLimitDecl::reset_on_success(Self) -> Bool
+pub fn RateLimitDecl::store_scope(Self) -> @kamski-stores.Scope
+
+pub(all) enum RequestIdPolicy {
+  GenerateRequestId
+  HeaderRequestId(String)
+  NoRequestId
+}
+
+pub(all) struct RequirementContext {
+  request : @kamski-core.Request
+  now_ms : Int64
+  resolved : @kamski-core.Resolved[@json.Json]
+  client_ip : String?
+}
+
+pub(all) struct RequirementFailure {
+  status : Int32
+  code : String
+  set_cookies : Array[String]
+}
+
+pub(all) struct RequirementOutcome {
+  value : @json.Json
+  set_cookies : Array[String]
+}
+
+pub struct RequirementRunner {
+  declaration : @kamski-core.Requirement
+  resolve : async (RequirementContext) -> Result[RequirementOutcome, RequirementFailure]
+  store_scopes : Array[(String, @kamski-stores.Scope)]
+}
+pub fn RequirementRunner::declaration(Self) -> @kamski-core.Requirement
+
+pub struct Router {
+  endpoints : Array[Endpoint]
+  transport : TransportDecl
+  health : HealthDecl?
+  site : @kamski-core.SiteOrigin?
+  site_override_env : String?
+  on_dispatch : ((DispatchEvent) -> Unit raise)?
+  on_error : ((ErrorReport) -> Unit raise)?
+  request_id_policy : RequestIdPolicy
+}
+pub fn Router::declarations(Self) -> @json.Json
+pub async fn Router::dispatch(Self, @kamski-core.Request, DispatchContext) -> @kamski-core.Response
+pub async fn Router::dispatch_or_fallthrough(Self, @kamski-core.Request, DispatchContext) -> @kamski-core.Response?
+pub fn Router::endpoints(Self) -> Array[Endpoint]
+pub fn Router::new(Array[Endpoint], transport? : TransportDecl, health? : HealthDecl?, site? : @kamski-core.SiteOrigin?, site_override_env? : String?, on_dispatch? : ((DispatchEvent) -> Unit raise)?, on_error? : ((ErrorReport) -> Unit raise)?, request_id_policy? : RequestIdPolicy) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn Router::openapi(Self, title~ : String, version~ : String) -> @json.Json
+pub fn Router::site_origin(Self, Array[(String, String)]) -> Result[@kamski-core.SiteOrigin?, @kamski-validation.DeclarationError]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SameSite {
+  Lax
+  Strict
+}
+pub fn SameSite::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScheduleCatchUp {
+  SkipCatchUp
+  LatestCatchUp
+}
+
+pub struct ScheduleDecl {
+  id : String?
+  job : String
+  cron : CronExpr
+  payload : @json.Json
+  delivery : ScheduleDelivery
+  overlap : ScheduleOverlap
+  catch_up : ScheduleCatchUp
+}
+pub fn ScheduleDecl::identity(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScheduleDelivery {
+  QueueDelivery
+  DirectDelivery
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ScheduleOverlap {
+  AllowOverlap
+  SkipOverlap
+}
+
+pub(all) struct SiteDecl {
+  origin : @kamski-core.SiteOrigin?
+  override_env : String?
+}
+pub fn SiteDecl::resolve(Self, Array[(String, String)]) -> Result[@kamski-core.SiteOrigin?, @kamski-validation.DeclarationError]
+
+pub(all) struct SseEvent {
+  name : String
+  data : @json.Json
+  id : String?
+  retry_ms : Int64?
+}
+
+pub struct TestClient {
+  router : Router
+  jar : @ref.Ref[Array[JarCookie]]
+  client_ip : String?
+  now_ms : @ref.Ref[Int64]
+}
+pub fn TestClient::advance(Self, Int64) -> Unit
+pub fn TestClient::cookie_value(Self, String) -> String?
+pub async fn TestClient::get(Self, String, headers? : Array[(String, String)]) -> @kamski-core.Response
+pub async fn TestClient::post_json(Self, String, @json.Json, headers? : Array[(String, String)]) -> @kamski-core.Response
+pub async fn TestClient::request(Self, method~ : @kamski-core.Method, path~ : String, headers? : Array[(String, String)], body? : Bytes, query? : String) -> @kamski-core.Response
+pub fn TestClient::set_now(Self, Int64) -> Unit
+
+pub(all) struct TickReport {
+  ran : Int32
+  succeeded : Int32
+  retried : Int32
+  dead_lettered : Int32
+  dropped : Int32
+  fired_schedules : Int32
+}
+
+pub(all) struct TransportDecl {
+  processes : ProcessModel
+  ip_source : IpSource
+}
+
+pub(all) struct WebhookContext {
+  raw_body : Bytes
+  signature : String
+  headers : @kamski-core.Headers
+  now_ms : Int64
+}
+
+pub struct WebhookDecl {
+  signature_header : String
+  media_types : Array[String]
+  verify : async (WebhookContext) -> Bool
+}
+
+// Type aliases
+
+// Traits
