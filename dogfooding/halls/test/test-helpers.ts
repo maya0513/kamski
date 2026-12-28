@@ -42,6 +42,7 @@ export interface SignedIn {
 }
 
 export async function signIn(app: TestApp, email: string, password: string): Promise<SignedIn> {
+  app.client.clearCookies();
   const response = await call(app, "POST", "/api/login", { body: { email, password } });
   const session = app.client.cookieValue("community_halls_session"),
     csrf = app.client.cookieValue("kamski_csrf");
