@@ -26,16 +26,17 @@ describe("pending socket", () => {
     const pending = pendingSocket(socket, frame(1, Buffer.from("head"), true));
     const messages: string[] = [];
     pending.transport.onMessage((text) => messages.push(text));
+    socket.emit("data", frame(1, Buffer.from("later"), true));
     pending.transport.send("early");
     expect(chunks).toEqual([]);
     expect(messages).toEqual([]);
     pending.open();
     expect(Buffer.concat(chunks).toString("utf8")).toContain("early");
-    expect(messages).toEqual(["head"]);
+    expect(messages).toEqual(["head", "later"]);
     pending.transport.send("late");
     expect(Buffer.concat(chunks).toString("utf8")).toContain("late");
     socket.emit("data", frame(1, Buffer.from("next"), true));
-    expect(messages).toEqual(["head", "next"]);
+    expect(messages).toEqual(["head", "later", "next"]);
     pending.transport.close();
     await new Promise<void>((resolvePromise) => {
       socket.once("finish", resolvePromise);
@@ -60,6 +61,7 @@ describe("pending socket", () => {
     pending.transport.send("dropped");
     pending.transport.close();
     pending.discard();
+    socket.emit("error", new Error("socket boom"));
     pending.transport.send("also dropped");
     pending.transport.close();
     expect(chunks).toEqual([]);
