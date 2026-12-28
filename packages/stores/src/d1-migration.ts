@@ -1,62 +1,82 @@
 import type { D1DatabaseLike } from "@kamski-js/core";
-import type { ExpiryTracker } from "./expiry-tracker.ts";
-import {
-  checkSchemaVersion,
-  SCHEMA_VERSION_SELECT_SQL,
-  SCHEMA_VERSION_UPSERT_SQL,
-  SCHEMA_VERSIONS_CREATE_SQL,
-} from "./schema-version.ts";
+import { checkSchemaVersion } from "./schema-version.ts";
+
+export type D1Migrations = readonly (readonly string[])[];
+
+const CREATE_VERSIONS =
+  "CREATE TABLE IF NOT EXISTS kamski_schema_versions (name TEXT PRIMARY KEY, version INTEGER NOT NULL)";
+
+async function readVersion(db: D1DatabaseLike, name: string): Promise<unknown> {
+  const row = await db
+    .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
+    .bind(name)
+    .first<{ version: unknown }>();
+  return row?.version;
+}
 
 export async function migrateD1Schema(
   db: D1DatabaseLike,
   name: string,
-  migrations: readonly (readonly string[])[],
+  migrations: D1Migrations,
 ): Promise<void> {
-  await db.prepare(SCHEMA_VERSIONS_CREATE_SQL).run();
-  const readCurrent = async (): Promise<number> => {
-      const row = await db
-        .prepare(SCHEMA_VERSION_SELECT_SQL)
-        .bind(name)
-        .first<{ version: unknown }>();
-      return checkSchemaVersion({
-        current: row === null ? 0 : row.version,
-        kind: "d1",
-        name,
-        supported: migrations.length,
-      });
-    },
-    current = await readCurrent();
+  await db.prepare(CREATE_VERSIONS).run();
+  const stored = await readVersion(db, name),
+    current =
+      stored === undefined
+        ? 0
+        : checkSchemaVersion({
+            current: stored,
+            kind: "d1",
+            name,
+            supported: migrations.length,
+          });
+  if (current >= migrations.length) {
+    return;
+  }
+  const statements = migrations
+    .slice(current)
+    .flat()
+    .map((sql) => db.prepare(sql));
+  statements.push(
+    db
+      .prepare(
+        "INSERT INTO kamski_schema_versions (name, version) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET version = MAX(version, excluded.version)",
+      )
+      .bind(name, migrations.length),
+  );
   try {
-    await db.batch([
-      ...migrations.slice(current).flatMap((migration) => migration.map((sql) => db.prepare(sql))),
-      db.prepare(SCHEMA_VERSION_UPSERT_SQL).bind(name, migrations.length),
-    ]);
+    await db.batch(statements);
   } catch (error) {
-    if ((await readCurrent()) < migrations.length) {
-      throw error;
+    const version = await readVersion(db, name);
+    if (typeof version === "number" && version >= migrations.length) {
+      return;
     }
+    throw error;
   }
 }
 
-export function createD1SchemaGate(args: {
-  db: D1DatabaseLike;
-  name: string;
-  migrations: readonly (readonly string[])[];
-  earliestSql: string;
-  tracker: ExpiryTracker;
-  afterMigrate?(): Promise<void>;
-}): () => Promise<void> {
-  let ready: Promise<void> | null = null;
-  return async (): Promise<void> => {
-    ready ??= (async (): Promise<void> => {
-      await migrateD1Schema(args.db, args.name, args.migrations);
-      await args.afterMigrate?.();
-      const row = await args.db.prepare(args.earliestSql).first<{ earliest: unknown }>();
-      args.tracker.reset(row?.earliest);
-    })().catch((error: unknown) => {
-      ready = null;
-      throw error;
-    });
-    await ready;
+export function createD1SchemaGate(
+  db: D1DatabaseLike,
+  name: string,
+  options: {
+    afterMigrate?(): Promise<void>;
+    migrations: D1Migrations;
+  },
+): () => Promise<void> {
+  let pending = Promise.resolve(),
+    started = false;
+  return async () => {
+    if (!started) {
+      started = true;
+      pending = migrateD1Schema(db, name, options.migrations)
+        .then(async () => {
+          await options.afterMigrate?.();
+        })
+        .catch((error: unknown) => {
+          started = false;
+          throw error;
+        });
+    }
+    await pending;
   };
 }

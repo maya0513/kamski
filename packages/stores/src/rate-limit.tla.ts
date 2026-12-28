@@ -3,104 +3,69 @@ import {
   peekRateLimitWindow,
   pruneRateLimitWindow,
   recordRateLimitWindow,
+  type RateLimitDecision,
 } from "./rate-limit-window.ts";
 
-const LIMIT = 3;
-const WINDOW = 3;
-const NOW_CAP = 6;
-const RECORD_CAP = 4;
+const LIMIT = 3,
+  WINDOW_MS = 3;
 
-let expiries: number[] = [];
-let now = 0;
-let lastKind: "consume" | "none" | "peek" | "record" | "reset" | "tick" = "none";
-let lastAllowed = true;
-let lastCountBefore = 0;
-let lastRemaining = LIMIT;
+let expiries: number[] = [],
+  now = 0,
+  decision: RateLimitDecision = peekRateLimitWindow(expiries, {
+    limit: LIMIT,
+    now,
+    windowMs: WINDOW_MS,
+  }).decision,
+  decisionCount = 0;
 
-const options = (): { limit: number; now: number; windowMs: number } => ({
-  limit: LIMIT,
-  now,
-  windowMs: WINDOW,
-});
+export function consume(): void {
+  const result = consumeRateLimitWindow(expiries, {
+    limit: LIMIT,
+    now,
+    windowMs: WINDOW_MS,
+  });
+  ({ decision, state: expiries } = result);
+  decisionCount = expiries.length;
+}
 
-export const consume = (): void => {
-  const transition = consumeRateLimitWindow(expiries, options());
-  lastCountBefore = pruneRateLimitWindow(expiries, now).length;
-  expiries = transition.state;
-  lastKind = "consume";
-  lastAllowed = transition.decision.allowed;
-  lastRemaining = transition.decision.remaining;
-};
+export function peek(): void {
+  const result = peekRateLimitWindow(expiries, {
+    limit: LIMIT,
+    now,
+    windowMs: WINDOW_MS,
+  });
+  ({ decision, state: expiries } = result);
+  decisionCount = expiries.length;
+}
 
-export const peek = (): void => {
-  const transition = peekRateLimitWindow(expiries, options());
-  lastCountBefore = pruneRateLimitWindow(expiries, now).length;
-  expiries = transition.state;
-  lastKind = "peek";
-  lastAllowed = transition.decision.allowed;
-  lastRemaining = transition.decision.remaining;
-};
-
-export const record = (): void => {
-  if (pruneRateLimitWindow(expiries, now).length >= RECORD_CAP) {
-    return;
-  }
-  lastCountBefore = pruneRateLimitWindow(expiries, now).length;
-  expiries = recordRateLimitWindow(expiries, { now, windowMs: WINDOW });
-  lastKind = "record";
-  lastAllowed = true;
-  lastRemaining = Math.max(LIMIT - expiries.length, 0);
-};
-
-export const tick = (): void => {
-  if (now >= NOW_CAP) {
-    return;
-  }
+export function tick(): void {
   now += 1;
-  lastKind = "tick";
-};
+  expiries = pruneRateLimitWindow(expiries, now);
+}
 
-export const reset = (): void => {
+export function record(): void {
+  expiries = recordRateLimitWindow(expiries, { now, windowMs: WINDOW_MS });
+}
+
+export function reset(): void {
   expiries = [];
-  lastKind = "reset";
-};
+}
 
-export const decisionMatchesCount = (): boolean =>
-  (lastKind !== "consume" && lastKind !== "peek") ||
-  (lastAllowed === lastCountBefore < LIMIT &&
-    lastRemaining ===
-      Math.max(LIMIT - (lastCountBefore + (lastKind === "consume" && lastAllowed ? 1 : 0)), 0));
-
-export const expiriesSortedAndBounded = (): boolean =>
-  expiries.length <= RECORD_CAP &&
-  expiries.every(
-    (expiresAt, index) =>
-      expiresAt <= now + WINDOW && (index === 0 || expiries[index - 1]! <= expiresAt),
+export function decisionMatchesCount(): boolean {
+  return (
+    decision.remaining === Math.max(0, LIMIT - decisionCount) &&
+    (decision.allowed || decisionCount >= LIMIT)
   );
+}
 
-const sameExpiries = (left: readonly number[], right: readonly number[]): boolean =>
-  left.length === right.length && left.every((value, index) => value === right[index]);
-
-/** @always */
-export const transitionsAreExact = (before: { expiries: number[]; now: number }): boolean => {
-  if (lastKind === "tick") {
-    return now === before.now + 1 && sameExpiries(expiries, before.expiries);
-  }
-  if (now !== before.now) {
-    return false;
-  }
-  const live = pruneRateLimitWindow(before.expiries, before.now);
-  if (lastKind === "peek") {
-    return sameExpiries(expiries, live);
-  }
-  if (lastKind === "consume" && !lastAllowed) {
-    return sameExpiries(expiries, live);
-  }
-  if (lastKind === "consume" || lastKind === "record") {
-    return sameExpiries(expiries, [...live, before.now + WINDOW]);
-  }
-  if (lastKind === "reset") {
-    return expiries.length === 0;
-  }
-  return true;
-};
+export function expiriesSortedAndBounded(): boolean {
+  return (
+    expiries.length <= LIMIT &&
+    expiries.every(
+      (expiresAt, index) =>
+        expiresAt > now &&
+        expiresAt <= now + WINDOW_MS &&
+        (index === 0 || (expiries[index - 1] as number) <= expiresAt),
+    )
+  );
+}

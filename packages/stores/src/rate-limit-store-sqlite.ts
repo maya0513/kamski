@@ -1,120 +1,84 @@
-import { createExpiryTracker } from "./expiry-tracker.ts";
-import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
-import { sqliteStoreScope } from "./sqlite-scope.ts";
+import type { RateLimitDecision, RateLimitStore } from "./rate-limit-store.ts";
 import {
+  assertRateLimitKey,
+  assertRateLimitOptions,
   assertRateLimitRecordOptions,
-  assertRateLimitStoreKey,
-  assertRateLimitWindowOptions,
-  decisionFor,
-  peekDecisionFor,
-  RATE_LIMIT_CONSUME_SQL,
-  RATE_LIMIT_EARLIEST_SQL,
-  RATE_LIMIT_MIGRATIONS,
-  RATE_LIMIT_RECORD_SQL,
-  RATE_LIMIT_STATE_SQL,
-  rateLimitConsumeParams,
-  rateLimitRecordParams,
-  rateLimitStateParams,
-  type RateLimitDecision,
-  type RateLimitRecordOptions,
-  type RateLimitStore,
-  type RateLimitWindowOptions,
-  RATE_LIMIT_DELETE_SQL,
-  RATE_LIMIT_SWEEP_SQL,
-} from "./rate-limit-store.ts";
+  consumeRateLimitWindow,
+  peekRateLimitWindow,
+  recordRateLimitWindow,
+} from "./rate-limit-window.ts";
+import type { SqliteDriver } from "./sqlite-driver.ts";
+import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 
-export interface SqliteRateLimitStore extends RateLimitStore {
-  close(): void;
-}
+export const RATE_LIMIT_MIGRATIONS: readonly (readonly string[])[] = [
+  ["CREATE TABLE IF NOT EXISTS rate_limits (key TEXT NOT NULL, expires_at INTEGER NOT NULL)"],
+  [
+    "CREATE INDEX IF NOT EXISTS rate_limits_key_expires_at ON rate_limits (key, expires_at)",
+    "CREATE INDEX IF NOT EXISTS rate_limits_expires_at ON rate_limits (expires_at)",
+  ],
+];
 
-export interface SqliteRateLimitStoreOptions {
-  path: string;
-}
+export type SqliteRateLimitStore = RateLimitStore & { close(): void };
 
-export function createSqliteRateLimitStore(
-  options: SqliteRateLimitStoreOptions,
-): SqliteRateLimitStore {
-  const driver = openMigratedSqliteDriver(options.path, "rate_limits", RATE_LIMIT_MIGRATIONS);
-  const consumeStatement = driver.prepare(RATE_LIMIT_CONSUME_SQL),
-    recordStatement = driver.prepare(RATE_LIMIT_RECORD_SQL),
-    select = driver.prepare(RATE_LIMIT_STATE_SQL),
-    remove = driver.prepare(RATE_LIMIT_DELETE_SQL),
-    sweep = driver.prepare(RATE_LIMIT_SWEEP_SQL),
-    earliestExpiry = driver.prepare(RATE_LIMIT_EARLIEST_SQL);
-  const tracker = createExpiryTracker();
-  tracker.reset(earliestExpiry.get()?.earliest);
-  const runWrite = <T>(args: { expiresAt: number; now: number; work(): T }): T => {
-    const { expiresAt, now } = args;
-    const due = tracker.isDue(now);
-    let nextEarliest: unknown = null;
-    const outcome: T[] = [];
-    driver.transact(() => {
-      if (due) {
-        sweep.run(now);
-      }
-      outcome.push(args.work());
-      if (due) {
-        nextEarliest = earliestExpiry.get()?.earliest;
-      }
-    });
-    if (due) {
-      tracker.reset(nextEarliest);
-    } else {
-      tracker.observe(expiresAt);
+export function createSqliteRateLimitStore(options: { path: string }): SqliteRateLimitStore {
+  const driver: SqliteDriver = openMigratedSqliteDriver(
+    options.path,
+    "rate_limits",
+    RATE_LIMIT_MIGRATIONS,
+  );
+  const expiriesOf = (key: string): number[] =>
+    driver
+      .prepare("SELECT expires_at FROM rate_limits WHERE key = ? ORDER BY expires_at")
+      .all(key)
+      .map((row) => row.expires_at as number);
+  const replace = (key: string, expiries: readonly number[]): void => {
+    driver.prepare("DELETE FROM rate_limits WHERE key = ?").run(key);
+    for (const expiresAt of expiries) {
+      driver.prepare("INSERT INTO rate_limits (key, expires_at) VALUES (?, ?)").run(key, expiresAt);
     }
-    return outcome[0] as T;
+  };
+  const sweep = (now: number): void => {
+    driver.prepare("DELETE FROM rate_limits WHERE expires_at <= ?").run(now);
   };
   return {
-    scope: sqliteStoreScope(options.path),
     close: (): void => {
       driver.close();
     },
-    consume: async (
-      key: string,
-      windowOptions: RateLimitWindowOptions,
-    ): Promise<RateLimitDecision> => {
-      assertRateLimitStoreKey(key);
-      assertRateLimitWindowOptions(windowOptions);
-      const { inserted, state } = runWrite({
-        expiresAt: windowOptions.now + windowOptions.windowMs,
-        now: windowOptions.now,
-        work: () => ({
-          inserted: consumeStatement.get(...rateLimitConsumeParams(key, windowOptions)),
-          state: select.get(...rateLimitStateParams(key, windowOptions.now)),
-        }),
+    consume: async (key, consumeOptions): Promise<RateLimitDecision> => {
+      assertRateLimitKey(key);
+      assertRateLimitOptions(consumeOptions);
+      let decision: RateLimitDecision | undefined;
+      driver.transact(() => {
+        sweep(consumeOptions.now);
+        const result = consumeRateLimitWindow(expiriesOf(key), consumeOptions);
+        replace(key, result.state);
+        ({ decision } = result);
       });
-      const row = state as { count: number; expires_at: number };
-      return decisionFor({
-        allowed: inserted !== undefined,
-        count: row.count,
-        expiresAt: row.expires_at,
-        options: windowOptions,
+      return decision as RateLimitDecision;
+    },
+    peek: async (key, peekOptions): Promise<RateLimitDecision> => {
+      assertRateLimitKey(key);
+      assertRateLimitOptions(peekOptions);
+      let decision: RateLimitDecision | undefined;
+      driver.transact(() => {
+        const result = peekRateLimitWindow(expiriesOf(key), peekOptions);
+        replace(key, result.state);
+        ({ decision } = result);
       });
+      return decision as RateLimitDecision;
     },
-    peek: async (
-      key: string,
-      windowOptions: RateLimitWindowOptions,
-    ): Promise<RateLimitDecision> => {
-      assertRateLimitStoreKey(key);
-      assertRateLimitWindowOptions(windowOptions);
-      const row = select.get(...rateLimitStateParams(key, windowOptions.now));
-      const state = row as { count: number; expires_at: number | null };
-      return peekDecisionFor(state.count, state.expires_at, windowOptions);
-    },
-    record: async (key: string, recordOptions: RateLimitRecordOptions): Promise<void> => {
-      assertRateLimitStoreKey(key);
+    record: async (key, recordOptions): Promise<void> => {
+      assertRateLimitKey(key);
       assertRateLimitRecordOptions(recordOptions);
-      runWrite({
-        expiresAt: recordOptions.now + recordOptions.windowMs,
-        now: recordOptions.now,
-        work: () => {
-          recordStatement.get(...rateLimitRecordParams(key, recordOptions));
-        },
+      driver.transact(() => {
+        sweep(recordOptions.now);
+        replace(key, recordRateLimitWindow(expiriesOf(key), recordOptions));
       });
     },
-    reset: async (key: string): Promise<void> => {
-      assertRateLimitStoreKey(key);
-      remove.run(key);
+    reset: async (key): Promise<void> => {
+      assertRateLimitKey(key);
+      driver.prepare("DELETE FROM rate_limits WHERE key = ?").run(key);
     },
+    scope: driver.scope,
   };
 }

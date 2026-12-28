@@ -1,1 +1,1 @@
-export { createFileObjectStore, type FileObjectStoreOptions } from "./object-store-file.ts";
+export { createFileObjectStore } from "./object-store-file.ts";

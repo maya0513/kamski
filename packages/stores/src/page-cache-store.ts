@@ -1,13 +1,10 @@
 import type { StoreScope } from "@kamski-js/core";
+import { isRecord } from "@kamski-js/core/internal";
 import {
-  assertPositiveInteger,
-  clearOrderLog,
-  createOrderLog,
-  recordOrder,
-  shiftOrderLog,
-  type OrderLog,
-} from "@kamski-js/core/internal";
-import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
+  createStoreValueCodec,
+  type StoreEncryptionDeclaration,
+  type StoreValueCodec,
+} from "./store-encryption.ts";
 import {
   assertTagGenerations,
   bumpTagGenerations,
@@ -17,372 +14,271 @@ import {
   type TagGenerationState,
 } from "./tag-generations.ts";
 
-interface CacheEntry<T> {
-  value: T;
-  expiresAt: number;
+export const MAX_PAGE_CACHE_BYTES = 33_554_432;
+
+export interface CachedPageIsland {
+  id: number;
+  name: string;
+  props: string;
+  src: string;
+  trigger: string;
+}
+
+export interface CachedPage {
+  meta?: unknown;
+  page: { bodyHtml: string; islands: CachedPageIsland[] };
+  title: string;
+}
+
+export interface PageCacheSetOptions {
+  tagGenerations?: readonly number[] | undefined;
   tags: readonly string[];
-  bytes: number;
-  order: number;
+  ttlMs: number;
 }
 
-export const MAX_PAGE_CACHE_BYTES = 32 * 1024 * 1024;
-
-const NO_TAGS: readonly string[] = [];
-
-function defaultSizeOf(value: unknown): number {
-  return typeof value === "string" ? value.length : 0;
+export interface PageCacheStore {
+  readonly scope: StoreScope;
+  get(key: string): Promise<CachedPage | undefined>;
+  invalidateTags(tags: readonly string[]): Promise<void>;
+  set(key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void>;
+  tagGenerations?: ((tags: readonly string[]) => Promise<number[]>) | undefined;
 }
 
-function sameTags(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+export function validateCachedPage(value: unknown): CachedPage | undefined {
+  if (!isRecord(value) || typeof value.title !== "string" || !isRecord(value.page)) {
+    return undefined;
+  }
+  const { page } = value;
+  if (typeof page.bodyHtml !== "string" || !Array.isArray(page.islands)) {
+    return undefined;
+  }
+  return value as unknown as CachedPage;
+}
+
+export function decodeCachedPageRow(
+  value: unknown,
+  expiresAt: unknown,
+  now: number = Date.now(),
+): CachedPage | undefined {
+  if (
+    typeof value !== "string" ||
+    typeof expiresAt !== "number" ||
+    !Number.isFinite(expiresAt) ||
+    expiresAt <= now
+  ) {
+    return undefined;
+  }
+  try {
+    return validateCachedPage(JSON.parse(value));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function decodeStoredPage(
+  codec: StoreValueCodec,
+  value: unknown,
+  key: string,
+  expiresAt: unknown,
+): Promise<CachedPage | undefined> {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const decoded = await codec.decode(value, key);
+  return decoded === undefined ? undefined : decodeCachedPageRow(decoded, expiresAt);
+}
+
+function metaBytes(value: unknown): number {
+  if (typeof value === "string") {
+    return value.length;
+  }
+  if (isRecord(value)) {
+    return Object.values(value).reduce<number>((total, item) => total + metaBytes(item), 0);
+  }
+  return 0;
+}
+
+export function cachedPageBytes(page: CachedPage): number {
+  return (
+    page.title.length +
+    page.page.bodyHtml.length +
+    page.page.islands.reduce((total, island) => total + metaBytes(island), 0) +
+    metaBytes(page.meta)
+  );
+}
+
+function valueBytes(value: unknown): number {
+  if (typeof value === "string") {
+    return value.length;
+  }
+  const page = validateCachedPage(value);
+  return page === undefined ? JSON.stringify(value).length : cachedPageBytes(page);
 }
 
 export interface PageCache<T> {
+  readonly size: number;
   clear(): void;
+  delete(key: string): void;
   get(key: string, now: number): T | undefined;
   invalidateTags(tags: readonly string[]): void;
   set(
     key: string,
     value: T,
     options: {
-      ttlMs: number;
-      tags: readonly string[];
       now: number;
       tagGenerations?: readonly number[] | undefined;
+      tags: readonly string[];
+      ttlMs: number;
     },
-  ): void;
-  readonly size: number;
+  ): boolean;
   tagGenerations(tags: readonly string[]): number[];
 }
 
-interface PageCacheState<T> {
-  entries: Map<string, CacheEntry<T>>;
-  generation: TagGenerationState;
-  keysByTag: Map<string, Set<string>>;
-  maxBytes: number;
-  maxEntries: number;
-  nextOrder: number;
-  orderLog: OrderLog;
-  sizeOf(value: T): number;
-  totalBytes: number;
-}
-
-function unindex<T>(state: PageCacheState<T>, key: string, tags: readonly string[]): void {
-  for (const tag of tags) {
-    const keys = state.keysByTag.get(tag);
-    if (keys !== undefined) {
-      keys.delete(key);
-      if (keys.size === 0) {
-        state.keysByTag.delete(tag);
-      }
-    }
-  }
-}
-
-function removeEntry<T>(state: PageCacheState<T>, key: string, entry: CacheEntry<T>): void {
-  state.entries.delete(key);
-  state.totalBytes -= entry.bytes;
-  unindex(state, key, entry.tags);
-}
-
-function evictOldest<T>(state: PageCacheState<T>): void {
-  for (;;) {
-    const shifted = shiftOrderLog(state.orderLog),
-      entry = state.entries.get(shifted.key);
-    if (entry?.order === shifted.order) {
-      removeEntry(state, shifted.key, entry);
-      return;
-    }
-  }
-}
-
-function getEntry<T>(state: PageCacheState<T>, key: string, now: number): T | undefined {
-  const entry = state.entries.get(key);
-  if (entry === undefined) {
-    return undefined;
-  }
-  if (entry.expiresAt <= now) {
-    removeEntry(state, key, entry);
-    return undefined;
-  }
-  return entry.value;
-}
-
-function setEntry<T>(
-  state: PageCacheState<T>,
-  args: {
-    key: string;
-    options: {
-      ttlMs: number;
-      tags: readonly string[];
-      now: number;
-      tagGenerations?: readonly number[] | undefined;
-    };
-    value: T;
-  },
-): void {
-  const { key, options, value } = args;
-  assertTagGenerations(options.tags, options.tagGenerations);
-  const snapshot = options.tagGenerations;
-  if (
-    snapshot !== undefined &&
-    !tagGenerationsMatch(state.generation, { snapshot, tags: options.tags })
-  ) {
-    return;
-  }
-  const bytes = state.sizeOf(value),
-    previous = state.entries.get(key);
-  if (
-    previous !== undefined &&
-    bytes <= state.maxBytes &&
-    state.totalBytes - previous.bytes + bytes <= state.maxBytes &&
-    sameTags(previous.tags, options.tags)
-  ) {
-    const order = state.nextOrder;
-    state.nextOrder += 1;
-    state.entries.set(key, {
-      bytes,
-      expiresAt: options.now + options.ttlMs,
-      order,
-      tags: previous.tags,
-      value,
-    });
-    recordOrder(state.orderLog, state.entries, { key, order });
-    state.totalBytes += bytes - previous.bytes;
-    return;
-  }
-  if (previous !== undefined) {
-    removeEntry(state, key, previous);
-  }
-  if (bytes > state.maxBytes) {
-    return;
-  }
-  while (state.entries.size >= state.maxEntries || state.totalBytes + bytes > state.maxBytes) {
-    evictOldest(state);
-  }
-  const order = state.nextOrder;
-  state.nextOrder += 1;
-  state.entries.set(key, {
-    bytes,
-    expiresAt: options.now + options.ttlMs,
-    order,
-    tags: options.tags.length === 0 ? NO_TAGS : [...options.tags],
-    value,
-  });
-  recordOrder(state.orderLog, state.entries, { key, order });
-  state.totalBytes += bytes;
-  for (const tag of options.tags) {
-    let keys = state.keysByTag.get(tag);
-    if (keys === undefined) {
-      keys = new Set();
-      state.keysByTag.set(tag, keys);
-    }
-    keys.add(key);
-  }
-}
-
-function invalidateTags<T>(state: PageCacheState<T>, tags: readonly string[]): void {
-  state.generation = bumpTagGenerations(state.generation, tags);
-  for (const tag of tags) {
-    const keys = state.keysByTag.get(tag);
-    if (keys !== undefined) {
-      state.keysByTag.delete(tag);
-      for (const key of keys) {
-        const entry = state.entries.get(key) as CacheEntry<T>;
-        state.entries.delete(key);
-        state.totalBytes -= entry.bytes;
-        unindex(state, key, entry.tags);
-      }
-    }
-  }
-}
-
-function clearEntries<T>(state: PageCacheState<T>): void {
-  state.entries.clear();
-  state.keysByTag.clear();
-  clearOrderLog(state.orderLog);
-  state.totalBytes = 0;
+interface PageCacheEntry<T> {
+  bytes: number;
+  expiresAt: number;
+  tags: string[];
+  value: T;
 }
 
 export function createPageCache<T>(
-  maxEntries = 1000,
-  maxBytes: number = MAX_PAGE_CACHE_BYTES,
-  sizeOf: (value: T) => number = defaultSizeOf,
+  maxEntries = 10_000,
+  maxBytes = MAX_PAGE_CACHE_BYTES,
 ): PageCache<T> {
-  assertPositiveInteger("page cache store maxEntries", maxEntries);
-  assertPositiveInteger("page cache store maxBytes", maxBytes);
-  const state: PageCacheState<T> = {
-    entries: new Map(),
-    generation: initialTagGenerationState(),
-    keysByTag: new Map(),
-    maxBytes,
-    maxEntries,
-    nextOrder: 0,
-    orderLog: createOrderLog(),
-    sizeOf,
-    totalBytes: 0,
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new Error("page cache maxEntries must be a positive integer");
+  }
+  if (!Number.isInteger(maxBytes) || maxBytes <= 0) {
+    throw new Error("page cache maxBytes must be a positive integer");
+  }
+  const entries = new Map<string, PageCacheEntry<T>>(),
+    tagIndex = new Map<string, Set<string>>();
+  let generations: TagGenerationState = initialTagGenerationState(),
+    totalBytes = 0;
+  const remove = (key: string): void => {
+    const entry = entries.get(key);
+    if (entry === undefined) {
+      return;
+    }
+    entries.delete(key);
+    totalBytes -= entry.bytes;
+    for (const tag of entry.tags) {
+      const keys = tagIndex.get(tag);
+      keys?.delete(key);
+      if (keys?.size === 0) {
+        tagIndex.delete(tag);
+      }
+    }
   };
   return {
     clear: (): void => {
-      clearEntries(state);
+      entries.clear();
+      tagIndex.clear();
+      totalBytes = 0;
     },
-    get: (key: string, now: number): T | undefined => getEntry(state, key, now),
-    invalidateTags: (tags: readonly string[]): void => {
-      invalidateTags(state, tags);
+    delete: remove,
+    get: (key, now): T | undefined => {
+      const entry = entries.get(key);
+      if (entry === undefined) {
+        return undefined;
+      }
+      if (entry.expiresAt <= now) {
+        remove(key);
+        return undefined;
+      }
+      return entry.value;
     },
-    set: (key, value, options): void => {
-      setEntry(state, { key, options, value });
+    invalidateTags: (tags): void => {
+      generations = bumpTagGenerations(generations, tags);
+      for (const tag of new Set(tags)) {
+        for (const key of new Set(tagIndex.get(tag))) {
+          remove(key);
+        }
+      }
+    },
+    set: (key, value, options): boolean => {
+      if (options.tagGenerations !== undefined) {
+        assertTagGenerations(options.tags, options.tagGenerations);
+        if (
+          !tagGenerationsMatch(generations, {
+            snapshot: options.tagGenerations,
+            tags: options.tags,
+          })
+        ) {
+          return false;
+        }
+      }
+      const bytes = valueBytes(value);
+      remove(key);
+      if (bytes > maxBytes) {
+        return false;
+      }
+      const tags = [...new Set(options.tags)];
+      entries.set(key, {
+        bytes,
+        expiresAt: options.now + options.ttlMs,
+        tags,
+        value,
+      });
+      totalBytes += bytes;
+      for (const tag of tags) {
+        const keys = tagIndex.get(tag) ?? new Set<string>();
+        keys.add(key);
+        tagIndex.set(tag, keys);
+      }
+      for (;;) {
+        if (entries.size <= maxEntries && totalBytes <= maxBytes) {
+          break;
+        }
+        remove(entries.keys().next().value as string);
+      }
+      return true;
     },
     get size(): number {
-      return state.entries.size;
+      return entries.size;
     },
-    tagGenerations: (tags: readonly string[]): number[] => tagGenerationsOf(state.generation, tags),
+    tagGenerations: (tags) => tagGenerationsOf(generations, tags),
   };
 }
 
-export interface CachedPage {
-  title: string;
-  meta: { description?: string; image?: string } | undefined;
-  page: {
-    bodyHtml: string;
-    islands: { id: number; name: string; src: string; trigger: string; props: string }[];
-  };
-}
-
-export interface PageCacheSetOptions {
-  ttlMs: number;
-  tags: readonly string[];
-  tagGenerations?: readonly number[] | undefined;
-}
-
-export interface PageCacheStore {
-  readonly scope: StoreScope;
-  get(key: string): Promise<CachedPage | undefined>;
-  set(key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void>;
-  invalidateTags(tags: readonly string[]): Promise<void>;
-  tagGenerations?: ((tags: readonly string[]) => Promise<number[]>) | undefined;
-}
-
-function cachedPageBytes(value: CachedPage): number {
-  let bytes = value.title.length + value.page.bodyHtml.length;
-  for (const island of value.page.islands) {
-    bytes += island.name.length + island.src.length + island.trigger.length + island.props.length;
+export function assertPageCacheSetOptions(options: PageCacheSetOptions): void {
+  if (options.tagGenerations !== undefined) {
+    assertTagGenerations(options.tags, options.tagGenerations);
   }
-  if (value.meta !== undefined) {
-    bytes += JSON.stringify(value.meta).length;
-  }
-  return bytes;
 }
 
 export function createMemoryPageCacheStore(
-  maxBytes: number = MAX_PAGE_CACHE_BYTES,
-  storeOptions?: { encryption?: StoreEncryption | undefined },
+  maxBytes = MAX_PAGE_CACHE_BYTES,
+  options: { encryption?: StoreEncryptionDeclaration } = {},
 ): PageCacheStore {
-  const codec = createStoreValueCodec(storeOptions?.encryption, "page-cache");
-  const cache = createPageCache<CachedPage | string>(1000, maxBytes, (value) =>
-    typeof value === "string" ? value.length : cachedPageBytes(value),
-  );
+  const codec = createStoreValueCodec(options.encryption, "page-cache"),
+    cache = createPageCache<CachedPage | string>(10_000, maxBytes);
   return {
-    scope: "process",
-    get: async (key: string): Promise<CachedPage | undefined> => {
-      const stored = cache.get(key, Date.now());
-      if (!codec.encrypted) {
-        return stored as CachedPage | undefined;
+    get: async (key): Promise<CachedPage | undefined> => {
+      const value = cache.get(key, Date.now());
+      if (value === undefined) {
+        return undefined;
       }
-      return stored === undefined
-        ? undefined
-        : decodeCachedPageRow(await codec.decode(stored as string, key), Number.POSITIVE_INFINITY);
+      if (!codec.encrypted) {
+        return validateCachedPage(structuredClone(value));
+      }
+      const page = await decodeStoredPage(codec, value, key, Date.now() + 60_000);
+      if (page === undefined) {
+        cache.delete(key);
+      }
+      return page;
     },
-    invalidateTags: async (tags: readonly string[]): Promise<void> => {
+    invalidateTags: async (tags): Promise<void> => {
       cache.invalidateTags(tags);
     },
-    set: async (key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void> => {
-      cache.set(key, codec.encrypted ? await codec.encode(JSON.stringify(value), key) : value, {
-        now: Date.now(),
-        tagGenerations: options.tagGenerations,
-        tags: options.tags,
-        ttlMs: options.ttlMs,
-      });
+    scope: "process",
+    set: async (key, value, setOptions): Promise<void> => {
+      assertPageCacheSetOptions(setOptions);
+      const stored = codec.encrypted
+        ? await codec.encode(JSON.stringify(value), key)
+        : structuredClone(value);
+      cache.set(key, stored, { ...setOptions, now: Date.now() });
     },
-    tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
-      cache.tagGenerations(tags),
+    tagGenerations: async (tags) => cache.tagGenerations(tags),
   };
 }
-
-export function validateCachedPage(value: unknown): CachedPage | undefined {
-  if (typeof value !== "object" || value === null) {
-    return undefined;
-  }
-  const candidate = value as Record<string, unknown>,
-    page: unknown = candidate.page;
-  if (
-    typeof candidate.title !== "string" ||
-    typeof page !== "object" ||
-    page === null ||
-    typeof (page as Record<string, unknown>).bodyHtml !== "string" ||
-    !Array.isArray((page as Record<string, unknown>).islands)
-  ) {
-    return undefined;
-  }
-  return value as CachedPage;
-}
-
-export function decodeCachedPageRow(value: unknown, expiresAt: unknown): CachedPage | undefined {
-  if (typeof expiresAt !== "number" || expiresAt <= Date.now()) {
-    return undefined;
-  }
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return validateCachedPage(parsed);
-  } catch {
-    return undefined;
-  }
-}
-
-export const PAGE_CACHE_EARLIEST_SQL =
-  "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1";
-
-export const PAGE_CACHE_MIGRATIONS: readonly (readonly string[])[] = [
-  [
-    "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
-    "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
-  ],
-  ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
-  [
-    "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
-  ],
-  [
-    "CREATE TABLE IF NOT EXISTS page_cache_tag_generation_epoch (id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL)",
-  ],
-];
-
-export const PAGE_CACHE_SELECT_SQL = "SELECT value, expires_at FROM page_cache WHERE key = ?";
-export const PAGE_CACHE_UPSERT_SQL =
-  "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at";
-export const PAGE_CACHE_TAGS_INSERT_SQL =
-  "INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)";
-export const PAGE_CACHE_DELETE_SQL = "DELETE FROM page_cache WHERE key = ?";
-export const PAGE_CACHE_TAGS_DELETE_SQL = "DELETE FROM page_cache_tags WHERE key = ?";
-export const PAGE_CACHE_SWEEP_SQL = "DELETE FROM page_cache WHERE expires_at <= ?";
-export const PAGE_CACHE_TAGS_SWEEP_SQL =
-  "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)";
-export const PAGE_CACHE_DELETE_TAGGED_SQL =
-  "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)";
-export const PAGE_CACHE_TAGS_DELETE_TAGGED_SQL =
-  "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)";
-export const PAGE_CACHE_TAGS_PRUNE_SQL =
-  "DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)";
-export const TAG_GENERATION_SELECT_SQL =
-  "SELECT generation FROM page_cache_tag_generations WHERE tag = ?";
-export const TAG_GENERATION_BUMP_SQL =
-  "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1";
-export const TAG_GENERATION_COUNT_SQL = "SELECT COUNT(*) AS count FROM page_cache_tag_generations";
-export const TAG_GENERATION_CLEAR_SQL = "DELETE FROM page_cache_tag_generations";
-export const TAG_GENERATION_EPOCH_SELECT_SQL =
-  "SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1";
-export const TAG_GENERATION_EPOCH_UPSERT_SQL =
-  "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch";

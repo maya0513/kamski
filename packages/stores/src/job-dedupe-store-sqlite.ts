@@ -1,84 +1,83 @@
 import type { JobDedupeClaim, JobDedupeRecord, JobDedupeStore } from "@kamski-js/core";
 import { assertDedupeStoreArgs } from "@kamski-js/core/internal";
 import { createExpiryTracker } from "./expiry-tracker.ts";
+import { decodeJobDedupeRecord, JOB_DEDUPE_MIGRATIONS } from "./job-dedupe-store.ts";
+import type { SqliteDriver } from "./sqlite-driver.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
-import { sqliteStoreScope } from "./sqlite-scope.ts";
-import {
-  JOB_DEDUPE_CLAIM_SQL,
-  JOB_DEDUPE_COMPLETE_SQL,
-  JOB_DEDUPE_EARLIEST_SQL,
-  JOB_DEDUPE_MIGRATIONS,
-  JOB_DEDUPE_RELEASE_SQL,
-  JOB_DEDUPE_SELECT_SQL,
-  JOB_DEDUPE_SWEEP_SQL,
-  jobDedupeRecordOf,
-  type JobDedupeRow,
-} from "./job-dedupe-store.ts";
 
-export interface SqliteJobDedupeStore extends JobDedupeStore {
-  close(): void;
-}
+export type SqliteJobDedupeStore = JobDedupeStore & { close(): void };
 
-export interface SqliteJobDedupeStoreOptions {
-  path: string;
-}
-
-export function createSqliteJobDedupeStore(
-  options: SqliteJobDedupeStoreOptions,
-): SqliteJobDedupeStore {
-  const driver = openMigratedSqliteDriver(options.path, "job_dedupe_keys", JOB_DEDUPE_MIGRATIONS);
-  const claimStatement = driver.prepare(JOB_DEDUPE_CLAIM_SQL),
-    selectStatement = driver.prepare(JOB_DEDUPE_SELECT_SQL),
-    completeStatement = driver.prepare(JOB_DEDUPE_COMPLETE_SQL),
-    releaseStatement = driver.prepare(JOB_DEDUPE_RELEASE_SQL),
-    sweepStatement = driver.prepare(JOB_DEDUPE_SWEEP_SQL),
-    earliestStatement = driver.prepare(JOB_DEDUPE_EARLIEST_SQL),
+export function createSqliteJobDedupeStore(options: { path: string }): SqliteJobDedupeStore {
+  const driver: SqliteDriver = openMigratedSqliteDriver(
+      options.path,
+      "job_dedupe",
+      JOB_DEDUPE_MIGRATIONS,
+    ),
     tracker = createExpiryTracker();
-  tracker.reset(earliestStatement.get()?.earliest);
+  tracker.reset(
+    driver.prepare("SELECT MIN(expires_at) AS earliest FROM job_dedupe_keys").get()?.earliest,
+  );
+  const rowOf = (key: string): Record<string, unknown> | undefined =>
+    driver.prepare("SELECT * FROM job_dedupe_keys WHERE key = ?").get(key);
   return {
-    scope: sqliteStoreScope(options.path),
     claim: async (key, record, now): Promise<JobDedupeClaim> => {
       assertDedupeStoreArgs(key, record.id, record.fingerprint);
-      let claimed: Record<string, unknown> | undefined;
-      let nextEarliest: unknown = null;
-      const due = tracker.isDue(now);
+      let outcome: JobDedupeClaim | undefined;
       driver.transact(() => {
-        if (due) {
-          sweepStatement.run(now);
+        const existing = rowOf(key);
+        if (existing !== undefined && (existing.expires_at as number) > now) {
+          outcome = { kind: "duplicate", record: decodeJobDedupeRecord(existing) };
+          return;
         }
-        claimed = claimStatement.get(key, record.id, record.fingerprint, record.expiresAt, now);
-        if (due) {
-          nextEarliest = earliestStatement.get()?.earliest;
+        if (tracker.isDue(now)) {
+          driver.prepare("DELETE FROM job_dedupe_keys WHERE expires_at <= ?").run(now);
         }
-      });
-      if (due) {
-        tracker.reset(nextEarliest);
-      } else {
+        driver
+          .prepare(
+            "INSERT INTO job_dedupe_keys (key, job_id, fingerprint, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET job_id = excluded.job_id, fingerprint = excluded.fingerprint, expires_at = excluded.expires_at",
+          )
+          .run(key, record.id, record.fingerprint, record.expiresAt);
+        if (tracker.isDue(now)) {
+          tracker.reset(
+            driver.prepare("SELECT MIN(expires_at) AS earliest FROM job_dedupe_keys").get()
+              ?.earliest,
+          );
+        }
         tracker.observe(record.expiresAt);
-      }
-      if (claimed !== undefined) {
-        return { kind: "claimed" };
-      }
-      const row = selectStatement.get(key, now);
-      return { kind: "duplicate", record: jobDedupeRecordOf(row as unknown as JobDedupeRow) };
+        outcome = { kind: "claimed" };
+      });
+      return outcome as JobDedupeClaim;
     },
     close: (): void => {
       driver.close();
     },
     complete: async (key, id, retainUntil, now): Promise<void> => {
+      assertDedupeStoreArgs(key, id, "fingerprint");
       if (retainUntil <= now) {
-        releaseStatement.run(key, id);
-      } else {
-        completeStatement.run(retainUntil, key, id);
-        tracker.observe(retainUntil);
+        driver.prepare("DELETE FROM job_dedupe_keys WHERE key = ? AND job_id = ?").run(key, id);
+        return;
       }
+      driver
+        .prepare("UPDATE job_dedupe_keys SET expires_at = ? WHERE key = ? AND job_id = ?")
+        .run(retainUntil, key, id);
+      tracker.observe(retainUntil);
     },
     peek: async (key, now): Promise<JobDedupeRecord | null> => {
-      const row = selectStatement.get(key, now);
-      return row === undefined ? null : jobDedupeRecordOf(row as unknown as JobDedupeRow);
+      assertDedupeStoreArgs(key, "id", "fingerprint");
+      const row = rowOf(key);
+      if (row === undefined) {
+        return null;
+      }
+      if ((row.expires_at as number) <= now) {
+        driver.prepare("DELETE FROM job_dedupe_keys WHERE key = ?").run(key);
+        return null;
+      }
+      return decodeJobDedupeRecord(row);
     },
     release: async (key, id): Promise<void> => {
-      releaseStatement.run(key, id);
+      assertDedupeStoreArgs(key, id, "fingerprint");
+      driver.prepare("DELETE FROM job_dedupe_keys WHERE key = ? AND job_id = ?").run(key, id);
     },
+    scope: driver.scope,
   };
 }

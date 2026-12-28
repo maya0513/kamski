@@ -18,6 +18,7 @@ export default defineConfig({
         "src/password-change-store.ts",
         "src/password-reset-store.ts",
         "src/endpoint-idempotency-store.ts",
+        "src/session-entry.ts",
       ],
       rules: {
         "require-await": "off",
@@ -49,6 +50,7 @@ export default defineConfig({
         "src/endpoint-idempotency-store-sqlite.ts",
         "src/page-cache-store-d1.ts",
         "src/page-cache-store-kv.ts",
+        "src/page-cache-store-kv-prune.ts",
         "src/auth-state-store-kv.ts",
         "src/session-store-sqlite.ts",
         "src/rate-limit-store-sqlite.ts",
@@ -71,12 +73,27 @@ export default defineConfig({
       },
     },
     {
+      files: [
+        "src/d1-compat.test-helpers.ts",
+        "src/d1.test.ts",
+        "src/page-cache-kv-prune.test.ts",
+        "src/page-cache-store.bench.ts",
+      ],
+      rules: {
+        "typescript/no-base-to-string": "off",
+        "typescript/no-unnecessary-type-assertion": "off",
+        "typescript/unbound-method": "off",
+        "typescript/consistent-return": "off",
+      },
+    },
+    {
       files: ["src/store-encryption.ts"],
       rules: {
         "require-await": "off",
         "typescript/require-await": "off",
         "no-await-in-loop": "off",
         "typescript/no-non-null-assertion": "off",
+        "typescript/no-unsafe-type-assertion": "off",
         "unicorn/prefer-code-point": "off",
       },
     },

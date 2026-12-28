@@ -6,65 +6,67 @@ import type {
   StoredBody,
   StoredObject,
 } from "@kamski-js/core";
+import {
+  assertListOptions,
+  assertObjectKey,
+  objectBodyBytes,
+  resolvePutOptions,
+  storedBodyOf,
+} from "./object-store.ts";
 
-import { assertListOptions, assertObjectKey, preparePut } from "./object-store.ts";
-
-function fromR2(object: R2ObjectLike): StoredObject {
-  return Object.freeze({
+function storedObjectOf(object: R2ObjectLike): StoredObject {
+  return {
     contentType: object.httpMetadata?.contentType ?? "application/octet-stream",
     etag: object.etag,
     key: object.key,
-    metadata: Object.freeze({ ...object.customMetadata }),
+    ...(object.uploaded === undefined ? {} : { lastModified: object.uploaded.toISOString() }),
+    metadata: { ...object.customMetadata },
     size: object.size,
-  });
+  };
 }
 
 export function createR2ObjectStore(bucket: R2BucketLike): ObjectStore {
   return {
-    scope: "shared",
     delete: async (key): Promise<void> => {
       await bucket.delete(assertObjectKey(key));
     },
     get: async (key): Promise<StoredBody | null> => {
-      const found = await bucket.get(assertObjectKey(key));
-      if (found === null) {
+      const body = await bucket.get(assertObjectKey(key));
+      if (body === null) {
         return null;
       }
-      const object = fromR2(found);
-      return {
-        bytes: async (): Promise<Uint8Array> => new Uint8Array(await found.arrayBuffer()),
-        object,
-        stream: (): ReadableStream<Uint8Array> => found.body,
-      };
+      return storedBodyOf(storedObjectOf(body), new Uint8Array(await body.arrayBuffer()));
     },
     head: async (key): Promise<StoredObject | null> => {
-      const found = await bucket.head(assertObjectKey(key));
-      return found === null ? null : fromR2(found);
+      const object = await bucket.head(assertObjectKey(key));
+      return object === null ? null : storedObjectOf(object);
     },
-    list: async (listOptions = {}): Promise<ListObjectsResult> => {
-      const { cursor, limit, prefix } = assertListOptions(listOptions),
+    list: async (listOptions): Promise<ListObjectsResult> => {
+      const resolved = assertListOptions(listOptions),
         result = await bucket.list({
-          ...(cursor === "" ? {} : { cursor }),
-          limit,
-          ...(prefix === "" ? {} : { prefix }),
-        }),
-        objects = result.objects.map(fromR2);
-      return result.truncated && result.cursor !== undefined
-        ? { cursor: result.cursor, objects, truncated: true }
-        : { objects, truncated: result.truncated };
+          ...(resolved.cursor === undefined ? {} : { cursor: resolved.cursor }),
+          limit: resolved.limit,
+          ...(resolved.prefix === "" ? {} : { prefix: resolved.prefix }),
+        });
+      return {
+        ...(result.truncated && result.cursor !== undefined ? { cursor: result.cursor } : {}),
+        objects: result.objects.map(storedObjectOf),
+        truncated: result.truncated,
+      };
     },
-    put: async (key, body, putOpts): Promise<StoredObject> => {
-      const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
-        stored = await bucket.put(key, bytes, {
-          customMetadata: metadata,
-          httpMetadata: { contentType },
+    put: async (key, body, putOptions): Promise<StoredObject> => {
+      const validKey = assertObjectKey(key),
+        resolved = resolvePutOptions(putOptions),
+        bytes = await objectBodyBytes(body),
+        stored = await bucket.put(validKey, bytes, {
+          customMetadata: resolved.metadata,
+          httpMetadata: { contentType: resolved.contentType },
         });
       if (stored === null) {
-        throw new Error(
-          `object store did not store ${JSON.stringify(key)}: the R2 bucket returned no stored object, so check the bucket binding and retry`,
-        );
+        throw new Error(`r2 object store did not store ${JSON.stringify(validKey)}`);
       }
-      return fromR2(stored);
+      return storedObjectOf(stored);
     },
+    scope: "shared",
   };
 }

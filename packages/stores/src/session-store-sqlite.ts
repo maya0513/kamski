@@ -1,105 +1,115 @@
 import { createExpiryTracker } from "./expiry-tracker.ts";
-import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
+import { sessionEntryAfterSet, type SessionEntry } from "./session-entry.ts";
+import type { SessionStore } from "./session-store.ts";
+import type { SqliteDriver } from "./sqlite-driver.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
-import { sqliteStoreScope } from "./sqlite-scope.ts";
-import {
-  decodeSessionRow,
-  sessionExpiresAt,
-  SESSION_EARLIEST_SQL,
-  SESSION_MIGRATIONS,
-  type SessionStore,
-  type SessionStoreEntry,
-  type SessionStoreSetOptions,
-  SESSION_SELECT_SQL,
-  SESSION_UPSERT_SQL,
-  SESSION_DELETE_SQL,
-  SESSION_DELETE_EXPIRED_SQL,
-  SESSION_SWEEP_SQL,
-  SESSION_UPDATE_SQL,
-} from "./session-store.ts";
+import { createStoreValueCodec, type StoreEncryptionDeclaration } from "./store-encryption.ts";
 
-export interface SqliteSessionStoreOptions {
+export const SESSION_MIGRATIONS: readonly (readonly string[])[] = [
+  [
+    "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
+  ],
+  ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
+];
+
+export type SqliteSessionStore<T> = SessionStore<T> & { close(): void };
+
+export function createSqliteSessionStore<T>(options: {
+  encryption?: StoreEncryptionDeclaration;
   path: string;
-  encryption?: StoreEncryption | undefined;
-}
-
-export interface SqliteSessionStore<T> extends SessionStore<T> {
-  close(): void;
-}
-
-export function createSqliteSessionStore<T>(
-  options: SqliteSessionStoreOptions,
-): SqliteSessionStore<T> {
-  const codec = createStoreValueCodec(options.encryption, "session");
-  const driver = openMigratedSqliteDriver(options.path, "sessions", SESSION_MIGRATIONS);
-  const select = driver.prepare(SESSION_SELECT_SQL),
-    upsert = driver.prepare(SESSION_UPSERT_SQL),
-    remove = driver.prepare(SESSION_DELETE_SQL),
-    updatePresent = driver.prepare(SESSION_UPDATE_SQL),
-    removeExpired = driver.prepare(SESSION_DELETE_EXPIRED_SQL),
-    sweep = driver.prepare(SESSION_SWEEP_SQL),
-    earliestExpiry = driver.prepare(SESSION_EARLIEST_SQL);
-  const tracker = createExpiryTracker();
-  tracker.reset(earliestExpiry.get()?.earliest);
+}): SqliteSessionStore<T> {
+  const codec = createStoreValueCodec(options.encryption, "session"),
+    driver: SqliteDriver = openMigratedSqliteDriver(options.path, "sessions", SESSION_MIGRATIONS),
+    tracker = createExpiryTracker();
+  tracker.reset(driver.prepare("SELECT MIN(expires_at) AS earliest FROM sessions").get()?.earliest);
+  const decode = async (
+    id: string,
+    row: Record<string, unknown>,
+  ): Promise<SessionEntry<T> | undefined> => {
+    const expiresAt =
+      typeof row.expires_at === "number" && Number.isFinite(row.expires_at)
+        ? row.expires_at
+        : undefined;
+    if (expiresAt !== undefined && expiresAt <= Date.now()) {
+      return undefined;
+    }
+    if (typeof row.data !== "string") {
+      return undefined;
+    }
+    const decoded = await codec.decode(row.data, id);
+    if (decoded === undefined) {
+      return undefined;
+    }
+    try {
+      return { data: JSON.parse(decoded) as T, expiresAt };
+    } catch {
+      return undefined;
+    }
+  };
+  const remove = (id: string): void => {
+    driver.prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  };
   return {
-    scope: sqliteStoreScope(options.path),
     close: (): void => {
       driver.close();
     },
-    delete: async (id: string): Promise<void> => {
-      remove.run(id);
+    delete: async (id): Promise<void> => {
+      remove(id);
     },
-    get: async (id: string): Promise<SessionStoreEntry<T> | undefined> => {
-      const row = select.get(id);
+    get: async (id): Promise<SessionEntry<T> | undefined> => {
+      const row = driver.prepare("SELECT data, expires_at FROM sessions WHERE id = ?").get(id);
       if (row === undefined) {
         return undefined;
       }
-      const decoded = typeof row.data === "string" ? await codec.decode(row.data, id) : undefined;
-      const entry = decodeSessionRow<T>(decoded, row.expires_at);
+      const entry = await decode(id, row);
       if (entry === undefined) {
-        remove.run(id);
+        remove(id);
       }
       return entry;
     },
-    set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
+    scope: driver.scope,
+    set: async (id, data, setOptions): Promise<void> => {
       const now = Date.now(),
-        expiresAt = sessionExpiresAt(now, setOptions),
-        due = tracker.isDue(now);
-      const encoded = await codec.encode(JSON.stringify(data), id);
-      let nextEarliest: unknown = null;
+        entry = sessionEntryAfterSet(data, now, setOptions),
+        stored = await codec.encode(JSON.stringify(data), id);
       driver.transact(() => {
-        if (due) {
-          sweep.run(now);
+        if (tracker.isDue(now)) {
+          driver
+            .prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?")
+            .run(now);
         }
-        upsert.run(id, encoded, expiresAt ?? null);
-        if (due) {
-          nextEarliest = earliestExpiry.get()?.earliest;
+        driver
+          .prepare(
+            "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
+          )
+          .run(id, stored, entry.expiresAt ?? null);
+        if (tracker.isDue(now)) {
+          tracker.reset(
+            driver.prepare("SELECT MIN(expires_at) AS earliest FROM sessions").get()?.earliest,
+          );
         }
       });
-      if (due) {
-        tracker.reset(nextEarliest);
-      } else {
-        tracker.observe(expiresAt);
-      }
+      tracker.observe(entry.expiresAt);
     },
-    updateIfPresent: async (
-      id: string,
-      data: T,
-      setOptions?: SessionStoreSetOptions,
-    ): Promise<boolean> => {
+    updateIfPresent: async (id, data, setOptions): Promise<boolean> => {
       const now = Date.now(),
-        expiresAt = sessionExpiresAt(now, setOptions);
-      const encoded = await codec.encode(JSON.stringify(data), id);
-      let changed = 0;
-      driver.transact(() => {
-        changed = updatePresent.run(encoded, expiresAt ?? null, id, now);
-        removeExpired.run(id, now);
-      });
-      if (changed === 0) {
-        return false;
+        entry = sessionEntryAfterSet(data, now, setOptions),
+        stored = await codec.encode(JSON.stringify(data), id),
+        rows = driver
+          .prepare(
+            "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id",
+          )
+          .all(stored, entry.expiresAt ?? null, id, now);
+      if (rows.length > 0) {
+        tracker.observe(entry.expiresAt);
+      } else {
+        driver
+          .prepare(
+            "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?",
+          )
+          .run(id, now);
       }
-      tracker.observe(expiresAt);
-      return true;
+      return rows.length > 0;
     },
   };
 }

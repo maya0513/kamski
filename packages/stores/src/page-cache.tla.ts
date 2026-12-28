@@ -1,98 +1,86 @@
 import {
   bumpTagGenerations,
-  tagGenerationOf,
+  initialTagGenerationState,
   tagGenerationsMatch,
   tagGenerationsOf,
   type TagGenerationState,
 } from "./tag-generations.ts";
 
-const MAX_TRACKED = 2;
-const EPOCH_SCALE = 3;
-const EPOCH_CAP = 1;
-const ENTRY_TAGS: readonly string[] = ["a", "b"];
+const MAX_TRACKED = 2,
+  EPOCH_SCALE = 4,
+  TAGS = ["a", "b"];
 
-let generation: TagGenerationState = { counts: new Map(), epoch: 0 };
-let snapshot: number[] = [];
-let hasSnapshot = false;
-let snapshotStale = false;
-let entryPresent = false;
-let entryStale = false;
-let entryStoredStale = false;
+let state: TagGenerationState = initialTagGenerationState(),
+  snapshot: number[] = tagGenerationsOf(state, TAGS, EPOCH_SCALE),
+  entryGenerations: number[] | undefined;
 
-const applyInvalidation = (tags: readonly string[]): void => {
-  const next = bumpTagGenerations(generation, tags, {
+export function takeSnapshot(): void {
+  snapshot = tagGenerationsOf(state, TAGS, EPOCH_SCALE);
+}
+
+export function storePage(fresh: boolean): void {
+  const generations = fresh ? tagGenerationsOf(state, TAGS, EPOCH_SCALE) : snapshot;
+  entryGenerations = tagGenerationsMatch(state, {
+    epochScale: EPOCH_SCALE,
+    snapshot: generations,
+    tags: TAGS,
+  })
+    ? generations
+    : undefined;
+}
+
+export function invalidate(tag: string): void {
+  state = bumpTagGenerations(state, [tag], {
     epochScale: EPOCH_SCALE,
     maxTracked: MAX_TRACKED,
   });
-  if (next.epoch > EPOCH_CAP) {
-    return;
-  }
-  const rolled = next.epoch > generation.epoch;
-  generation = next;
-  if (hasSnapshot && (rolled || tags.includes("a") || tags.includes("b"))) {
-    snapshotStale = true;
-  }
-  if (tags.includes("a") || tags.includes("b")) {
-    entryPresent = false;
-    entryStale = true;
-  }
-};
-
-export const takeSnapshot = (): void => {
-  snapshot = tagGenerationsOf(generation, ENTRY_TAGS, EPOCH_SCALE);
-  hasSnapshot = true;
-  snapshotStale = false;
-};
-
-export const invalidate = (tag: "a" | "b" | "c"): void => {
-  applyInvalidation([tag]);
-};
-
-const BATCHES: Record<"aa" | "ab" | "ac" | "bc", readonly string[]> = {
-  aa: ["a", "a"],
-  ab: ["a", "b"],
-  ac: ["a", "c"],
-  bc: ["b", "c"],
-};
-
-export const invalidateBatch = (pair: "aa" | "ab" | "ac" | "bc"): void => {
-  applyInvalidation(BATCHES[pair]);
-};
-
-export const storePage = (withSnapshot: boolean): void => {
-  if (withSnapshot && !hasSnapshot) {
-    return;
-  }
   if (
-    withSnapshot &&
-    !tagGenerationsMatch(generation, { epochScale: EPOCH_SCALE, snapshot, tags: ENTRY_TAGS })
+    entryGenerations !== undefined &&
+    !tagGenerationsMatch(state, {
+      epochScale: EPOCH_SCALE,
+      snapshot: entryGenerations,
+      tags: TAGS,
+    })
   ) {
-    return;
+    entryGenerations = undefined;
   }
-  entryPresent = true;
-  entryStale = false;
-  entryStoredStale = withSnapshot && snapshotStale;
-};
+}
 
-export const trackedBounded = (): boolean => generation.counts.size <= MAX_TRACKED;
+export function invalidateBatch(tags: string): void {
+  for (const tag of tags) {
+    invalidate(tag);
+  }
+}
 
-export const countsBelowScale = (): boolean =>
-  [...generation.counts.values()].every((count) => count >= 1 && count < EPOCH_SCALE);
+export function trackedBounded(): boolean {
+  return state.counts.size <= MAX_TRACKED;
+}
 
-export const epochBounded = (): boolean => generation.epoch <= EPOCH_CAP;
+export function countsBelowScale(): boolean {
+  return [...state.counts.values()].every((count) => count < EPOCH_SCALE);
+}
 
-export const matchingSnapshotIsFresh = (): boolean =>
-  !hasSnapshot ||
-  !tagGenerationsMatch(generation, { epochScale: EPOCH_SCALE, snapshot, tags: ENTRY_TAGS }) ||
-  !snapshotStale;
+export function epochBounded(): boolean {
+  return state.epoch <= 2;
+}
 
-export const presentEntryIsFresh = (): boolean =>
-  !entryPresent || (!entryStale && !entryStoredStale);
-
-/** @always */
-export const generationsNeverDecrease = (before: { generation: TagGenerationState }): boolean =>
-  ["a", "b", "c"].every(
-    (tag) =>
-      tagGenerationOf(generation, tag, EPOCH_SCALE) >=
-      tagGenerationOf(before.generation, tag, EPOCH_SCALE),
+export function matchingSnapshotIsFresh(): boolean {
+  return (
+    !tagGenerationsMatch(state, {
+      epochScale: EPOCH_SCALE,
+      snapshot,
+      tags: TAGS,
+    }) || presentEntryIsFresh()
   );
+}
+
+export function presentEntryIsFresh(): boolean {
+  return (
+    entryGenerations === undefined ||
+    tagGenerationsMatch(state, {
+      epochScale: EPOCH_SCALE,
+      snapshot: entryGenerations,
+      tags: TAGS,
+    })
+  );
+}

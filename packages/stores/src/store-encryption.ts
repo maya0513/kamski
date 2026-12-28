@@ -4,170 +4,168 @@ import {
   resolveSecret,
   type SecretSpec,
 } from "@kamski-js/core";
+import { isRecord } from "@kamski-js/core/internal";
 
-export type StoreEncryption =
-  | { key: string; previousKeys?: readonly string[] | undefined }
-  | { secret: SecretSpec; env?: unknown };
-
-export function storeEncryption(secret: SecretSpec, env?: unknown): StoreEncryption {
-  return { secret: defineSecret(secret), env };
-}
+export type StoreEncryptionDeclaration =
+  | { key: string; previousKeys?: readonly string[] }
+  | { env?: unknown; secret: SecretSpec };
 
 export interface StoreValueCodec {
   readonly encrypted: boolean;
-  encode(plaintext: string, context: string): Promise<string>;
-  decode(stored: string, context: string): Promise<string | undefined>;
+  decode(value: string, context: string): Promise<string | undefined>;
+  encode(value: string, context: string): Promise<string>;
 }
 
-const PREFIX = "kamski-enc-v1.";
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+const PREFIX = "kamski-enc-v1";
 
-function assertKey(name: string, key: unknown): asserts key is string {
-  if (typeof key !== "string") {
-    throw new TypeError(`store encryption ${name} must be a string`);
-  }
-  if (encoder.encode(key).length < 32) {
-    throw new Error(`store encryption ${name} must be at least 32 bytes`);
-  }
+export function storeEncryption(secret: SecretSpec, env?: unknown): StoreEncryptionDeclaration {
+  return { env, secret };
 }
 
-function toBase64Url(bytes: Uint8Array): string {
+function keyBytes(key: string): number {
+  return new TextEncoder().encode(key).length;
+}
+
+function assertKeyMaterial(
+  key: unknown,
+  previousKeys: readonly unknown[],
+): { key: string; previousKeys: string[] } {
+  if (typeof key !== "string" || keyBytes(key) < 32) {
+    throw new Error("store encryption key must be at least 32 bytes");
+  }
+  if (previousKeys.length > 4) {
+    throw new Error("store encryption previousKeys must hold at most 4 keys");
+  }
+  const previous: string[] = [];
+  for (const candidate of previousKeys) {
+    if (typeof candidate !== "string" || keyBytes(candidate) < 32) {
+      throw new Error("store encryption previous key must be at least 32 bytes");
+    }
+    if (candidate === key || previous.includes(candidate)) {
+      throw new Error("store encryption previous key must not repeat another key");
+    }
+    previous.push(candidate);
+  }
+  return { key, previousKeys: previous };
+}
+
+function assertSecretSpec(secret: unknown): asserts secret is SecretSpec {
+  if (!isRecord(secret) || typeof secret.name !== "string" || secret.name.length === 0) {
+    throw new TypeError("secret name must be a non-empty string");
+  }
+  defineSecret(secret as unknown as SecretSpec);
+}
+
+function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
-    binary += String.fromCodePoint(byte);
+    binary += String.fromCharCode(byte);
   }
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/[=]+$/u, "");
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-function fromBase64Url(text: string): Uint8Array<ArrayBuffer> | undefined {
-  if (!/^[A-Za-z0-9_-]+$/u.test(text)) {
+function base64UrlDecode(text: string): Uint8Array<ArrayBuffer> | undefined {
+  if (!/^[A-Za-z0-9_-]+$/u.test(text) || text.length % 4 === 1) {
     return undefined;
   }
-  try {
-    const binary = atob(
-      text
-        .replaceAll("-", "+")
-        .replaceAll("_", "/")
-        .padEnd(Math.ceil(text.length / 4) * 4, "="),
-    );
-    const bytes = new Uint8Array(binary.length);
-    for (let index = 0; index < binary.length; index += 1) {
-      bytes[index] = binary.charCodeAt(index);
-    }
-    return bytes;
-  } catch {
-    return undefined;
-  }
-}
-
-async function importKey(purpose: string, material: string): Promise<CryptoKey> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    encoder.encode(`kamski.store-encryption.v1\0${purpose}\0${material}`),
-  );
-  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+  const padded =
+    text.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - (text.length % 4)) % 4);
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
 }
 
 export function createStoreValueCodec(
-  encryption: StoreEncryption | undefined,
-  purpose: "session" | "page-cache",
+  declaration: StoreEncryptionDeclaration | undefined,
+  kind: string,
 ): StoreValueCodec {
-  if (encryption === undefined) {
+  if (declaration === undefined) {
     return {
       encrypted: false,
-      decode: async (stored: string): Promise<string | undefined> =>
-        stored.startsWith(PREFIX) ? undefined : stored,
-      encode: async (plaintext: string): Promise<string> => plaintext,
+      decode: async (value) => (value.startsWith(`${PREFIX}.`) ? undefined : value),
+      encode: async (value) => value,
     };
   }
-  const candidate: unknown = encryption;
-  if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
-    throw new TypeError("store encryption must be an object with a key");
+  if (!isRecord(declaration)) {
+    throw new TypeError("store encryption declaration must be an object");
   }
-  const normalized =
-    "secret" in encryption
-      ? { kind: "secret" as const, secret: encryption.secret, env: encryption.env }
-      : { kind: "key" as const, key: encryption.key, previousKeys: encryption.previousKeys };
-  if (normalized.kind === "secret") {
-    defineSecret(normalized.secret);
-  } else {
-    assertKey("key", normalized.key);
-    const previous = normalized.previousKeys ?? [];
-    if (!Array.isArray(previous)) {
-      throw new TypeError("store encryption previousKeys must be an array of strings");
-    }
-    if (previous.length > 4) {
-      throw new Error("store encryption previousKeys holds at most four keys");
-    }
-    for (const key of previous) {
-      assertKey("previous key", key);
-    }
-    if (new Set([normalized.key, ...previous]).size !== previous.length + 1) {
-      throw new Error("store encryption keys must not repeat");
-    }
+  const resolveKeys: () => { key: string; previousKeys: string[] } =
+    "secret" in declaration
+      ? (): { key: string; previousKeys: string[] } => {
+          assertSecretSpec(declaration.secret);
+          return assertKeyMaterial(
+            resolveSecret(declaration.secret, declaration.env),
+            resolvePreviousSecrets(declaration.secret, declaration.env),
+          );
+        }
+      : ((): (() => { key: string; previousKeys: string[] }) => {
+          const previousKeys = declaration.previousKeys ?? [];
+          if (!Array.isArray(previousKeys)) {
+            throw new TypeError("store encryption previousKeys must be an array of strings");
+          }
+          const material = assertKeyMaterial(declaration.key, previousKeys);
+          return (): { key: string; previousKeys: string[] } => material;
+        })();
+  if ("secret" in declaration) {
+    assertSecretSpec(declaration.secret);
   }
-  const materials = (): string[] => {
-    if (normalized.kind === "key") {
-      return [normalized.key, ...(normalized.previousKeys ?? [])];
+  const imported = new Map<string, Promise<CryptoKey>>();
+  const importKey = async (key: string): Promise<CryptoKey> => {
+    let pending = imported.get(key);
+    if (pending === undefined) {
+      pending = (async (): Promise<CryptoKey> => {
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(`kamski.store-encryption.v1\0${kind}\0${key}`),
+        );
+        return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt", "encrypt"]);
+      })();
+      imported.set(key, pending);
     }
-    const resolved = [
-      resolveSecret(normalized.secret, normalized.env),
-      ...resolvePreviousSecrets(normalized.secret, normalized.env),
-    ];
-    if (new Set(resolved).size !== resolved.length) {
-      throw new Error("store encryption keys must not repeat");
-    }
-    return resolved;
-  };
-  let keysPromise: Promise<CryptoKey[]> | null = null;
-  const keys = async (): Promise<CryptoKey[]> => {
-    keysPromise ??= Promise.all(materials().map(async (material) => importKey(purpose, material)));
-    return keysPromise;
+    return pending;
   };
   return {
     encrypted: true,
-    decode: async (stored: string, context: string): Promise<string | undefined> => {
-      if (!stored.startsWith(PREFIX)) {
+    decode: async (value, context): Promise<string | undefined> => {
+      const [prefix, ivText = "", ciphertextText = ""] = value.split(".");
+      if (prefix !== PREFIX || value.split(".").length !== 3) {
         return undefined;
       }
-      const parts = stored.slice(PREFIX.length).split(".");
-      if (parts.length !== 2) {
-        return undefined;
-      }
-      const iv = fromBase64Url(parts[0]!);
-      const ciphertext = fromBase64Url(parts[1]!);
+      const iv = base64UrlDecode(ivText),
+        ciphertext = base64UrlDecode(ciphertextText);
       if (iv?.length !== 12 || ciphertext === undefined) {
         return undefined;
       }
-      const candidates = await keys();
-      const attempt = async (index: number): Promise<string | undefined> => {
-        const key = candidates[index];
-        if (key === undefined) {
-          return undefined;
-        }
+      const { key, previousKeys } = resolveKeys();
+      for (const candidate of [key, ...previousKeys]) {
         try {
           const plaintext = await crypto.subtle.decrypt(
-            { additionalData: encoder.encode(context), iv, name: "AES-GCM" },
-            key,
+            {
+              additionalData: new TextEncoder().encode(context),
+              iv,
+              name: "AES-GCM",
+            },
+            await importKey(candidate),
             ciphertext,
           );
-          return decoder.decode(plaintext);
+          return new TextDecoder().decode(plaintext);
         } catch {
-          return attempt(index + 1);
+          await Promise.resolve();
         }
-      };
-      return attempt(0);
+      }
+      return undefined;
     },
-    encode: async (plaintext: string, context: string): Promise<string> => {
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const [key] = await keys();
-      const ciphertext = await crypto.subtle.encrypt(
-        { additionalData: encoder.encode(context), iv, name: "AES-GCM" },
-        key!,
-        encoder.encode(plaintext),
-      );
-      return `${PREFIX}${toBase64Url(iv)}.${toBase64Url(new Uint8Array(ciphertext))}`;
+    encode: async (value, context): Promise<string> => {
+      const { key } = resolveKeys(),
+        iv = crypto.getRandomValues(new Uint8Array(12)),
+        ciphertext = await crypto.subtle.encrypt(
+          {
+            additionalData: new TextEncoder().encode(context),
+            iv,
+            name: "AES-GCM",
+          },
+          await importKey(key),
+          new TextEncoder().encode(value),
+        );
+      return `${PREFIX}.${base64UrlEncode(iv)}.${base64UrlEncode(new Uint8Array(ciphertext))}`;
     },
   };
 }

@@ -1,38 +1,50 @@
-import { createSqlMailOutboxStore, type AccountSqlExecutor } from "./account-sql.ts";
-import { createSqlPasswordResetStore } from "./password-reset-sql.ts";
+import {
+  createSqlMailOutboxStore,
+  MAIL_OUTBOX_MIGRATIONS,
+  type AccountSqlExecutor,
+} from "./account-sql.ts";
 import type { MailOutboxStore } from "./mail-outbox-store.ts";
 import { createSqlPasswordChangeStore } from "./password-change-sql.ts";
 import type { PasswordChangeStore } from "./password-change-store.ts";
-import type {
-  PasswordCredentialTable,
-  PasswordResetCredentialTable,
-  PasswordResetStore,
+import {
+  credentialTableStatement,
+  createSqlPasswordResetStore,
+  PASSWORD_RESET_TOKEN_MIGRATIONS,
+} from "./password-reset-sql.ts";
+import {
+  assertPasswordResetCredentialTable,
+  type PasswordResetCredentialTable,
+  type PasswordResetStore,
 } from "./password-reset-store.ts";
 import { openSqliteDriver, type SqliteDriver } from "./sqlite-driver.ts";
+import { migrateSqliteSchema } from "./sqlite-schema.ts";
 
-export interface SqliteMailOutboxStore extends MailOutboxStore {
-  close(): void;
+export type SqliteMailOutboxStore = MailOutboxStore & { close(): void };
+export type SqlitePasswordResetStore = PasswordResetStore & { close(): void };
+export type SqlitePasswordChangeStore = PasswordChangeStore & { close(): void };
+
+export type SqliteAccountStoreOptions =
+  | { driver: SqliteDriver; path?: undefined }
+  | { driver?: undefined; path: string };
+
+function resolveDriver(options: SqliteAccountStoreOptions): SqliteDriver {
+  return options.driver ?? openSqliteDriver(options.path);
 }
 
-export interface SqlitePasswordResetStore extends PasswordResetStore {
-  close(): void;
-}
-
-export interface SqlitePasswordChangeStore extends PasswordChangeStore {
-  close(): void;
-}
-
-export type SqliteAccountStoreOptions = { driver: SqliteDriver } | { path: string };
-
-function executorOf(driver: SqliteDriver): AccountSqlExecutor {
+function sqliteExecutor(
+  driver: SqliteDriver,
+  schemaName: string,
+  migrations: readonly (readonly string[])[],
+): AccountSqlExecutor {
+  let ensured = false;
   return {
-    ensure: async (statements): Promise<void> => {
-      for (const statement of statements) {
-        driver.exec(statement.sql);
+    ensure: async (): Promise<void> => {
+      if (!ensured) {
+        migrateSqliteSchema(driver, schemaName, migrations);
+        ensured = true;
       }
     },
-    query: async (statement): Promise<Record<string, unknown>[]> =>
-      driver.prepare(statement.sql).all(...statement.params),
+    query: async (sql, params = []) => driver.prepare(sql).all(...params),
     transact: async (statements): Promise<Record<string, unknown>[][]> => {
       let results: Record<string, unknown>[][] = [];
       driver.transact(() => {
@@ -45,16 +57,16 @@ function executorOf(driver: SqliteDriver): AccountSqlExecutor {
   };
 }
 
-function driverOf(options: SqliteAccountStoreOptions): SqliteDriver {
-  return "driver" in options ? options.driver : openSqliteDriver(options.path);
-}
-
 export function createSqliteMailOutboxStore(
   options: SqliteAccountStoreOptions,
 ): SqliteMailOutboxStore {
-  const driver = driverOf(options);
+  const driver = resolveDriver(options),
+    store = createSqlMailOutboxStore(
+      sqliteExecutor(driver, "mail_outbox", MAIL_OUTBOX_MIGRATIONS),
+      { scope: driver.scope },
+    );
   return {
-    ...createSqlMailOutboxStore(executorOf(driver), { scope: driver.scope }),
+    ...store,
     close: (): void => {
       driver.close();
     },
@@ -62,13 +74,25 @@ export function createSqliteMailOutboxStore(
 }
 
 export function createSqlitePasswordResetStore(
-  options: SqliteAccountStoreOptions & { credentials: PasswordResetCredentialTable },
+  options: SqliteAccountStoreOptions & {
+    credentials: PasswordResetCredentialTable;
+  },
 ): SqlitePasswordResetStore {
-  const driver = driverOf(options);
+  const credentials = assertPasswordResetCredentialTable(options.credentials),
+    driver = resolveDriver(options),
+    store = createSqlPasswordResetStore(
+      sqliteExecutor(driver, "password_reset", [
+        [
+          ...(MAIL_OUTBOX_MIGRATIONS[0] as string[]),
+          ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
+          credentialTableStatement(credentials),
+        ],
+      ]),
+      credentials,
+      { scope: driver.scope },
+    );
   return {
-    ...createSqlPasswordResetStore(executorOf(driver), options.credentials, {
-      scope: driver.scope,
-    }),
+    ...store,
     close: (): void => {
       driver.close();
     },
@@ -76,13 +100,24 @@ export function createSqlitePasswordResetStore(
 }
 
 export function createSqlitePasswordChangeStore(
-  options: SqliteAccountStoreOptions & { credentials: PasswordCredentialTable },
+  options: SqliteAccountStoreOptions & {
+    credentials: PasswordResetCredentialTable;
+  },
 ): SqlitePasswordChangeStore {
-  const driver = driverOf(options);
+  const credentials = assertPasswordResetCredentialTable(options.credentials),
+    driver = resolveDriver(options),
+    store = createSqlPasswordChangeStore(
+      sqliteExecutor(driver, "password_change", [
+        [
+          ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
+          credentialTableStatement(credentials),
+        ],
+      ]),
+      credentials,
+      { scope: driver.scope },
+    );
   return {
-    ...createSqlPasswordChangeStore(executorOf(driver), options.credentials, {
-      scope: driver.scope,
-    }),
+    ...store,
     close: (): void => {
       driver.close();
     },

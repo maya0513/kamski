@@ -1,331 +1,303 @@
 import type { StoreScope } from "@kamski-js/core";
-import { assertPositiveInteger, declaredStoreScope, errorMessage } from "@kamski-js/core/internal";
+import { errorMessage } from "@kamski-js/core/internal";
 import {
+  assertMailOutboxClaimOptions,
   assertMailOutboxMessage,
-  assertMailOutboxNow,
-  type ClaimedMailOutboxEntry,
-  type MailOutboxClaim,
-  type MailOutboxClaimOutcome,
+  assertMailOutboxTime,
   type MailOutboxEntry,
-  type MailOutboxInsertResult,
-  type MailOutboxMessage,
+  type MailOutboxClaim,
   type MailOutboxStatus,
   type MailOutboxStore,
 } from "./mail-outbox-store.ts";
 
-export type AccountSqlParam = number | string | null;
-
 export interface AccountSqlStatement {
-  params: AccountSqlParam[];
+  params: (number | string | null)[];
   sql: string;
 }
 
 export interface AccountSqlExecutor {
-  ensure(statements: AccountSqlStatement[]): Promise<void>;
-  query(statement: AccountSqlStatement): Promise<Record<string, unknown>[]>;
+  ensure(): Promise<void>;
+  query(sql: string, params?: (number | string | null)[]): Promise<Record<string, unknown>[]>;
   transact(statements: AccountSqlStatement[]): Promise<Record<string, unknown>[][]>;
 }
 
-const OUTBOX_TABLE = "kamski_mail_outbox";
-export const TOKEN_TABLE = "kamski_password_reset_tokens";
+export const MAIL_OUTBOX_MIGRATIONS: readonly (readonly string[])[] = [
+  [
+    "CREATE TABLE IF NOT EXISTS kamski_mail_outbox (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL, created_at INTEGER NOT NULL, next_attempt_at INTEGER, lease_token TEXT, lease_expires_at INTEGER, sent_at INTEGER, last_error TEXT)",
+    "CREATE INDEX IF NOT EXISTS kamski_mail_outbox_due ON kamski_mail_outbox (status, next_attempt_at)",
+  ],
+];
 
-const ddlStatements = (sqls: string[]): AccountSqlStatement[] =>
-  sqls.map((sql) => ({ params: [], sql }));
+export const MAIL_OUTBOX_COLUMNS =
+  "id, idempotency_key AS idempotencyKey, recipient, subject, body, status, attempts, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt, last_error AS lastError, rowid AS rowId";
 
-export const OUTBOX_DDL = ddlStatements([
-  `CREATE TABLE IF NOT EXISTS ${OUTBOX_TABLE} (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, next_attempt_at INTEGER, lease_token TEXT, lease_expires_at INTEGER, sent_at INTEGER)`,
-  `CREATE INDEX IF NOT EXISTS ${OUTBOX_TABLE}_due ON ${OUTBOX_TABLE} (status, next_attempt_at, created_at, id)`,
-]);
+const STATUSES: ReadonlySet<string> = new Set(["cancelled", "dead", "pending", "sent"]);
 
-export const TOKEN_DDL = ddlStatements([
-  `CREATE TABLE IF NOT EXISTS ${TOKEN_TABLE} (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, redeemed_claim TEXT)`,
-  `CREATE INDEX IF NOT EXISTS ${TOKEN_TABLE}_user ON ${TOKEN_TABLE} (user_id)`,
-]);
-
-const ENTRY_COLUMNS =
-  "rowid AS rowId, id, idempotency_key AS idempotencyKey, recipient, subject, body, status, attempts, last_error AS lastError, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt";
-
-const OUTBOX_STATUSES: ReadonlySet<string> = new Set(["cancelled", "dead", "pending", "sent"]);
-
-export function identityOf(row: Record<string, unknown>, fields: readonly string[]): string {
-  const parts = fields.flatMap((field) => {
-    const value = row[field];
-    return typeof value === "string" || typeof value === "number"
-      ? [`${field} ${JSON.stringify(value)}`]
-      : [];
-  });
-  return parts.length === 0 ? "no identifying field is readable" : parts.join(", ");
+function shown(value: unknown): string {
+  return typeof value === "string" ? JSON.stringify(value) : String(value);
 }
 
-export function corruptRow(
-  subject: string,
-  identity: string,
-  field: string,
-  remedy: string,
-): Error {
-  return new Error(
-    `${subject} row (${identity}) is corrupt: ${field} does not match the table schema; ${remedy}`,
-  );
+export function mailOutboxRowLocator(row: Record<string, unknown>, fallbackKey?: string): string {
+  const parts: string[] = [];
+  if (typeof row.id === "string" || typeof row.id === "number") {
+    parts.push(`id ${shown(row.id)}`);
+  }
+  const key = row.idempotencyKey ?? fallbackKey;
+  if (typeof key === "string" || typeof key === "number") {
+    parts.push(`idempotencyKey ${shown(key)}`);
+  }
+  if (typeof row.rowId === "number") {
+    parts.push(`rowId ${row.rowId}`);
+  }
+  return parts.length === 0 ? "(no identifying field is readable)" : `(${parts.join(", ")})`;
 }
 
-function outboxCorruptRow(row: Record<string, unknown>, field: string): Error {
-  return corruptRow(
-    "mail outbox",
-    identityOf(row, ["id", "idempotencyKey", "rowId"]),
-    field,
-    `fix or delete that row in ${OUTBOX_TABLE}, then retry`,
-  );
-}
-
-export function fieldOf(
+export function mailOutboxCorruptError(
   row: Record<string, unknown>,
   field: string,
-  matches: (value: unknown) => boolean,
-  corrupt: (field: string) => Error,
-): unknown {
-  const value = row[field];
-  if (!matches(value)) {
-    throw corrupt(field);
-  }
-  return value;
+  fallbackKey?: string,
+): Error {
+  return new Error(
+    `mail outbox row ${mailOutboxRowLocator(row, fallbackKey)} is corrupt: ${field} does not match the table schema; fix or delete that row in kamski_mail_outbox, then retry`,
+  );
 }
 
-export const isString = (value: unknown): boolean => typeof value === "string";
-const isNullableString = (value: unknown): boolean => value === null || typeof value === "string";
-export const isNumber = (value: unknown): boolean => typeof value === "number";
-const isNullableNumber = (value: unknown): boolean => value === null || typeof value === "number";
-const isOutboxStatus = (value: unknown): boolean =>
-  typeof value === "string" && OUTBOX_STATUSES.has(value);
-
-function corruptRowLocator(row: Record<string, unknown>): {
-  column: string;
-  value: number | string;
-} {
-  if (typeof row.rowId === "number") {
-    return { column: "rowid", value: row.rowId };
-  }
-  if (typeof row.id === "string") {
-    return { column: "id", value: row.id };
-  }
-  return { column: "idempotency_key", value: row.idempotencyKey as string };
+function isIntegerOrNull(value: unknown): boolean {
+  return value === null || (typeof value === "number" && Number.isInteger(value));
 }
 
-function entryOf(row: Record<string, unknown>): MailOutboxEntry {
-  const field = (name: string, matches: (value: unknown) => boolean): unknown =>
-    fieldOf(row, name, matches, (corruptField) => outboxCorruptRow(row, corruptField));
+export function decodeMailOutboxRow(
+  row: Record<string, unknown>,
+  options: { requireBody?: boolean } = {},
+): MailOutboxEntry {
+  const corrupt = (field: string): never => {
+    throw mailOutboxCorruptError(row, field);
+  };
+  for (const field of ["id", "idempotencyKey", "recipient", "subject"]) {
+    if (typeof row[field] !== "string") {
+      corrupt(field);
+    }
+  }
+  for (const field of ["body", "lastError"]) {
+    if (
+      typeof row[field] !== "string" &&
+      (row[field] !== null || (field === "body" && options.requireBody === true))
+    ) {
+      corrupt(field);
+    }
+  }
+  if (typeof row.status !== "string" || !STATUSES.has(row.status)) {
+    corrupt("status");
+  }
+  for (const field of ["attempts", "createdAt"]) {
+    if (
+      typeof row[field] !== "number" ||
+      !Number.isInteger(row[field]) ||
+      (field === "attempts" && row[field] < 0)
+    ) {
+      corrupt(field);
+    }
+  }
+  for (const field of ["nextAttemptAt", "leaseExpiresAt", "sentAt"]) {
+    if (!isIntegerOrNull(row[field])) {
+      corrupt(field);
+    }
+  }
   return {
-    attempts: field("attempts", isNumber) as number,
-    body: field("body", isNullableString) as string | null,
-    createdAt: field("createdAt", isNumber) as number,
-    id: field("id", isString) as string,
-    idempotencyKey: field("idempotencyKey", isString) as string,
-    lastError: field("lastError", isNullableString) as string | null,
-    leaseExpiresAt: field("leaseExpiresAt", isNullableNumber) as number | null,
-    nextAttemptAt: field("nextAttemptAt", isNullableNumber) as number | null,
-    recipient: field("recipient", isString) as string,
-    sentAt: field("sentAt", isNullableNumber) as number | null,
-    status: field("status", isOutboxStatus) as MailOutboxStatus,
-    subject: field("subject", isString) as string,
+    attempts: row.attempts as number,
+    body: row.body as string | null,
+    createdAt: row.createdAt as number,
+    id: row.id as string,
+    idempotencyKey: row.idempotencyKey as string,
+    lastError: row.lastError as string | null,
+    leaseExpiresAt: row.leaseExpiresAt as number | null,
+    nextAttemptAt: row.nextAttemptAt as number | null,
+    recipient: row.recipient as string,
+    sentAt: row.sentAt as number | null,
+    status: row.status as MailOutboxStatus,
+    subject: row.subject as string,
   };
 }
 
-export function schemaGate(
+export function assertSqlStoreScope(factory: string, scope: unknown): StoreScope {
+  if (scope !== "process" && scope !== "host" && scope !== "shared") {
+    throw new Error(
+      `${factory} must declare scope "process", "host", or "shared" for the database it wraps`,
+    );
+  }
+  return scope;
+}
+
+async function claimMailOutboxDue(
   executor: AccountSqlExecutor,
-  ddl: AccountSqlStatement[],
-): () => Promise<void> {
-  let ready: Promise<void> | null = null;
-  return async (): Promise<void> => {
-    ready ??= executor.ensure(ddl).catch((error: unknown) => {
-      ready = null;
-      throw error;
-    });
-    await ready;
-  };
-}
-
-export function outboxInsert(
-  message: MailOutboxMessage,
-  id: string,
   now: number,
-): AccountSqlStatement {
-  return {
-    params: [
-      id,
-      message.idempotencyKey,
-      message.recipient,
-      message.subject,
-      message.body,
-      now,
-      now,
-    ],
-    sql: `INSERT INTO ${OUTBOX_TABLE} (id, idempotency_key, recipient, subject, body, status, attempts, last_error, created_at, next_attempt_at, lease_token, lease_expires_at, sent_at) VALUES (?, ?, ?, ?, ?, 'pending', 0, NULL, ?, ?, NULL, NULL, NULL)`,
-  };
-}
-
-function completeStatement(
-  id: string,
-  leaseToken: string,
-  outcome: MailOutboxClaimOutcome,
-  clearBody: boolean,
-  now: number,
-): AccountSqlStatement {
-  const body = "body = CASE WHEN ? = 1 THEN NULL ELSE body END",
-    where = `WHERE id = ? AND lease_token = ? AND status = 'pending' RETURNING id`;
-  if (outcome.kind === "sent") {
-    return {
-      params: [now, clearBody ? 1 : 0, id, leaseToken],
-      sql: `UPDATE ${OUTBOX_TABLE} SET status = 'sent', sent_at = ?, next_attempt_at = NULL, lease_token = NULL, lease_expires_at = NULL, last_error = NULL, ${body} ${where}`,
-    };
+  limit: number,
+  leaseMs: number,
+): Promise<{ claimed: MailOutboxClaim[]; corrupt: string[] }> {
+  assertMailOutboxTime(now);
+  assertMailOutboxClaimOptions(limit, leaseMs);
+  await executor.ensure();
+  const leaseToken = crypto.randomUUID(),
+    claimSql = `UPDATE kamski_mail_outbox SET attempts = attempts + 1, lease_token = ?, lease_expires_at = ? WHERE rowid = (SELECT rowid FROM kamski_mail_outbox WHERE status = 'pending' AND next_attempt_at <= ? AND (lease_expires_at IS NULL OR lease_expires_at <= ?) ORDER BY created_at, rowid LIMIT 1) RETURNING ${MAIL_OUTBOX_COLUMNS}`,
+    results = await executor.transact(
+      Array.from({ length: limit }, () => ({
+        params: [leaseToken, now + leaseMs, now, now],
+        sql: claimSql,
+      })),
+    ),
+    claimed: { entry: MailOutboxEntry; leaseToken: string }[] = [],
+    corrupt: string[] = [],
+    quarantine: AccountSqlStatement[] = [];
+  for (const rows of results) {
+    for (const row of rows) {
+      try {
+        claimed.push({
+          entry: decodeMailOutboxRow(row, { requireBody: true }),
+          leaseToken,
+        });
+      } catch (error) {
+        const message = errorMessage(error);
+        corrupt.push(message);
+        let locator: { column: string; value: number | string | null };
+        if (typeof row.rowId === "number") {
+          locator = { column: "rowid", value: row.rowId };
+        } else if (typeof row.id !== "string" && typeof row.idempotencyKey === "string") {
+          locator = { column: "idempotency_key", value: row.idempotencyKey };
+        } else {
+          locator = {
+            column: "id",
+            value: String(row.id),
+          };
+        }
+        quarantine.push({
+          params: [message, locator.value, leaseToken],
+          sql: `UPDATE kamski_mail_outbox SET status = 'dead', last_error = ?, lease_token = NULL, lease_expires_at = NULL WHERE ${locator.column} = ? AND lease_token = ?`,
+        });
+      }
+    }
   }
-  if (outcome.kind === "cancelled") {
-    return {
-      params: [clearBody ? 1 : 0, id, leaseToken],
-      sql: `UPDATE ${OUTBOX_TABLE} SET status = 'cancelled', next_attempt_at = NULL, lease_token = NULL, lease_expires_at = NULL, ${body} ${where}`,
-    };
+  if (quarantine.length > 0) {
+    await executor.transact(quarantine);
   }
-  return {
-    params: [
-      outcome.nextAttemptAt,
-      outcome.error,
-      outcome.nextAttemptAt,
-      clearBody ? 1 : 0,
-      id,
-      leaseToken,
-    ],
-    sql: `UPDATE ${OUTBOX_TABLE} SET status = CASE WHEN ? IS NULL THEN 'dead' ELSE 'pending' END, last_error = ?, next_attempt_at = ?, lease_token = NULL, lease_expires_at = NULL, ${body} ${where}`,
-  };
+  return { claimed, corrupt };
 }
 
 export function createSqlMailOutboxStore(
   executor: AccountSqlExecutor,
   options: { scope: StoreScope },
 ): MailOutboxStore {
-  const scope = declaredStoreScope(options, "createSqlMailOutboxStore");
-  const ensure = schemaGate(executor, OUTBOX_DDL);
+  const scope = assertSqlStoreScope(
+    "createSqlMailOutboxStore",
+    (options as { scope?: unknown } | undefined)?.scope,
+  );
   return {
     atomicity: "transactional",
-    scope,
     cancelPending: async (idempotencyKey, clearBody, now): Promise<boolean> => {
-      assertMailOutboxNow(now);
-      await ensure();
-      const [rows] = await executor.transact([
+      assertMailOutboxTime(now);
+      await executor.ensure();
+      const results = await executor.transact([
         {
           params: [clearBody ? 1 : 0, idempotencyKey, now],
-          sql: `UPDATE ${OUTBOX_TABLE} SET status = 'cancelled', next_attempt_at = NULL, lease_token = NULL, lease_expires_at = NULL, body = CASE WHEN ? = 1 THEN NULL ELSE body END WHERE idempotency_key = ? AND status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= ?) RETURNING id`,
+          sql: "UPDATE kamski_mail_outbox SET status = 'cancelled', body = CASE WHEN ? THEN NULL ELSE body END, lease_token = NULL, lease_expires_at = NULL WHERE idempotency_key = ? AND status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= ?) RETURNING id",
         },
       ]);
-      return (rows as Record<string, unknown>[]).length > 0;
+      return (results[0] as Record<string, unknown>[]).length > 0;
     },
-    claimDue: async (now, limit, leaseMs): Promise<MailOutboxClaim> => {
-      assertMailOutboxNow(now);
-      assertPositiveInteger("mail outbox claim limit", limit);
-      assertPositiveInteger("mail outbox claim leaseMs", leaseMs);
-      await ensure();
-      const leaseTokens = Array.from({ length: limit }, () => crypto.randomUUID()),
-        results = await executor.transact(
-          leaseTokens.map((leaseToken) => ({
-            params: [leaseToken, now + leaseMs, now, now],
-            sql: `UPDATE ${OUTBOX_TABLE} SET attempts = attempts + 1, lease_token = ?, lease_expires_at = ? WHERE id = (SELECT id FROM ${OUTBOX_TABLE} WHERE status = 'pending' AND body IS NOT NULL AND next_attempt_at <= ? AND (lease_expires_at IS NULL OR lease_expires_at <= ?) ORDER BY created_at, rowid LIMIT 1) RETURNING ${ENTRY_COLUMNS}`,
-          })),
-        ),
-        claimed: ClaimedMailOutboxEntry[] = [],
-        corrupt: { leaseToken: string; message: string; row: Record<string, unknown> }[] = [];
-      for (const [index, rows] of results.entries()) {
-        const [row] = rows;
-        if (row !== undefined) {
-          try {
-            const entry = entryOf(row);
-            if (entry.body === null) {
-              throw outboxCorruptRow(row, "body");
-            }
-            claimed.push({
-              entry: entry as MailOutboxEntry & { body: string },
-              leaseToken: leaseTokens[index] as string,
-            });
-          } catch (error) {
-            corrupt.push({
-              leaseToken: leaseTokens[index] as string,
-              message: errorMessage(error),
-              row,
-            });
-          }
-        }
-      }
-      if (corrupt.length > 0) {
-        await executor.transact(
-          corrupt.map(({ leaseToken, message, row }) => {
-            const locator = corruptRowLocator(row);
-            return {
-              params: [message, locator.value, leaseToken],
-              sql: `UPDATE ${OUTBOX_TABLE} SET status = 'dead', next_attempt_at = NULL, lease_token = NULL, lease_expires_at = NULL, last_error = ? WHERE ${locator.column} = ? AND status = 'pending' AND lease_token = ? RETURNING id`,
-            };
-          }),
-        );
-      }
-      return { claimed, corrupt: corrupt.map(({ message }) => message) };
-    },
+    claimDue: async (
+      now,
+      limit,
+      leaseMs,
+    ): Promise<{ claimed: MailOutboxClaim[]; corrupt: string[] }> =>
+      claimMailOutboxDue(executor, now, limit, leaseMs),
     completeClaim: async (id, leaseToken, outcome, clearBody, now): Promise<boolean> => {
-      assertMailOutboxNow(now);
-      await ensure();
-      const [rows] = await executor.transact([
-        completeStatement(id, leaseToken, outcome, clearBody, now),
+      assertMailOutboxTime(now);
+      await executor.ensure();
+      let status: MailOutboxStatus = "pending";
+      if (outcome.kind === "sent") {
+        status = "sent";
+      } else if (outcome.kind === "cancelled") {
+        status = "cancelled";
+      } else if (outcome.nextAttemptAt === null) {
+        status = "dead";
+      }
+      const results = await executor.transact([
+        {
+          params: [
+            status,
+            clearBody ? 1 : 0,
+            outcome.kind === "sent" ? now : null,
+            outcome.kind === "failed" ? outcome.error : null,
+            outcome.kind === "failed" ? outcome.nextAttemptAt : null,
+            id,
+            leaseToken,
+            now,
+          ],
+          sql: "UPDATE kamski_mail_outbox SET status = ?, body = CASE WHEN ? THEN NULL ELSE body END, sent_at = COALESCE(?, sent_at), last_error = COALESCE(?, last_error), next_attempt_at = ?, lease_token = NULL, lease_expires_at = NULL WHERE id = ? AND lease_token = ? AND status = 'pending' AND lease_expires_at > ? RETURNING id",
+        },
       ]);
-      return (rows as Record<string, unknown>[]).length > 0;
+      return (results[0] as Record<string, unknown>[]).length > 0;
     },
-    insertIfAbsent: async (message, now): Promise<MailOutboxInsertResult> => {
+    insertIfAbsent: async (
+      message,
+      now,
+    ): Promise<{ id: string; kind: "duplicate" | "inserted"; status: MailOutboxStatus }> => {
       assertMailOutboxMessage(message);
-      assertMailOutboxNow(now);
-      await ensure();
+      assertMailOutboxTime(now);
+      await executor.ensure();
       const id = crypto.randomUUID(),
-        insert = outboxInsert(message, id, now),
-        [inserted, existing] = await executor.transact([
-          { ...insert, sql: `${insert.sql} ON CONFLICT(idempotency_key) DO NOTHING RETURNING id` },
+        results = await executor.transact([
+          {
+            params: [
+              id,
+              message.idempotencyKey,
+              message.recipient,
+              message.subject,
+              message.body,
+              now,
+              now,
+            ],
+            sql: "INSERT INTO kamski_mail_outbox (id, idempotency_key, recipient, subject, body, status, attempts, created_at, next_attempt_at) VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id, status",
+          },
           {
             params: [message.idempotencyKey],
-            sql: `SELECT id, status FROM ${OUTBOX_TABLE} WHERE idempotency_key = ?`,
+            sql: "SELECT rowid AS rowId, id, status FROM kamski_mail_outbox WHERE idempotency_key = ?",
           },
-        ]);
-      if ((inserted as Record<string, unknown>[]).length > 0) {
-        return { id, kind: "inserted" };
+        ]),
+        inserted = results[0]?.[0];
+      if (inserted !== undefined) {
+        return { id: inserted.id as string, kind: "inserted", status: "pending" };
       }
-      const row = (existing as Record<string, unknown>[])[0] ?? {
-        idempotencyKey: message.idempotencyKey,
-      };
-      const corrupt = (field: string): Error =>
-        corruptRow(
-          "mail outbox",
-          identityOf({ idempotencyKey: message.idempotencyKey, ...row }, [
-            "id",
-            "idempotencyKey",
-            "rowId",
-          ]),
-          field,
-          `fix or delete that row in ${OUTBOX_TABLE}, then retry`,
-        );
+      const existing = results[1]?.[0];
+      if (existing === undefined || typeof existing.id !== "string") {
+        throw mailOutboxCorruptError(existing ?? {}, "id", message.idempotencyKey);
+      }
+      if (typeof existing.status !== "string" || !STATUSES.has(existing.status)) {
+        throw mailOutboxCorruptError(existing, "status", message.idempotencyKey);
+      }
       return {
-        id: fieldOf(row, "id", isString, corrupt) as string,
+        id: existing.id,
         kind: "duplicate",
-        status: fieldOf(row, "status", isOutboxStatus, corrupt) as MailOutboxStatus,
+        status: existing.status as MailOutboxStatus,
       };
     },
     list: async (): Promise<MailOutboxEntry[]> => {
-      await ensure();
-      const rows = await executor.query({
-        params: [],
-        sql: `SELECT ${ENTRY_COLUMNS} FROM ${OUTBOX_TABLE} ORDER BY created_at, rowid`,
-      });
-      return rows.map((row) => entryOf(row));
+      await executor.ensure();
+      const rows = await executor.query(
+        `SELECT ${MAIL_OUTBOX_COLUMNS} FROM kamski_mail_outbox ORDER BY created_at, rowid`,
+      );
+      return rows.map((row) => decodeMailOutboxRow(row));
     },
     requeue: async (idempotencyKey, now): Promise<boolean> => {
-      assertMailOutboxNow(now);
-      await ensure();
-      const [rows] = await executor.transact([
+      assertMailOutboxTime(now);
+      await executor.ensure();
+      const results = await executor.transact([
         {
           params: [now, idempotencyKey],
-          sql: `UPDATE ${OUTBOX_TABLE} SET status = 'pending', next_attempt_at = ?, lease_token = NULL, lease_expires_at = NULL WHERE idempotency_key = ? AND status = 'dead' AND body IS NOT NULL RETURNING id`,
+          sql: "UPDATE kamski_mail_outbox SET status = 'pending', attempts = 0, last_error = NULL, lease_token = NULL, lease_expires_at = NULL, next_attempt_at = ? WHERE idempotency_key = ? AND status = 'dead' AND body IS NOT NULL RETURNING id",
         },
       ]);
-      return (rows as Record<string, unknown>[]).length > 0;
+      return (results[0] as Record<string, unknown>[]).length > 0;
     },
+    scope,
   };
 }

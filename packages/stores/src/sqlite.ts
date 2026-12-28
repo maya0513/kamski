@@ -1,28 +1,3 @@
-export { storeEncryption, type StoreEncryption } from "./store-encryption.ts";
-export {
-  createSqliteSessionStore,
-  type SqliteSessionStore,
-  type SqliteSessionStoreOptions,
-} from "./session-store-sqlite.ts";
-export {
-  createSqliteRateLimitStore,
-  type SqliteRateLimitStore,
-  type SqliteRateLimitStoreOptions,
-} from "./rate-limit-store-sqlite.ts";
-export {
-  createSqlitePageCacheStore,
-  type SqlitePageCacheStore,
-  type SqlitePageCacheStoreOptions,
-} from "./page-cache-store-sqlite.ts";
-export {
-  createSqliteDriver,
-  enableWalMode,
-  openSqliteDriver,
-  type SqliteDriver,
-  type SqliteParam,
-  type SqliteStatement,
-} from "./sqlite-driver.ts";
-export { migrateSqliteSchema } from "./sqlite-schema.ts";
 export {
   createSqliteMailOutboxStore,
   createSqlitePasswordChangeStore,
@@ -35,10 +10,30 @@ export {
 export {
   createSqliteEndpointIdempotencyStore,
   type SqliteEndpointIdempotencyStore,
-  type SqliteEndpointIdempotencyStoreOptions,
 } from "./endpoint-idempotency-store-sqlite.ts";
 export {
   createSqliteJobDedupeStore,
   type SqliteJobDedupeStore,
-  type SqliteJobDedupeStoreOptions,
 } from "./job-dedupe-store-sqlite.ts";
+export {
+  createSqlitePageCacheStore,
+  type SqlitePageCacheStore,
+} from "./page-cache-store-sqlite.ts";
+export {
+  createSqliteRateLimitStore,
+  type SqliteRateLimitStore,
+} from "./rate-limit-store-sqlite.ts";
+export { createSqliteSessionStore, type SqliteSessionStore } from "./session-store-sqlite.ts";
+export {
+  createSqliteDriver,
+  enableWalMode,
+  openSqliteDriver,
+  type SqliteDriver,
+  type SqliteStatement,
+} from "./sqlite-driver.ts";
+export {
+  migrateSqliteSchema,
+  openMigratedSqliteDriver,
+  type SqliteMigrations,
+} from "./sqlite-schema.ts";
+export { sqliteStoreScope } from "./sqlite-scope.ts";

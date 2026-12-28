@@ -1,19 +1,17 @@
 import type { EndpointIdempotencyRecord, StoredEndpointResponse } from "@kamski-js/core";
 
-export const ENDPOINT_IDEMPOTENCY_CLAIM_SQL =
-  "INSERT INTO endpoint_idempotency_keys (key, claim_id, fingerprint, expires_at, response_status, response_headers, response_body) VALUES (?, ?, ?, ?, NULL, NULL, NULL) ON CONFLICT(key) DO UPDATE SET claim_id = excluded.claim_id, fingerprint = excluded.fingerprint, expires_at = excluded.expires_at, response_status = NULL, response_headers = NULL, response_body = NULL WHERE endpoint_idempotency_keys.expires_at <= ? RETURNING claim_id";
-export const ENDPOINT_IDEMPOTENCY_SELECT_SQL =
-  "SELECT claim_id, fingerprint, expires_at, response_status, response_headers, response_body FROM endpoint_idempotency_keys WHERE key = ? AND expires_at > ?";
-export const ENDPOINT_IDEMPOTENCY_COMPLETE_SQL =
-  "UPDATE endpoint_idempotency_keys SET expires_at = ?, response_status = ?, response_headers = ?, response_body = ? WHERE key = ? AND claim_id = ?";
-export const ENDPOINT_IDEMPOTENCY_RELEASE_SQL =
-  "DELETE FROM endpoint_idempotency_keys WHERE key = ? AND claim_id = ?";
-export const ENDPOINT_IDEMPOTENCY_SWEEP_SQL =
-  "DELETE FROM endpoint_idempotency_keys WHERE expires_at <= ?";
-export const ENDPOINT_IDEMPOTENCY_EARLIEST_SQL =
-  "SELECT MIN(expires_at) AS earliest FROM endpoint_idempotency_keys";
-export const ENDPOINT_IDEMPOTENCY_EVICT_SQL =
-  "DELETE FROM endpoint_idempotency_keys WHERE key IN (SELECT key FROM endpoint_idempotency_keys WHERE key <> ? ORDER BY expires_at ASC, key ASC LIMIT (SELECT MAX(0, COUNT(*) - ? + CASE WHEN EXISTS (SELECT 1 FROM endpoint_idempotency_keys WHERE key = ?) THEN 0 ELSE 1 END) FROM endpoint_idempotency_keys))";
+export type {
+  DeferredEndpointIdempotencyStore,
+  EndpointIdempotencyClaim,
+  EndpointIdempotencyRecord,
+  EndpointIdempotencyStore,
+  StoredEndpointResponse,
+} from "@kamski-js/core";
+export {
+  createMemoryEndpointIdempotencyStore,
+  defineDeferredEndpointIdempotencyStore,
+} from "@kamski-js/core";
+
 export const ENDPOINT_IDEMPOTENCY_MIGRATIONS: readonly (readonly string[])[] = [
   [
     "CREATE TABLE IF NOT EXISTS endpoint_idempotency_keys (key TEXT PRIMARY KEY, claim_id TEXT NOT NULL, fingerprint TEXT NOT NULL, expires_at INTEGER NOT NULL, response_status INTEGER, response_headers TEXT, response_body TEXT)",
@@ -23,54 +21,69 @@ export const ENDPOINT_IDEMPOTENCY_MIGRATIONS: readonly (readonly string[])[] = [
   ],
 ];
 
-export interface EndpointIdempotencyRow {
-  claim_id: string;
-  expires_at: number;
-  fingerprint: string;
-  response_body: string | null;
-  response_headers: string | null;
-  response_status: number | null;
+export function assertMaxEntries(factory: string, maxEntries: number): number {
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new Error(`${factory} maxEntries must be a positive integer`);
+  }
+  return maxEntries;
 }
 
-function responseOf(row: EndpointIdempotencyRow): StoredEndpointResponse | null {
-  if (row.response_status === null) {
+function corruptRecord(): Error {
+  return new Error(
+    "endpoint idempotency record is corrupted: fix or delete that row in endpoint_idempotency_keys, then retry",
+  );
+}
+
+export function decodeEndpointResponse(
+  row: Record<string, unknown>,
+): StoredEndpointResponse | null {
+  const status = row.response_status,
+    headers = row.response_headers,
+    body = row.response_body;
+  if (status === null && headers === null && body === null) {
     return null;
   }
-  let headers: unknown;
+  if (
+    typeof status !== "number" ||
+    !Number.isInteger(status) ||
+    status < 100 ||
+    status > 599 ||
+    typeof headers !== "string" ||
+    typeof body !== "string"
+  ) {
+    throw corruptRecord();
+  }
+  let parsed: unknown;
   try {
-    headers = JSON.parse(row.response_headers ?? "") as unknown;
+    parsed = JSON.parse(headers);
   } catch {
-    headers = undefined;
+    throw corruptRecord();
   }
   if (
-    typeof row.response_body !== "string" ||
-    !Array.isArray(headers) ||
-    !headers.every(
-      (header) =>
-        Array.isArray(header) &&
-        header.length === 2 &&
-        typeof header[0] === "string" &&
-        typeof header[1] === "string",
+    !Array.isArray(parsed) ||
+    parsed.some(
+      (pair) =>
+        !Array.isArray(pair) ||
+        pair.length !== 2 ||
+        typeof pair[0] !== "string" ||
+        pair[0].length === 0 ||
+        typeof pair[1] !== "string",
     )
   ) {
-    throw new Error(
-      "endpoint idempotency store record is corrupted: the stored response does not carry a body and [name, value] header pairs, so delete the row or restore the database from a consistent copy",
-    );
+    throw corruptRecord();
   }
   return {
-    body: row.response_body,
-    headers: headers as [string, string][],
-    status: row.response_status,
+    body,
+    headers: parsed as [string, string][],
+    status,
   };
 }
 
-export function endpointIdempotencyRecordOf(
-  row: EndpointIdempotencyRow,
-): EndpointIdempotencyRecord {
+export function decodeEndpointRecord(row: Record<string, unknown>): EndpointIdempotencyRecord {
   return {
-    expiresAt: row.expires_at,
-    fingerprint: row.fingerprint,
-    id: row.claim_id,
-    response: responseOf(row),
+    expiresAt: row.expires_at as number,
+    fingerprint: row.fingerprint as string,
+    id: row.claim_id as string,
+    response: decodeEndpointResponse(row),
   };
 }

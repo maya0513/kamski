@@ -1,38 +1,37 @@
-export type ExpiryState = number;
-
-export function expiryObserved(state: ExpiryState, expiresAt: number | undefined): ExpiryState {
-  return expiresAt !== undefined && expiresAt < state ? expiresAt : state;
-}
-
-export function expiryDue(state: ExpiryState, now: number): boolean {
-  return state <= now;
-}
-
-export function expiryReset(earliest: unknown): ExpiryState {
-  return typeof earliest === "number" ? earliest : Number.POSITIVE_INFINITY;
-}
-
 export interface ExpiryTracker {
   isDue(now: number): boolean;
-  observe(expiresAt: number | undefined): void;
-  reset(earliest: unknown): void;
+  observe(expiry: number | undefined): void;
+  reset(value: unknown): void;
+}
+
+export function expiryObserved(earliest: number, expiry: number | undefined): number {
+  return expiry === undefined ? earliest : Math.min(earliest, expiry);
+}
+
+export function expiryDue(earliest: number, now: number): boolean {
+  return earliest <= now;
+}
+
+export function expiryReset(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
 }
 
 export function createExpiryTracker(): ExpiryTracker {
-  let state: ExpiryState = Number.POSITIVE_INFINITY;
+  let earliest = Number.POSITIVE_INFINITY;
   return {
-    isDue: (now: number): boolean => expiryDue(state, now),
-    observe: (expiresAt: number | undefined): void => {
-      state = expiryObserved(state, expiresAt);
+    isDue: (now) => expiryDue(earliest, now),
+    observe: (expiry): void => {
+      earliest = expiryObserved(earliest, expiry);
     },
-    reset: (earliest: unknown): void => {
-      state = expiryReset(earliest);
+    reset: (value): void => {
+      earliest = expiryReset(value);
     },
   };
 }
 
 export function earliestFromD1Batch(
   results: readonly { results: readonly Record<string, unknown>[] }[],
-): unknown {
-  return results.at(-1)?.results[0]?.earliest;
+): number | undefined {
+  const earliest = results.at(-1)?.results[0]?.earliest;
+  return typeof earliest === "number" && Number.isFinite(earliest) ? earliest : undefined;
 }

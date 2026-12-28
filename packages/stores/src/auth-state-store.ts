@@ -1,11 +1,6 @@
-import { defineDeferred, type StoreScope } from "@kamski-js/core";
-import {
-  assertPositiveInteger,
-  assertResolvedStoreScope,
-  declaredStoreScope,
-  isRecord,
-  isStoreScope,
-} from "@kamski-js/core/internal";
+import { defineDeferred, type Deferred, type StoreScope } from "@kamski-js/core";
+import { assertResolvedStoreScope, declaredStoreScope } from "@kamski-js/core/internal";
+import { assertStoreShape, cloneStoreValue } from "./session-store.ts";
 
 export interface AuthStateStore<T> {
   readonly scope: StoreScope;
@@ -13,34 +8,48 @@ export interface AuthStateStore<T> {
   take(id: string): Promise<T | null>;
 }
 
+export function assertAuthStateStore<T>(value: unknown, where: string): AuthStateStore<T> {
+  assertStoreShape(
+    value,
+    `${where} must be an auth state store with put and take, declaring scope "process", "host", or "shared"`,
+    ["put", "take"],
+  );
+  return value as AuthStateStore<T>;
+}
+
 export function createMemoryAuthStateStore<T>(
   options: { maxEntries?: number } = {},
 ): AuthStateStore<T> {
   const maxEntries = options.maxEntries ?? 10_000;
-  assertPositiveInteger("auth state store maxEntries", maxEntries);
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new Error("auth state store maxEntries must be a positive integer");
+  }
   const entries = new Map<string, { expiresAt: number; value: T }>();
   return {
-    scope: "process",
     put: async (id, value, ttlSeconds): Promise<void> => {
       const now = Date.now();
-      for (const [key, entry] of entries) {
+      for (const [entryId, entry] of entries) {
         if (entry.expiresAt <= now) {
-          entries.delete(key);
+          entries.delete(entryId);
         }
       }
       entries.delete(id);
-      while (entries.size >= maxEntries) {
-        entries.delete(String(entries.keys().next().value));
+      entries.set(id, {
+        expiresAt: now + ttlSeconds * 1000,
+        value: cloneStoreValue(value),
+      });
+      while (entries.size > maxEntries) {
+        entries.delete(entries.keys().next().value as string);
       }
-      entries.set(id, { expiresAt: now + ttlSeconds * 1000, value });
     },
+    scope: "process",
     take: async (id): Promise<T | null> => {
       const entry = entries.get(id);
       entries.delete(id);
       if (entry === undefined || entry.expiresAt <= Date.now()) {
         return null;
       }
-      return entry.value;
+      return cloneStoreValue(entry.value);
     },
   };
 }
@@ -55,35 +64,19 @@ export function defineDeferredAuthStateStore<T>(
   options: { scope: StoreScope },
 ): DeferredAuthStateStore<T> {
   const scope = declaredStoreScope(options, "defineDeferredAuthStateStore");
-  const deferred = defineDeferred((env) => {
+  const deferred: Deferred<AuthStateStore<T>> = defineDeferred((env) => {
     const resolved = init(env);
     assertResolvedStoreScope("defineDeferredAuthStateStore", scope, resolved);
     return resolved;
   });
   return {
-    bind: (env: unknown): void => {
+    bind: (env): void => {
       deferred.bind(env);
     },
     store: {
+      put: async (id, value, ttlSeconds) => deferred.get().put(id, value, ttlSeconds),
       scope,
-      put: async (id, value, ttlSeconds): Promise<void> => {
-        await deferred.get().put(id, value, ttlSeconds);
-      },
-      take: async (id): Promise<T | null> => deferred.get().take(id),
+      take: async (id) => deferred.get().take(id),
     },
   };
-}
-
-export function assertAuthStateStore<T>(value: unknown, subject: string): AuthStateStore<T> {
-  if (
-    !isRecord(value) ||
-    typeof value.put !== "function" ||
-    typeof value.take !== "function" ||
-    !isStoreScope(value.scope)
-  ) {
-    throw new TypeError(
-      `${subject} must be an auth state store with put and take, declaring scope "process", "host", or "shared" naming how widely its state is shared`,
-    );
-  }
-  return value as unknown as AuthStateStore<T>;
 }

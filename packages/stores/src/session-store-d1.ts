@@ -1,97 +1,118 @@
 import type { D1DatabaseLike } from "@kamski-js/core";
-import { createExpiryTracker, earliestFromD1Batch } from "./expiry-tracker.ts";
 import { createD1SchemaGate } from "./d1-migration.ts";
-import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
-import {
-  decodeSessionRow,
-  sessionExpiresAt,
-  SESSION_EARLIEST_SQL,
-  SESSION_MIGRATIONS,
-  type SessionStore,
-  type SessionStoreEntry,
-  type SessionStoreSetOptions,
-  SESSION_SELECT_SQL,
-  SESSION_UPSERT_SQL,
-  SESSION_DELETE_SQL,
-  SESSION_DELETE_EXPIRED_SQL,
-  SESSION_SWEEP_SQL,
-  SESSION_UPDATE_RETURNING_SQL,
-} from "./session-store.ts";
+import { createExpiryTracker, earliestFromD1Batch } from "./expiry-tracker.ts";
+import { sessionEntryAfterSet, type SessionEntry } from "./session-entry.ts";
+import type { SessionStore } from "./session-store.ts";
+import { SESSION_MIGRATIONS } from "./session-store-sqlite.ts";
+import { createStoreValueCodec, type StoreEncryptionDeclaration } from "./store-encryption.ts";
 
 export function createD1SessionStore<T>(
   db: D1DatabaseLike,
-  options?: { encryption?: StoreEncryption | undefined },
+  options: { encryption?: StoreEncryptionDeclaration } = {},
 ): SessionStore<T> {
-  const codec = createStoreValueCodec(options?.encryption, "session");
-  const tracker = createExpiryTracker();
-  const ensureSchema = createD1SchemaGate({
-    db,
-    earliestSql: SESSION_EARLIEST_SQL,
-    migrations: SESSION_MIGRATIONS,
-    name: "sessions",
-    tracker,
-  });
+  const codec = createStoreValueCodec(options.encryption, "session"),
+    tracker = createExpiryTracker(),
+    ensure = createD1SchemaGate(db, "sessions", {
+      afterMigrate: async () => {
+        const row = await db
+          .prepare("SELECT MIN(expires_at) AS earliest FROM sessions")
+          .first<{ earliest: unknown }>();
+        tracker.reset(row?.earliest);
+      },
+      migrations: SESSION_MIGRATIONS,
+    });
   const remove = async (id: string): Promise<void> => {
-    await db.prepare(SESSION_DELETE_SQL).bind(id).run();
+    await db.prepare("DELETE FROM sessions WHERE id = ?").bind(id).run();
   };
   return {
-    scope: "shared",
-    delete: async (id: string): Promise<void> => {
-      await ensureSchema();
+    delete: async (id): Promise<void> => {
+      await ensure();
       await remove(id);
     },
-    get: async (id: string): Promise<SessionStoreEntry<T> | undefined> => {
-      await ensureSchema();
+    get: async (id): Promise<SessionEntry<T> | undefined> => {
+      await ensure();
       const row = await db
-        .prepare(SESSION_SELECT_SQL)
+        .prepare("SELECT data, expires_at FROM sessions WHERE id = ?")
         .bind(id)
         .first<{ data: unknown; expires_at: unknown }>();
       if (row === null) {
         return undefined;
       }
-      const decoded = typeof row.data === "string" ? await codec.decode(row.data, id) : undefined;
-      const entry = decodeSessionRow<T>(decoded, row.expires_at);
+      const expiresAt =
+        typeof row.expires_at === "number" && Number.isFinite(row.expires_at)
+          ? row.expires_at
+          : undefined;
+      let entry: SessionEntry<T> | undefined;
+      if ((expiresAt === undefined || expiresAt > Date.now()) && typeof row.data === "string") {
+        const decoded = await codec.decode(row.data, id);
+        if (decoded !== undefined) {
+          try {
+            entry = { data: JSON.parse(decoded) as T, expiresAt };
+          } catch {
+            entry = undefined;
+          }
+        }
+      }
       if (entry === undefined) {
         await remove(id);
       }
       return entry;
     },
-    set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
-      await ensureSchema();
+    scope: "shared",
+    set: async (id, data, setOptions): Promise<void> => {
+      await ensure();
       const now = Date.now(),
-        expiresAt = sessionExpiresAt(now, setOptions),
-        encoded = await codec.encode(JSON.stringify(data), id),
-        upsert = db.prepare(SESSION_UPSERT_SQL).bind(id, encoded, expiresAt ?? null);
-      if (tracker.isDue(now)) {
-        const results = await db.batch([
-          db.prepare(SESSION_SWEEP_SQL).bind(now),
-          upsert,
-          db.prepare(SESSION_EARLIEST_SQL),
-        ]);
+        entry = sessionEntryAfterSet(data, now, setOptions),
+        stored = await codec.encode(JSON.stringify(data), id),
+        due = tracker.isDue(now),
+        statements = [];
+      if (due) {
+        statements.push(
+          db
+            .prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?")
+            .bind(now),
+        );
+      }
+      statements.push(
+        db
+          .prepare(
+            "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
+          )
+          .bind(id, stored, entry.expiresAt ?? null),
+      );
+      if (due) {
+        statements.push(db.prepare("SELECT MIN(expires_at) AS earliest FROM sessions"));
+      }
+      const results = await db.batch(statements);
+      if (due) {
         tracker.reset(earliestFromD1Batch(results));
-      } else {
-        await db.batch([upsert]);
-        tracker.observe(expiresAt);
       }
+      tracker.observe(entry.expiresAt);
     },
-    updateIfPresent: async (
-      id: string,
-      data: T,
-      setOptions?: SessionStoreSetOptions,
-    ): Promise<boolean> => {
-      await ensureSchema();
+    updateIfPresent: async (id, data, setOptions): Promise<boolean> => {
+      await ensure();
       const now = Date.now(),
-        expiresAt = sessionExpiresAt(now, setOptions),
-        encoded = await codec.encode(JSON.stringify(data), id),
+        entry = sessionEntryAfterSet(data, now, setOptions),
+        stored = await codec.encode(JSON.stringify(data), id),
         results = await db.batch([
-          db.prepare(SESSION_UPDATE_RETURNING_SQL).bind(encoded, expiresAt ?? null, id, now),
-          db.prepare(SESSION_DELETE_EXPIRED_SQL).bind(id, now),
-        ]);
-      if (results[0] === undefined || results[0].results.length === 0) {
-        return false;
+          db
+            .prepare(
+              "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id",
+            )
+            .bind(stored, entry.expiresAt ?? null, id, now),
+        ]),
+        updated = (results[0]?.results.length ?? 0) > 0;
+      if (updated) {
+        tracker.observe(entry.expiresAt);
+      } else {
+        await db
+          .prepare(
+            "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?",
+          )
+          .bind(id, now)
+          .run();
       }
-      tracker.observe(expiresAt);
-      return true;
+      return updated;
     },
   };
 }

@@ -1,8 +1,7 @@
-export { storeEncryption, type StoreEncryption } from "./store-encryption.ts";
+export { createKvAuthStateStore } from "./auth-state-store-kv.ts";
 export {
   createKvPageCacheStore,
   pruneKvPageCacheStore,
-  type KvPageCachePruneResult,
   type KvPageCacheStoreOptions,
+  type PruneKvPageCacheResult,
 } from "./page-cache-store-kv.ts";
-export { createKvAuthStateStore } from "./auth-state-store-kv.ts";

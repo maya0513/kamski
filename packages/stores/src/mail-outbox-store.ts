@@ -1,11 +1,5 @@
 import type { StoreScope } from "@kamski-js/core";
-import { assertPositiveInteger, errorMessage, isStoreScope } from "@kamski-js/core/internal";
-
-export type MailOutboxAtomicity = "single-process" | "transactional";
-
-export type MailOutboxStatus = "cancelled" | "dead" | "pending" | "sent";
-
-export type MailOutboxBodyRetention = "clear-on-sent" | "clear-on-terminal" | "retain";
+import { assertStoreShape } from "./session-store.ts";
 
 export interface MailOutboxMessage {
   body: string;
@@ -13,6 +7,8 @@ export interface MailOutboxMessage {
   recipient: string;
   subject: string;
 }
+
+export type MailOutboxStatus = "cancelled" | "dead" | "pending" | "sent";
 
 export interface MailOutboxEntry {
   attempts: number;
@@ -29,38 +25,36 @@ export interface MailOutboxEntry {
   subject: string;
 }
 
-export interface ClaimedMailOutboxEntry {
-  entry: MailOutboxEntry & { body: string };
+export type MailOutboxOutcome =
+  | { kind: "cancelled" }
+  | { kind: "sent" }
+  | { error: string; kind: "failed"; nextAttemptAt: number | null };
+
+export interface MailOutboxClaim {
+  entry: MailOutboxEntry;
   leaseToken: string;
 }
 
-export interface MailOutboxClaim {
-  claimed: ClaimedMailOutboxEntry[];
-  corrupt: string[];
-}
-
-export type MailOutboxInsertResult =
-  | { id: string; kind: "duplicate"; status: MailOutboxStatus }
-  | { id: string; kind: "inserted" };
-
-export type MailOutboxClaimOutcome =
-  | { kind: "cancelled" }
-  | { error: string; kind: "failed"; nextAttemptAt: number | null }
-  | { kind: "sent" };
-
 export interface MailOutboxStore {
-  readonly atomicity: MailOutboxAtomicity;
+  readonly atomicity: "single-process" | "transactional";
   readonly scope: StoreScope;
   cancelPending(idempotencyKey: string, clearBody: boolean, now: number): Promise<boolean>;
-  claimDue(now: number, limit: number, leaseMs: number): Promise<MailOutboxClaim>;
+  claimDue(
+    now: number,
+    limit: number,
+    leaseMs: number,
+  ): Promise<{ claimed: MailOutboxClaim[]; corrupt: string[] }>;
   completeClaim(
     id: string,
     leaseToken: string,
-    outcome: MailOutboxClaimOutcome,
+    outcome: MailOutboxOutcome,
     clearBody: boolean,
     now: number,
   ): Promise<boolean>;
-  insertIfAbsent(message: MailOutboxMessage, now: number): Promise<MailOutboxInsertResult>;
+  insertIfAbsent(
+    message: MailOutboxMessage,
+    now: number,
+  ): Promise<{ id: string; kind: "duplicate" | "inserted"; status: MailOutboxStatus }>;
   list(): Promise<MailOutboxEntry[]>;
   requeue(idempotencyKey: string, now: number): Promise<boolean>;
 }
@@ -68,247 +62,121 @@ export interface MailOutboxStore {
 export interface MailOutboxPolicy {
   backoffBaseMs: number;
   backoffMaxMs: number;
-  bodyRetention: MailOutboxBodyRetention;
+  bodyRetention: "clear-on-sent" | "clear-on-terminal" | "retain";
   leaseMs: number;
   maxAttempts: number;
 }
 
-export type MailSender = (mail: MailOutboxMessage) => Promise<void>;
-
-export type MailOutboxGuard = (
-  entry: MailOutboxEntry & { body: string },
-) => Promise<"cancel" | "send"> | "cancel" | "send";
-
-export interface MailOutboxRelayResult {
-  attempted: number;
-  cancelled: number;
-  corrupt: number;
-  dead: number;
-  failed: number;
-  leaseLost: number;
-  sent: number;
-}
-
-const STORE_METHODS = [
-  "cancelPending",
-  "claimDue",
-  "completeClaim",
-  "insertIfAbsent",
-  "list",
-  "requeue",
-] as const;
-
-export function assertMailOutboxStore(value: unknown): MailOutboxStore {
-  const store = value as Partial<MailOutboxStore> | null;
-  if (
-    store === null ||
-    typeof store !== "object" ||
-    (store.atomicity !== "transactional" && store.atomicity !== "single-process") ||
-    !isStoreScope(store.scope) ||
-    STORE_METHODS.some((method) => typeof store[method] !== "function")
-  ) {
-    throw new TypeError(
-      'mail outbox store must declare atomicity "transactional" or "single-process" and scope "process", "host", or "shared", and provide cancelPending, claimDue, completeClaim, insertIfAbsent, list, and requeue; a store that cannot claim atomically is not accepted',
-    );
-  }
-  return store as MailOutboxStore;
-}
-
-export function assertMailOutboxMessage(message: MailOutboxMessage): void {
+export function assertMailOutboxMessage(message: MailOutboxMessage): MailOutboxMessage {
   for (const field of ["body", "idempotencyKey", "recipient", "subject"] as const) {
-    if (typeof message[field] !== "string" || message[field].length === 0) {
-      throw new TypeError(`mail outbox message ${field} must be a non-empty string`);
+    const value = message[field];
+    if (typeof value !== "string" || value.length === 0) {
+      throw new Error(`mail outbox message ${field} must be a non-empty string`);
     }
   }
   if (message.idempotencyKey.length > 512) {
-    throw new TypeError("mail outbox message idempotencyKey must be at most 512 characters");
+    throw new Error("mail outbox message idempotencyKey must be at most 512 characters");
+  }
+  return message;
+}
+
+export function assertMailOutboxTime(now: unknown): asserts now is number {
+  if (typeof now !== "number" || !Number.isInteger(now) || now < 0) {
+    throw new Error("mail outbox time must be a non-negative integer millisecond timestamp");
   }
 }
 
-export function assertMailOutboxNow(now: number): void {
-  if (!Number.isInteger(now) || now < 0) {
-    throw new TypeError("mail outbox time must be a non-negative integer millisecond timestamp");
+export function assertMailOutboxClaimOptions(limit: unknown, leaseMs: unknown): void {
+  if (typeof limit !== "number" || !Number.isInteger(limit) || limit <= 0) {
+    throw new Error("mail outbox claim limit must be a positive integer");
+  }
+  if (typeof leaseMs !== "number" || !Number.isInteger(leaseMs) || leaseMs <= 0) {
+    throw new Error("mail outbox claim leaseMs must be a positive integer");
   }
 }
 
-export function defineMailOutboxPolicy(policy: MailOutboxPolicy): Readonly<MailOutboxPolicy> {
-  assertPositiveInteger("mail outbox policy maxAttempts", policy.maxAttempts);
-  assertPositiveInteger("mail outbox policy leaseMs", policy.leaseMs);
-  assertPositiveInteger("mail outbox policy backoffBaseMs", policy.backoffBaseMs);
-  assertPositiveInteger("mail outbox policy backoffMaxMs", policy.backoffMaxMs);
+export function defineMailOutboxPolicy(policy: MailOutboxPolicy): MailOutboxPolicy {
+  for (const field of ["backoffBaseMs", "backoffMaxMs", "leaseMs", "maxAttempts"] as const) {
+    const value = policy[field];
+    if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+      throw new Error(`mail outbox policy ${field} must be a positive integer`);
+    }
+  }
   if (policy.backoffMaxMs < policy.backoffBaseMs) {
     throw new Error("mail outbox policy backoffMaxMs must be at least backoffBaseMs");
   }
-  const retentions: readonly MailOutboxBodyRetention[] = [
-    "clear-on-sent",
-    "clear-on-terminal",
-    "retain",
-  ];
-  if (!retentions.includes(policy.bodyRetention)) {
-    throw new TypeError(
-      'mail outbox policy bodyRetention must be "clear-on-sent", "clear-on-terminal", or "retain"',
+  const retention: string = policy.bodyRetention;
+  if (!new Set(["clear-on-sent", "clear-on-terminal", "retain"]).has(retention)) {
+    throw new Error(
+      'mail outbox policy bodyRetention must be "clear-on-terminal", "clear-on-sent", or "retain"',
     );
   }
   return Object.freeze({ ...policy });
 }
 
 export function mailOutboxRetryDelayMs(policy: MailOutboxPolicy, attempts: number): number {
-  assertPositiveInteger("mail outbox attempts", attempts);
-  return Math.min(policy.backoffBaseMs * 2 ** (attempts - 1), policy.backoffMaxMs);
+  if (!Number.isInteger(attempts) || attempts <= 0) {
+    throw new Error("mail outbox attempts must be a positive integer");
+  }
+  return Math.min(policy.backoffMaxMs, policy.backoffBaseMs * 2 ** (attempts - 1));
 }
 
-function clearBodyFor(policy: MailOutboxPolicy, outcome: MailOutboxClaimOutcome): boolean {
-  if (outcome.kind === "sent") {
-    return policy.bodyRetention !== "retain";
-  }
-  if (outcome.kind === "failed" && outcome.nextAttemptAt !== null) {
-    return false;
-  }
-  return policy.bodyRetention === "clear-on-terminal";
-}
-
-export async function relayMailOutbox(
-  storeValue: MailOutboxStore,
-  send: MailSender,
-  policyValue: MailOutboxPolicy,
-  options: { guard?: MailOutboxGuard; limit?: number; now?: number } = {},
-): Promise<MailOutboxRelayResult> {
-  const store = assertMailOutboxStore(storeValue),
-    policy = defineMailOutboxPolicy(policyValue),
-    now = options.now ?? Date.now(),
-    limit = options.limit ?? 20;
-  assertMailOutboxNow(now);
-  assertPositiveInteger("mail outbox relay limit", limit);
-  const claim = await store.claimDue(now, limit, policy.leaseMs),
-    result: MailOutboxRelayResult = {
-      attempted: 0,
-      cancelled: 0,
-      corrupt: claim.corrupt.length,
-      dead: 0,
-      failed: 0,
-      leaseLost: 0,
-      sent: 0,
-    };
-  for (const { entry, leaseToken } of claim.claimed) {
-    result.attempted += 1;
-    let outcome: MailOutboxClaimOutcome;
-    try {
-      const decision = options.guard === undefined ? "send" : await options.guard(entry);
-      if (decision === "cancel") {
-        outcome = { kind: "cancelled" };
-      } else {
-        await send({
-          body: entry.body,
-          idempotencyKey: entry.idempotencyKey,
-          recipient: entry.recipient,
-          subject: entry.subject,
-        });
-        outcome = { kind: "sent" };
-      }
-    } catch (error) {
-      const exhausted = entry.attempts >= policy.maxAttempts;
-      outcome = {
-        error: errorMessage(error),
-        kind: "failed",
-        nextAttemptAt: exhausted ? null : now + mailOutboxRetryDelayMs(policy, entry.attempts),
-      };
-    }
-    const completed = await store.completeClaim(
-      entry.id,
-      leaseToken,
-      outcome,
-      clearBodyFor(policy, outcome),
-      now,
-    );
-    if (!completed) {
-      result.leaseLost += 1;
-    } else if (outcome.kind === "sent") {
-      result.sent += 1;
-    } else if (outcome.kind === "cancelled") {
-      result.cancelled += 1;
-    } else if (outcome.nextAttemptAt === null) {
-      result.dead += 1;
-    } else {
-      result.failed += 1;
-    }
-  }
-  if (claim.corrupt.length > 0) {
+export function assertMailOutboxStore(value: unknown): MailOutboxStore {
+  assertStoreShape(
+    value,
+    'mail outbox store must declare atomicity "transactional" or "single-process" and scope "process", "host", or "shared": a store that cannot claim atomically is not accepted',
+    ["cancelPending", "claimDue", "completeClaim", "insertIfAbsent", "list", "requeue"],
+  );
+  const { atomicity } = value as Record<string, unknown>;
+  if (atomicity !== "transactional" && atomicity !== "single-process") {
     throw new Error(
-      `mail outbox relay quarantined ${claim.corrupt.length} corrupt row(s) as dead letters and processed the rest of the claim (${result.sent} sent, ${result.cancelled} cancelled, ${result.failed} failed, ${result.dead} dead, ${result.leaseLost} lease-lost): ${claim.corrupt.join("; ")}`,
+      'mail outbox store must declare atomicity "transactional" or "single-process" and scope "process", "host", or "shared": a store that cannot claim atomically is not accepted',
     );
   }
-  return result;
-}
-
-interface MemoryEntry extends MailOutboxEntry {
-  leaseToken: string | null;
-}
-
-function publicEntry(entry: MemoryEntry): MailOutboxEntry {
-  const { leaseToken: _leaseToken, ...rest } = entry;
-  return { ...rest };
-}
-
-function applyClaimOutcome(
-  entry: MemoryEntry,
-  outcome: MailOutboxClaimOutcome,
-  clearBody: boolean,
-  now: number,
-): void {
-  entry.leaseExpiresAt = null;
-  entry.leaseToken = null;
-  if (clearBody) {
-    entry.body = null;
-  }
-  if (outcome.kind === "sent") {
-    entry.status = "sent";
-    entry.sentAt = now;
-    entry.nextAttemptAt = null;
-    entry.lastError = null;
-  } else if (outcome.kind === "cancelled") {
-    entry.status = "cancelled";
-    entry.nextAttemptAt = null;
-  } else {
-    entry.lastError = outcome.error;
-    entry.nextAttemptAt = outcome.nextAttemptAt;
-    entry.status = outcome.nextAttemptAt === null ? "dead" : "pending";
-  }
+  return value as MailOutboxStore;
 }
 
 export function createMemoryMailOutboxStore(
   options: { maxEntries?: number } = {},
 ): MailOutboxStore {
-  const maxEntries = options.maxEntries ?? 100_000;
-  assertPositiveInteger("memory mail outbox store maxEntries", maxEntries);
-  const entries: MemoryEntry[] = [];
-  const byKey = (key: string): MemoryEntry | undefined =>
+  const maxEntries = options.maxEntries ?? 10_000;
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new Error("memory mail outbox store maxEntries must be a positive integer");
+  }
+  const entries: MailOutboxEntry[] = [],
+    leases = new Map<string, string>();
+  const byKey = (key: string): MailOutboxEntry | undefined =>
     entries.find((entry) => entry.idempotencyKey === key);
   return {
     atomicity: "single-process",
-    scope: "process",
     cancelPending: async (idempotencyKey, clearBody, now): Promise<boolean> => {
-      assertMailOutboxNow(now);
+      assertMailOutboxTime(now);
       const entry = byKey(idempotencyKey);
+      if (entry === undefined) {
+        return false;
+      }
       if (
-        entry?.status !== "pending" ||
+        entry.status !== "pending" ||
         (entry.leaseExpiresAt !== null && entry.leaseExpiresAt > now)
       ) {
         return false;
       }
       entry.status = "cancelled";
-      entry.nextAttemptAt = null;
       entry.leaseExpiresAt = null;
-      entry.leaseToken = null;
       if (clearBody) {
         entry.body = null;
       }
+      leases.delete(entry.id);
       return true;
     },
-    claimDue: async (now, limit, leaseMs): Promise<MailOutboxClaim> => {
-      assertMailOutboxNow(now);
-      assertPositiveInteger("mail outbox claim limit", limit);
-      assertPositiveInteger("mail outbox claim leaseMs", leaseMs);
-      const claimed: ClaimedMailOutboxEntry[] = [];
+    claimDue: async (
+      now,
+      limit,
+      leaseMs,
+    ): Promise<{ claimed: MailOutboxClaim[]; corrupt: string[] }> => {
+      assertMailOutboxTime(now);
+      assertMailOutboxClaimOptions(limit, leaseMs);
+      const claimed: MailOutboxClaim[] = [];
       for (const entry of entries) {
         if (claimed.length >= limit) {
           break;
@@ -320,37 +188,64 @@ export function createMemoryMailOutboxStore(
           entry.nextAttemptAt <= now &&
           (entry.leaseExpiresAt === null || entry.leaseExpiresAt <= now)
         ) {
+          const leaseToken = crypto.randomUUID();
           entry.attempts += 1;
           entry.leaseExpiresAt = now + leaseMs;
-          entry.leaseToken = crypto.randomUUID();
-          claimed.push({
-            entry: publicEntry(entry) as MailOutboxEntry & { body: string },
-            leaseToken: entry.leaseToken,
-          });
+          leases.set(entry.id, leaseToken);
+          claimed.push({ entry: { ...entry }, leaseToken });
         }
       }
       return { claimed, corrupt: [] };
     },
     completeClaim: async (id, leaseToken, outcome, clearBody, now): Promise<boolean> => {
-      assertMailOutboxNow(now);
+      assertMailOutboxTime(now);
       const entry = entries.find((candidate) => candidate.id === id);
-      if (entry?.status !== "pending" || entry.leaseToken !== leaseToken) {
+      if (entry === undefined) {
         return false;
       }
-      applyClaimOutcome(entry, outcome, clearBody, now);
+      if (
+        entry.status !== "pending" ||
+        leases.get(id) !== leaseToken ||
+        entry.leaseExpiresAt === null ||
+        entry.leaseExpiresAt <= now
+      ) {
+        return false;
+      }
+      leases.delete(id);
+      entry.leaseExpiresAt = null;
+      if (clearBody) {
+        entry.body = null;
+      }
+      if (outcome.kind === "sent") {
+        entry.status = "sent";
+        entry.sentAt = now;
+        entry.nextAttemptAt = null;
+      } else if (outcome.kind === "cancelled") {
+        entry.status = "cancelled";
+        entry.nextAttemptAt = null;
+      } else {
+        entry.lastError = outcome.error;
+        entry.nextAttemptAt = outcome.nextAttemptAt;
+        entry.status = outcome.nextAttemptAt === null ? "dead" : "pending";
+      }
       return true;
     },
-    insertIfAbsent: async (message, now): Promise<MailOutboxInsertResult> => {
+    insertIfAbsent: async (
+      message,
+      now,
+    ): Promise<{ id: string; kind: "duplicate" | "inserted"; status: MailOutboxStatus }> => {
       assertMailOutboxMessage(message);
-      assertMailOutboxNow(now);
+      assertMailOutboxTime(now);
       const existing = byKey(message.idempotencyKey);
       if (existing !== undefined) {
         return { id: existing.id, kind: "duplicate", status: existing.status };
       }
       if (entries.length >= maxEntries) {
-        throw new Error(`memory mail outbox store is full at ${maxEntries} entries`);
+        throw new Error(
+          `memory mail outbox store is full at ${maxEntries} entries: relay or cancel entries before inserting more`,
+        );
       }
-      const entry: MemoryEntry = {
+      const entry: MailOutboxEntry = {
         attempts: 0,
         body: message.body,
         createdAt: now,
@@ -358,7 +253,6 @@ export function createMemoryMailOutboxStore(
         idempotencyKey: message.idempotencyKey,
         lastError: null,
         leaseExpiresAt: null,
-        leaseToken: null,
         nextAttemptAt: now,
         recipient: message.recipient,
         sentAt: null,
@@ -366,20 +260,114 @@ export function createMemoryMailOutboxStore(
         subject: message.subject,
       };
       entries.push(entry);
-      return { id: entry.id, kind: "inserted" };
+      return { id: entry.id, kind: "inserted", status: entry.status };
     },
-    list: async (): Promise<MailOutboxEntry[]> => entries.map((entry) => publicEntry(entry)),
+    list: async () => entries.map((entry) => structuredClone(entry)),
     requeue: async (idempotencyKey, now): Promise<boolean> => {
-      assertMailOutboxNow(now);
+      assertMailOutboxTime(now);
       const entry = byKey(idempotencyKey);
-      if (entry?.status !== "dead" || entry.body === null) {
+      if (entry === undefined) {
+        return false;
+      }
+      if (entry.status !== "dead" || entry.body === null) {
         return false;
       }
       entry.status = "pending";
-      entry.nextAttemptAt = now;
+      entry.attempts = 0;
+      entry.lastError = null;
       entry.leaseExpiresAt = null;
-      entry.leaseToken = null;
+      entry.nextAttemptAt = now;
       return true;
     },
+    scope: "process",
   };
+}
+
+export interface MailOutboxRelayResult {
+  attempted: number;
+  cancelled: number;
+  corrupt: number;
+  dead: number;
+  failed: number;
+  leaseLost: number;
+  sent: number;
+}
+
+export async function relayMailOutbox(
+  store: MailOutboxStore,
+  send: (message: MailOutboxMessage) => Promise<void> | void,
+  policyInput: MailOutboxPolicy,
+  options: {
+    guard?(entry: MailOutboxEntry): "cancel" | undefined | Promise<"cancel" | undefined>;
+    limit?: number;
+    now?: number;
+  } = {},
+): Promise<MailOutboxRelayResult> {
+  assertMailOutboxStore(store);
+  const policy = defineMailOutboxPolicy(policyInput),
+    now = options.now ?? Date.now(),
+    limit = options.limit ?? 100;
+  assertMailOutboxTime(now);
+  if (!Number.isInteger(limit) || limit <= 0) {
+    throw new Error("mail outbox relay limit must be a positive integer");
+  }
+  const { claimed, corrupt } = await store.claimDue(now, limit, policy.leaseMs),
+    result: MailOutboxRelayResult = {
+      attempted: claimed.length,
+      cancelled: 0,
+      corrupt: corrupt.length,
+      dead: 0,
+      failed: 0,
+      leaseLost: 0,
+      sent: 0,
+    };
+  for (const { entry, leaseToken } of claimed) {
+    let outcome: MailOutboxOutcome,
+      clearBody = false,
+      count: "cancelled" | "dead" | "failed" | "sent";
+    try {
+      const guarded = options.guard === undefined ? undefined : await options.guard(entry);
+      if (guarded === "cancel") {
+        outcome = { kind: "cancelled" };
+        clearBody = policy.bodyRetention === "clear-on-terminal";
+        count = "cancelled";
+      } else {
+        await send({
+          body: entry.body as string,
+          idempotencyKey: entry.idempotencyKey,
+          recipient: entry.recipient,
+          subject: entry.subject,
+        });
+        outcome = { kind: "sent" };
+        clearBody = policy.bodyRetention !== "retain";
+        count = "sent";
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (entry.attempts >= policy.maxAttempts) {
+        outcome = { error: message, kind: "failed", nextAttemptAt: null };
+        clearBody = policy.bodyRetention === "clear-on-terminal";
+        count = "dead";
+      } else {
+        outcome = {
+          error: message,
+          kind: "failed",
+          nextAttemptAt: now + mailOutboxRetryDelayMs(policy, entry.attempts),
+        };
+        count = "failed";
+      }
+    }
+    const completed = await store.completeClaim(entry.id, leaseToken, outcome, clearBody, now);
+    if (completed) {
+      result[count] += 1;
+    } else {
+      result.leaseLost += 1;
+    }
+  }
+  if (corrupt.length > 0) {
+    throw new Error(
+      `mail outbox relay quarantined ${corrupt.length} corrupt row(s) as dead letters and processed the rest of the claim (${result.sent} sent, ${result.cancelled} cancelled, ${result.failed} failed, ${result.dead} dead, ${result.leaseLost} lease-lost): ${corrupt.join("; ")}`,
+    );
+  }
+  return result;
 }

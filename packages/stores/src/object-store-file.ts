@@ -1,162 +1,141 @@
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
+import type { ListObjectsResult, ObjectStore, StoredBody, StoredObject } from "@kamski-js/core";
 import { isRecord } from "@kamski-js/core/internal";
 import {
   assertListOptions,
   assertObjectKey,
-  compareObjectKeys,
-  preparePut,
-  storedBody,
-  storedObjectFor,
+  etagOf,
+  objectBodyBytes,
+  paginateObjects,
+  resolvePutOptions,
+  storedBodyOf,
 } from "./object-store.ts";
-import type {
-  ListObjectsOptions,
-  ListObjectsResult,
-  ObjectStore,
-  StoredBody,
-  StoredObject,
-} from "@kamski-js/core";
 
-interface StoredMeta {
-  contentType: string;
-  etag: string;
-  metadata: Record<string, string>;
-}
-
-export interface FileObjectStoreOptions {
-  directory: string;
-}
-
-function pathFor(base: string, key: string, suffix: string): string {
-  return resolve(join(base, ...key.split("/"))) + suffix;
-}
-
-function isStoredMeta(value: unknown): value is StoredMeta {
-  return (
-    isRecord(value) &&
-    typeof value.contentType === "string" &&
-    typeof value.etag === "string" &&
-    isRecord(value.metadata) &&
-    Object.values(value.metadata).every((entry) => typeof entry === "string")
-  );
-}
-
-export function createFileObjectStore(options: FileObjectStoreOptions): ObjectStore {
-  if (typeof options.directory !== "string") {
+export function createFileObjectStore(options: { directory: string }): ObjectStore {
+  const directory: unknown = (options as { directory?: unknown } | undefined)?.directory;
+  if (typeof directory !== "string") {
     throw new TypeError("file object store directory must be a non-empty string");
   }
-  if (options.directory.length === 0) {
+  if (directory.length === 0) {
     throw new Error("file object store directory must be a non-empty string");
   }
-  const root = resolve(options.directory),
-    objectsDir = join(root, "objects"),
-    metaDir = join(root, "meta");
-  const readMeta = async (key: string): Promise<StoredMeta | null> => {
-    try {
-      const parsed: unknown = JSON.parse(await readFile(pathFor(metaDir, key, ".json"), "utf8"));
-      return isStoredMeta(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  };
-  const head = async (key: string): Promise<StoredObject | null> => {
-    assertObjectKey(key);
-    const meta = await readMeta(key);
-    if (meta === null) {
-      return null;
-    }
-    try {
-      const info = await stat(pathFor(objectsDir, key, ""));
-      return Object.freeze({
-        contentType: meta.contentType,
-        etag: meta.etag,
-        key,
-        metadata: Object.freeze({ ...meta.metadata }),
-        size: info.size,
-      });
-    } catch {
-      return null;
-    }
-  };
-  const collect = async (dir: string, prefix: string): Promise<string[]> => {
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return [];
-    }
-    const groups = await Promise.all(
-      entries
-        .toSorted((a, b) => compareObjectKeys(a.name, b.name))
-        .map(async (entry): Promise<string[]> => {
-          const path = join(dir, entry.name);
-          let isDirectory = entry.isDirectory();
-          if (!isDirectory && entry.isSymbolicLink()) {
-            const info = await stat(path);
-            isDirectory = info.isDirectory();
-          }
-          return isDirectory
-            ? collect(path, `${prefix}${entry.name}/`)
-            : [`${prefix}${entry.name}`];
-        }),
-    );
-    return groups.flat();
-  };
+  const objectPath = (key: string): string => join(directory, "objects", ...key.split("/")),
+    metaPath = (key: string): string => `${join(directory, "meta", ...key.split("/"))}.json`,
+    head = async (key: string): Promise<StoredObject | null> => {
+      const validKey = assertObjectKey(key);
+      let meta: unknown;
+      try {
+        meta = JSON.parse(await readFile(metaPath(validKey), "utf8"));
+      } catch {
+        return null;
+      }
+      if (
+        !isRecord(meta) ||
+        typeof meta.contentType !== "string" ||
+        typeof meta.etag !== "string" ||
+        !isRecord(meta.metadata)
+      ) {
+        return null;
+      }
+      const metadata: Record<string, string> = {};
+      for (const [name, value] of Object.entries(meta.metadata)) {
+        if (typeof value !== "string") {
+          return null;
+        }
+        metadata[name] = value;
+      }
+      try {
+        const info = await stat(objectPath(validKey));
+        if (!info.isFile()) {
+          return null;
+        }
+        return {
+          contentType: meta.contentType,
+          etag: meta.etag,
+          key: validKey,
+          lastModified: info.mtime.toISOString(),
+          metadata,
+          size: info.size,
+        };
+      } catch {
+        return null;
+      }
+    },
+    walk = async (current: string): Promise<string[]> => {
+      let entries;
+      try {
+        entries = await readdir(current, { withFileTypes: true });
+      } catch {
+        return [];
+      }
+      const keys: string[] = [];
+      for (const entry of entries) {
+        const path = join(current, entry.name),
+          info = entry.isSymbolicLink() ? await stat(path) : undefined;
+        if (entry.isDirectory() || info?.isDirectory() === true) {
+          keys.push(...(await walk(path)));
+        } else {
+          keys.push(relative(join(directory, "objects"), path).split(sep).join("/"));
+        }
+      }
+      return keys;
+    };
   return {
-    scope: "host",
     delete: async (key): Promise<void> => {
-      assertObjectKey(key);
-      await rm(pathFor(objectsDir, key, ""), { force: true });
-      await rm(pathFor(metaDir, key, ".json"), { force: true });
+      const validKey = assertObjectKey(key);
+      await rm(objectPath(validKey), { force: true });
+      await rm(metaPath(validKey), { force: true });
     },
     get: async (key): Promise<StoredBody | null> => {
       const object = await head(key);
       if (object === null) {
         return null;
       }
-      try {
-        return storedBody(object, await readFile(pathFor(objectsDir, key, "")));
-      } catch {
-        return null;
-      }
+      return storedBodyOf(object, await readFile(objectPath(object.key)));
     },
     head,
-    list: async (listOptions: ListObjectsOptions = {}): Promise<ListObjectsResult> => {
-      const { cursor, limit, prefix } = assertListOptions(listOptions),
-        collected = await collect(objectsDir, ""),
-        keys = collected
-          .filter((key) => key.startsWith(prefix) && key > cursor)
-          .toSorted(compareObjectKeys),
+    list: async (listOptions): Promise<ListObjectsResult> => {
+      const resolved = assertListOptions(listOptions),
+        keys = await walk(join(directory, "objects")),
         objects: StoredObject[] = [];
       for (const key of keys) {
         const object = await head(key);
         if (object !== null) {
           objects.push(object);
-          if (objects.length > limit) {
-            break;
-          }
         }
       }
-      const truncated = objects.length > limit,
-        page = truncated ? objects.slice(0, limit) : objects,
-        last = page.at(-1);
-      return truncated && last !== undefined
-        ? { cursor: last.key, objects: page, truncated }
-        : { objects: page, truncated };
+      return paginateObjects(objects, resolved);
     },
-    put: async (key, body, putOpts): Promise<StoredObject> => {
-      const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
-        object = await storedObjectFor(key, bytes, { contentType, metadata }),
-        objectPath = pathFor(objectsDir, key, ""),
-        metaPath = pathFor(metaDir, key, ".json");
-      await mkdir(dirname(objectPath), { recursive: true });
-      await mkdir(dirname(metaPath), { recursive: true });
-      await writeFile(objectPath, bytes);
+    put: async (key, body, putOptions): Promise<StoredObject> => {
+      const validKey = assertObjectKey(key),
+        resolved = resolvePutOptions(putOptions),
+        bytes = await objectBodyBytes(body),
+        object: StoredObject = {
+          contentType: resolved.contentType,
+          etag: await etagOf(bytes),
+          key: validKey,
+          metadata: resolved.metadata,
+          size: bytes.length,
+        };
+      await mkdir(dirname(objectPath(validKey)), { recursive: true });
+      await mkdir(dirname(metaPath(validKey)), { recursive: true });
+      await writeFile(objectPath(validKey), bytes);
       await writeFile(
-        metaPath,
-        JSON.stringify({ contentType, etag: object.etag, metadata } satisfies StoredMeta),
+        metaPath(validKey),
+        JSON.stringify({
+          contentType: object.contentType,
+          etag: object.etag,
+          metadata: object.metadata,
+        }),
       );
-      return object;
+      const info = await stat(objectPath(validKey));
+      return {
+        ...object,
+        lastModified: info.mtime.toISOString(),
+        metadata: { ...object.metadata },
+      };
     },
+    scope: "host",
   };
 }
