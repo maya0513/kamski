@@ -121,7 +121,7 @@ function runtimeChunk2(options: {
       ? []
       : ['  if ((mod.render ?? "static") === "static") return { skipped: true };']),
     "  const cacheEntry = pageCacheDecls.get(pattern);",
-    "  if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration)) {",
+    "  if (cacheEntry !== undefined && mod.streaming !== true && requestMayUseCache(request, cacheEntry.declaration)) {",
     "    const store = ensurePageCacheStore();",
     "    const key = cacheKeyFor(cacheEntry.keyPrefix + pathname, request, cacheEntry.declaration);",
     "    const cached = await store.get(key);",
