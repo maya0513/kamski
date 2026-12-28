@@ -213,12 +213,14 @@ export async function startDevServer(
           client.end();
         }
         ctx.clients.clear();
-        await Promise.race([
-          (ctx.vite as NonNullable<DevContext["vite"]>).close(),
-          new Promise<void>((resolvePromise) => {
-            setTimeout(resolvePromise, 2000);
-          }),
-        ]).catch(() => {});
+        try {
+          await Promise.race([
+            (ctx.vite as NonNullable<DevContext["vite"]>).close(),
+            new Promise<void>((resolvePromise) => {
+              setTimeout(resolvePromise, 2000);
+            }),
+          ]);
+        } catch {}
         await closeHttp();
       },
       port,
@@ -230,7 +232,9 @@ export async function startDevServer(
   } catch (error) {
     watcher.closed = true;
     clearTimeout(watcher.debounce as ReturnType<typeof setTimeout>);
-    await ctx.vite?.close().catch(() => {});
+    try {
+      await ctx.vite?.close();
+    } catch {}
     await closeHttp();
     throw error;
   }

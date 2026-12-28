@@ -238,14 +238,16 @@ export async function buildServerBundles(args: {
       workDir: args.workDir,
     });
   }
-  await extractServerCss({
-    alias: args.alias,
-    contentRuntimeFile: args.contentRuntimeFile,
-    entry: args.entryFile,
-    outDir: serverDir,
-    plugins: args.plugins,
-    root: args.root,
-  }).catch(() => {});
+  try {
+    await extractServerCss({
+      alias: args.alias,
+      contentRuntimeFile: args.contentRuntimeFile,
+      entry: args.entryFile,
+      outDir: serverDir,
+      plugins: args.plugins,
+      root: args.root,
+    });
+  } catch {}
   args.notes.push(...unusedVariantNotes(args.variantPairs, used));
   return { serverDir, workersDir };
 }

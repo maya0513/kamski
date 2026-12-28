@@ -16,6 +16,17 @@ export interface WatcherState {
   started: boolean;
 }
 
+async function snapshotOrCurrent(
+  ctx: DevContext,
+  current: Map<string, string>,
+): Promise<Map<string, string>> {
+  try {
+    return await snapshotSources(ctx);
+  } catch {
+    return current;
+  }
+}
+
 export function createWatcherState(ctx: DevContext): WatcherState {
   const state = {
     building: false,
@@ -38,7 +49,7 @@ export function createWatcherState(ctx: DevContext): WatcherState {
         ctx.stats.watchFailures += 1;
       }
     }
-    state.snapshot = await snapshotSources(ctx).catch(() => state.snapshot);
+    state.snapshot = await snapshotOrCurrent(ctx, state.snapshot);
     state.building = false;
     ctx.stats.building = false;
     const changedDuring = [...new Set([...before.keys(), ...state.snapshot.keys()])].filter(
@@ -126,7 +137,7 @@ export function createWatcherState(ctx: DevContext): WatcherState {
       }
     } catch {
       ctx.stats.watchFailures += 1;
-      state.snapshot = await snapshotSources(ctx).catch(() => state.snapshot);
+      state.snapshot = await snapshotOrCurrent(ctx, state.snapshot);
     } finally {
       state.classifying = false;
       if (state.queuedNotify !== null && !state.building) {
