@@ -119,6 +119,7 @@ export interface CloudflareOutputArgs {
   loaderSrc?: string | undefined;
   pages: readonly string[];
   root: string;
+  staticHeaderRules?: readonly unknown[] | undefined;
   stash?: string | null | undefined;
   stylesheets?: readonly string[] | undefined;
   workDir: string;
@@ -165,6 +166,7 @@ export async function writeCloudflareOutput(
     ogImageFontsBase64:
       fonts === undefined ? undefined : fonts.map((font) => Buffer.from(font).toString("base64")),
     pages: args.pages,
+    staticHeaderRules: args.staticHeaderRules,
     stylesheets: args.stylesheets,
   });
   await writeFile(join(dir, "worker.ts"), worker);

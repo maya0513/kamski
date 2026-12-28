@@ -232,13 +232,14 @@ export async function buildOutputs(ctx: BuildContext): Promise<BuildResult> {
   const userHeaders = publicFiles.includes("_headers")
     ? await readFile(join(root, config.publicDir, "_headers"), "utf8")
     : null;
+  const staticHeaderRules = userHeaders === null ? [] : parseHeadersFile(userHeaders);
   await writeBuildManifest(root, {
     config,
     feedPaths: extras.feedPaths,
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
     pages: manifest.routes.map((route) => route.pattern),
-    staticHeaderRules: userHeaders === null ? [] : parseHeadersFile(userHeaders),
+    staticHeaderRules,
     stylesheets,
   });
   await writeCloudflareOutput({
@@ -253,6 +254,7 @@ export async function buildOutputs(ctx: BuildContext): Promise<BuildResult> {
     loaderSrc,
     pages: manifest.routes.map((route) => route.pattern),
     root,
+    staticHeaderRules,
     stash,
     stylesheets,
     workDir,
