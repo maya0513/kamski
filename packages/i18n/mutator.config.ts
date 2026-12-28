@@ -8,5 +8,5 @@ import { defineConfig } from "@mizchi/mutator";
 
 export default defineConfig({
   concurrency: 4,
-  include: ["src/config.ts", "src/format.ts", "src/icu.ts", "src/message.ts"],
+  include: ["src/config.ts", "src/format.ts", "src/icu-format.ts", "src/icu-parse.ts", "src/message.ts"],
 });

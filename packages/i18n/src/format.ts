@@ -11,94 +11,68 @@ export interface LocaleFormatters {
   list(values: readonly string[], options?: Intl.ListFormatOptions): string;
 }
 
-const FORMATTER_CACHE_LIMIT = 64;
-
+const MAX_CACHED_FORMATTERS = 128;
 const dateCache = new Map<string, Intl.DateTimeFormat>();
 const numberCache = new Map<string, Intl.NumberFormat>();
-const pluralCache = new Map<string, Intl.PluralRules>();
-const relativeCache = new Map<string, Intl.RelativeTimeFormat>();
+const relativeTimeCache = new Map<string, Intl.RelativeTimeFormat>();
 const listCache = new Map<string, Intl.ListFormat>();
 
-function optionsKey(options: object | undefined): string | null {
+function stableOptions(options: object | undefined): string {
   if (options === undefined) {
     return "";
   }
-  const entries: [string, unknown][] = [];
-  for (const [key, value] of Object.entries(options)) {
-    if (value !== undefined) {
-      if (
-        (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") ||
-        (typeof value === "number" && !Number.isFinite(value))
-      ) {
-        return null;
-      }
-      entries.push([key, value]);
-    }
-  }
-  if (entries.length === 0) {
-    return "";
-  }
-  if (entries.length === 1) {
-    return JSON.stringify(entries[0]);
-  }
-  entries.sort(([a], [b]) => a.localeCompare(b));
+  const entries = Object.entries(options)
+    .filter(([, value]) => value !== undefined)
+    .toSorted(([left], [right]) => (left < right ? -1 : 1));
   return JSON.stringify(entries);
 }
 
-function cachedFormatter<T>(args: {
-  cache: Map<string, T>;
-  create(): T;
-  locale: string;
-  options: object | undefined;
-}): T {
-  const key = optionsKey(args.options);
-  if (key === null) {
-    return args.create();
+function cached<T>(map: Map<string, T>, key: string, create: () => T): T {
+  const existing = map.get(key);
+  if (existing !== undefined) {
+    return existing;
   }
-  const cacheKey = `${args.locale}\0${key}`,
-    hit = args.cache.get(cacheKey);
-  if (hit !== undefined) {
-    return hit;
+  const created = create();
+  if (map.size >= MAX_CACHED_FORMATTERS) {
+    map.clear();
   }
-  const formatter = args.create();
-  if (args.cache.size >= FORMATTER_CACHE_LIMIT) {
-    args.cache.delete(String(args.cache.keys().next().value));
-  }
-  args.cache.set(cacheKey, formatter);
-  return formatter;
+  map.set(key, created);
+  return created;
 }
 
-export function dateFormatter(
+function dateFormatter(locale: string, options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  return cached(
+    dateCache,
+    `${locale}\0${stableOptions(options)}`,
+    () => new Intl.DateTimeFormat(locale, options),
+  );
+}
+
+function numberFormatter(locale: string, options?: Intl.NumberFormatOptions): Intl.NumberFormat {
+  return cached(
+    numberCache,
+    `${locale}\0${stableOptions(options)}`,
+    () => new Intl.NumberFormat(locale, options),
+  );
+}
+
+function relativeTimeFormatter(
   locale: string,
-  options?: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  return cachedFormatter({
-    cache: dateCache,
-    create: () => new Intl.DateTimeFormat(locale, options),
-    locale,
-    options,
-  });
+  options?: Intl.RelativeTimeFormatOptions,
+): Intl.RelativeTimeFormat {
+  return cached(
+    relativeTimeCache,
+    `${locale}\0${stableOptions(options)}`,
+    () => new Intl.RelativeTimeFormat(locale, options),
+  );
 }
 
-export function numberFormatter(
-  locale: string,
-  options?: Intl.NumberFormatOptions,
-): Intl.NumberFormat {
-  return cachedFormatter({
-    cache: numberCache,
-    create: () => new Intl.NumberFormat(locale, options),
-    locale,
-    options,
-  });
-}
-
-export function pluralRules(locale: string, options: Intl.PluralRulesOptions): Intl.PluralRules {
-  return cachedFormatter({
-    cache: pluralCache,
-    create: () => new Intl.PluralRules(locale, options),
-    locale,
-    options,
-  });
+function listFormatter(locale: string, options?: Intl.ListFormatOptions): Intl.ListFormat {
+  return cached(
+    listCache,
+    `${locale}\0${stableOptions(options)}`,
+    () => new Intl.ListFormat(locale, options),
+  );
 }
 
 export function formatDate(
@@ -139,12 +113,7 @@ export function formatRelativeTime(
   options: Intl.RelativeTimeFormatOptions & { unit: Intl.RelativeTimeFormatUnit },
 ): string {
   const { unit, ...rest } = options;
-  return cachedFormatter({
-    cache: relativeCache,
-    create: () => new Intl.RelativeTimeFormat(locale, rest),
-    locale,
-    options: rest,
-  }).format(value, unit);
+  return relativeTimeFormatter(locale, rest).format(value, unit);
 }
 
 export function formatList(
@@ -152,12 +121,7 @@ export function formatList(
   values: readonly string[],
   options?: Intl.ListFormatOptions,
 ): string {
-  return cachedFormatter({
-    cache: listCache,
-    create: () => new Intl.ListFormat(locale, options),
-    locale,
-    options,
-  }).format(values);
+  return listFormatter(locale, options).format(values);
 }
 
 export function createFormatters(locale: string): LocaleFormatters {

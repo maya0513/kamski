@@ -5,14 +5,12 @@ export {
   localePrefix,
   localizePath,
   splitLocalePath,
+  unknownLocaleError,
   validateI18nConfig,
   type I18nConfig,
   type LocaleAlternate,
+  type LocaleAlternateHref,
   type LocalePathConfig,
-  type LocalePath,
-  type MessageFormatKind,
-  type MissingContentPolicy,
-  type MissingTranslationPolicy,
   type ResolvedI18nConfig,
 } from "./config.ts";
 export {
@@ -25,7 +23,13 @@ export {
   formatRelativeTime,
   type LocaleFormatters,
 } from "./format.ts";
-export { formatIcuMessage, parseIcuMessage } from "./icu.ts";
+export {
+  formatIcuMessage,
+  parseIcuMessage,
+  type IcuChoice,
+  type IcuNode,
+  type IcuNumberStyle,
+} from "./icu.ts";
 export {
   assertMessageDictionary,
   checkDictionaries,
@@ -33,6 +37,7 @@ export {
   formatSimpleMessage,
   type MessageDictionaries,
   type MessageDictionary,
+  type MessageValue,
   type MessageValues,
   type Translator,
 } from "./message.ts";

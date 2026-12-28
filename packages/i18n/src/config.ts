@@ -1,29 +1,44 @@
-import { isRecord, normalizeRelativePath, unknownKeyOf } from "@kamski-js/core/internal";
-
-export type MissingTranslationPolicy = "error" | "fallback";
-export type MessageFormatKind = "simple" | "icu";
-export type MissingContentPolicy = "notFound" | "fallback";
-
 export interface I18nConfig {
-  locales: string[];
-  prefixDefaultLocale?: boolean;
-  missingTranslation?: MissingTranslationPolicy;
-  messageFormat?: MessageFormatKind;
-  missingContent?: MissingContentPolicy;
-  messagesDir?: string;
+  readonly defaultLocale?: string;
+  readonly locales: readonly string[];
+  readonly prefixDefaultLocale?: boolean;
+  readonly missingTranslation?: "error" | "fallback";
+  readonly messageFormat?: "simple" | "icu";
+  readonly missingContent?: "notFound" | "fallback";
+  readonly messagesDir?: string;
 }
 
 export interface ResolvedI18nConfig {
-  locales: string[];
-  defaultLocale: string;
-  prefixDefaultLocale: boolean;
-  missingTranslation: MissingTranslationPolicy;
-  messageFormat: MessageFormatKind;
-  missingContent: MissingContentPolicy;
-  messagesDir: string;
+  readonly defaultLocale: string;
+  readonly locales: string[];
+  readonly prefixDefaultLocale: boolean;
+  readonly missingTranslation: "error" | "fallback";
+  readonly messageFormat: "simple" | "icu";
+  readonly missingContent: "notFound" | "fallback";
+  readonly messagesDir: string;
 }
 
-const I18N_KEYS = new Set([
+export interface LocalePathConfig {
+  readonly defaultLocale: string;
+  readonly locales: readonly string[];
+  readonly prefixDefaultLocale: boolean;
+}
+
+export interface LocaleAlternate {
+  readonly locale: string;
+  readonly path: string;
+}
+
+export interface LocaleAlternateHref {
+  readonly locale: string;
+  readonly href: string;
+}
+
+const LANGUAGE = /^[A-Za-z]{2,3}$/u;
+const SCRIPT = /^[A-Za-z]{4}$/u;
+const REGION = /^(?:[A-Za-z]{2}|\d{3})$/u;
+const VARIANT = /^(?:[A-Za-z][0-9A-Za-z]{4,7}|\d[0-9A-Za-z]{3})$/u;
+const KNOWN_KEYS = [
   "defaultLocale",
   "locales",
   "prefixDefaultLocale",
@@ -31,163 +46,200 @@ const I18N_KEYS = new Set([
   "messageFormat",
   "missingContent",
   "messagesDir",
-]);
-
-const LOCALE_SHAPE =
-  /^[A-Za-z]{2,3}(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$/u;
-
-function parseLocale(value: string): Intl.Locale | null {
-  try {
-    return new Intl.Locale(value);
-  } catch {
-    return null;
-  }
-}
+];
+const RESERVED_DIRS = new Set([".git", ".kamski", "node_modules"]);
 
 export function canonicalLocaleTag(value: unknown): string | null {
-  if (typeof value !== "string" || !LOCALE_SHAPE.test(value)) {
-    return null;
-  }
-  const locale = parseLocale(value);
-  if (locale === null) {
-    return null;
-  }
-  if (value.split("-")[0]?.toLowerCase() === "und") {
-    return null;
-  }
-  return locale.toString();
-}
-
-function assertLocaleTag(label: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new TypeError(
-      `kamski config: ${label} must be a BCP 47 language tag such as "ja" or "ja-JP": ${JSON.stringify(value)}`,
-    );
+    return null;
   }
-  const canonical = canonicalLocaleTag(value);
-  if (canonical === null) {
-    throw new Error(
-      `kamski config: ${label} must be a BCP 47 language tag such as "ja" or "ja-JP": ${JSON.stringify(value)}`,
-    );
+  const dash = value.indexOf("-");
+  const language = dash === -1 ? value : value.slice(0, dash);
+  const parts = dash === -1 ? [] : value.slice(dash + 1).split("-");
+  if (!LANGUAGE.test(language) || language.toLowerCase() === "und") {
+    return null;
   }
-  return canonical;
+  const canonical = [language.toLowerCase()];
+  let index = 0;
+  const script = parts[index];
+  if (script !== undefined && SCRIPT.test(script)) {
+    canonical.push(script.charAt(0).toUpperCase() + script.slice(1).toLowerCase());
+    index += 1;
+  }
+  const region = parts[index];
+  if (region !== undefined && REGION.test(region)) {
+    canonical.push(region.toUpperCase());
+    index += 1;
+  }
+  const variants = new Set<string>();
+  for (const subtag of parts.slice(index)) {
+    const variant = subtag.toLowerCase();
+    if (!VARIANT.test(variant) || variants.has(variant)) {
+      return null;
+    }
+    variants.add(variant);
+    canonical.push(variant);
+  }
+  return canonical.join("-");
 }
 
-function normalizeMessagesDir(value: unknown): string {
+function configError(message: string): Error {
+  return new Error(`kamski config: ${message}`);
+}
+
+function configTypeError(message: string): TypeError {
+  return new TypeError(`kamski config: ${message}`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function tagError(subject: string, value: unknown): Error {
+  const message = `${subject} must be a BCP 47 language tag such as "ja" or "ja-JP": ${JSON.stringify(value)}`;
+  return typeof value === "string" ? configError(message) : configTypeError(message);
+}
+
+function enumValue<T extends string>(args: {
+  subject: string;
+  value: unknown;
+  allowed: readonly T[];
+  fallback: T;
+}): T {
+  const { allowed, fallback, subject, value } = args;
+  if (value === undefined) {
+    return fallback;
+  }
+  const found = allowed.find((entry) => entry === value);
+  if (found !== undefined) {
+    return found;
+  }
+  const message = `${subject} must be one of ${allowed.map((entry) => JSON.stringify(entry)).join(", ")}: ${JSON.stringify(value)}`;
+  throw typeof value === "string" ? configError(message) : configTypeError(message);
+}
+
+function messagesDirValue(value: unknown): string {
   if (value === undefined) {
     return "messages";
   }
   if (typeof value !== "string") {
-    throw new TypeError("kamski config: i18n.messagesDir must be a non-empty string");
+    throw configTypeError("i18n.messagesDir must be a non-empty string");
   }
-  if (value.length === 0) {
-    throw new Error("kamski config: i18n.messagesDir must be a non-empty string");
+  if (value === "") {
+    throw configError("i18n.messagesDir must be a non-empty string");
   }
-  return normalizeRelativePath("kamski config: i18n.messagesDir", value, {
-    reservedFirstSegment: true,
-  });
-}
-
-function assertChoice<T extends string>(args: {
-  label: string;
-  value: unknown;
-  choices: readonly T[];
-  fallback: T;
-}): T {
-  const { choices, fallback, label, value } = args;
-  if (value === undefined) {
-    return fallback;
+  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
+    throw configError(
+      `i18n.messagesDir must be a relative path inside the app: ${JSON.stringify(value)}`,
+    );
   }
-  for (const choice of choices) {
-    if (value === choice) {
-      return choice;
+  let normalized = value;
+  while (normalized.startsWith("./")) {
+    normalized = normalized.slice(2);
+  }
+  while (normalized.endsWith("/")) {
+    normalized = normalized.slice(0, -1);
+  }
+  if (normalized === "") {
+    throw configError(`i18n.messagesDir must not be empty: ${JSON.stringify(value)}`);
+  }
+  const segments = normalized.split("/");
+  if (segments.includes("..")) {
+    throw configError(`i18n.messagesDir must not contain "..": ${JSON.stringify(value)}`);
+  }
+  for (const reserved of RESERVED_DIRS) {
+    if (normalized === reserved || normalized.startsWith(`${reserved}/`)) {
+      throw configError(
+        `i18n.messagesDir must not be inside ${reserved}: ${JSON.stringify(value)}`,
+      );
     }
   }
-  if (typeof value !== "string") {
-    throw new TypeError(
-      `kamski config: ${label} must be one of ${choices.map((choice) => JSON.stringify(choice)).join(", ")}: ${JSON.stringify(value)}`,
-    );
-  }
-  throw new Error(
-    `kamski config: ${label} must be one of ${choices.map((choice) => JSON.stringify(choice)).join(", ")}: ${JSON.stringify(value)}`,
-  );
+  return normalized;
 }
 
-export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nConfig {
-  if (!isRecord(value)) {
-    throw new TypeError("kamski config: i18n must be an object");
+function localesValue(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw configTypeError("i18n.locales must be a non-empty array of BCP 47 language tags");
   }
-  const key = unknownKeyOf(value, I18N_KEYS);
-  if (key !== undefined) {
-    throw new Error(
-      `kamski config: unknown key "i18n.${key}": known keys are ${[...I18N_KEYS].join(", ")}`,
-    );
-  }
-  if (!Array.isArray(value.locales)) {
-    throw new TypeError("kamski config: i18n.locales must be a non-empty array of language tags");
-  }
-  if (value.locales.length === 0) {
-    throw new Error("kamski config: i18n.locales must be a non-empty array of language tags");
+  if (value.length === 0) {
+    throw configError("i18n.locales must be a non-empty array of BCP 47 language tags");
   }
   const locales: string[] = [];
-  for (const entry of value.locales) {
-    const canonical = assertLocaleTag("i18n.locales entry", entry);
+  for (const entry of value) {
+    const canonical = canonicalLocaleTag(entry);
+    if (canonical === null) {
+      throw tagError("i18n.locales entry", entry);
+    }
     if (locales.includes(canonical)) {
-      throw new Error(`kamski config: i18n.locales contains a duplicate: ${canonical}`);
+      throw configError(
+        `i18n.locales contains duplicate locale ${JSON.stringify(canonical)} after canonicalization`,
+      );
     }
     locales.push(canonical);
   }
-  const defaultLocale = assertLocaleTag("lang", lang);
-  if (
-    value.defaultLocale !== undefined &&
-    assertLocaleTag("i18n.defaultLocale", value.defaultLocale) !== defaultLocale
-  ) {
-    throw new Error(
-      `kamski config: i18n.defaultLocale must match lang (${defaultLocale}); declare the default locale with lang`,
-    );
+  return locales;
+}
+
+export function validateI18nConfig(input: unknown, lang: unknown): ResolvedI18nConfig {
+  if (!isRecord(input)) {
+    throw configTypeError("i18n must be an object");
+  }
+  for (const key of Object.keys(input)) {
+    if (!KNOWN_KEYS.includes(key)) {
+      throw configError(
+        `unknown key ${JSON.stringify(`i18n.${key}`)}: known keys are ${KNOWN_KEYS.join(", ")}`,
+      );
+    }
+  }
+  const locales = localesValue(input.locales);
+  const defaultLocale = canonicalLocaleTag(lang);
+  if (defaultLocale === null) {
+    throw tagError("lang", lang);
+  }
+  if (input.defaultLocale !== undefined) {
+    const declared = canonicalLocaleTag(input.defaultLocale);
+    if (declared === null) {
+      throw tagError("i18n.defaultLocale", input.defaultLocale);
+    }
+    if (declared !== defaultLocale) {
+      throw configError(
+        `i18n.defaultLocale must match lang: i18n.defaultLocale is ${declared} and lang is ${defaultLocale}`,
+      );
+    }
   }
   if (!locales.includes(defaultLocale)) {
-    throw new Error(
-      `kamski config: lang ${defaultLocale} is the default locale and must be one of i18n.locales: ${locales.join(", ")}`,
+    throw configError(
+      `lang ${defaultLocale} is the default locale and must be one of i18n.locales: ${locales.join(", ")}`,
     );
   }
-  if (value.prefixDefaultLocale !== undefined && typeof value.prefixDefaultLocale !== "boolean") {
-    throw new TypeError("kamski config: i18n.prefixDefaultLocale must be a boolean");
+  const prefix = input.prefixDefaultLocale;
+  if (prefix !== undefined && typeof prefix !== "boolean") {
+    throw configTypeError("i18n.prefixDefaultLocale must be a boolean");
   }
   return {
     defaultLocale,
     locales,
-    messageFormat: assertChoice({
-      choices: ["simple", "icu"],
+    messageFormat: enumValue({
+      allowed: ["simple", "icu"],
       fallback: "simple",
-      label: "i18n.messageFormat",
-      value: value.messageFormat,
+      subject: "i18n.messageFormat",
+      value: input.messageFormat,
     }),
-    messagesDir: normalizeMessagesDir(value.messagesDir),
-    missingContent: assertChoice({
-      choices: ["notFound", "fallback"],
+    messagesDir: messagesDirValue(input.messagesDir),
+    missingContent: enumValue({
+      allowed: ["notFound", "fallback"],
       fallback: "notFound",
-      label: "i18n.missingContent",
-      value: value.missingContent,
+      subject: "i18n.missingContent",
+      value: input.missingContent,
     }),
-    missingTranslation: assertChoice({
-      choices: ["error", "fallback"],
+    missingTranslation: enumValue({
+      allowed: ["error", "fallback"],
       fallback: "error",
-      label: "i18n.missingTranslation",
-      value: value.missingTranslation,
+      subject: "i18n.missingTranslation",
+      value: input.missingTranslation,
     }),
-    prefixDefaultLocale: value.prefixDefaultLocale ?? false,
+    prefixDefaultLocale: prefix ?? false,
   };
-}
-
-export interface LocalePathConfig {
-  locales: readonly string[];
-  defaultLocale: string;
-  prefixDefaultLocale: boolean;
-}
-
-export function localePrefix(locale: string, config: LocalePathConfig): string {
-  return locale === config.defaultLocale && !config.prefixDefaultLocale ? "" : `/${locale}`;
 }
 
 export function unknownLocaleError(locale: string, config: LocalePathConfig): Error {
@@ -196,12 +248,18 @@ export function unknownLocaleError(locale: string, config: LocalePathConfig): Er
   );
 }
 
-export function localizePath(path: string, locale: string, config: LocalePathConfig): string {
+export function localePrefix(locale: string, config: LocalePathConfig): string {
   if (!config.locales.includes(locale)) {
     throw unknownLocaleError(locale, config);
   }
+  return locale === config.defaultLocale && !config.prefixDefaultLocale ? "" : `/${locale}`;
+}
+
+export function localizePath(path: string, locale: string, config: LocalePathConfig): string {
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
-    throw new Error(`kamski i18n: path must be an absolute path: ${JSON.stringify(path)}`);
+    throw new Error(
+      `kamski i18n: path must be an absolute path such as "/articles": ${JSON.stringify(path)}`,
+    );
   }
   const prefix = localePrefix(locale, config);
   if (prefix === "") {
@@ -210,44 +268,37 @@ export function localizePath(path: string, locale: string, config: LocalePathCon
   return path === "/" ? prefix : `${prefix}${path}`;
 }
 
-export interface LocalePath {
-  locale: string;
-  path: string;
-}
-
-export function splitLocalePath(pathname: string, config: LocalePathConfig): LocalePath | null {
-  const segments = pathname.split("/").filter((segment) => segment !== "");
-  const [first] = segments;
-  const matched =
-    first === undefined
-      ? undefined
-      : config.locales.find((locale) => locale.toLowerCase() === first.toLowerCase());
-  if (matched !== undefined) {
-    if (first !== matched) {
-      return null;
+export function splitLocalePath(
+  path: string,
+  config: LocalePathConfig,
+): { locale: string; path: string } | null {
+  for (const locale of config.locales.filter(
+    (entry) => entry !== config.defaultLocale || config.prefixDefaultLocale,
+  )) {
+    if (path === `/${locale}`) {
+      return { locale, path: "/" };
     }
-    if (matched === config.defaultLocale && !config.prefixDefaultLocale) {
-      return null;
+    if (path.startsWith(`/${locale}/`)) {
+      return { locale, path: path.slice(locale.length + 1) };
     }
-    const rest = segments.slice(1);
-    return { locale: matched, path: rest.length === 0 ? "/" : `/${rest.join("/")}` };
   }
   if (config.prefixDefaultLocale) {
     return null;
   }
-  return { locale: config.defaultLocale, path: pathname };
+  const canonical = canonicalLocaleTag(path.split("/")[1]);
+  if (canonical !== null && config.locales.includes(canonical)) {
+    return null;
+  }
+  return { locale: config.defaultLocale, path };
 }
-
-export type LocaleAlternate = LocalePath;
 
 export function alternatesForPath(
   path: string,
   config: LocalePathConfig,
   available?: readonly string[],
 ): LocaleAlternate[] {
-  return config.locales
-    .filter((locale) => available === undefined || available.includes(locale))
-    .map((locale) => ({ locale, path: localizePath(path, locale, config) }));
+  const locales = available ?? config.locales;
+  return locales.map((locale) => ({ locale, path: localizePath(path, locale, config) }));
 }
 
 export function alternateHrefs(
@@ -255,7 +306,7 @@ export function alternateHrefs(
   site: string | undefined,
   defaultLocale: string | undefined,
 ): {
-  alternates: { locale: string; href: string }[] | undefined;
+  alternates: LocaleAlternateHref[] | undefined;
   defaultAlternateHref: string | undefined;
 } {
   if (alternates === undefined || alternates.length === 0) {

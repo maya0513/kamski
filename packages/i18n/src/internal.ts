@@ -1,6 +1,1 @@
-export {
-  assertMessageDictionary,
-  checkDictionaries,
-  createTranslator,
-  type MessageDictionaries,
-} from "./message.ts";
+export { assertMessageDictionary, checkDictionaries, type MessageDictionaries } from "./message.ts";
