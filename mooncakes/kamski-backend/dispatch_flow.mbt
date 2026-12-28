@@ -308,6 +308,18 @@ async fn resolve_requirements(
             for cookie in failure.set_cookies {
               state.cookies.push(cookie)
             }
+            if failure.status < 400 ||
+              failure.status > 599 ||
+              failure.code.is_empty() ||
+              has_control(failure.code) {
+              report_error(
+                state,
+                "requirement_failed",
+                "requirement \{runner.declaration.name} failed with invalid status \{failure.status} or code",
+                500,
+              )
+              return Err(error_response(state, 500, "internal_error"))
+            }
             return Err(error_response(state, failure.status, failure.code))
           }
         }

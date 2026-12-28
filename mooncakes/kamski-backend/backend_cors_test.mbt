@@ -298,6 +298,19 @@ async test "BV-36 socket upgrade verdicts" {
       handler=_ => socket_response(),
     ),
   )
+  // A socket output declared with any other status is refused:
+  // the accepted upgrade answers 101 and nothing else.
+  assert_true(
+    endpoint(
+      method=@core.Method::Get,
+      path="/socket",
+      input=no_input(),
+      output=SocketOutput(s_obj([("text", s_str())])),
+      auth=Public,
+      handler=_ => socket_response(),
+    )
+    is Err(_),
+  )
   let router = must(Router::new([declared]))
   let plain = dispatch_at(router, make_request(@core.Method::Get, "/socket"))
   assert_eq(plain.status, 426)

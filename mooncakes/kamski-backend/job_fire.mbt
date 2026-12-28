@@ -189,49 +189,24 @@ pub async fn JobQueue::dead_letters(
     MemoryQueue => Ok(self.dead.val.copy())
     _ =>
       match self.producer.hooks.dead_letters {
-        Some(hook) =>
-          try {
-            let letters = hook()
-            Ok(
-              letters.map(fn(letter) {
-                {
-                  attempts: json_number(
-                    @validation.json_field(letter, "attempts"),
-                  )
-                  .map(fn(n) { n.to_int() })
-                  .unwrap_or(0),
-                  dead_at_ms: json_number(
-                    @validation.json_field(letter, "deadAt"),
-                  )
-                  .map(fn(n) { n.to_int64() })
-                  .unwrap_or(0L),
-                  error_name: json_string(
-                    @validation.json_field(letter, "errorName"),
-                  ).unwrap_or(""),
-                  id: json_string(@validation.json_field(letter, "id")).unwrap_or(
-                    "",
-                  ),
-                  idempotency_key: json_string(
-                    @validation.json_field(letter, "idempotencyKey"),
-                  ),
-                  name: json_string(@validation.json_field(letter, "name")).unwrap_or(
-                    "",
-                  ),
-                  payload: @validation.json_field(letter, "payload").unwrap_or(
-                    @json.Json::null(),
-                  ),
-                  schedule_id: json_string(
-                    @validation.json_field(letter, "scheduleId"),
-                  ),
-                  scheduled_at_ms: json_number(
-                    @validation.json_field(letter, "scheduledAt"),
-                  ).map(fn(n) { n.to_int64() }),
-                }
-              }),
-            )
-          } catch {
-            error => Err(JobSend("\{error}"))
+        Some(hook) => {
+          let letters = hook() catch {
+            error => return Err(JobSend("\{error}"))
           }
+          let parsed : Array[DeadLetter] = []
+          for letter in letters {
+            match parse_dead_letter(letter) {
+              Some(dead) => parsed.push(dead)
+              None =>
+                return Err(
+                  JobSend(
+                    "the deadLetters producer hook returned a letter outside the B-41 shape; no field is defaulted",
+                  ),
+                )
+            }
+          }
+          Ok(parsed)
+        }
         None =>
           Err(
             JobSend(
@@ -240,6 +215,58 @@ pub async fn JobQueue::dead_letters(
           )
       }
   }
+}
+
+///|
+/// Parses one dead letter in the exact B-41 wire shape. A missing
+/// or mistyped field rejects the letter instead of defaulting it.
+fn parse_dead_letter(letter : @json.Json) -> DeadLetter? {
+  guard json_number(@validation.json_field(letter, "attempts"))
+    is Some(attempts) else {
+    return None
+  }
+  guard json_number(@validation.json_field(letter, "deadAt")) is Some(dead_at) else {
+    return None
+  }
+  guard json_string(@validation.json_field(letter, "errorName"))
+    is Some(error_name) else {
+    return None
+  }
+  guard json_string(@validation.json_field(letter, "id")) is Some(id) else {
+    return None
+  }
+  guard json_string(@validation.json_field(letter, "name")) is Some(name) else {
+    return None
+  }
+  guard @validation.json_field(letter, "payload") is Some(payload) else {
+    return None
+  }
+  let idempotency_key = match @validation.json_field(letter, "idempotencyKey") {
+    Some(@json.Json::String(key)) => Some(key)
+    Some(@json.Json::Null) => None
+    _ => return None
+  }
+  let schedule_id = match @validation.json_field(letter, "scheduleId") {
+    Some(@json.Json::String(id)) => Some(id)
+    Some(@json.Json::Null) => None
+    _ => return None
+  }
+  let scheduled_at_ms = match @validation.json_field(letter, "scheduledAt") {
+    Some(@json.Json::Number(at, ..)) => Some(at.to_int64())
+    Some(@json.Json::Null) => None
+    _ => return None
+  }
+  Some({
+    attempts: attempts.to_int(),
+    dead_at_ms: dead_at.to_int64(),
+    error_name,
+    id,
+    idempotency_key,
+    name,
+    payload,
+    schedule_id,
+    scheduled_at_ms,
+  })
 }
 
 ///|

@@ -164,7 +164,7 @@ fn operation_json(endpoint : Endpoint) -> @json.Json {
         let framework_codes = json_string(
           @validation.json_field(entry.1, "description"),
         ).unwrap_or("")
-        let merged = @validation.json_object([
+        let merged_pairs : Array[(String, @json.Json)] = [
           (
             "description",
             @json.Json::string("declared error; framework: " + framework_codes),
@@ -195,7 +195,13 @@ fn operation_json(endpoint : Endpoint) -> @json.Json {
               ),
             ]),
           ),
-        ])
+        ]
+        // Declared error headers survive the merge (B-31).
+        match @validation.json_field(declared, "headers") {
+          Some(headers) => merged_pairs.push(("headers", headers))
+          None => ()
+        }
+        let merged = @validation.json_object(merged_pairs)
         let index = responses.length()
         ignore(index)
         for i, existing in responses {
@@ -203,7 +209,6 @@ fn operation_json(endpoint : Endpoint) -> @json.Json {
             responses[i] = (status, merged)
           }
         }
-        ignore(declared)
       }
     }
   }

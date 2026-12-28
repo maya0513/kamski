@@ -81,8 +81,19 @@ fn check_output_shape(
         check_placement(schema, location + " event " + name, false, false)
       }
     }
-    SocketOutput(schema) =>
+    SocketOutput(schema) => {
       check_placement(schema, location + " socket message", false, false)
+      if status != 101 {
+        raise DeclarationRaised(
+          decl_error(
+            "invalid_status",
+            location,
+            "a socket output is declared with status \{status}, but an accepted upgrade answers 101",
+            "declare status 101 for a socket output",
+          ),
+        )
+      }
+    }
     RedirectOutput =>
       if status < 300 || status > 399 {
         raise DeclarationRaised(
