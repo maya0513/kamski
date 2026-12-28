@@ -33,6 +33,7 @@ export function createWatcherState(ctx: DevContext): WatcherState {
   state.runBuild = async (notify?: boolean): Promise<void> => {
     state.building = true;
     ctx.stats.building = true;
+    const before = state.snapshot;
     try {
       await buildPass(ctx, notify);
     } catch {
@@ -43,6 +44,14 @@ export function createWatcherState(ctx: DevContext): WatcherState {
     state.snapshot = await snapshotSources(ctx).catch(() => state.snapshot);
     state.building = false;
     ctx.stats.building = false;
+    const changedDuring = [...new Set([...before.keys(), ...state.snapshot.keys()])].filter(
+      (file) => before.get(file) !== state.snapshot.get(file),
+    );
+    if (changedDuring.some((file) => watchChangeKind(ctx, "change", file) === "structural")) {
+      state.queuedNotify = true;
+      ctx.stats.dirty = true;
+      ctx.changedFiles.push(...changedDuring);
+    }
     if (state.queuedNotify !== null && !state.closed) {
       const next = state.queuedNotify;
       state.queuedNotify = null;
