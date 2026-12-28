@@ -36,23 +36,17 @@ export function contentRuntimePlugin(contentRuntimeFile: string): Plugin {
   };
 }
 
-function serverClientPlugin(): Plugin {
+function serverClientPlugin(alias: readonly FrameworkAlias[]): Plugin {
+  const clientAlias = alias.find((entry) => entry.find.test("@kamski-js/frontend/client")),
+    replacement = (clientAlias as FrameworkAlias).replacement.replace(
+      /client\/client\.(?:ts|js)$/u,
+      (match) => match.replace("client/client", "client/server-client"),
+    );
   return {
     enforce: "pre",
-    load(id: string): string | null {
-      if (id !== "\0kamski-server-client") {
-        return null;
-      }
-      return [
-        "export const csrfCookieName = null;",
-        "export function createClient() {",
-        "  return new Proxy({}, { get: (_target, name) => () => { throw new Error(`client ${String(name)} is available in the browser and cannot run during server rendering`); } });",
-        "}",
-      ].join("\n");
-    },
     name: "kamski-server-client",
     resolveId(source: string): string | null {
-      return source.split("?")[0] === "#kamski/client" ? "\0kamski-server-client" : null;
+      return source.split("?")[0] === "@kamski-js/frontend/client" ? replacement : null;
     },
   };
 }
@@ -89,7 +83,7 @@ export async function bundleWithVite(options: BundleOptions): Promise<string[]> 
     plugins.push(contentRuntimePlugin(options.contentRuntimeFile));
   }
   if (options.ssr === true && options.client !== true) {
-    plugins.push(serverClientPlugin());
+    plugins.push(serverClientPlugin(options.alias));
   }
   plugins.push(
     pageCachePlugin(options.root),
