@@ -2,6 +2,7 @@
 package "maya0513/kamski-validation"
 
 import {
+  "moonbitlang/core/debug",
   "moonbitlang/core/json",
 }
 
@@ -80,7 +81,7 @@ pub(all) struct Constraints {
   types : Array[String]?
 }
 
-#derive(Eq)
+#derive(Eq, @debug.Debug)
 pub(all) struct DeclarationError {
   kind : String
   location : String
@@ -110,7 +111,7 @@ pub struct NumberConstraints {
   int : Bool
 }
 
-#derive(Eq)
+#derive(Eq, @debug.Debug)
 pub(all) enum PathSegment {
   Field(String)
   Index(Int32)

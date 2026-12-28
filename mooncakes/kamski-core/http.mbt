@@ -53,6 +53,7 @@ pub fn Method::parse(
 }
 
 ///|
+#derive(Eq, Debug)
 pub struct Headers {
   entries : Array[(String, String)]
 }
@@ -117,6 +118,7 @@ pub fn Headers::appended(
 }
 
 ///|
+#derive(Debug)
 pub struct Request {
   method : Method
   path : String
@@ -166,6 +168,7 @@ pub fn Request::new(
 }
 
 ///|
+#derive(Debug)
 pub struct Response {
   status : Int32
   headers : Headers

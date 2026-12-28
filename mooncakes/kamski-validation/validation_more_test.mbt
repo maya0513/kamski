@@ -1,5 +1,5 @@
+///|
 /// Conformance vectors VV-19..VV-39 (continued).
-
 test "VV-19..21 email" {
   let email = email_schema()
   let local64 = String::make(64, 'a') + "@example.com"

@@ -1,5 +1,5 @@
+///|
 /// File, reference, undescribed, and custom schema constructors.
-
 pub fn file_schema(
   max_size? : Int64,
   types? : Array[String],

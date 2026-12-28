@@ -33,6 +33,7 @@ pub(all) enum CapabilityRequirement {
 }
 pub fn CapabilityRequirement::kind(Self) -> String
 
+#derive(Eq, @debug.Debug)
 pub struct Headers {
   entries : Array[(String, String)]
 }
@@ -69,6 +70,7 @@ pub(all) enum ParamValue {
   Rest(Array[String])
 }
 
+#derive(@debug.Debug)
 pub struct Request {
   method : Method
   path : String
@@ -94,6 +96,7 @@ pub fn[T] Resolved::get_by_name(Self[T], String) -> T?
 pub fn[T] Resolved::length(Self[T]) -> Int32
 pub fn[T] Resolved::new(Array[(Requirement, T)]) -> Result[Self[T], @kamski-validation.DeclarationError]
 
+#derive(@debug.Debug)
 pub struct Response {
   status : Int32
   headers : Headers
