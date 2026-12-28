@@ -256,9 +256,10 @@ describe("coverage rewrite remaining branches", () => {
       close() {},
       send() {},
     });
-    Reflect.set(globalThis, "WebSocketPair", () => {
+    const Pair = function Pair() {
       return { 0: fakeSocket(), 1: fakeSocket() };
-    });
+    };
+    Reflect.set(globalThis, "WebSocketPair", Pair);
     try {
       const upgrade = await socketResponseFor(
         entryOf(endpoint),

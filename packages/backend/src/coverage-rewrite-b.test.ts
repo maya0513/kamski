@@ -264,9 +264,10 @@ describe("coverage rewrite socket", () => {
     });
     expect(t6.sent).toEqual([]);
     const original = Reflect.get(globalThis, "WebSocketPair");
-    Reflect.set(globalThis, "WebSocketPair", () => {
+    const Pair = function Pair() {
       return null as never;
-    });
+    };
+    Reflect.set(globalThis, "WebSocketPair", Pair);
     try {
       expect(workersSocketPair()).toBeNull();
     } finally {
