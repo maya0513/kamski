@@ -1,0 +1,13 @@
+[package]
+name = "kamski-example-halls"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kamski-auth = { path = "../kamski-auth" }
+kamski-backend = { path = "../kamski-backend" }
+kamski-core = { path = "../kamski-core" }
+kamski-stores = { path = "../kamski-stores" }
+kamski-validation = { path = "../kamski-validation" }
+serde_json = "1"

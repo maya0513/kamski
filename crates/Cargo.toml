@@ -6,6 +6,7 @@ members = [
     "kamski-stores",
     "kamski-auth",
     "kamski-backend",
+    "kamski-example-halls",
 ]
 
 [workspace.package]
