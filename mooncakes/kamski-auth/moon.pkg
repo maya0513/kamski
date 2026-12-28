@@ -14,6 +14,8 @@ import {
   "moonbitlang/async",
 } for "test"
 
-options("allow-experimental-packages": ["moonbitlang/core/async/js_async"])
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async/js_async" ],
+)
 
 warnings = "-test_unqualified_package-reserved_keyword"
