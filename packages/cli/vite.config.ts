@@ -215,6 +215,9 @@ export default defineConfig({
     globalSetup: ["./src/global.test-setup.ts"],
     // アプリビルドのキャッシュがワーカーに残るため、ファイルごとに分離する。
     isolate: true,
+    // Dev watcher tests run real Vite servers and rebuilds, and parallel
+    // Test files starve them past their rebuild waits.
+    fileParallelism: false,
     // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
     coverage: sharedCoverage(
       ["src/**/*.ts", "src/**/*.tsx"],
