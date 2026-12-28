@@ -1,8 +1,8 @@
 //! Login/logout building blocks and return-path handling. The
-//! endpoints themselves (input validation, rate limiting) are
-//! assembled by the backend layer from these parts; a logout
-//! endpoint declares `logout_requirements` so declaration-time
-//! capability checking covers it.
+//! endpoints themselves live in `login_endpoints`, assembled from
+//! these parts; a hand-assembled logout endpoint declares
+//! `logout_requirements` so declaration-time capability checking
+//! covers it.
 
 use std::sync::Arc;
 
@@ -40,6 +40,18 @@ pub fn complete_login(
     if let Some(req) = req {
         manager.destroy_session(req)?;
     }
+    manager.create_session(data)
+}
+
+/// Complete a login from a presented `Cookie` header value, as an
+/// endpoint handler sees it through a declared `cookie` input
+/// header: destroy the session it names, then issue a fresh one.
+pub fn complete_login_presented(
+    manager: &SessionManager,
+    cookie_header: Option<&str>,
+    data: Value,
+) -> StoreResult<CreatedSession> {
+    manager.destroy_presented_session(cookie_header)?;
     manager.create_session(data)
 }
 

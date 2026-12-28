@@ -6,7 +6,9 @@
 
 use std::sync::Arc;
 
+use kamski_backend::StoreScopeDeclaration;
 use kamski_core::{Capability, DeclarationError, Prior, Request, Requirement, Response};
+use kamski_stores::Scope;
 use serde_json::{Value, json};
 
 use crate::origin::{OriginCheck, check_request_origin};
@@ -45,6 +47,33 @@ impl Requirement for SessionRequirement {
 pub fn session_requirement(manager: Arc<SessionManager>) -> SessionRequirement {
     let provides = [manager.session_capability()];
     SessionRequirement { manager, provides }
+}
+
+impl SessionRequirement {
+    /// The scope of the session store behind this requirement,
+    /// exposed so the endpoint declaration can carry it to the
+    /// transport check (spec B-50).
+    pub fn store_scope(&self) -> Scope {
+        self.manager.store_scope()
+    }
+}
+
+/// The store scope declaration an endpoint with this manager's
+/// session requirement declares beside it
+/// (`.store_scopes(vec![session_requirement_store_scope(&manager)])`),
+/// so a multi-process transport refuses a process-scope session
+/// store at registration instead of splitting sessions per
+/// process.
+pub fn session_requirement_store_scope(manager: &SessionManager) -> StoreScopeDeclaration {
+    StoreScopeDeclaration::requirement("session", "session", manager.store_scope())
+}
+
+/// The store scope declaration for an endpoint that itself uses
+/// the session store without a session requirement — login, the
+/// OAuth callback, passkey authentication — where the handler
+/// issues the session.
+pub fn endpoint_session_store_scope(manager: &SessionManager) -> StoreScopeDeclaration {
+    StoreScopeDeclaration::endpoint("session", manager.store_scope())
 }
 
 pub struct CsrfRequirement {

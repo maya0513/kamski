@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use kamski_backend::{Endpoint, HandlerResult, Input, Site};
+use kamski_backend::{Endpoint, HandlerResult, Input, RateLimit, Site, StoreScopeDeclaration};
 use kamski_core::DeclarationError;
 use kamski_stores::{
     Atomicity, MailMessage, OutboxInsert, PasswordResetStore, Scope, check_scope, require_atomicity,
@@ -16,9 +16,9 @@ use kamski_stores::{
 use serde_json::{Value, json};
 
 use crate::endpoint_common::{
-    PasswordPolicy, RateLimitDeclaration, b64url_encode, body_str, check_endpoint_path,
-    check_rate_limit_slot, error_result, error_schema, internal_error, object_schema,
-    ok_epoch_schema, ok_result, ok_schema, percent_encode, random_bytes, sha256_hex, string_schema,
+    PasswordPolicy, b64url_encode, body_str, check_endpoint_path, error_result, error_schema,
+    internal_error, object_schema, ok_epoch_schema, ok_result, ok_schema, percent_encode,
+    random_bytes, require_rate_limits, sha256_hex, string_schema,
 };
 use crate::password::PasswordHasher;
 use crate::util::{Clock, RandomSource, system_now_ms};
@@ -82,7 +82,9 @@ pub struct PasswordResetRequestConfig {
     pub find_account: FindResetAccount,
     pub mail: ResetMailCopy,
     pub after_issue: Option<AfterResetIssue>,
-    pub rate_limit: Option<RateLimitDeclaration>,
+    /// Mandatory (spec A-14). `password_reset_request_rate_limit(store)`
+    /// is the recommended default: requests per normalized email.
+    pub rate_limits: Vec<RateLimit>,
     pub clock: Option<Clock>,
     pub random: Option<RandomSource>,
 }
@@ -104,7 +106,7 @@ impl PasswordResetRequestConfig {
             find_account,
             mail,
             after_issue: None,
-            rate_limit: None,
+            rate_limits: Vec::new(),
             clock: None,
             random: None,
         }
@@ -129,7 +131,11 @@ pub fn password_reset_request_endpoint(
     let label = "password reset request endpoint";
     check_endpoint_path(label, &config.path)?;
     check_endpoint_path(label, &config.reset_path)?;
-    check_rate_limit_slot(label, &config.rate_limit)?;
+    require_rate_limits(
+        label,
+        &config.rate_limits,
+        "password_reset_request_rate_limit(store)",
+    )?;
     require_atomicity(label, Atomicity::Transactional, config.store.atomicity())?;
     if let Some(scope) = config.expected_scope {
         check_scope(label, scope, config.store.scope())?;
@@ -150,10 +156,12 @@ pub fn password_reset_request_endpoint(
         find_account,
         mail,
         after_issue,
+        rate_limits,
         clock,
         random,
         ..
     } = config;
+    let store_scope = store.scope();
     Endpoint::builder()
         .method("POST")
         .path(&path)
@@ -166,6 +174,11 @@ pub fn password_reset_request_endpoint(
         )]))
         .output(ok_schema())
         .error(500, error_schema())
+        .rate_limits(rate_limits)
+        .store_scopes(vec![StoreScopeDeclaration::endpoint(
+            "password-reset",
+            store_scope,
+        )])
         .build(move |input, _resolved| {
             // No site: refuse before the account lookup, so the
             // answer cannot leak whether the account exists and no
@@ -228,7 +241,9 @@ pub struct PasswordResetConfirmConfig {
     pub expected_scope: Option<Scope>,
     pub hasher: Arc<PasswordHasher>,
     pub password_policy: PasswordPolicy,
-    pub rate_limit: Option<RateLimitDeclaration>,
+    /// Mandatory (spec A-14). `password_reset_request_rate_limit(store)`
+    /// is the recommended default: requests per normalized email.
+    pub rate_limits: Vec<RateLimit>,
 }
 
 impl PasswordResetConfirmConfig {
@@ -242,7 +257,7 @@ impl PasswordResetConfirmConfig {
             expected_scope: None,
             hasher,
             password_policy: PasswordPolicy::default(),
-            rate_limit: None,
+            rate_limits: Vec::new(),
         }
     }
 }
@@ -258,7 +273,11 @@ pub fn password_reset_confirm_endpoint(
 ) -> Result<Endpoint, DeclarationError> {
     let label = "password reset confirm endpoint";
     check_endpoint_path(label, &config.path)?;
-    check_rate_limit_slot(label, &config.rate_limit)?;
+    require_rate_limits(
+        label,
+        &config.rate_limits,
+        "password_reset_confirm_rate_limit(store, on_missing_ip)",
+    )?;
     require_atomicity(label, Atomicity::Transactional, config.store.atomicity())?;
     if let Some(scope) = config.expected_scope {
         check_scope(label, scope, config.store.scope())?;
@@ -268,8 +287,10 @@ pub fn password_reset_confirm_endpoint(
         store,
         hasher,
         password_policy,
+        rate_limits,
         ..
     } = config;
+    let store_scope = store.scope();
     Endpoint::builder()
         .method("POST")
         .path(&path)
@@ -280,6 +301,11 @@ pub fn password_reset_confirm_endpoint(
         ]))
         .output(ok_epoch_schema())
         .errors(vec![(400, error_schema()), (500, error_schema())])
+        .rate_limits(rate_limits)
+        .store_scopes(vec![StoreScopeDeclaration::endpoint(
+            "password-reset",
+            store_scope,
+        )])
         .build(move |input, _resolved| {
             let token = body_str(&input.body, "token").unwrap_or("");
             let password = body_str(&input.body, "password").unwrap_or("");

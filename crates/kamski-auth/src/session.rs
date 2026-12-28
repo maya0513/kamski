@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kamski_core::{Capability, DeclarationError, Request};
-use kamski_stores::{SessionStore, StoreResult};
+use kamski_stores::{Scope, SessionStore, StoreResult};
 use serde_json::Value;
 
 use crate::cookie::{CookieNames, SameSite, resolve_cookie_names};
@@ -145,6 +145,14 @@ impl SessionManager {
         Capability::new("csrf", self.instance_id)
     }
 
+    /// The scope the session store declares (spec S-01). This is
+    /// what a session requirement exposes beside its endpoint so a
+    /// multi-process transport can refuse a process-scope session
+    /// store at registration (spec B-50).
+    pub fn store_scope(&self) -> Scope {
+        self.store.scope()
+    }
+
     /// The resolved session cookie name, with any `__Host-` prefix.
     pub fn session_cookie_name(&self) -> &str {
         &self.names.session
@@ -232,6 +240,25 @@ impl SessionManager {
     /// is returned instead of pretending the session is gone.
     pub fn destroy_session(&self, req: &Request) -> StoreResult<Vec<String>> {
         if let Some(id) = self.verified_cookie_id(req) {
+            self.store.delete(&id)?;
+        }
+        Ok(self.clearing_cookies())
+    }
+
+    /// Destroy the session a presented `Cookie` header value
+    /// names, as an endpoint handler sees it through a declared
+    /// `cookie` input header. This is how a login, OAuth callback,
+    /// or passkey authentication endpoint destroys the session the
+    /// browser already carried before issuing the authenticated
+    /// one, so a pre-login id never survives authentication
+    /// (fixation defense). A missing, duplicated, or unverifiable
+    /// cookie destroys nothing and still answers the clearing
+    /// cookies; a store failure is returned, never disguised.
+    pub fn destroy_presented_session(
+        &self,
+        cookie_header: Option<&str>,
+    ) -> StoreResult<Vec<String>> {
+        if let Some(id) = self.verified_cookie_header_id(cookie_header) {
             self.store.delete(&id)?;
         }
         Ok(self.clearing_cookies())

@@ -6,22 +6,24 @@
 
 use std::sync::Arc;
 
-use kamski_backend::{Endpoint, HandlerResult, Input, ResponseHeader};
+use kamski_backend::{
+    Endpoint, HandlerResult, Input, RateLimit, ResponseHeader, StoreScopeDeclaration,
+};
 use kamski_core::{DeclarationError, Schema};
 use kamski_stores::{AuthStateStore, Scope, check_scope};
-use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
+use serde_json::Value;
 
 use crate::cookie::SameSite;
 use crate::endpoint_common::{
-    RateLimitDeclaration, b64url_encode, check_endpoint_path, check_rate_limit_slot, cookie_value,
-    object_schema, percent_encode, random_bytes, sha256_hex, string_schema,
+    check_endpoint_path, cookie_value, object_schema, require_rate_limits, sha256_hex,
+    string_schema,
 };
 use crate::login::safe_return_path;
 use crate::oauth_provider::{
     ExtractOAuthIdentity, OAuthHttpClient, OAuthRuntime, OnOAuthIdentity, ResolveOAuthProvider,
     TokenExchangeRequest, UserinfoRequest,
 };
+use crate::requirements::endpoint_session_store_scope;
 use crate::session::SessionManager;
 use crate::util::{RandomSource, constant_time_eq};
 
@@ -45,7 +47,12 @@ pub struct OAuthConfig {
     pub state_ttl_ms: u64,
     pub state_cookie_name: String,
     pub cookie_secure: bool,
-    pub rate_limit: Option<RateLimitDeclaration>,
+    /// Mandatory on the callback (spec A-19).
+    /// `oauth_callback_rate_limit(store, on_missing_ip)` is the
+    /// recommended default: callback requests per client IP. The
+    /// authorize endpoint is not limited by this declaration; its
+    /// state entries are bounded by the auth state store.
+    pub rate_limits: Vec<RateLimit>,
     pub random: Option<RandomSource>,
 }
 
@@ -74,13 +81,13 @@ impl OAuthConfig {
             state_ttl_ms: 10 * 60 * 1000,
             state_cookie_name: "kamski_oauth_state".to_string(),
             cookie_secure: true,
-            rate_limit: None,
+            rate_limits: Vec::new(),
             random: None,
         }
     }
 }
 
-fn redirect(location: &str, set_cookies: Vec<String>) -> HandlerResult {
+pub(crate) fn redirect(location: &str, set_cookies: Vec<String>) -> HandlerResult {
     HandlerResult::Raw {
         content_type: "text/html".to_string(),
         body: b"<!doctype html><title>Redirect</title>".to_vec(),
@@ -89,11 +96,17 @@ fn redirect(location: &str, set_cookies: Vec<String>) -> HandlerResult {
     }
 }
 
-fn location_header() -> ResponseHeader {
+pub(crate) fn location_header() -> ResponseHeader {
     ResponseHeader::required("location", string_schema(Some(1), None))
 }
 
-fn state_cookie(name: &str, value: &str, secure: bool, max_age: u64, path: &str) -> String {
+pub(crate) fn state_cookie(
+    name: &str,
+    value: &str,
+    secure: bool,
+    max_age: u64,
+    path: &str,
+) -> String {
     // SameSite=Lax: the callback is a top-level cross-site GET
     // redirect, which Strict would starve of the cookie.
     let mut cookie = format!(
@@ -110,7 +123,7 @@ fn state_cookie(name: &str, value: &str, secure: bool, max_age: u64, path: &str)
     cookie
 }
 
-fn failure_location(failure_path: &str) -> String {
+pub(crate) fn failure_location(failure_path: &str) -> String {
     if failure_path.contains("error=") {
         failure_path.to_string()
     } else if failure_path.contains('?') {
@@ -122,7 +135,7 @@ fn failure_location(failure_path: &str) -> String {
 
 /// Resolve and validate the runtime for one request; the declared
 /// failure path is the fallback when resolution itself is invalid.
-fn resolve(config: &OAuthConfig, input: &Input) -> Result<OAuthRuntime, String> {
+pub(crate) fn resolve(config: &OAuthConfig, input: &Input) -> Result<OAuthRuntime, String> {
     let runtime = (config.resolve_provider)(input)?;
     runtime.validate().map_err(|error| error.0)?;
     for path in [&runtime.success_path, &runtime.failure_path]
@@ -148,7 +161,11 @@ pub fn oauth_endpoints(config: OAuthConfig) -> Result<(Endpoint, Endpoint), Decl
                 .to_string(),
         ));
     }
-    check_rate_limit_slot(label, &config.rate_limit)?;
+    require_rate_limits(
+        label,
+        &config.rate_limits,
+        "oauth_callback_rate_limit(store, on_missing_ip)",
+    )?;
     check_scope(label, config.store_scope, config.store.scope())?;
     if config.state_ttl_ms == 0 {
         return Err(DeclarationError(
@@ -169,89 +186,14 @@ pub fn oauth_endpoints(config: OAuthConfig) -> Result<(Endpoint, Endpoint), Decl
         }
     }
     let config = Arc::new(config);
-    let authorize = authorize_endpoint(config.clone())?;
+    let authorize = crate::oauth_authorize::authorize_endpoint(config.clone())?;
     let callback = callback_endpoint(config)?;
     Ok((authorize, callback))
 }
 
-fn authorize_endpoint(config: Arc<OAuthConfig>) -> Result<Endpoint, DeclarationError> {
-    Endpoint::builder()
-        .method("GET")
-        .path(&config.authorize_path)
-        .public()
-        .query(object_schema(vec![(
-            "next",
-            Schema::Optional(Box::new(string_schema(None, Some(2048)))),
-        )]))
-        .output_raw(vec!["text/html"])
-        .status(302)
-        .response_header(location_header())
-        .build(move |input, _resolved| {
-            let runtime = match resolve(&config, input) {
-                Ok(runtime) => runtime,
-                Err(_) => {
-                    return redirect(&failure_location(&config.failure_path), Vec::new());
-                }
-            };
-            let failure = runtime
-                .failure_path
-                .clone()
-                .unwrap_or_else(|| config.failure_path.clone());
-            let state = b64url_encode(&random_bytes(&config.random, 32));
-            let verifier = b64url_encode(&random_bytes(&config.random, 32));
-            let challenge = b64url_encode(&Sha256::digest(verifier.as_bytes()));
-            let next = input
-                .query
-                .get("next")
-                .and_then(Value::as_str)
-                .map(|next| safe_return_path(Some(next), &config.success_path));
-            let stored = json!({
-                "provider": runtime.provider.id,
-                "codeVerifier": verifier,
-                "redirectUri": runtime.redirect_uri,
-                "next": next,
-            });
-            let key = format!("oauth:state:{}", sha256_hex(state.as_bytes()));
-            if config.store.put(&key, stored, config.state_ttl_ms).is_err() {
-                return redirect(&failure_location(&failure), Vec::new());
-            }
-            let provider = &runtime.provider;
-            let mut params: Vec<(String, String)> = vec![
-                ("response_type".into(), "code".into()),
-                ("client_id".into(), provider.client_id.clone()),
-                ("redirect_uri".into(), runtime.redirect_uri.clone()),
-                ("state".into(), state.clone()),
-                ("code_challenge".into(), challenge),
-                ("code_challenge_method".into(), "S256".into()),
-            ];
-            if !provider.scopes.is_empty() {
-                params.push(("scope".into(), provider.scopes.join(" ")));
-            }
-            params.extend(provider.extra_params.iter().cloned());
-            let query = params
-                .iter()
-                .map(|(name, value)| format!("{}={}", percent_encode(name), percent_encode(value)))
-                .collect::<Vec<_>>()
-                .join("&");
-            let separator = if provider.authorization_url.contains('?') {
-                "&"
-            } else {
-                "?"
-            };
-            let location = format!("{}{separator}{query}", provider.authorization_url);
-            let cookie = state_cookie(
-                &config.state_cookie_name,
-                &state,
-                config.cookie_secure,
-                config.state_ttl_ms.div_ceil(1000),
-                &config.callback_path,
-            );
-            redirect(&location, vec![cookie])
-        })
-}
-
 fn callback_endpoint(config: Arc<OAuthConfig>) -> Result<Endpoint, DeclarationError> {
     let optional = || Schema::Optional(Box::new(string_schema(None, Some(4096))));
+    let rate_limits = config.rate_limits.clone();
     Endpoint::builder()
         .method("GET")
         .path(&config.callback_path)
@@ -269,6 +211,11 @@ fn callback_endpoint(config: Arc<OAuthConfig>) -> Result<Endpoint, DeclarationEr
         .output_raw(vec!["text/html"])
         .status(302)
         .response_header(location_header())
+        .rate_limits(rate_limits)
+        .store_scopes(vec![
+            endpoint_session_store_scope(&config.manager),
+            StoreScopeDeclaration::endpoint("auth-state", config.store.scope()),
+        ])
         .build(move |input, _resolved| {
             let clear_cookie = state_cookie(
                 &config.state_cookie_name,
@@ -371,10 +318,14 @@ fn callback_endpoint(config: Arc<OAuthConfig>) -> Result<Endpoint, DeclarationEr
                 Ok(Some(data)) => data,
                 _ => return fail(&config),
             };
-            // A fresh session id for the authenticated identity;
-            // any pre-login session is not carried over (the
-            // handler cannot see its cookie, and the new id is the
-            // fixation defense).
+            // Destroy any session the browser already carried —
+            // the declared cookie header makes it visible — before
+            // issuing the authenticated one, so a pre-login id
+            // never survives authentication (fixation defense).
+            let cookie = input.headers.get("cookie").and_then(Value::as_str);
+            if config.manager.destroy_presented_session(cookie).is_err() {
+                return fail(&config);
+            }
             let created = match config.manager.create_session(session_data) {
                 Ok(created) => created,
                 Err(_) => return fail(&config),

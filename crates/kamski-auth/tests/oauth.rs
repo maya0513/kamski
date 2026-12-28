@@ -61,10 +61,25 @@ fn provider() -> OAuthProvider {
     provider
 }
 
+/// A permissive declared limit: these tests exercise endpoint
+/// logic, and the mandatory declaration must not throttle them.
+fn rate_limits() -> Vec<kamski_backend::RateLimit> {
+    vec![kamski_backend::RateLimit::new(
+        1000,
+        3600,
+        Arc::new(kamski_stores::MemoryRateLimitStore::new()),
+    )]
+}
+
 fn fixture(http: Arc<MockHttp>) -> Router {
+    fixture_with_manager(http).0
+}
+
+fn fixture_with_manager(http: Arc<MockHttp>) -> (Router, Arc<SessionManager>) {
     let runtime = OAuthRuntime::new(provider(), "https://example.com/api/oauth/callback");
+    let manager = manager();
     let mut config = OAuthConfig::new(
-        manager(),
+        manager.clone(),
         Arc::new(MemoryAuthStateStore::new()),
         Scope::Process,
         static_oauth_provider(runtime),
@@ -86,12 +101,13 @@ fn fixture(http: Arc<MockHttp>) -> Router {
         }),
     );
     config.cookie_secure = false;
+    config.rate_limits = rate_limits();
     config.success_path = "/dashboard".to_string();
     let (authorize, callback) = oauth_endpoints(config).unwrap();
     let mut router = Router::new();
     router.register(authorize).unwrap();
     router.register(callback).unwrap();
-    router
+    (router, manager)
 }
 
 fn get(path: &str, query: &str, cookie: Option<&str>) -> Request {
@@ -300,4 +316,27 @@ fn provider_declaration_rejects_reserved_params_and_unsafe_urls() {
 
     let runtime = OAuthRuntime::new(provider(), "https://example.com/callback?x=1");
     assert!(runtime.validate().is_err());
+}
+
+#[test]
+fn callback_destroys_the_presented_session() {
+    let http = Arc::new(MockHttp::default());
+    let (router, manager) = fixture_with_manager(http);
+    // A session fixed before login must not survive it.
+    let old = manager
+        .create_session(json!({ "userId": "attacker-fixed" }))
+        .unwrap();
+    let old_cookie = old.set_cookie.split(';').next().unwrap().to_string();
+    let (state, cookie, _location) = authorize(&router);
+    let response = router.dispatch(&get(
+        "/api/oauth/callback",
+        &format!("code=auth-code&state={state}"),
+        Some(&format!("{cookie}; {old_cookie}")),
+    ));
+    assert_eq!(response.status, 302);
+    assert_eq!(header(&response, "location"), Some("/settings"));
+    let read_old = manager
+        .read_session(&get("/", "", Some(&old_cookie)))
+        .unwrap();
+    assert!(read_old.is_none(), "the presented session is destroyed");
 }

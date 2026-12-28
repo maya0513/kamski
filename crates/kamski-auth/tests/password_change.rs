@@ -15,6 +15,16 @@ use kamski_stores::{
 };
 use serde_json::{Value, json};
 
+/// A permissive declared limit: these tests exercise endpoint
+/// logic, and the mandatory declaration must not throttle them.
+fn rate_limits() -> Vec<kamski_backend::RateLimit> {
+    vec![kamski_backend::RateLimit::new(
+        1000,
+        3600,
+        Arc::new(kamski_stores::MemoryRateLimitStore::new()),
+    )]
+}
+
 fn hasher() -> Arc<PasswordHasher> {
     let config = PasswordHasherConfig {
         iterations: 100,
@@ -136,6 +146,7 @@ fn password_change_uniform_failure_and_epoch() {
             })
         }),
     );
+    config.rate_limits = rate_limits();
     // on_changed moves the current session to the new epoch.
     let update_manager = manager.clone();
     config.on_changed = Some(Arc::new(move |changed, session| {
@@ -196,24 +207,32 @@ fn sqlite_store_runs_the_reset_flow_transactionally() {
     let mut router = Router::new();
     router
         .register(
-            password_reset_request_endpoint(PasswordResetRequestConfig::new(
-                reset_store.clone(),
-                static_site(Site::parse("https://example.com").unwrap()),
-                Arc::new(|email, _| {
-                    Ok((email == "maya@example.com").then(|| ResetAccount {
-                        user_id: "user-1".to_string(),
-                        recipient: "maya@example.com".to_string(),
-                    }))
-                }),
-                Arc::new(|_, link| ResetMail::new("Reset", link.to_string())),
-            ))
+            password_reset_request_endpoint({
+                let mut config = PasswordResetRequestConfig::new(
+                    reset_store.clone(),
+                    static_site(Site::parse("https://example.com").unwrap()),
+                    Arc::new(|email, _| {
+                        Ok((email == "maya@example.com").then(|| ResetAccount {
+                            user_id: "user-1".to_string(),
+                            recipient: "maya@example.com".to_string(),
+                        }))
+                    }),
+                    Arc::new(|_, link| ResetMail::new("Reset", link.to_string())),
+                );
+                config.rate_limits = rate_limits();
+                config
+            })
             .unwrap(),
         )
         .unwrap();
     router
         .register(
-            password_reset_confirm_endpoint(PasswordResetConfirmConfig::new(reset_store, hasher()))
-                .unwrap(),
+            password_reset_confirm_endpoint({
+                let mut config = PasswordResetConfirmConfig::new(reset_store, hasher());
+                config.rate_limits = rate_limits();
+                config
+            })
+            .unwrap(),
         )
         .unwrap();
     let response = router.dispatch(&post(

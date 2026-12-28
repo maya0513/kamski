@@ -8,6 +8,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use kamski_backend::StoreScopeDeclaration;
 use kamski_core::{Capability, DeclarationError, Prior, Request, Requirement, Response};
 use kamski_stores::{Scope, SessionRecord, SessionStore, StoreError, StoreResult, check_scope};
 use serde_json::{Value, json};
@@ -134,6 +135,20 @@ impl DeferredSessionManager {
         self.declared_scope
     }
 
+    /// The store scope declaration for an endpoint declaring this
+    /// manager's session requirement, from the scope declared up
+    /// front — bind checks the real store against it, so the
+    /// transport check is honest before bind (spec B-50).
+    pub fn requirement_store_scope(&self) -> StoreScopeDeclaration {
+        StoreScopeDeclaration::requirement("session", "session", self.declared_scope)
+    }
+
+    /// The store scope declaration for an endpoint that itself
+    /// issues sessions through this manager.
+    pub fn endpoint_store_scope(&self) -> StoreScopeDeclaration {
+        StoreScopeDeclaration::endpoint("session", self.declared_scope)
+    }
+
     pub fn is_bound(&self) -> bool {
         lock(&self.bound).is_some()
     }
@@ -226,6 +241,14 @@ impl DeferredSessionManager {
 pub struct DeferredSessionRequirement {
     deferred: Arc<DeferredSessionManager>,
     provides: [Capability; 1],
+}
+
+impl DeferredSessionRequirement {
+    /// The declared scope of the session store behind this
+    /// requirement, exposed for the transport check (spec B-50).
+    pub fn store_scope(&self) -> Scope {
+        self.deferred.declared_scope
+    }
 }
 
 impl Requirement for DeferredSessionRequirement {

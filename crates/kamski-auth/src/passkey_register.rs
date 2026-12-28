@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kamski_backend::{Endpoint, HandlerResult};
+use kamski_backend::{Endpoint, HandlerResult, StoreScopeDeclaration};
 use kamski_core::{DeclarationError, Schema};
 use serde_json::{Value, json};
 
@@ -17,7 +17,7 @@ use crate::passkey_endpoints::{
     PasskeyConfig, b64_field, credential_descriptors, descriptors_schema, failed, issue_challenge,
     number_schema, resolve_policy, session_user, take_challenge, verify_body_schema,
 };
-use crate::requirements::{csrf_requirement, session_requirement};
+use crate::requirements::{csrf_requirement, session_requirement, session_requirement_store_scope};
 
 pub(crate) fn registration_options(
     config: Arc<PasskeyConfig>,
@@ -70,6 +70,11 @@ pub(crate) fn registration_options(
             ),
         ]))
         .error(500, error_schema())
+        .rate_limits(config.rate_limits.clone())
+        .store_scopes(vec![
+            session_requirement_store_scope(&config.manager),
+            StoreScopeDeclaration::endpoint("auth-state", config.store.scope()),
+        ])
         .build(move |input, resolved| {
             let policy = match resolve_policy(&config, input) {
                 Ok(policy) => policy,
@@ -138,6 +143,11 @@ pub(crate) fn registration_verify(
         ]))
         .output(ok_schema())
         .errors(vec![(400, error_schema()), (500, error_schema())])
+        .rate_limits(config.rate_limits.clone())
+        .store_scopes(vec![
+            session_requirement_store_scope(&config.manager),
+            StoreScopeDeclaration::endpoint("auth-state", config.store.scope()),
+        ])
         .build(move |input, resolved| {
             let policy = match resolve_policy(&config, input) {
                 Ok(policy) => policy,

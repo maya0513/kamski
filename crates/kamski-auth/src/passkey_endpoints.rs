@@ -7,14 +7,14 @@
 
 use std::sync::Arc;
 
-use kamski_backend::{Endpoint, HandlerResult};
+use kamski_backend::{Endpoint, HandlerResult, RateLimit};
 use kamski_core::{DeclarationError, Schema};
 use kamski_stores::{AuthStateStore, Scope, check_scope};
 use serde_json::{Value, json};
 
 use crate::endpoint_common::{
-    RateLimitDeclaration, b64url_decode, b64url_encode, check_endpoint_path, check_rate_limit_slot,
-    error_result, internal_error, object_schema, random_bytes, sha256_hex, string_schema,
+    b64url_decode, b64url_encode, check_endpoint_path, error_result, internal_error, object_schema,
+    random_bytes, require_rate_limits, sha256_hex, string_schema,
 };
 use crate::passkey_authenticate::{authentication_options, authentication_verify};
 use crate::passkey_ceremony::{
@@ -43,7 +43,11 @@ pub struct PasskeyConfig {
     pub update_sign_count: UpdatePasskeySignCount,
     pub allow_credential_ids: Option<AllowCredentialIds>,
     pub on_authenticated: OnPasskeyAuthenticated,
-    pub rate_limit: Option<RateLimitDeclaration>,
+    /// Mandatory on all four ceremony endpoints (spec A-20).
+    /// `passkey_rate_limit(store, on_missing_ip)` is the recommended
+    /// default: requests per client IP, each endpoint keeping its
+    /// own bucket.
+    pub rate_limits: Vec<RateLimit>,
     pub random: Option<RandomSource>,
 }
 
@@ -76,7 +80,7 @@ impl PasskeyConfig {
             update_sign_count,
             allow_credential_ids: None,
             on_authenticated,
-            rate_limit: None,
+            rate_limits: Vec::new(),
             random: None,
         }
     }
@@ -212,7 +216,11 @@ pub fn passkey_endpoints(
     ] {
         check_endpoint_path(label, path)?;
     }
-    check_rate_limit_slot(label, &config.rate_limit)?;
+    require_rate_limits(
+        label,
+        &config.rate_limits,
+        "passkey_rate_limit(store, on_missing_ip)",
+    )?;
     check_scope(label, config.store_scope, config.store.scope())?;
     let config = Arc::new(config);
     Ok((

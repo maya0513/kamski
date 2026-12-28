@@ -71,6 +71,25 @@ impl SessionManager {
                 }
             }
         }
+        self.verified_cookie_values(&values)
+    }
+
+    /// The verified session id from one `Cookie` header value, as
+    /// an endpoint handler sees it through a declared `cookie`
+    /// input header. Same rules as the request form: duplicates
+    /// and malformed ids read as no session.
+    pub(crate) fn verified_cookie_header_id(&self, header: Option<&str>) -> Option<String> {
+        let header = header?;
+        let values: Vec<String> = header
+            .split(';')
+            .filter_map(|pair| pair.trim().split_once('='))
+            .filter(|(name, _)| name.trim() == self.names.session)
+            .map(|(_, value)| value.trim().to_string())
+            .collect();
+        self.verified_cookie_values(&values)
+    }
+
+    fn verified_cookie_values(&self, values: &[String]) -> Option<String> {
         if values.len() != 1 {
             return None;
         }

@@ -17,16 +17,24 @@
 //! transactional store contracts, OAuth keeps state and PKCE in
 //! the auth state store behind an HTTP client seam, and passkey
 //! ceremonies verify `none` attestation plus ES256/RS256
-//! assertions. Rate limiting is a declaration slot on these
-//! endpoints until the backend gate lands; naming a limit today is
-//! a declaration error rather than a silently inert declaration.
+//! assertions. Rate limiting is mandatory on every
+//! credential-guarding endpoint — login, reset request and
+//! confirm, password change, the OAuth callback, and the passkey
+//! ceremonies — wired into the backend gate, with a recommended
+//! default builder for each; declaring none is a declaration
+//! error rather than a silently unlimited endpoint. Session
+//! requirements expose their store scope beside the endpoint, so
+//! a multi-process transport refuses a process-scope session
+//! store at registration.
 
 mod cbor;
 mod cookie;
 mod deferred;
 mod endpoint_common;
 mod login;
+mod login_endpoints;
 mod mail_relay;
+mod oauth_authorize;
 mod oauth_endpoints;
 mod oauth_provider;
 mod origin;
@@ -40,6 +48,7 @@ mod passkey_register;
 mod password;
 mod password_change;
 mod password_reset;
+mod rate_limits;
 mod requirements;
 mod rsa_verify;
 mod session;
@@ -54,10 +63,14 @@ pub use deferred::{
     DeferredCsrfRequirement, DeferredRoleRequirement, DeferredSessionManager,
     DeferredSessionRequirement, DeferredSessionStore, SessionConfigFactory,
 };
-pub use endpoint_common::{PasswordPolicy, RateLimitDeclaration};
+pub use endpoint_common::PasswordPolicy;
 pub use login::{
-    complete_login, complete_logout, logout_requirements, safe_return_path, sign_in_path_with_next,
-    verify_login_credentials,
+    complete_login, complete_login_presented, complete_logout, logout_requirements,
+    safe_return_path, sign_in_path_with_next, verify_login_credentials,
+};
+pub use login_endpoints::{
+    AuthenticateLogin, LoginAttempt, LoginConfig, LoginSuccess, LogoutConfig, LogoutSession,
+    OnLogout, login_endpoint, logout_endpoint,
 };
 pub use mail_relay::{
     MailOutboxPolicy, MailRelay, MailRelayGuard, MailSender, OutboundMail, RelayError, RelayGuard,
@@ -102,9 +115,14 @@ pub use password_reset::{
     password_reset_confirm_endpoint, password_reset_request_endpoint, reset_confirm_body,
     static_site,
 };
+pub use rate_limits::{
+    login_rate_limit, oauth_callback_rate_limit, passkey_rate_limit, password_change_rate_limit,
+    password_reset_confirm_rate_limit, password_reset_request_rate_limit,
+};
 pub use requirements::{
     CsrfRequirement, RoleOrder, RoleRequirement, SessionRequirement, csrf_requirement,
-    role_requirement, session_requirement,
+    endpoint_session_store_scope, role_requirement, session_requirement,
+    session_requirement_store_scope,
 };
 pub use rsa_verify::{RsaPublicKey, verify_rs256};
 pub use session::SessionManager;

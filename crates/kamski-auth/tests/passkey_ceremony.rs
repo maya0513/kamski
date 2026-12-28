@@ -21,6 +21,16 @@ const RSA_MODULUS: &str = "9475c50450af081044ba8f93e9646c1a844c27b65bb71d046fe90
 // so the test needs no private-key operation.
 const ASSERTION_SIGNATURE: &str = "1c3b318ed936c425fec412d55ba198c4ebbd0aad430f02e4da3374329612cdb8e7ea742a8eda70be99da314066c81b5ee640f630fadb5c57cbe8375c58ff119480eeb4f8021c514217fdcf7a6f9482fedae4e4389eb4d44af9020c43bcddbe5a669b515066afe4a0705af5bf643bb936674a7840c931f329474abcc726f00f0c54c9c4daf3c68ce6b784b0aee6256dd3406f030a1565ad0b9f25bfe39a2db688f42db65d56538f58d1cfc04d279c35e6df5c0e0e137d153dd77afdb94b9a67ce87648aa9a991c8b53024885e27187ad527e3e531a0659bea9e84ff5f58b2972fccc603493b284eb196ae97355344f6729a1bfc703b4198bb266f2c0ef982f78b";
 
+/// A permissive declared limit: these tests exercise endpoint
+/// logic, and the mandatory declaration must not throttle them.
+fn rate_limits() -> Vec<kamski_backend::RateLimit> {
+    vec![kamski_backend::RateLimit::new(
+        1000,
+        3600,
+        Arc::new(kamski_stores::MemoryRateLimitStore::new()),
+    )]
+}
+
 fn hex(text: &str) -> Vec<u8> {
     (0..text.len())
         .step_by(2)
@@ -171,6 +181,7 @@ fn fixture() -> Fixture {
     );
     let mut config = config;
     config.random = Some(Arc::new(|buffer: &mut [u8]| buffer.fill(0x42)));
+    config.rate_limits = rate_limits();
     let (reg_options, reg_verify, auth_options, auth_verify) = passkey_endpoints(config).unwrap();
     let mut router = Router::new();
     for endpoint in [reg_options, reg_verify, auth_options, auth_verify] {
@@ -303,6 +314,12 @@ fn registration_then_authentication_ceremony() {
     let data = auth_data(0x05, 2, false);
     let client = client_data("webauthn.get", &challenge);
     let signature = hex(ASSERTION_SIGNATURE);
+    // A session fixed before authentication must not survive it.
+    let old = fixture
+        .manager
+        .create_session(json!({ "userId": "attacker-fixed" }))
+        .unwrap();
+    let old_cookie = old.set_cookie.split(';').next().unwrap().to_string();
     let response = fixture.router.dispatch(&post(
         "/api/passkey/authenticate/verify",
         json!({
@@ -315,7 +332,7 @@ fn registration_then_authentication_ceremony() {
                 "userHandle": b64(b"user-1"),
             },
         }),
-        Vec::new(),
+        vec![("cookie".to_string(), old_cookie.clone())],
     ));
     assert_eq!(
         response.status,
@@ -323,6 +340,17 @@ fn registration_then_authentication_ceremony() {
         "{}",
         String::from_utf8_lossy(&response.body)
     );
+    let read_old = fixture
+        .manager
+        .read_session(&Request::new(
+            Method::Get,
+            "/",
+            "",
+            vec![("cookie".to_string(), old_cookie)],
+            Vec::new(),
+        ))
+        .unwrap();
+    assert!(read_old.is_none(), "the presented session is destroyed");
     assert!(
         response
             .headers

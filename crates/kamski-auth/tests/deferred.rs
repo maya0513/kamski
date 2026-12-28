@@ -67,6 +67,7 @@ fn deferred_manager_requirements_declare_before_bind() {
                     ),
                 ])
                 .requirement_headers(vec!["x-csrf-token"])
+                .store_scopes(vec![deferred.requirement_store_scope()])
                 .output(Schema::Object(vec![("ok".to_string(), Schema::Boolean)]))
                 .build(|_, _| HandlerResult::value(json!({ "ok": true })))
                 .unwrap(),

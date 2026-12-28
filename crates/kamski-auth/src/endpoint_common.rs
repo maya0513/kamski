@@ -1,56 +1,47 @@
-//! Shared pieces for the auth endpoint builders: the rate-limit
-//! declaration slot, password policy, input/output schemas, and
+//! Shared pieces for the auth endpoint builders: the mandatory
+//! rate-limit check, password policy, input/output schemas, and
 //! small encodings. Endpoint builders assemble `kamski-backend`
 //! endpoints whose requirements declare capabilities, so wiring is
 //! checked at declaration time.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use kamski_backend::HandlerResult;
+use kamski_backend::{HandlerResult, RateLimit};
 use kamski_core::{DeclarationError, Schema};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::util::{RandomSource, fill_random};
 
-/// A rate-limit declaration for an auth endpoint (spec A-14..A-16,
-/// A-19, A-20: these endpoints require rate limiting).
-///
-/// The backend rate-limit gate is not wired yet, so this is the
-/// declaration slot only: naming a limit today is a declaration
-/// error rather than a silently inert declaration, and the slot is
-/// where the gate attaches when it lands. The description names the
-/// intended key and budget so the declaration reads as the policy
-/// it will enforce (for example `"email requests 3/900s"`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RateLimitDeclaration {
-    pub description: String,
-}
-
-impl RateLimitDeclaration {
-    pub fn new(description: impl Into<String>) -> RateLimitDeclaration {
-        RateLimitDeclaration {
-            description: description.into(),
-        }
-    }
-}
-
-/// Reject a rate-limit declaration until the backend gate exists:
-/// an accepted-but-unenforced limit would be worse than none.
-pub(crate) fn check_rate_limit_slot(
+/// Rate limiting is mandatory on the auth endpoints that guard a
+/// credential (spec A-14..A-16, A-19, A-20, A-31): an empty
+/// declaration is a declaration error, never a silently unlimited
+/// endpoint. `hint` names the recommended default builder.
+pub(crate) fn require_rate_limits(
     endpoint: &str,
-    slot: &Option<RateLimitDeclaration>,
+    limits: &[RateLimit],
+    hint: &str,
 ) -> Result<(), DeclarationError> {
-    match slot {
-        None => Ok(()),
-        Some(limit) => Err(DeclarationError(format!(
-            "{endpoint} declares rate limit {:?}, but the backend rate-limit \
-             gate is not wired yet, so the limit would not be enforced; remove \
-             the declaration for now — it becomes required, and enforced, \
-             when the gate lands",
-            limit.description
-        ))),
+    if limits.is_empty() {
+        return Err(DeclarationError(format!(
+            "{endpoint} declares no rate limit; rate limiting is required on \
+             this endpoint because it guards a credential and an unlimited \
+             declaration would invite guessing — declare rate_limits, for \
+             example with {hint}, or several limits of your own"
+        )));
     }
+    Ok(())
+}
+
+/// The declared `cookie` input header an endpoint reads the
+/// browser's existing session cookie from, so a successful
+/// authentication can destroy that session before issuing the
+/// authenticated one.
+pub(crate) fn cookie_header_schema() -> Schema {
+    object_schema(vec![(
+        "cookie",
+        Schema::Optional(Box::new(string_schema(None, Some(8192)))),
+    )])
 }
 
 /// The app-declared password policy (A-15/A-16). Enforced in the

@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use kamski_auth::{
     PasswordHasher, PasswordHasherConfig, PasswordPolicy, PasswordResetConfirmConfig,
-    PasswordResetRequestConfig, RateLimitDeclaration, ResetAccount, ResetMail, normalize_email,
+    PasswordResetRequestConfig, ResetAccount, ResetMail, normalize_email,
     password_reset_confirm_endpoint, password_reset_request_endpoint, static_site,
 };
 use kamski_backend::{Router, Site};
@@ -13,6 +13,16 @@ use kamski_stores::{
     StoreResult,
 };
 use serde_json::{Value, json};
+
+/// A permissive declared limit: these tests exercise endpoint
+/// logic, and the mandatory declaration must not throttle them.
+fn rate_limits() -> Vec<kamski_backend::RateLimit> {
+    vec![kamski_backend::RateLimit::new(
+        1000,
+        3600,
+        Arc::new(kamski_stores::MemoryRateLimitStore::new()),
+    )]
+}
 
 fn hasher() -> Arc<PasswordHasher> {
     let config = PasswordHasherConfig {
@@ -126,15 +136,15 @@ fn fixture(site: bool) -> Fixture {
         Arc::new(|_account, link| ResetMail::new("Reset", format!("Reset here: {link}"))),
     );
     request_config.after_issue = Some(Arc::new(|_| Ok(())));
+    request_config.rate_limits = rate_limits();
     let mut router = Router::new();
     router
         .register(password_reset_request_endpoint(request_config).unwrap())
         .unwrap();
+    let mut confirm_config = PasswordResetConfirmConfig::new(store, hasher());
+    confirm_config.rate_limits = rate_limits();
     router
-        .register(
-            password_reset_confirm_endpoint(PasswordResetConfirmConfig::new(store, hasher()))
-                .unwrap(),
-        )
+        .register(password_reset_confirm_endpoint(confirm_config).unwrap())
         .unwrap();
     Fixture {
         router,
@@ -265,22 +275,28 @@ fn reissue_invalidates_the_earlier_token() {
 }
 
 #[test]
-fn memory_store_and_rate_limit_declaration_are_rejected() {
+fn memory_store_and_missing_rate_limit_are_rejected() {
     let outbox = MemoryMailOutboxStore::new();
     let memory: Arc<dyn PasswordResetStore> = Arc::new(MemoryPasswordStore::new(outbox.clone()));
-    let config = PasswordResetConfirmConfig::new(memory, hasher());
+    let mut config = PasswordResetConfirmConfig::new(memory, hasher());
+    config.rate_limits = rate_limits();
     let Err(error) = password_reset_confirm_endpoint(config) else {
         panic!("rejected")
     };
     assert!(error.0.contains("transactional"), "{error}");
 
+    // No rate limit declared: mandatory on this endpoint, so the
+    // declaration is refused rather than silently unlimited.
     let store = Arc::new(TransactionalMemory(MemoryPasswordStore::new(outbox)));
-    let mut config = PasswordResetConfirmConfig::new(store, hasher());
-    config.rate_limit = Some(RateLimitDeclaration::new("ip failures 10/900s"));
+    let config = PasswordResetConfirmConfig::new(store, hasher());
     let Err(error) = password_reset_confirm_endpoint(config) else {
         panic!("rejected")
     };
-    assert!(error.0.contains("not wired yet"), "{error}");
+    assert!(error.0.contains("no rate limit"), "{error}");
+    assert!(
+        error.0.contains("password_reset_confirm_rate_limit"),
+        "{error}"
+    );
 
     assert!(PasswordPolicy::new(0, 8).is_err());
     assert!(PasswordPolicy::new(9, 8).is_err());

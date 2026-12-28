@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 
-use kamski_backend::{Endpoint, HandlerResult};
+use kamski_backend::{Endpoint, HandlerResult, StoreScopeDeclaration};
 use kamski_core::{DeclarationError, Schema};
 use serde_json::{Value, json};
 
 use crate::endpoint_common::{
-    b64url_decode, body_str, error_schema, internal_error, object_schema, ok_schema, string_schema,
+    b64url_decode, body_str, cookie_header_schema, error_schema, internal_error, object_schema,
+    ok_schema, string_schema,
 };
 use crate::passkey_ceremony::UserVerification;
 use crate::passkey_cose::{
@@ -18,6 +19,7 @@ use crate::passkey_endpoints::{
     PasskeyConfig, b64_field, credential_descriptors, descriptors_schema, failed, issue_challenge,
     number_schema, resolve_policy, take_challenge, verify_body_schema,
 };
+use crate::requirements::endpoint_session_store_scope;
 
 pub(crate) fn authentication_options(
     config: Arc<PasskeyConfig>,
@@ -38,6 +40,11 @@ pub(crate) fn authentication_options(
             ("allowCredentials", descriptors_schema()),
         ]))
         .error(500, error_schema())
+        .rate_limits(config.rate_limits.clone())
+        .store_scopes(vec![StoreScopeDeclaration::endpoint(
+            "auth-state",
+            config.store.scope(),
+        )])
         .build(move |input, _resolved| {
             let policy = match resolve_policy(&config, input) {
                 Ok(policy) => policy,
@@ -71,6 +78,7 @@ pub(crate) fn authentication_verify(
         .method("POST")
         .path(&config.authentication_verify_path)
         .public()
+        .headers(cookie_header_schema())
         .body(verify_body_schema(vec![
             ("clientDataJSON", b64_field()),
             ("authenticatorData", b64_field()),
@@ -82,6 +90,11 @@ pub(crate) fn authentication_verify(
         ]))
         .output(ok_schema())
         .errors(vec![(400, error_schema()), (500, error_schema())])
+        .rate_limits(config.rate_limits.clone())
+        .store_scopes(vec![
+            endpoint_session_store_scope(&config.manager),
+            StoreScopeDeclaration::endpoint("auth-state", config.store.scope()),
+        ])
         .build(move |input, _resolved| {
             let policy = match resolve_policy(&config, input) {
                 Ok(policy) => policy,
@@ -157,6 +170,13 @@ pub(crate) fn authentication_verify(
                     Ok(None) => return failed(),
                     Err(_) => return internal_error(),
                 };
+            // Destroy any session the browser already carried
+            // before issuing the authenticated one, so a pre-login
+            // id never survives authentication (fixation defense).
+            let cookie = input.headers.get("cookie").and_then(Value::as_str);
+            if config.manager.destroy_presented_session(cookie).is_err() {
+                return internal_error();
+            }
             match config.manager.create_session(session_data) {
                 Ok(created) => HandlerResult::with_cookies(
                     json!({ "ok": true }),

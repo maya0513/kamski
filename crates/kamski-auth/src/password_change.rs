@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use kamski_backend::{Endpoint, HandlerResult};
+use kamski_backend::{Endpoint, HandlerResult, RateLimit, StoreScopeDeclaration};
 use kamski_core::{DeclarationError, Requirement};
 use kamski_stores::{
     Atomicity, ExpectedHash, PasswordChangeStore, Scope, check_scope, require_atomicity,
@@ -16,11 +16,11 @@ use kamski_stores::{
 use serde_json::{Value, json};
 
 use crate::endpoint_common::{
-    PasswordPolicy, RateLimitDeclaration, body_str, check_endpoint_path, check_rate_limit_slot,
-    error_result, error_schema, internal_error, object_schema, ok_epoch_schema,
+    PasswordPolicy, body_str, check_endpoint_path, error_result, error_schema, internal_error,
+    object_schema, ok_epoch_schema, require_rate_limits,
 };
 use crate::password::PasswordHasher;
-use crate::requirements::{csrf_requirement, session_requirement};
+use crate::requirements::{csrf_requirement, session_requirement, session_requirement_store_scope};
 use crate::session::SessionManager;
 
 /// The signed-in session the change acts on, as resolved by the
@@ -61,7 +61,10 @@ pub struct PasswordChangeConfig {
     pub user_id: ChangeUserId,
     pub verify_current_password: VerifyCurrentPassword,
     pub on_changed: Option<OnPasswordChanged>,
-    pub rate_limit: Option<RateLimitDeclaration>,
+    /// Mandatory (spec A-16). `password_change_rate_limit(store)` is
+    /// the recommended default: failures per session, cleared on
+    /// success.
+    pub rate_limits: Vec<RateLimit>,
 }
 
 impl PasswordChangeConfig {
@@ -82,7 +85,7 @@ impl PasswordChangeConfig {
             user_id,
             verify_current_password,
             on_changed: None,
-            rate_limit: None,
+            rate_limits: Vec::new(),
         }
     }
 }
@@ -108,7 +111,11 @@ pub fn password_change_endpoint(
 ) -> Result<Endpoint, DeclarationError> {
     let label = "password change endpoint";
     check_endpoint_path(label, &config.path)?;
-    check_rate_limit_slot(label, &config.rate_limit)?;
+    require_rate_limits(
+        label,
+        &config.rate_limits,
+        "password_change_rate_limit(store)",
+    )?;
     require_atomicity(label, Atomicity::Transactional, config.store.atomicity())?;
     if let Some(scope) = config.expected_scope {
         check_scope(label, scope, config.store.scope())?;
@@ -122,8 +129,10 @@ pub fn password_change_endpoint(
         user_id,
         verify_current_password,
         on_changed,
+        rate_limits,
         ..
     } = config;
+    let store_scope = store.scope();
     let session_capability = manager.session_capability();
     Endpoint::builder()
         .method("POST")
@@ -139,6 +148,11 @@ pub fn password_change_endpoint(
         ]))
         .output(ok_epoch_schema())
         .errors(vec![(400, error_schema()), (500, error_schema())])
+        .rate_limits(rate_limits)
+        .store_scopes(vec![
+            session_requirement_store_scope(&manager),
+            StoreScopeDeclaration::endpoint("password-change", store_scope),
+        ])
         .build(move |input, resolved| {
             let Some(session_value) = resolved.get_capability(session_capability) else {
                 return internal_error();
