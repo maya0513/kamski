@@ -31,7 +31,12 @@ import type {
 } from "./api-types.ts";
 import { buildUrl, type ApiCallInputData } from "./api-url.ts";
 import { DEFAULT_CSRF_COOKIE } from "./csrf-cookie.ts";
-import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
+import {
+  createFormControls,
+  type FormControls,
+  type FormFieldTypesOf,
+  type FormValuesOf,
+} from "./form.ts";
 
 export {
   createApiError,
@@ -107,7 +112,9 @@ type InputArgs<Endpoint> = [RequiredKeys<ApiCallInput<Endpoint>>] extends [never
   : [input: ApiCallInput<Endpoint>];
 
 export interface ApiClient<Endpoints = Record<string, unknown>> {
-  form<Key extends keyof Endpoints & string>(key: Key): FormControls<FormValuesOf<Endpoints[Key]>>;
+  form<Key extends keyof Endpoints & string>(
+    key: Key,
+  ): FormControls<FormValuesOf<Endpoints[Key]>, FormFieldTypesOf<Endpoints[Key]>>;
   isDeclaredError<Key extends keyof Endpoints & string>(
     key: Key,
     error: unknown,

@@ -5,7 +5,7 @@ import {
 } from "./api-client.ts";
 import type { ApiRouteData } from "./api-routes.ts";
 import type { SignInFormOptions, SignInFormState } from "./auth.ts";
-import type { FormControls, FormValuesOf } from "./form.ts";
+import type { FormControls, FormFieldType, FormFieldTypesOf, FormValuesOf } from "./form.ts";
 
 export * from "./client-shared.ts";
 export type {
@@ -32,7 +32,7 @@ export function createApiClient<
   return {
     form<Key extends keyof Endpoints & string>(
       key: Key,
-    ): FormControls<FormValuesOf<Endpoints[Key]>> {
+    ): FormControls<FormValuesOf<Endpoints[Key]>, FormFieldTypesOf<Endpoints[Key]>> {
       const controls = client.form(key);
       return {
         bind: (): (() => void) => noop,
@@ -57,11 +57,11 @@ export function navigate(): never {
   throw browserOnly("navigate");
 }
 
-export function useSignInForm<Values, Output>(
-  form: FormControls<Values>,
+export function useSignInForm<Values, Output, Types = Record<string, FormFieldType>>(
+  form: FormControls<Values, Types>,
   _signIn: (values: Values) => Promise<Output>,
   _options: SignInFormOptions<Output>,
-): SignInFormState<Values> {
+): SignInFormState<Values, Types> {
   return {
     fields: form.fields,
     formRef: noop,

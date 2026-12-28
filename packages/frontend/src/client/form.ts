@@ -1,41 +1,15 @@
 import { fireAndForget } from "../fire-and-forget.ts";
-import type { FileValueBrand } from "@kamski-js/validation";
 import { isValidationError } from "./api-error.ts";
 import type { ApiBodyField } from "./api-routes.ts";
 export { type ApiBodyField as FormFieldDeclaration } from "./api-routes.ts";
-import type { SchemaInput } from "./api-types.ts";
+import type { FormFieldType } from "./api-types.ts";
+export type { FormFieldType, FormFieldTypesOf, FormValuesOf } from "./api-types.ts";
 
-type BodyOf<Endpoint> = Endpoint extends { readonly __types?: { input: infer Input } }
-  ? Input extends { body: infer Body }
-    ? Body extends { readonly kamskiMultipart: true; readonly schema: infer Schema }
-      ? SchemaInput<Schema>
-      : SchemaInput<Body>
-    : never
-  : never;
-
-type FormValue<Value> = FileValueBrand extends keyof Value
-  ? File
-  : Value extends readonly (infer Item)[]
-    ? FormValue<Item>[]
-    : string;
-
-type FormValuesForBody<Body> = [Body] extends [never]
-  ? Record<string, never>
-  : FileValueBrand extends keyof Body
-    ? Record<string, never>
-    : Body extends readonly unknown[]
-      ? Record<string, never>
-      : Body extends object
-        ? { [Name in keyof Body]: FormValue<Body[Name]> }
-        : Record<string, never>;
-
-export type FormValuesOf<Endpoint> = FormValuesForBody<NonNullable<BodyOf<Endpoint>>>;
-
-export interface FormFieldBinding {
+export interface FormFieldBinding<Type extends FormFieldType = FormFieldType> {
   errorFor: string;
   kind?: string;
   name: string;
-  type: string;
+  type: Type;
 }
 
 export interface FormBindOptions<Values> {
@@ -45,14 +19,25 @@ export interface FormBindOptions<Values> {
   onSuccess?: (() => void) | undefined;
 }
 
-export interface FormControls<Values = Record<string, FormDataEntryValue>> {
+export interface FormControls<
+  Values = Record<string, FormDataEntryValue>,
+  Types = Record<string, FormFieldType>,
+> {
   bind(form: HTMLFormElement | null, options: FormBindOptions<Values>): () => void;
-  fields: { [K in keyof Values]: FormFieldBinding };
+  fields: {
+    [K in keyof Values]-?: FormFieldBinding<
+      K extends keyof Types
+        ? Types[K] extends FormFieldType
+          ? Types[K]
+          : FormFieldType
+        : FormFieldType
+    >;
+  };
 }
 
 let errorSequence = 0;
 
-function fieldType(declaration: ApiBodyField): string {
+function fieldType(declaration: ApiBodyField): FormFieldBinding["type"] {
   if (declaration.format === "email") {
     return "email";
   }

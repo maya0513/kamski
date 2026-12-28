@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { clearCsrfToken } from "./api-client.ts";
 import { readCsrfToken } from "./csrf-cookie.ts";
-import type { FormControls } from "./form.ts";
+import type { FormControls, FormFieldType } from "./form.ts";
 
 export interface SignInMessages<Output> {
   signedIn(output: Output): string;
@@ -20,8 +20,8 @@ export interface SignInFormOptions<Output> {
 
 export type SignInFormRef = (element: HTMLFormElement | null) => void;
 
-export interface SignInFormState<Values> {
-  fields: FormControls<Values>["fields"];
+export interface SignInFormState<Values, Types = Record<string, FormFieldType>> {
+  fields: FormControls<Values, Types>["fields"];
   formRef: SignInFormRef;
   message: string;
   signedIn: boolean;
@@ -36,11 +36,11 @@ function safeNext(next: string | undefined): string | undefined {
   return next;
 }
 
-export function useSignInForm<Values, Output>(
-  form: FormControls<Values>,
+export function useSignInForm<Values, Output, Types = Record<string, FormFieldType>>(
+  form: FormControls<Values, Types>,
   signIn: (values: Values) => Promise<Output>,
   options: SignInFormOptions<Output>,
-): SignInFormState<Values> {
+): SignInFormState<Values, Types> {
   const [message, setMessage] = useState(""),
     [signedIn, setSignedIn] = useState(() => readCsrfToken(options.csrfCookieName) !== null),
     [signingOut, setSigningOut] = useState(false),

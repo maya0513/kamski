@@ -108,15 +108,18 @@ function fileSchema(options: FileOptions = {}): Schema<FileValue, FileValue> {
   );
 }
 
-function optionalSchema<Output, Input>(
-  inner: Schema<Output, Input>,
-): OptionalSchema<Output, Input> {
+type DescriptionOf<S> =
+  S extends Schema<unknown, unknown, infer Description> ? Description : SchemaDescription;
+
+function optionalSchema<Output, Input, Description extends SchemaDescription>(
+  inner: Schema<Output, Input, Description>,
+): OptionalSchema<Output, Input, { inner: Description; kind: "optional" }> {
   const description =
     inner.description === undefined
       ? undefined
       : ({ inner: inner.description, kind: "optional" } as const);
   return {
-    ...makeSchema<Output | undefined, Input | undefined>(
+    ...makeSchema<Output | undefined, Input | undefined, { inner: Description; kind: "optional" }>(
       (value, path) => (value === undefined ? { ok: true, value } : inner.runAt(value, path)),
       description,
     ),
@@ -124,10 +127,14 @@ function optionalSchema<Output, Input>(
   };
 }
 
-function arraySchema<Output, Input>(
-  item: Schema<Output, Input>,
+function arraySchema<Output, Input, Description extends SchemaDescription>(
+  item: Schema<Output, Input, Description>,
   options: ArrayOptions = {},
-): Schema<Output[], unknown extends Input ? Output[] : Input[]> {
+): Schema<
+  Output[],
+  unknown extends Input ? Output[] : Input[],
+  { item: Description; kind: "array"; maxLength?: number; minLength?: number }
+> {
   assertLengthOrder("v.array", options);
   const { maxLength, minLength } = options;
   const description =
@@ -139,7 +146,11 @@ function arraySchema<Output, Input>(
           ...(minLength === undefined ? {} : { minLength }),
           ...(maxLength === undefined ? {} : { maxLength }),
         };
-  return makeSchema<Output[], unknown extends Input ? Output[] : Input[]>((value, path) => {
+  return makeSchema<
+    Output[],
+    unknown extends Input ? Output[] : Input[],
+    { item: Description; kind: "array"; maxLength?: number; minLength?: number }
+  >((value, path) => {
     const field = fieldName(path);
     if (!Array.isArray(value)) {
       return { issues: [issueFor(path, "not_an_array", { field })], ok: false };
@@ -200,7 +211,11 @@ function objectDescription(
 
 function objectSchema<const Shape extends Record<string, Schema<unknown>>>(
   shape: Shape,
-): Schema<ObjectOutput<Shape>, ObjectInput<Shape>> {
+): Schema<
+  ObjectOutput<Shape>,
+  ObjectInput<Shape>,
+  { kind: "object"; shape: { [Key in keyof Shape]: DescriptionOf<Shape[Key]> } }
+> {
   const prototype: unknown = Object.getPrototypeOf(shape);
   if (prototype !== Object.prototype && prototype !== null) {
     throw new TypeError(
@@ -208,38 +223,47 @@ function objectSchema<const Shape extends Record<string, Schema<unknown>>>(
     );
   }
   const entries = Object.entries<Schema<unknown>>(shape);
-  return makeSchema<ObjectOutput<Shape>, ObjectInput<Shape>>((value, path) => {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
-      return {
-        issues: [issueFor(path, "not_an_object", { field: fieldName(path) })],
-        ok: false,
-      };
-    }
-    const record = value as Record<string, unknown>;
-    const output: Record<string, unknown> = {};
-    let issues: Issue[] = [];
-    for (const [key, field] of entries) {
-      if (issues.length >= MAX_ISSUES) {
-        break;
+  return makeSchema<
+    ObjectOutput<Shape>,
+    ObjectInput<Shape>,
+    { kind: "object"; shape: { [Key in keyof Shape]: DescriptionOf<Shape[Key]> } }
+  >(
+    (value, path) => {
+      if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return {
+          issues: [issueFor(path, "not_an_object", { field: fieldName(path) })],
+          ok: false,
+        };
       }
-      const raw = Object.hasOwn(record, key) ? record[key] : undefined;
-      if (raw === undefined) {
-        if (field.isOptional !== true) {
-          issues = appendIssues(issues, [issueFor([...path, key], "required", { field: key })]);
+      const record = value as Record<string, unknown>;
+      const output: Record<string, unknown> = {};
+      let issues: Issue[] = [];
+      for (const [key, field] of entries) {
+        if (issues.length >= MAX_ISSUES) {
+          break;
         }
-      } else {
-        const result: Result<unknown> = field.runAt(raw, [...path, key]);
-        if (result.ok) {
-          setOwn(output, key, result.value);
+        const raw = Object.hasOwn(record, key) ? record[key] : undefined;
+        if (raw === undefined) {
+          if (field.isOptional !== true) {
+            issues = appendIssues(issues, [issueFor([...path, key], "required", { field: key })]);
+          }
         } else {
-          issues = appendIssues(issues, result.issues);
+          const result: Result<unknown> = field.runAt(raw, [...path, key]);
+          if (result.ok) {
+            setOwn(output, key, result.value);
+          } else {
+            issues = appendIssues(issues, result.issues);
+          }
         }
       }
-    }
-    return issues.length === 0
-      ? { ok: true, value: output as ObjectOutput<Shape> }
-      : { issues, ok: false };
-  }, objectDescription(entries));
+      return issues.length === 0
+        ? { ok: true, value: output as ObjectOutput<Shape> }
+        : { issues, ok: false };
+    },
+    objectDescription(entries) as
+      | { kind: "object"; shape: { [Key in keyof Shape]: DescriptionOf<Shape[Key]> } }
+      | undefined,
+  );
 }
 
 function unionSchema<const Members extends readonly Schema<unknown>[]>(

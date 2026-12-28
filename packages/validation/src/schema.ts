@@ -28,14 +28,18 @@ export type StandardSchemaResult<Output> =
   | { readonly value: Output }
   | { readonly issues: readonly StandardSchemaIssue[] };
 
-export interface StandardSchema<Output, Input = Output> {
+export interface StandardSchema<
+  Output,
+  Input = Output,
+  Description extends SchemaDescription = SchemaDescription,
+> {
   readonly "~standard": {
     readonly version: 1;
     readonly vendor: "kamski";
     validate(value: unknown): StandardSchemaResult<Output>;
     readonly types?: { readonly input: Input; readonly output: Output };
   };
-  readonly description?: SchemaDescription;
+  readonly description?: Description;
   readonly isOptional?: true;
   readonly _input?: Input;
   readonly _output?: Output;
@@ -43,12 +47,17 @@ export interface StandardSchema<Output, Input = Output> {
   runAt(value: unknown, path: readonly PathSegment[]): Result<Output>;
 }
 
-export type Schema<Output, Input = unknown> = StandardSchema<Output, Input>;
+export type Schema<
+  Output,
+  Input = unknown,
+  Description extends SchemaDescription = SchemaDescription,
+> = StandardSchema<Output, Input, Description>;
 
-export interface OptionalSchema<Output, Input = Output> extends StandardSchema<
-  Output | undefined,
-  Input | undefined
-> {
+export interface OptionalSchema<
+  Output,
+  Input = Output,
+  Description extends SchemaDescription = SchemaDescription,
+> extends StandardSchema<Output | undefined, Input | undefined, Description> {
   readonly isOptional: true;
   readonly _optionalInput?: Input;
   readonly _optionalOutput?: Output;
@@ -112,10 +121,11 @@ function frozenCopy(value: unknown): unknown {
 
 export type Validator<Output> = (value: unknown, path: readonly PathSegment[]) => Result<Output>;
 
-export function makeSchema<Output, Input = Output>(
-  validate: Validator<Output>,
-  description?: SchemaDescription,
-): Schema<Output, Input> {
+export function makeSchema<
+  Output,
+  Input = Output,
+  Description extends SchemaDescription = SchemaDescription,
+>(validate: Validator<Output>, description?: Description): Schema<Output, Input, Description> {
   const runAt = (value: unknown, path: readonly PathSegment[]): Result<Output> =>
     validate(value, path);
   return {

@@ -1,4 +1,5 @@
 import type { NoContentOutput } from "@kamski-js/core";
+import type { FileValueBrand } from "@kamski-js/validation";
 import type { DeclaredApiError } from "./api-error.ts";
 
 export type SchemaInput<S> =
@@ -142,3 +143,51 @@ export type ApiSocketSend<Endpoint> =
   }
     ? SchemaInput<Send>
     : never;
+
+export type FormFieldType = "date" | "email" | "file" | "text";
+
+type FormBodyOf<Endpoint> =
+  InputSpecOf<Endpoint> extends { body: infer Body }
+    ? Body extends { readonly kamskiMultipart: true; readonly schema: infer Schema }
+      ? SchemaInput<Schema>
+      : SchemaInput<Body>
+    : never;
+
+type FormValue<Value> = FileValueBrand extends keyof Value
+  ? File
+  : Value extends readonly (infer Item)[]
+    ? FormValue<Item>[]
+    : string;
+
+type FormValuesForBody<Body> = [Body] extends [never]
+  ? Record<string, never>
+  : FileValueBrand extends keyof Body
+    ? Record<string, never>
+    : Body extends readonly unknown[]
+      ? Record<string, never>
+      : Body extends object
+        ? { [Name in keyof Body]: FormValue<Body[Name]> }
+        : Record<string, never>;
+
+export type FormValuesOf<Endpoint> = FormValuesForBody<NonNullable<FormBodyOf<Endpoint>>>;
+
+type FieldTypeOfDescription<Description> = [Description] extends [
+  { readonly inner: infer Inner; readonly kind: "optional" },
+]
+  ? FieldTypeOfDescription<Inner>
+  : [Description] extends [{ readonly item: infer Item; readonly kind: "array" }]
+    ? FieldTypeOfDescription<Item>
+    : [Description] extends [{ readonly format: "email"; readonly kind: "string" }]
+      ? "email"
+      : [Description] extends [{ readonly format: "date"; readonly kind: "string" }]
+        ? "date"
+        : [Description] extends [{ readonly kind: "file" }]
+          ? "file"
+          : "text";
+
+export type FormFieldTypesOf<Endpoint> =
+  BodySchemaOf<InputSpecOf<Endpoint>> extends {
+    readonly description?: { readonly kind: "object"; readonly shape: infer Shape };
+  }
+    ? { [Name in keyof Shape]: FieldTypeOfDescription<Shape[Name]> }
+    : Record<string, FormFieldType>;

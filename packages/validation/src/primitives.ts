@@ -178,8 +178,12 @@ export function literalSchema<const T extends string | number | boolean>(value: 
   );
 }
 
-export function emailSchema(): Schema<string, string> {
-  return makeSchema<string, string>(
+export function emailSchema(): Schema<
+  string,
+  string,
+  { format: "email"; kind: "string"; maxLength: 254 }
+> {
+  return makeSchema<string, string, { format: "email"; kind: "string"; maxLength: 254 }>(
     (value, path) => {
       if (typeof value !== "string") {
         return { issues: [issueFor(path, "not_a_string", { field: fieldName(path) })], ok: false };
@@ -192,8 +196,12 @@ export function emailSchema(): Schema<string, string> {
   );
 }
 
-export function dateSchema(): Schema<string, string> {
-  return makeSchema<string, string>(
+export function dateSchema(): Schema<
+  string,
+  string,
+  { format: "date"; kind: "string"; maxLength: 10 }
+> {
+  return makeSchema<string, string, { format: "date"; kind: "string"; maxLength: 10 }>(
     (value, path) => {
       if (typeof value !== "string") {
         return { issues: [issueFor(path, "not_a_string", { field: fieldName(path) })], ok: false };
