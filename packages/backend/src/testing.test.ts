@@ -339,6 +339,7 @@ describe("createTestClient client ip", () => {
       200,
     );
     expect((await client.fetch("/api/limited")).status).toBe(429);
+    expect((await client.dispatch(new Request("http://localhost/api/limited"))).status).toBe(429);
   });
 });
 

@@ -37,6 +37,14 @@ export interface TestClient {
   setCookie(setCookie: string): void;
 }
 
+function restoreCookie(request: Request, headers: Headers): Request {
+  const cookie = headers.get("cookie");
+  if (cookie !== null) {
+    request.headers.set("cookie", cookie);
+  }
+  return request;
+}
+
 export function createTestClient<Ctx>(
   endpoints: readonly Endpoint<Ctx>[],
   options: TestClientOptions<Ctx>,
@@ -80,7 +88,7 @@ export function createTestClient<Ctx>(
     clientIp: string | undefined,
     useJar: boolean,
   ): Promise<Response> => {
-    const ip = clientIp ?? options.clientIp;
+    const ip = useJar ? (clientIp ?? options.clientIp) : clientIp;
     if (ip !== undefined) {
       setClientIp(request, ip);
     }
@@ -113,7 +121,10 @@ export function createTestClient<Ctx>(
     },
     async fetch(url: string, init: RequestInit = {}): Promise<Response> {
       const headers = withJar(new Headers(init.headers));
-      const request = new Request(new URL(url, baseUrl), { ...init, headers });
+      const request = restoreCookie(
+        new Request(new URL(url, baseUrl), { ...init, headers }),
+        headers,
+      );
       return send(request, undefined, true);
     },
     async request(
@@ -140,11 +151,14 @@ export function createTestClient<Ctx>(
           headers.set("content-type", "application/json");
         }
       }
-      const request = new Request(new URL(path, baseUrl), {
-        ...(body === undefined ? {} : { body }),
+      const request = restoreCookie(
+        new Request(new URL(path, baseUrl), {
+          ...(body === undefined ? {} : { body }),
+          headers,
+          method,
+        }),
         headers,
-        method,
-      });
+      );
       return send(request, requestOptions.clientIp, true);
     },
     setCookie(setCookie: string): void {
