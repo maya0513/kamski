@@ -362,3 +362,14 @@ describe("trustedClientIpHeader config", () => {
     );
   });
 });
+
+describe("resolveConfig ogImage fonts", () => {
+  it("accepts font files installed under node_modules", () => {
+    expect(
+      resolveConfig({ ogImage: { fonts: ["./node_modules/font/pkg/regular.ttf"] } }).ogImage,
+    ).toEqual({ fonts: ["node_modules/font/pkg/regular.ttf"] });
+    expect(() => resolveConfig({ ogImage: { fonts: [".git/font.ttf"] } })).toThrow(
+      "must not be inside .git",
+    );
+  });
+});
