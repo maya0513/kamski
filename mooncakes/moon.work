@@ -6,4 +6,5 @@ members = [
   "kamski-auth",
   "kamski-i18n",
   "kamski-content",
+  "kamski-frontend",
 ]

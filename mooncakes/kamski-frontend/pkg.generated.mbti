@@ -1,0 +1,398 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-frontend"
+
+import {
+  "maya0513/kamski-backend",
+  "maya0513/kamski-core",
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn attr(String, String) -> Attr
+
+pub fn bool_attr(String, Bool) -> Attr
+
+pub fn collect_form_values(Array[FormField], Array[(String, String)]) -> @json.Json
+
+pub fn csp_decl(Array[(String, Array[String])]) -> Result[CspDecl, @kamski-validation.DeclarationError]
+
+pub fn decode_value(String) -> Result[Value, @kamski-validation.DeclarationError]
+
+pub fn default_csp() -> CspDecl
+
+pub fn el(String, attrs? : Array[Attr], children? : Array[Html]) -> Result[Html, @kamski-validation.DeclarationError]
+
+pub fn encode_value(Value) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn error_page_decl(status~ : Int32, render_mode? : RenderMode, render~ : (PageContext) -> Result[Html, String] raise, head? : HeadDecl?, layouts? : Array[String]) -> Result[ErrorPageDecl, @kamski-validation.DeclarationError]
+
+pub fn form_fields(@json.Json) -> Result[Array[FormField], @kamski-validation.DeclarationError]
+
+pub fn fragment(Array[Html]) -> Html
+
+pub fn frontend(pages~ : Array[PageDecl], layouts? : Array[LayoutDecl], islands? : Array[IslandDecl], error_pages? : Array[ErrorPageDecl], site? : @kamski-core.SiteOrigin?, site_head? : HeadDecl?, lang? : String, csp? : CspDecl?, nonce_source? : (() -> String raise)?, cache? : &PageCacheBackend?, endpoint_declarations? : @json.Json?) -> Result[Frontend, @kamski-validation.DeclarationError]
+
+pub fn frontend_context(now_ms~ : Int64) -> FrontendContext
+
+pub fn generate_client(@json.Json, Array[String]) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn generate_client_for_router(@kamski-backend.Router, Array[String]) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn head_decl(title? : String?, metas? : Array[MetaDecl], canonical? : String?, alternates? : Array[(String, String)]) -> Result[HeadDecl, @kamski-validation.DeclarationError]
+
+pub fn island_decl(name~ : String, trigger~ : IslandTrigger, asset? : String?, props_schema? : @kamski-validation.Schema?) -> Result[IslandDecl, @kamski-validation.DeclarationError]
+
+pub fn island_set(Array[IslandDecl]) -> Result[IslandSet, @kamski-validation.DeclarationError]
+
+pub fn layout_decl(id~ : String, wrap~ : (Html) -> Html, head? : HeadDecl?) -> Result[LayoutDecl, @kamski-validation.DeclarationError]
+
+pub fn memory_page_cache(max_tracked_tags? : Int32) -> Result[MemoryPageCache, @kamski-validation.DeclarationError]
+
+pub fn merge_heads(Array[HeadDecl], site? : @kamski-core.SiteOrigin?) -> Result[MergedHead, @kamski-validation.DeclarationError]
+
+pub fn meta_http_equiv(String, String) -> MetaDecl
+
+pub fn meta_name(String, String) -> MetaDecl
+
+pub fn meta_property(String, String) -> MetaDecl
+
+pub fn not_found_result() -> LoadResult
+
+pub fn page_cache_decl(ttl_seconds~ : Int64, tags? : Array[String], vary? : Array[String]) -> Result[PageCacheDecl, @kamski-validation.DeclarationError]
+
+pub fn page_decl(path~ : String, render_mode~ : RenderMode, navigation? : NavigationMode, load~ : (PageLoadContext) -> LoadResult raise, render~ : (PageContext) -> Result[Html, String] raise, props_schema? : @kamski-validation.Schema?, head? : HeadDecl?, layouts? : Array[String], cache? : PageCacheDecl?, sitemap? : SitemapDecl?, static_paths? : Array[StaticPath]?, client_script? : String?) -> Result[PageDecl, @kamski-validation.DeclarationError]
+
+pub fn parse_config(@json.Json) -> Result[FrontendConfig, @kamski-validation.DeclarationError]
+
+pub fn props_result(@json.Json, dynamic_tags? : Array[String]) -> LoadResult
+
+pub fn raw_trusted(String) -> Html
+
+pub fn redirect_result(String, status? : Int32) -> LoadResult
+
+pub fn render_head(MergedHead) -> String
+
+pub fn render_html(Html) -> String
+
+pub fn render_sitemap(Array[SitemapEntry]) -> String
+
+pub fn serializer_max_depth() -> Int32
+
+pub fn sitemap_decl(paths? : Array[String], lastmod? : String?, changefreq? : String?, priority? : Double?) -> Result[SitemapDecl, @kamski-validation.DeclarationError]
+
+pub fn static_file(Bytes, content_type? : String?) -> StaticFile
+
+pub fn static_header_rule(pattern~ : String, headers? : Array[(String, String)], detach? : Bool, withdraw? : Array[String]) -> StaticHeaderRule
+
+pub fn static_path(Array[(String, @kamski-core.ParamValue)]) -> StaticPath
+
+pub fn static_resolver(source~ : (String) -> StaticFile? raise, header_rules? : Array[StaticHeaderRule], max_cache_bytes? : Int64, max_asset_bytes? : Int64) -> Result[StaticResolver, @kamski-validation.DeclarationError]
+
+pub fn text(String) -> Html
+
+pub fn value_from_json(@json.Json) -> Value
+
+pub fn value_to_json(Value) -> Result[@json.Json, @kamski-validation.DeclarationError]
+
+// Errors
+
+// Types and methods
+pub(all) struct Attr {
+  name : String
+  value : AttrValue
+}
+
+pub(all) enum AttrValue {
+  AttrText(String)
+  AttrBool(Bool)
+}
+
+pub(all) struct CacheSnapshot {
+  epoch : Int64
+  generations : Array[(String, Int64)]
+}
+
+pub(all) struct CachedPage {
+  status : Int32
+  headers : Array[(String, String)]
+  body : Bytes
+  stored_at_ms : Int64
+  ttl_ms : Int64
+  tags : Array[String]
+}
+
+pub struct CspDecl {
+  directives : Array[(String, Array[String])]
+}
+pub fn CspDecl::policy(Self, nonce? : String?) -> String
+
+pub struct ErrorPageDecl {
+  status : Int32
+  render_mode : RenderMode
+  head : HeadDecl
+  layouts : Array[String]
+  render : (PageContext) -> Result[Html, String] raise
+}
+
+pub(all) struct FormField {
+  name : String
+  input_type : String
+  required : Bool
+  multiple : Bool
+  accept : Array[String]
+  kind : String
+}
+
+pub struct Frontend {
+  pages : Array[PageDecl]
+  layouts : Array[LayoutDecl]
+  islands : IslandSet
+  error_pages : Array[ErrorPageDecl]
+  site : @kamski-core.SiteOrigin?
+  site_head : HeadDecl
+  lang : String
+  csp : CspDecl
+  nonce_source : (() -> String raise)?
+  cache : &PageCacheBackend?
+}
+pub async fn Frontend::dispatch(Self, @kamski-core.Request, FrontendContext) -> @kamski-core.Response
+pub fn Frontend::generate_static(Self) -> Result[Array[StaticDocument], @kamski-validation.DeclarationError]
+pub fn Frontend::has_cache_pages(Self) -> Bool
+pub fn Frontend::pages(Self) -> Array[PageDecl]
+pub fn Frontend::site(Self) -> @kamski-core.SiteOrigin?
+pub fn Frontend::sitemap_entries(Self) -> Result[Array[SitemapEntry], @kamski-validation.DeclarationError]
+pub fn Frontend::with_cache(Self, &PageCacheBackend) -> Self
+pub fn Frontend::with_site(Self, @kamski-core.SiteOrigin) -> Self
+
+pub(all) struct FrontendConfig {
+  site : @kamski-core.SiteOrigin?
+  site_override_env : String?
+  title : String?
+  lang : String
+  swap_navigation : Bool
+  routes_dir : String
+  endpoints_dir : String
+  public_dir : String
+  out_dir : String
+  openapi_title : String?
+  openapi_version : String?
+  openapi_path : String?
+  trusted_client_ip_header : String?
+  csp : CspDecl
+}
+
+pub(all) struct FrontendContext {
+  now_ms : Int64
+}
+
+pub(all) struct HeadDecl {
+  title : String?
+  metas : Array[MetaDecl]
+  canonical : String?
+  alternates : Array[(String, String)]
+}
+
+pub enum Html {
+  TextNode(String)
+  RawTrusted(String)
+  Element(String, Array[Attr], Array[Html])
+  Fragment(Array[Html])
+  IslandMarker(String, String, Array[Html], String?)
+}
+
+pub struct IslandDecl {
+  name : String
+  trigger : IslandTrigger
+  asset : String?
+  props_schema : @kamski-validation.Schema?
+}
+pub fn IslandDecl::name(Self) -> String
+
+pub struct IslandSet {
+  islands : Array[IslandDecl]
+}
+pub fn IslandSet::get(Self, String) -> IslandDecl?
+pub fn IslandSet::render(Self, String, fallback~ : Html, props? : Value) -> Result[Html, @kamski-validation.DeclarationError]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IslandTrigger {
+  LoadTrigger
+  VisibleTrigger
+  IdleTrigger
+  InteractionTrigger
+  NoTrigger
+}
+pub fn IslandTrigger::to_string(Self) -> String
+
+pub struct LayoutDecl {
+  id : String
+  head : HeadDecl
+  wrap : (Html) -> Html
+}
+
+type LoadOutcome
+
+pub(all) enum LoadResult {
+  PropsResult(@json.Json, Array[String])
+  NotFoundResult
+  RedirectResult(String, Int32)
+}
+
+type MemoryCacheState
+
+pub struct MemoryPageCache {
+  state : @ref.Ref[MemoryCacheState]
+  max_tracked_tags : Int32
+}
+pub impl PageCacheBackend for MemoryPageCache
+
+pub(all) struct MergedHead {
+  title : String?
+  metas : Array[MetaDecl]
+  canonical : String?
+  alternates : Array[(String, String)]
+}
+
+pub(all) struct MetaDecl {
+  identifier_kind : String
+  identifier : String
+  content : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NavigationMode {
+  DocumentNavigation
+  SwapNavigation
+  SpaNavigation
+}
+
+pub(all) struct PageCacheDecl {
+  ttl_ms : Int64
+  tag_templates : Array[String]
+  vary : Array[String]
+}
+
+pub(all) struct PageContext {
+  params : Array[(String, @kamski-core.ParamValue)]
+  props : @json.Json
+  islands : IslandSet
+  path : String
+}
+pub fn PageContext::param(Self, String) -> String?
+
+pub struct PageDecl {
+  pattern : @kamski-core.RoutePattern
+  render_mode : RenderMode
+  navigation : NavigationMode
+  load : (PageLoadContext) -> LoadResult raise
+  render : (PageContext) -> Result[Html, String] raise
+  props_schema : @kamski-validation.Schema?
+  head : HeadDecl
+  layouts : Array[String]
+  cache : PageCacheDecl?
+  sitemap : SitemapDecl?
+  static_paths : Array[StaticPath]?
+  client_script : String?
+}
+pub fn PageDecl::has_cache(Self) -> Bool
+pub fn PageDecl::navigation(Self) -> NavigationMode
+pub fn PageDecl::path(Self) -> String
+pub fn PageDecl::render_mode(Self) -> RenderMode
+
+pub(all) struct PageLoadContext {
+  params : Array[(String, @kamski-core.ParamValue)]
+  query : String
+  headers : @kamski-core.Headers
+  path : String
+}
+pub fn PageLoadContext::param(Self, String) -> String?
+pub fn PageLoadContext::rest_param(Self, String) -> Array[String]?
+
+type ProbeEntry
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RenderMode {
+  StaticRender
+  ServerRender
+  ClientRender
+}
+
+type RenderedContent
+
+type RequestMode
+
+pub(all) struct SitemapDecl {
+  paths : Array[String]
+  lastmod : String?
+  changefreq : String?
+  priority : Double?
+}
+
+pub(all) struct SitemapEntry {
+  loc : String
+  lastmod : String?
+  changefreq : String?
+  priority : Double?
+}
+
+pub(all) struct StaticDocument {
+  path : String
+  html : String
+  status : Int32
+}
+
+pub(all) struct StaticFile {
+  bytes : Bytes
+  content_type : String?
+}
+
+pub(all) struct StaticHeaderRule {
+  pattern : String
+  headers : Array[(String, String)]
+  detach : Bool
+  withdraw : Array[String]
+}
+
+pub(all) enum StaticOutcome {
+  StaticServed(@kamski-core.Response)
+  StaticNotFound
+  StaticRejected
+}
+
+pub(all) struct StaticPath {
+  params : Array[(String, @kamski-core.ParamValue)]
+}
+
+pub struct StaticResolver {
+  source : (String) -> StaticFile? raise
+  rules : Array[StaticHeaderRule]
+  max_cache_bytes : Int64
+  max_asset_bytes : Int64
+  probe_cache : @ref.Ref[Array[ProbeEntry]]
+}
+pub fn StaticResolver::resolve(Self, String) -> StaticOutcome
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  VNull
+  VBool(Bool)
+  VNumber(Double)
+  VString(String)
+  VArray(Array[Value])
+  VObject(Array[(String, Value)])
+  VDate(String)
+  VBigInt(String)
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait PageCacheBackend {
+  async fn snapshot(Self, Array[String]) -> Result[CacheSnapshot, String]
+  async fn get(Self, String, Int64) -> Result[CachedPage?, String]
+  async fn put(Self, String, CachedPage, CacheSnapshot, Int64) -> Result[Bool, String]
+  async fn bump(Self, String) -> Result[Unit, String]
+}
