@@ -351,6 +351,7 @@ describe("BatchForm island", () => {
     ]);
     submitForm(container);
     await flush();
+    await flush();
     expect(container.textContent).toContain("Received 2 photos as batch-1");
     expect(container.textContent).toContain("post-3: one.png (1600×900)");
     expect(app.ctx.posts).toHaveLength(4);
