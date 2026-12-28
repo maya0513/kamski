@@ -141,6 +141,14 @@ function outputData(endpoint: Endpoint): EndpointDeclarationData["output"] {
 
 export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData {
   const body = endpoint.input?.body;
+  let bodyDeclaration: EndpointDeclarationData["body"];
+  if (body === undefined) {
+    bodyDeclaration = { description: null, kind: "none" };
+  } else if (isMultipartBody(body)) {
+    bodyDeclaration = { description: descriptionOf(body.schema), kind: "multipart" };
+  } else {
+    bodyDeclaration = { description: descriptionOf(body), kind: "json" };
+  }
   return {
     auth:
       endpoint.access?.kind === "required"
@@ -152,12 +160,7 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
             })),
           }
         : { kind: "public" },
-    body:
-      body === undefined
-        ? { description: null, kind: "none" }
-        : isMultipartBody(body)
-          ? { description: descriptionOf(body.schema), kind: "multipart" }
-          : { description: descriptionOf(body), kind: "json" },
+    body: bodyDeclaration,
     cors:
       endpoint.cors === undefined
         ? null

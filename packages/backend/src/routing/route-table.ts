@@ -22,7 +22,10 @@ export function defineRoute(spec: {
 }
 
 function segmentRank(segment: Segment): number {
-  return segment.kind === "static" ? 0 : segment.kind === "param" ? 1 : 2;
+  if (segment.kind === "static") {
+    return 0;
+  }
+  return segment.kind === "param" ? 1 : 2;
 }
 
 export function compareRouteEntries(a: RouteEntry, b: RouteEntry): number {
