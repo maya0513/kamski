@@ -196,6 +196,17 @@ pub fn parse_config(
       }
     None => ()
   }
+  let site_override_env = string_field(input, "siteOverrideEnv", problems)
+  let title = string_field(input, "title", problems)
+  let routes_dir = dir_field(input, "routesDir", "src/routes", problems)
+  let endpoints_dir = dir_field(
+    input,
+    "endpointsDir",
+    "src/endpoints",
+    problems,
+  )
+  let public_dir = dir_field(input, "publicDir", "public", problems)
+  let out_dir = dir_field(input, "outDir", "dist", problems)
   if !problems.is_empty() {
     return Err(
       decl_error(
@@ -208,14 +219,14 @@ pub fn parse_config(
   }
   Ok({
     site,
-    site_override_env: string_field(input, "siteOverrideEnv", problems),
-    title: string_field(input, "title", problems),
+    site_override_env,
+    title,
     lang,
     swap_navigation,
-    routes_dir: dir_field(input, "routesDir", "src/routes", problems),
-    endpoints_dir: dir_field(input, "endpointsDir", "src/endpoints", problems),
-    public_dir: dir_field(input, "publicDir", "public", problems),
-    out_dir: dir_field(input, "outDir", "dist", problems),
+    routes_dir,
+    endpoints_dir,
+    public_dir,
+    out_dir,
     openapi_title,
     openapi_version,
     openapi_path,
