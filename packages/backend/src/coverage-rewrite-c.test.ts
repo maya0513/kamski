@@ -250,20 +250,15 @@ describe("coverage rewrite remaining branches", () => {
     client.setCookie("a=1; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
     expect(client.cookieValue("a")).toBeUndefined();
     const original = Reflect.get(globalThis, "WebSocketPair");
-    class FakeSocket {
-      accept() {}
-      addEventListener() {}
-      close() {}
-      send() {}
-    }
-    Reflect.set(
-      globalThis,
-      "WebSocketPair",
-      class {
-        0 = new FakeSocket();
-        1 = new FakeSocket();
-      },
-    );
+    const fakeSocket = () => ({
+      accept() {},
+      addEventListener() {},
+      close() {},
+      send() {},
+    });
+    Reflect.set(globalThis, "WebSocketPair", () => {
+      return { 0: fakeSocket(), 1: fakeSocket() };
+    });
     try {
       const upgrade = await socketResponseFor(
         entryOf(endpoint),
