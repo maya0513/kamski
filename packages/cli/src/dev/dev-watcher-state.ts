@@ -62,7 +62,7 @@ export function createWatcherState(ctx: DevContext): WatcherState {
     void state.runBuild(notify);
   };
   const isClosed = (): boolean => state.closed;
-  const classify = async (events: { event: string; file: string }[]): Promise<void> => {
+  const classifyOnce = async (events: { event: string; file: string }[]): Promise<void> => {
     if (state.closed) {
       return;
     }
@@ -129,6 +129,17 @@ export function createWatcherState(ctx: DevContext): WatcherState {
         ctx.stats.dirty = false;
         void state.runBuild(nextNotify);
       }
+    }
+  };
+  const pendingClassify: { event: string; file: string }[][] = [];
+  const classify = async (events: { event: string; file: string }[]): Promise<void> => {
+    if (state.classifying) {
+      pendingClassify.push(events);
+      return;
+    }
+    await classifyOnce(events);
+    while (pendingClassify.length > 0) {
+      await classifyOnce(pendingClassify.shift() ?? []);
     }
   };
   state.schedule = (): void => {
