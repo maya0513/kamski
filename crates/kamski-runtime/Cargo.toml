@@ -1,0 +1,13 @@
+[package]
+name = "kamski-runtime"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kamski-core = { path = "../kamski-core" }
+kamski-backend = { path = "../kamski-backend" }
+kamski-frontend = { path = "../kamski-frontend" }
+kamski-i18n = { path = "../kamski-i18n" }
+kamski-stores = { path = "../kamski-stores" }
+serde_json = "1"

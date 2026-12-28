@@ -250,9 +250,11 @@ dependencies = [
 
 [[package]]
 name = "kamski-frontend"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
+ "kamski-backend",
  "kamski-core",
+ "kamski-stores",
  "kamski-validation",
  "serde_json",
 ]
@@ -263,6 +265,18 @@ version = "0.1.0"
 dependencies = [
  "kamski-validation",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "kamski-runtime"
+version = "0.1.0"
+dependencies = [
+ "kamski-backend",
+ "kamski-core",
+ "kamski-frontend",
+ "kamski-i18n",
+ "kamski-stores",
  "serde_json",
 ]
 

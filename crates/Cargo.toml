@@ -10,6 +10,7 @@ members = [
     "kamski-i18n",
     "kamski-content",
     "kamski-frontend",
+    "kamski-runtime",
 ]
 
 [workspace.package]
