@@ -4,6 +4,7 @@ members = [
     "kamski-validation",
     "kamski-core",
     "kamski-stores",
+    "kamski-auth",
 ]
 
 [workspace.package]

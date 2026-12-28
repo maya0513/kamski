@@ -1,0 +1,14 @@
+[package]
+name = "kamski-auth"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kamski-core = { path = "../kamski-core" }
+kamski-stores = { path = "../kamski-stores" }
+serde_json = "1"
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.3"

@@ -1,0 +1,192 @@
+use std::sync::Arc;
+
+use kamski_auth::{SameSite, SessionConfig, SessionManager, csrf_requirement, session_requirement};
+use kamski_core::{Method, Request, Requirement};
+use kamski_stores::MemorySessionStore;
+use serde_json::json;
+
+const SECRET: &[u8] = b"test-secret-that-is-at-least-32-bytes-long";
+
+#[allow(clippy::arc_with_non_send_sync)] // SessionStore has no Send/Sync bound in the contract
+fn manager() -> Arc<SessionManager> {
+    let store = Arc::new(MemorySessionStore::new());
+    Arc::new(SessionManager::new(SessionConfig::new(SECRET.to_vec(), store)).unwrap())
+}
+
+fn request(headers: Vec<(String, String)>) -> Request {
+    Request {
+        method: Method::Get,
+        path: "/api/bookings".to_string(),
+        query: String::new(),
+        headers,
+        body: Vec::new(),
+    }
+}
+
+fn cookie_header(set_cookie: &str) -> (String, String) {
+    let pair = set_cookie.split(';').next().unwrap().trim().to_string();
+    ("cookie".to_string(), pair)
+}
+
+#[test]
+fn short_secret_is_a_declaration_error() {
+    let store = Arc::new(MemorySessionStore::new());
+    let result = SessionManager::new(SessionConfig::new(b"short".to_vec(), store));
+    let Err(error) = result else {
+        panic!("a short secret must be rejected");
+    };
+    assert!(error.to_string().contains("32 bytes"), "{error}");
+}
+
+#[test]
+fn created_session_round_trips_through_the_cookie() {
+    let manager = manager();
+    let created = manager.create_session(json!({ "userId": "u1", "name": "Mina" }));
+    assert!(created.set_cookie.contains("kamski_session="));
+    assert!(created.set_cookie.contains("Path=/"));
+    assert!(created.set_cookie.contains("HttpOnly"));
+    assert!(created.set_cookie.contains("SameSite=Lax"));
+    assert!(created.set_cookie.contains("Secure"));
+    assert!(!created.set_cookie.contains("Max-Age"));
+    assert!(created.csrf_set_cookie.contains("kamski_csrf="));
+    assert!(!created.csrf_set_cookie.contains("HttpOnly"));
+
+    let req = request(vec![cookie_header(&created.set_cookie)]);
+    let session = manager.read_session(&req).unwrap();
+    assert_eq!(session.id, created.session.id);
+    assert_eq!(session.data["userId"], json!("u1"));
+    let csrf_value = created
+        .csrf_set_cookie
+        .split(';')
+        .next()
+        .unwrap()
+        .split_once('=')
+        .unwrap()
+        .1;
+    assert_eq!(csrf_value, manager.csrf_token(&session.id));
+}
+
+#[test]
+fn ttl_adds_max_age_and_same_site_and_secure_are_configurable() {
+    let store = Arc::new(MemorySessionStore::new());
+    let mut config = SessionConfig::new(SECRET.to_vec(), store);
+    config.cookie_name = "community_halls_session".to_string();
+    config.ttl_seconds = Some(3600);
+    config.secure = false;
+    config.same_site = SameSite::Strict;
+    let manager = SessionManager::new(config).unwrap();
+    let created = manager.create_session(json!({}));
+    assert!(created.set_cookie.starts_with("community_halls_session="));
+    assert!(created.set_cookie.contains("Max-Age=3600"));
+    assert!(created.set_cookie.contains("SameSite=Strict"));
+    assert!(!created.set_cookie.contains("Secure"));
+}
+
+#[test]
+fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
+    let manager = manager();
+    let created = manager.create_session(json!({ "userId": "u1" }));
+    let pair = created.set_cookie.split(';').next().unwrap().to_string();
+
+    let mut tampered = pair.clone();
+    tampered.push('x');
+    assert!(
+        manager
+            .read_session(&request(vec![("cookie".into(), tampered)]))
+            .is_none()
+    );
+
+    let shortened = &pair[..pair.len() - 4];
+    assert!(
+        manager
+            .read_session(&request(vec![("cookie".into(), shortened.to_string())]))
+            .is_none()
+    );
+
+    let duplicate = format!("{pair}; {pair}");
+    assert!(
+        manager
+            .read_session(&request(vec![("cookie".into(), duplicate)]))
+            .is_none()
+    );
+
+    assert!(manager.read_session(&request(vec![])).is_none());
+    assert!(
+        manager
+            .read_session(&request(vec![("cookie".into(), "other=1".into())]))
+            .is_none()
+    );
+    assert!(
+        manager
+            .read_session(&request(vec![(
+                "cookie".into(),
+                "kamski_session=not-a-uuid.signature".into()
+            )]))
+            .is_none()
+    );
+}
+
+#[test]
+fn update_and_destroy_are_visible_on_the_next_read() {
+    let manager = manager();
+    let created = manager.create_session(json!({ "userId": "u1" }));
+    let req = request(vec![cookie_header(&created.set_cookie)]);
+
+    manager.update_session(&created.session.id, json!({ "userId": "u2" }));
+    assert_eq!(
+        manager.read_session(&req).unwrap().data["userId"],
+        json!("u2")
+    );
+
+    let clearing = manager.destroy_session(&req);
+    assert_eq!(clearing.len(), 2);
+    assert!(clearing.iter().all(|c| c.contains("Max-Age=0")));
+    assert!(clearing[0].starts_with("kamski_session=;"));
+    assert!(clearing[1].starts_with("kamski_csrf=;"));
+    assert!(manager.read_session(&req).is_none());
+
+    // Destroying again is idempotent and still returns clearing cookies.
+    assert_eq!(manager.destroy_session(&req).len(), 2);
+    assert_eq!(manager.destroy_session_by_id("missing").len(), 2);
+}
+
+#[test]
+fn requirements_resolve_session_then_csrf() {
+    let manager = manager();
+    let created = manager.create_session(json!({ "userId": "u1" }));
+    let session_req = session_requirement(manager.clone());
+    let csrf_req = csrf_requirement(manager.clone());
+    assert_eq!(session_req.name(), "session");
+    assert_eq!(csrf_req.name(), "csrf");
+
+    let anonymous = request(vec![]);
+    let Err(response) = session_req.resolve(&anonymous, &[]) else {
+        panic!("anonymous request must be rejected");
+    };
+    assert_eq!(response.status, 401);
+
+    let req = request(vec![cookie_header(&created.set_cookie)]);
+    let session_value = session_req.resolve(&req, &[]).unwrap();
+    assert_eq!(session_value["data"]["userId"], json!("u1"));
+
+    let Err(response) = csrf_req.resolve(&req, std::slice::from_ref(&session_value)) else {
+        panic!("missing CSRF token must be rejected");
+    };
+    assert_eq!(response.status, 403);
+
+    let token = manager.csrf_token(&created.session.id);
+    let req = request(vec![
+        cookie_header(&created.set_cookie),
+        ("x-csrf-token".into(), token),
+    ]);
+    assert_eq!(
+        csrf_req.resolve(&req, &[session_value]).unwrap(),
+        json!(true)
+    );
+
+    // Without a prior session value the CSRF check fails closed.
+    let Err(response) = csrf_req.resolve(&req, &[]) else {
+        panic!("CSRF without a session must be rejected");
+    };
+    assert_eq!(response.status, 403);
+}
