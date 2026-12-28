@@ -103,7 +103,7 @@ export function useSignInForm<Values, Output, Types = Record<string, FormFieldTy
         setSignedIn(false);
         setMessage(
           options.messages.signOutFailed?.(error) ??
-            "Sign out failed, but the local token was cleared.",
+            "Sign out failed on the server, but the local token was cleared.",
         );
       } finally {
         signingOutRef.current = false;
