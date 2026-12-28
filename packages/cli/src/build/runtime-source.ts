@@ -56,7 +56,7 @@ function runtimeChunk1(
     "  }",
     wrappedLine,
     "  const page = await renderPageResolved(wrapped, { imageManifest, islandInfo });",
-    '  return { meta: metaFor(mod, { ...props, locale, params, pathname }), navigation: effectiveNavigation((mod.render as string | undefined) ?? "static", mod.navigation as string | undefined, config.swapNavigation), page, title: titleFor(mod, { ...props, locale, params, pathname }, config) };',
+    '  return { meta: mod.render === "client" ? undefined : metaFor(mod, { ...props, locale, params, pathname }), navigation: effectiveNavigation((mod.render as string | undefined) ?? "static", mod.navigation as string | undefined, config.swapNavigation), page, title: mod.render === "client" ? config.title : titleFor(mod, { ...props, locale, params, pathname }, config) };',
     "}",
     "async function renderPattern(args: { config: KamskiConfig; params: Record<string, string | string[]>; pathname: string; pattern: string; request: Request; runtime: boolean }): Promise<Record<string, unknown>> {",
     "  const { config, params, pathname, pattern, request, runtime } = args;",
