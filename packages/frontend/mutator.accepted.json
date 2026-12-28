@@ -53,7 +53,7 @@
   },
   "1djji4v47gu": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/security-headers.ts:124:8 /^\\s/u -> /^\\s/"
+    "where": "src/routing/security-headers.ts:131:11 /^\\s/u -> /^\\s/"
   },
   "1envr9ja28q": {
     "reason": "等価: exactStatic は高速路のみで、登録が無効化されても候補インデックスの走査が同じルートを同じ優先順位で返すため照合結果は変わらない",
@@ -81,7 +81,7 @@
   },
   "1kf1pfurlpe": {
     "reason": "等価: previous が undefined のとき差し引くバイト数は 0 で delete も no-op のため、存在判定は結果を変えない",
-    "where": "src/server/static-cache.ts:22:11 previous !== undefined -> true"
+    "where": "src/server/static-cache.ts:39:11 previous !== undefined -> true"
   },
   "1kx0282xndh": {
     "reason": "等価: % を含まない部分は decodeURIComponent でも無変更のため、早期 return の有無はデコード結果を変えない",
@@ -97,7 +97,7 @@
   },
   "1mrvmvlfef0": {
     "reason": "等価: 早期 return の判定が壊れても replaceAll の置換結果は同じで、観測できる差は計算量だけ",
-    "where": "src/escape.ts:2:22 \"&\" -> \"\""
+    "where": "src/escape.ts:6:3 \"&\" -> \"\""
   },
   "1n52lbdg5w6": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -129,7 +129,7 @@
   },
   "1sjjio6e63g": {
     "reason": "等価: 早期 return の判定が壊れても replaceAll の置換結果は同じで、観測できる差は計算量だけ",
-    "where": "src/escape.ts:2:45 \"<\" -> \"\""
+    "where": "src/escape.ts:7:3 \"<\" -> \"\""
   },
   "1ste94wvexp": {
     "reason": "等価: 等しい pattern で 1 を返しても負になるのは x.pattern < y.pattern の場合だけであり、toSorted の並びと同順位の安定性は変わらないため観測できない",
@@ -161,7 +161,7 @@
   },
   "1wihj0e69v2": {
     "reason": "等価: 禁止文字クラスは BMP の制御文字だけからなり、u フラグの有無は一致・除去結果を変えない",
-    "where": "src/escape.ts:14:27 /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/gu -> /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g"
+    "where": "src/escape.ts:25:38 /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/gu -> /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g"
   },
   "1xf1xyo8po3": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
@@ -177,7 +177,7 @@
   },
   "20brmbgxe0w": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
+    "where": "src/routing/route-pattern.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
   "20h7lw8xyo1": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -217,7 +217,7 @@
   },
   "26znqas4a9t": {
     "reason": "等価: 空白とセミコロン・カンマの除外は u フラグの有無で変わらず、照合結果は同じ",
-    "where": "src/routing/csp.ts:23:22 /^[^\\s;,]+$/u -> /^[^\\s;,]+$/"
+    "where": "src/routing/csp.ts:118:16 /^[^\\s;,]+$/u -> /^[^\\s;,]+$/"
   },
   "27dadbm097m": {
     "reason": "等価: seen の list から set への切替時点が変わるだけで、includes と set のどちらでも重複検出の結果は同じ",
@@ -333,7 +333,7 @@
   },
   "d68f2zzqfs": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/csp.ts:22:24 /^[a-z][a-z0-9-]*$/u -> /^[a-z][a-z0-9-]*$/"
+    "where": "src/routing/csp.ts:117:24 /^[a-z][a-z0-9-]*$/u -> /^[a-z][a-z0-9-]*$/"
   },
   "e8libg9j5p": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
@@ -385,7 +385,7 @@
   },
   "nhbm35rfgp": {
     "reason": "等価: 二重引用符が無い場合も replaceAll は無変更のため、事前判定の有無は属性値のエスケープ結果を変えない",
-    "where": "src/escape.ts:10:27 '\"' -> ''"
+    "where": "src/escape.ts:13:3 '\"' -> ''"
   },
   "o7ocu0j8hv": {
     "reason": "等価: clear 後も順序ログに残る古い項目は order 不一致で読み飛ばされ、生きている項目の相対順序は保たれるため、追い出し結果は変わらない",
@@ -421,7 +421,7 @@
   },
   "s6mvx4evah": {
     "reason": "等価: varyQuery が空なら searchParams を作っても走査する名前がなく、キーは変わらない",
-    "where": "src/routing/page-cache.ts:13:7 declaration.varyQuery.length === 0 -> false"
+    "where": "src/routing/page-cache.ts:25:7 declaration.varyQuery.length === 0 -> false"
   },
   "sgoy68e19b": {
     "reason": "等価: canonicalPath が pattern と一致しなくなりルート以外は exactStatic に登録されないが、候補インデックスの走査が同じルートを返すため照合結果は変わらない",
@@ -449,11 +449,11 @@
   },
   "wsktvt5ym5": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
-    "where": "src/routing/csp.ts:148:9 Object.hasOwn(declared, name) -> true"
+    "where": "src/routing/csp.ts:87:19 Object.hasOwn(declared, name) -> true"
   },
   "xaxdm6g5yo": {
     "reason": "等価: 早期 return の判定が壊れても replaceAll の置換結果は同じで、観測できる差は計算量だけ",
-    "where": "src/escape.ts:2:68 \">\" -> \"\""
+    "where": "src/escape.ts:8:3 \">\" -> \"\""
   },
   "z773fyymnw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
