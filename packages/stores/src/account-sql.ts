@@ -226,13 +226,14 @@ export function createSqlMailOutboxStore(
             status,
             clearBody ? 1 : 0,
             outcome.kind === "sent" ? now : null,
+            outcome.kind === "sent" ? 1 : 0,
             outcome.kind === "failed" ? outcome.error : null,
             outcome.kind === "failed" ? outcome.nextAttemptAt : null,
             id,
             leaseToken,
             now,
           ],
-          sql: "UPDATE kamski_mail_outbox SET status = ?, body = CASE WHEN ? THEN NULL ELSE body END, sent_at = COALESCE(?, sent_at), last_error = COALESCE(?, last_error), next_attempt_at = ?, lease_token = NULL, lease_expires_at = NULL WHERE id = ? AND lease_token = ? AND status = 'pending' AND lease_expires_at > ? RETURNING id",
+          sql: "UPDATE kamski_mail_outbox SET status = ?, body = CASE WHEN ? THEN NULL ELSE body END, sent_at = COALESCE(?, sent_at), last_error = CASE WHEN ? THEN NULL ELSE COALESCE(?, last_error) END, next_attempt_at = ?, lease_token = NULL, lease_expires_at = NULL WHERE id = ? AND lease_token = ? AND status = 'pending' AND lease_expires_at > ? RETURNING id",
         },
       ]);
       return (results[0] as Record<string, unknown>[]).length > 0;
@@ -293,7 +294,7 @@ export function createSqlMailOutboxStore(
       const results = await executor.transact([
         {
           params: [now, idempotencyKey],
-          sql: "UPDATE kamski_mail_outbox SET status = 'pending', attempts = 0, last_error = NULL, lease_token = NULL, lease_expires_at = NULL, next_attempt_at = ? WHERE idempotency_key = ? AND status = 'dead' AND body IS NOT NULL RETURNING id",
+          sql: "UPDATE kamski_mail_outbox SET status = 'pending', lease_token = NULL, lease_expires_at = NULL, next_attempt_at = ? WHERE idempotency_key = ? AND status = 'dead' AND body IS NOT NULL RETURNING id",
         },
       ]);
       return (results[0] as Record<string, unknown>[]).length > 0;

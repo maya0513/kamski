@@ -221,6 +221,7 @@ export function createMemoryMailOutboxStore(
       if (outcome.kind === "sent") {
         entry.status = "sent";
         entry.sentAt = now;
+        entry.lastError = null;
         entry.nextAttemptAt = null;
       } else if (outcome.kind === "cancelled") {
         entry.status = "cancelled";
@@ -275,8 +276,6 @@ export function createMemoryMailOutboxStore(
         return false;
       }
       entry.status = "pending";
-      entry.attempts = 0;
-      entry.lastError = null;
       entry.leaseExpiresAt = null;
       entry.nextAttemptAt = now;
       return true;
@@ -300,7 +299,9 @@ export async function relayMailOutbox(
   send: MailSender,
   policyInput: MailOutboxPolicy,
   options: {
-    guard?(entry: MailOutboxEntry): "cancel" | undefined | Promise<"cancel" | undefined>;
+    guard?(
+      entry: MailOutboxEntry,
+    ): "cancel" | "send" | undefined | Promise<"cancel" | "send" | undefined>;
     limit?: number;
     now?: number;
   } = {},
