@@ -210,24 +210,6 @@ describe("diagnostic message style", () => {
     const normalized = violations.map((violation) =>
       violation.replaceAll(/\S*?(?<pkg>packages\/)/gu, "$<pkg>"),
     );
-    expect(normalized.toSorted()).toEqual(
-      [
-        "packages/frontend/src/client/api-client.ts:176 starts capitalized: EventSource cannot send custom headers",
-        "packages/frontend/src/config-images.ts:102 and packages/frontend/src/config-images.ts:107 interpolate different values in one wording",
-        "packages/frontend/src/config-images.ts:29 and packages/frontend/src/config-images.ts:32 interpolate different values in one wording",
-        "packages/frontend/src/config-pwa.ts:55 and packages/frontend/src/config-pwa.ts:58 carry near-identical TypeError and Error wordings: " +
-          "$" +
-          '{name} must be a root-relative path such as "/offline" / $' +
-          '{name} must be a root-relative path such as "/offline": $' +
-          "{v",
-        "packages/i18n/src/message.ts:138 echoes a value that stays out of messages",
-        "packages/stores/src/password-reset-sql.ts:33 and packages/stores/src/password-reset-sql.ts:38 carry near-identical TypeError and Error wordings: " +
-          "$" +
-          "{kind} row (userId $" +
-          "{shown(row.userId)}) is corrupt: userId / $" +
-          "{kind} row (userId $" +
-          "{shown(row.userId)}) is corrupt: epoch ",
-      ].toSorted(),
-    );
+    expect(normalized.toSorted()).toEqual([]);
   });
 });

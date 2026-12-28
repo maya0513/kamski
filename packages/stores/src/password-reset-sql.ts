@@ -24,20 +24,27 @@ function shown(value: unknown): string {
   return typeof value === "string" ? JSON.stringify(value) : String(value);
 }
 
+function corruptCredentialRow(
+  kind: "password change" | "password reset",
+  row: Record<string, unknown>,
+  credentials: PasswordResetCredentialTable,
+  field: string,
+): Error {
+  return new Error(
+    `${kind} row (userId ${shown(row.userId)}) is corrupt: ${field} does not match the table schema; fix or delete that credential row in ${credentials.table}, then retry`,
+  );
+}
+
 export function decodeCredentialRow(
   kind: "password change" | "password reset",
   row: Record<string, unknown>,
   credentials: PasswordResetCredentialTable,
 ): { epoch: number; userId: string } {
   if (typeof row.userId !== "string" || row.userId.length === 0) {
-    throw new Error(
-      `${kind} row (userId ${shown(row.userId)}) is corrupt: userId does not match the table schema; fix or delete that credential row in ${credentials.table}, then retry`,
-    );
+    throw corruptCredentialRow(kind, row, credentials, "userId");
   }
   if (typeof row.epoch !== "number" || !Number.isInteger(row.epoch)) {
-    throw new TypeError(
-      `${kind} row (userId ${shown(row.userId)}) is corrupt: epoch does not match the table schema; fix or delete that credential row in ${credentials.table}, then retry`,
-    );
+    throw corruptCredentialRow(kind, row, credentials, "epoch");
   }
   return { epoch: row.epoch, userId: row.userId };
 }

@@ -199,7 +199,7 @@ describe("translator", () => {
         config: icu,
         dictionaries: { en: { a: "{x, plural, one {y}}" }, ja: { a: "あ" } },
       }),
-    ).toThrow("other option");
+    ).toThrow('invalid message "a" for locale en: fix the message syntax');
     expect(() =>
       checkDictionaries({ config: icu, dictionaries: { en: { a: "A" }, ja: { a: "{x" } } }),
     ).toThrow("invalid message");

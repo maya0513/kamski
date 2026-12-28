@@ -136,7 +136,7 @@ function parseDictionaryMessages(
         parseIcuMessage(message);
       } catch (error) {
         throw new Error(
-          `kamski i18n: invalid message ${JSON.stringify(key)} for locale ${locale}: ${String(error)}`,
+          `kamski i18n: invalid message ${JSON.stringify(key)} for locale ${locale}: fix the message syntax`,
           { cause: error },
         );
       }

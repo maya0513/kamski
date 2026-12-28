@@ -173,7 +173,7 @@ function subscribeEndpoint(args: {
     throw new Error(`endpoint ${key} is not a server-sent events endpoint: use request() instead`);
   }
   if (input?.headers !== undefined && Object.keys(input.headers).length > 0) {
-    throw new Error("EventSource cannot send custom headers");
+    throw new Error("a server-sent events connection cannot send custom headers");
   }
   const url = buildUrl(state.options.baseUrl, route.path, input),
     factory =

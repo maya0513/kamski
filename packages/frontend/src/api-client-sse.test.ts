@@ -324,6 +324,6 @@ describe("createApiClient subscribe stream errors", () => {
         { discovery: () => undefined },
         { headers: { "last-event-id": "3" } },
       ),
-    ).toThrow("EventSource cannot send custom headers");
+    ).toThrow("a server-sent events connection cannot send custom headers");
   });
 });

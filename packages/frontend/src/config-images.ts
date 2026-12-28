@@ -29,7 +29,7 @@ function validateWidths(value: unknown): number[] {
       throw new TypeError(`images.widths must be positive integers: ${describeValue(width)}`);
     }
     if (!Number.isInteger(width) || width < 1) {
-      throw new Error(`images.widths must be positive integers: ${width}`);
+      throw new Error(`images.widths must be positive integers: ${describeValue(width)}`);
     }
     widths.push(width);
   }
@@ -104,7 +104,9 @@ export function validateImagesConfig(value: unknown): ImagesConfig {
       );
     }
     if (!Number.isInteger(value.quality) || value.quality < 1 || value.quality > 100) {
-      throw new Error(`images.quality must be an integer from 1 to 100: ${value.quality}`);
+      throw new Error(
+        `images.quality must be an integer from 1 to 100: ${describeValue(value.quality)}`,
+      );
     }
     images.quality = value.quality;
   }

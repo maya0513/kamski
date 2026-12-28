@@ -42,7 +42,7 @@ const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/u;
 
 function hexColor(name: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new TypeError(`${name} must be a hex color such as "#111111"`);
+    throw new TypeError(`${name} must be a hex color such as "#111111": ${String(value)}`);
   }
   if (!HEX_COLOR.test(value)) {
     throw new Error(`${name} must be a hex color such as "#111111": ${value}`);
@@ -52,7 +52,9 @@ function hexColor(name: string, value: unknown): string {
 
 function rootRelativePath(name: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new TypeError(`${name} must be a root-relative path such as "/offline"`);
+    throw new TypeError(
+      `${name} must be a root-relative path such as "/offline": ${String(value)}`,
+    );
   }
   if (!value.startsWith("/") || value.startsWith("//") || /[\s\\]/u.test(value)) {
     throw new Error(`${name} must be a root-relative path such as "/offline": ${value}`);
