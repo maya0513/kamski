@@ -327,3 +327,74 @@ describe("final dev edge branches 3", () => {
     }
   });
 });
+
+describe("final dev edge branches 4", () => {
+  it("snapshots past fifos and classifies content directory removal", async () => {
+    const root = await appWith({ "lib/real.ts": "export {};\n" });
+    const { execFile } = await import("node:child_process");
+    const { promisify } = await import("node:util");
+    await promisify(execFile)("mkfifo", [join(root, "pipe")]);
+    const ctx = fakeDevContext(root, { contentDirs: ["content/posts"] });
+    expect([...(await snapshotSources(ctx)).keys()]).toEqual([join(root, "lib/real.ts")]);
+    expect(watchChangeKind(ctx, "unlinkDir", join(root, "content/posts"))).toBe("structural");
+    expect(watchChangeKind(ctx, "unlinkDir", join(root, "content/other"))).toBeNull();
+  });
+
+  it("classifies prepare output changes in every snapshot state", async () => {
+    const app = await copyFixture("mini-plain");
+    await mkdir(join(app, "lib"), { recursive: true });
+    await writeFile(join(app, "lib", "gen.ts"), "export const value = 1;\n");
+    const preparePlugins = [{ inputs: [], outputs: ["lib/gen.ts"] }] as never;
+    const classify = async (setup: (ctx: ReturnType<typeof fakeDevContext>) => Promise<void>) => {
+      const ctx = fakeDevContext(app, { preparePlugins });
+      const watcher = createWatcherState(ctx);
+      watcher.snapshot = await snapshotSources(ctx);
+      await setup(ctx);
+      watcher.pendingEvents = [{ event: "change", file: join(app, "lib", "gen.ts") }];
+      watcher.schedule();
+      await settle(250);
+      return ctx;
+    };
+    const unchanged = await classify(async () => {});
+    expect(unchanged.stats.watchBatches).toBe(0);
+    const edited = await classify(async () => {
+      await writeFile(join(app, "lib", "gen.ts"), "export const value = 2222;\n");
+    });
+    expect(edited.stats.watchBatches).toBe(1);
+    await writeFile(join(app, "lib", "gen.ts"), "export const value = 1;\n");
+    const addedCtx = fakeDevContext(app, { preparePlugins });
+    const addedWatcher = createWatcherState(addedCtx);
+    addedWatcher.snapshot = new Map();
+    addedWatcher.pendingEvents = [{ event: "change", file: join(app, "lib", "gen.ts") }];
+    addedWatcher.schedule();
+    await settle(250);
+    expect(addedCtx.stats.watchBatches).toBe(1);
+  });
+
+  it("starts dev past an invalid config and localized sitemap root", async () => {
+    const invalid = await copyFixture("mini-plain");
+    await writeFile(join(invalid, "kamski.config.ts"), "export default { title: 42 };\n");
+    const first = await startDevServer(invalid, { port: 0 });
+    try {
+      const response = await fetch(`http://127.0.0.1:${first.port}/`);
+      expect(response.status).toBe(500);
+    } finally {
+      await first.close();
+    }
+    const app = await copyFixture("mini-i18n");
+    const index = join(app, "routes", "index.tsx");
+    const { readFile } = await import("node:fs/promises");
+    const source = await readFile(index, "utf8");
+    await writeFile(
+      index,
+      source.replace('render: "static",', 'render: "server",\nsitemap: true,'),
+    );
+    const second = await startDevServer(app, { port: 0 });
+    try {
+      const response = await fetch(`http://127.0.0.1:${second.port}/ja/`);
+      expect(response.status).toBe(200);
+    } finally {
+      await second.close();
+    }
+  });
+});

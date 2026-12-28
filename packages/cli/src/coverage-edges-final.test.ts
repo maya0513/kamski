@@ -202,3 +202,45 @@ describe("final build edge branches 2", () => {
     await linkOrCopyTree(source, join(root, "linked"));
   });
 });
+
+describe("final build edge branches 3", () => {
+  it("names string-literal island exports and localized content without missing mode", async () => {
+    expect(islandFileHasDefaultExport('const x = 1;\nexport { x as "default" };\n')).toBe(false);
+    const { contentModuleSource } = await import("./build/content-module.ts");
+    const source = contentModuleSource({
+      content: {},
+      i18n: { defaultLocale: "en", locales: ["en", "ja"] },
+    });
+    expect(source).toContain('"defaultLocale":"en"');
+    const root = await appWith({
+      "helper.ts": "export type Value = number;\n",
+      "transformer.ts": 'type Helper = import("./helper.ts").Value;\nexport type { Helper };\n',
+    });
+    await expect(imageTransformerHash(join(root, "transformer.ts"))).resolves.toMatch(
+      /^[0-9a-f]{64}$/u,
+    );
+  });
+
+  it("generates a server entry with a body limit", () => {
+    const source = serverEntrySource({
+      appFile: null,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["echo.ts"],
+      errorFile: null,
+      frameworkInternal: "@kamski-js/frontend/internal",
+      frameworkMarkdown: "@kamski-js/frontend/internal/markdown",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [],
+      maxBodyBytes: 1234,
+      notfoundFile: null,
+      openapi: null,
+      pageCacheFile: "/app/.kamski/page-cache.ts",
+      pages: [],
+      root: "/app",
+      routesDir: "routes",
+      serverFile: null,
+    });
+    expect(source).toContain("1234");
+  });
+});
