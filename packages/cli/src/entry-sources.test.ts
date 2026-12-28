@@ -109,8 +109,9 @@ describe("serverEntrySource runtime wiring", () => {
       "export async function invalidatePageCache(tags: string[]): Promise<void> {",
     );
     expect(source).toContain(
-      "if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration)) {",
+      "if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration, {",
     );
+    expect(source).toContain("nonceSource: config.csp !== false,");
     expect(source).toContain(
       "const declaredTags = expandCacheTags(pattern, cacheEntry.declaration.tags, params);",
     );
