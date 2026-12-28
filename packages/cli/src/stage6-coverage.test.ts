@@ -222,11 +222,21 @@ describe("stage 6 build branches", () => {
       endpoints: [
         {
           absPath: "/app/endpoints/echo.ts",
-          key: "GET /api/echo",
-          method: "GET",
-          multipart: false,
-          path: "/api/echo",
-          socket: true,
+          declaration: {
+            auth: { kind: "public" },
+            body: { description: null, kind: "none" },
+            cors: null,
+            errors: [],
+            idempotency: null,
+            input: { headers: null, params: null, query: null },
+            method: "GET",
+            output: { kind: "socket" },
+            path: "/api/echo",
+            rateLimits: [],
+            responseHeaders: {},
+            status: 101,
+            webhook: null,
+          },
         },
       ],
     });

@@ -1,3 +1,3 @@
 import { defineConfig } from "@kamski-js/frontend";
 
-export default defineConfig({ title: "mini-cache-invalidate" });
+export default defineConfig({ csp: false, title: "mini-cache-invalidate" });

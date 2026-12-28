@@ -3,6 +3,28 @@ import { clientModuleSource } from "./build/client-module.ts";
 import { islandEntrySource } from "./build/entry-sources.ts";
 import { serverEntrySource } from "./build/server-entry.ts";
 import { serverEntryArgs, serverEntryWith } from "./server-entry.test-helpers.ts";
+import type { EndpointDeclarationData } from "@kamski-js/backend";
+
+function declaration(
+  overrides: Partial<EndpointDeclarationData> = {},
+): EndpointDeclarationData {
+  return {
+    auth: { kind: "public" },
+    body: { description: null, kind: "none" },
+    cors: null,
+    errors: [],
+    idempotency: null,
+    input: { headers: null, params: null, query: null },
+    method: "GET",
+    output: { description: null, kind: "json" },
+    path: "/a",
+    rateLimits: [],
+    responseHeaders: {},
+    status: 200,
+    webhook: null,
+    ...overrides,
+  };
+}
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntryWith({
@@ -105,17 +127,11 @@ describe("clientModuleSource", () => {
       endpoints: [
         {
           absPath: "/app/endpoints/health.ts",
-          key: "GET /api/health",
-          method: "GET",
-          multipart: false,
-          path: "/api/health",
+          declaration: declaration({ path: "/api/health" }),
         },
         {
           absPath: "/app/endpoints/echo.ts",
-          key: "POST /api/echo",
-          method: "POST",
-          multipart: false,
-          path: "/api/echo",
+          declaration: declaration({ method: "POST", path: "/api/echo" }),
         },
       ],
     });
@@ -152,12 +168,7 @@ describe("clientModuleSource", () => {
       endpoints: [
         {
           absPath: "/app/endpoints/events.ts",
-          key: "GET /api/events",
-          method: "GET",
-          multipart: false,
-          path: "/api/events",
-          socket: false,
-          sse: true,
+          declaration: declaration({ output: { kind: "sse" }, path: "/api/events" }),
         },
       ],
     });
@@ -171,12 +182,18 @@ describe("clientModuleSource", () => {
       endpoints: [
         {
           absPath: "/app/endpoints/login.ts",
-          errorStatuses: [401, 429],
-          key: "POST /api/login",
-          method: "POST",
-          multipart: false,
-          path: "/api/login",
-          rawErrorStatuses: [429],
+          declaration: declaration({
+            errors: [
+              { description: null, headers: null, status: 401 },
+              {
+                description: { contentTypes: ["text/plain"], kind: "raw" },
+                headers: null,
+                status: 429,
+              },
+            ],
+            method: "POST",
+            path: "/api/login",
+          }),
         },
       ],
     });
@@ -192,14 +209,19 @@ describe("clientModuleSource route data", () => {
       endpoints: [
         {
           absPath: "/app/endpoints/record-delete.ts",
-          errorHeaders: { 412: [{ name: "etag", required: true }] },
-          errorStatuses: [412],
-          key: "DELETE /api/records/[id]",
-          method: "DELETE",
-          multipart: false,
-          noContent: true,
-          path: "/api/records/[id]",
-          responseHeaders: [{ name: "etag", required: true }],
+          declaration: declaration({
+            errors: [
+              {
+                description: null,
+                headers: { etag: { required: true } },
+                status: 412,
+              },
+            ],
+            method: "DELETE",
+            output: { kind: "no-content" },
+            path: "/api/records/[id]",
+            responseHeaders: { etag: { required: true } },
+          }),
         },
       ],
     });
@@ -219,10 +241,7 @@ describe("clientModuleSource route data", () => {
       endpoints: [
         {
           absPath: "/app/endpoints/health.ts",
-          key: "GET /api/health",
-          method: "GET",
-          multipart: false,
-          path: "/api/health",
+          declaration: declaration({ path: "/api/health" }),
         },
       ],
     });
@@ -268,18 +287,12 @@ describe("clientModuleSource declarations reaching the client", () => {
         {
           absPath: "/app/endpoints/login.ts",
           csrfCookieName: "__Host-kamski_csrf",
-          key: "POST /api/login",
-          method: "POST",
-          multipart: false,
-          path: "/api/login",
+          declaration: declaration({ method: "POST", path: "/api/login" }),
         },
         {
           absPath: "/app/endpoints/health.ts",
           csrfCookieName: null,
-          key: "GET /api/health",
-          method: "GET",
-          multipart: false,
-          path: "/api/health",
+          declaration: declaration({ path: "/api/health" }),
         },
       ],
     });
@@ -295,18 +308,12 @@ describe("clientModuleSource declarations reaching the client", () => {
           {
             absPath: "/app/endpoints/a.ts",
             csrfCookieName: "a_csrf",
-            key: "POST /api/a",
-            method: "POST",
-            multipart: false,
-            path: "/api/a",
+            declaration: declaration({ method: "POST", path: "/api/a" }),
           },
           {
             absPath: "/app/endpoints/b.ts",
             csrfCookieName: "b_csrf",
-            key: "POST /api/b",
-            method: "POST",
-            multipart: false,
-            path: "/api/b",
+            declaration: declaration({ method: "POST", path: "/api/b" }),
           },
         ],
       }),

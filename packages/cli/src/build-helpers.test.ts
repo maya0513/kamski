@@ -14,6 +14,34 @@ import {
 import { writeClientModule } from "./build/client-module.ts";
 import { backendSource, discoveryEntrySource } from "./build/generated-sources.ts";
 import { navigationSpread } from "@kamski-js/frontend/internal";
+import type { EndpointDeclarationData } from "@kamski-js/backend";
+import type { DiscoveryEndpoint } from "./build/client-module.ts";
+
+function discovery(
+  file: string,
+  overrides: Partial<EndpointDeclarationData> = {},
+): DiscoveryEndpoint {
+  return {
+    csrfCookieName: null,
+    declaration: {
+      auth: { kind: "public" },
+      body: { description: null, kind: "none" },
+      cors: null,
+      errors: [],
+      idempotency: null,
+      input: { headers: null, params: null, query: null },
+      method: "GET",
+      output: { description: null, kind: "json" },
+      path: "/a",
+      rateLimits: [],
+      responseHeaders: {},
+      status: 200,
+      webhook: null,
+      ...overrides,
+    },
+    file,
+  };
+}
 
 describe("partitionRendered", () => {
   it("keeps the note of a skipped item and drops skipped items without one", () => {
@@ -151,14 +179,15 @@ describe("discoveryEntrySource", () => {
     const source = discoveryEntrySource(["health.ts", "users.ts"], "/app/endpoints");
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
+    expect(source).toContain('import { endpointDeclaration } from "@kamski-js/backend";');
     expect(source).toContain(
-      'import { bodyFieldShapes, declaredCsrfCookieName, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSocketOutput, isSseOutput } from "@kamski-js/backend/internal";',
+      'import { declaredCsrfCookieName } from "@kamski-js/backend/internal";',
     );
     expect(source).toContain(
-      '{ csrfCookieName: declaredCsrfCookieName(endpoint0), declaredFileBytes: declaredFileBytes(endpoint0.input.body), ...declaredErrorInfo(endpoint0), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, idempotent: endpoint0.idempotency !== undefined, webhook: endpoint0.webhook !== undefined, cors: endpoint0.cors === undefined ? null : { credentials: endpoint0.cors.credentials }, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, socket: isSocketOutput(endpoint0.output), sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
+      '{ csrfCookieName: declaredCsrfCookieName(endpoint0), declaration: endpointDeclaration(endpoint0), file: "health.ts" },',
     );
     expect(source).toContain(
-      '{ csrfCookieName: declaredCsrfCookieName(endpoint1), declaredFileBytes: declaredFileBytes(endpoint1.input.body), ...declaredErrorInfo(endpoint1), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, idempotent: endpoint1.idempotency !== undefined, webhook: endpoint1.webhook !== undefined, cors: endpoint1.cors === undefined ? null : { credentials: endpoint1.cors.credentials }, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, socket: isSocketOutput(endpoint1.output), sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
+      '{ csrfCookieName: declaredCsrfCookieName(endpoint1), declaration: endpointDeclaration(endpoint1), file: "users.ts" },',
     );
   });
 
@@ -178,26 +207,7 @@ describe("writeClientModule", () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
     await writeClientModule({
       workDir,
-      endpointList: [
-        {
-          csrfCookieName: null,
-          file: "health.ts",
-          method: "GET",
-          idempotent: false,
-          multipart: false,
-          path: "/api/health",
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-          errorStatuses: [],
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-        },
-      ],
+      endpointList: [discovery("health.ts", { path: "/api/health" })],
       endpointsAbsDir: "/app/endpoints",
     });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
@@ -211,42 +221,12 @@ describe("writeClientModule", () => {
     await writeClientModule({
       workDir,
       endpointList: [
-        {
-          csrfCookieName: null,
-          file: "upload.ts",
+        discovery("upload.ts", {
+          body: { description: null, kind: "multipart" },
           method: "POST",
-          idempotent: false,
-          multipart: true,
           path: "/api/upload",
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-          errorStatuses: [],
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-        },
-        {
-          csrfCookieName: null,
-          file: "events.ts",
-          method: "GET",
-          idempotent: false,
-          multipart: false,
-          path: "/api/events",
-          socket: false,
-          sse: true,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-          errorStatuses: [],
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-        },
+        }),
+        discovery("events.ts", { output: { kind: "sse" }, path: "/api/events" }),
       ],
       endpointsAbsDir: "/app/endpoints",
     });
@@ -266,31 +246,26 @@ describe("writeClientModule route data", () => {
     await writeClientModule({
       workDir,
       endpointList: [
-        {
-          fields: { tags: { array: true, required: true }, title: { required: true } },
-          csrfCookieName: null,
-          file: "upload.ts",
+        discovery("upload.ts", {
+          body: {
+            description: {
+              kind: "object",
+              shape: {
+                tags: { item: { kind: "string" }, kind: "array" },
+                title: { kind: "string" },
+              },
+            },
+            kind: "multipart",
+          },
           method: "POST",
-          idempotent: false,
-          multipart: true,
           path: "/api/upload",
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-          errorStatuses: [],
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-        },
+        }),
       ],
       endpointsAbsDir: "/app/endpoints",
     });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
-      'bodyFields: {"tags":{"array":true,"required":true},"title":{"required":true}}',
+      'bodyFields: {"tags":{"kind":"string","required":true,"array":true},"title":{"kind":"string","required":true}}',
     );
   });
 
@@ -299,24 +274,11 @@ describe("writeClientModule route data", () => {
     await writeClientModule({
       workDir,
       endpointList: [
-        {
-          csrfCookieName: null,
-          file: "custom.ts",
+        discovery("custom.ts", {
+          body: { description: null, kind: "json" },
           method: "POST",
-          idempotent: false,
-          multipart: false,
           path: "/api/custom",
-          socket: false,
-          sse: false,
-          undescribedBody: true,
-          webhook: false,
-          cors: null,
-          errorStatuses: [],
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-        },
+        }),
       ],
       endpointsAbsDir: "/app/endpoints",
     });

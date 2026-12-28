@@ -26,23 +26,37 @@ function applyRules(
 
 function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEndpoint {
   return {
-    ...(declaredFileBytes === undefined ? {} : { declaredFileBytes }),
     csrfCookieName: null,
+    declaration: {
+      auth: { kind: "public" },
+      body: {
+        description:
+          declaredFileBytes === undefined
+            ? null
+            : {
+                kind: "object",
+                shape: {
+                  upload:
+                    declaredFileBytes === null
+                      ? { kind: "file" }
+                      : { kind: "file", maxSize: declaredFileBytes },
+                },
+              },
+        kind: "multipart",
+      },
+      cors: null,
+      errors: [],
+      idempotency: null,
+      input: { headers: null, params: null, query: null },
+      method: "POST",
+      output: { description: null, kind: "json" },
+      path: "/api/posts",
+      rateLimits: [],
+      responseHeaders: {},
+      status: 200,
+      webhook: null,
+    },
     file: "posts.ts",
-    method: "POST",
-    idempotent: false,
-    multipart: true,
-    path: "/api/posts",
-    socket: false,
-    sse: false,
-    undescribedBody: false,
-    webhook: false,
-    cors: null,
-    errorStatuses: [],
-    rawErrorStatuses: [],
-    errorHeaders: {},
-    noContent: false,
-    responseHeaders: [],
   };
 }
 

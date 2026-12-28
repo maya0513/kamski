@@ -1,0 +1,8 @@
+{
+  "name": "mini-cache",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

@@ -50,6 +50,15 @@ describe("pageCacheSource", () => {
   });
 });
 
+describe("page cache nonce wiring in generated runtime", () => {
+  it("refuses to store nonce-bearing responses and bypasses lookup with a nonce source", () => {
+    const source = runtimeFunctionsSource();
+    expect(source).toContain("responseMayBeCached(response)");
+    expect(source).toContain("requestMayUseCache(request, cacheEntry.declaration, {");
+    expect(source).toContain("nonceSource:");
+  });
+});
+
 describe("pageCacheModuleSource", () => {
   it("produces the shared page cache module holding the store", () => {
     expect(pageCacheModuleSource()).toBe(

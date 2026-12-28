@@ -6,7 +6,7 @@ import { here } from "./fixture.test-helpers.ts";
 const EXPORT_BLOCK =
   /export\s+(?<typeOnly>type\s+)?\{(?<names>[^}]*)\}\s+from\s+"(?<source>[^"]+)";/gu;
 
-const BACKEND_ONLY = ["SocketUpgradeHeaders", "SocketUpgradeResult", "setClientIp"];
+const BACKEND_ONLY = ["setClientIp"];
 const FRONTEND_ONLY = [
   "extraPageNumbers",
   "isSafeReturnPath",
@@ -64,8 +64,20 @@ describe("core re-export parity", () => {
           );
         })
         .map(([name]) => name);
-    expect(backend.size).toBeGreaterThan(200);
-    expect(frontend.size).toBeGreaterThan(200);
+    const sharedCore = [...backend.entries()].filter(
+      ([name, exported]) =>
+        exported.source.startsWith("@kamski-js/core") &&
+        frontend.get(name)?.source.startsWith("@kamski-js/core") === true,
+    );
+    expect(sharedCore.length).toBeGreaterThan(0);
+    expect(
+      [...backend.entries()]
+        .filter(([name, exported]) => {
+          const other = frontend.get(name);
+          return other !== undefined && other.source !== exported.source;
+        })
+        .map(([name]) => name),
+    ).toEqual([]);
     expect(coreOnlyNames(backend, frontend)).toEqual(BACKEND_ONLY);
     expect(coreOnlyNames(frontend, backend)).toEqual(FRONTEND_ONLY);
     expect(kindMismatches).toEqual([]);

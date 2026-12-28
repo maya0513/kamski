@@ -3,14 +3,44 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import type { EndpointDeclarationData } from "@kamski-js/backend";
 import { openapiArg, writeOpenApiDocument } from "./build/build-helpers.ts";
 import {
   assertDiscoveryModule,
   checkClientFreshness,
   expectedClientSource,
   generateClientModuleEarly,
+  type DiscoveryEndpoint,
 } from "./build/client-module.ts";
 import { resolveConfig } from "@kamski-js/frontend/internal";
+
+function declaration(
+  overrides: Partial<EndpointDeclarationData> = {},
+): EndpointDeclarationData {
+  return {
+    auth: { kind: "public" },
+    body: { description: null, kind: "none" },
+    cors: null,
+    errors: [],
+    idempotency: null,
+    input: { headers: null, params: null, query: null },
+    method: "GET",
+    output: { description: null, kind: "json" },
+    path: "/a",
+    rateLimits: [],
+    responseHeaders: {},
+    status: 200,
+    webhook: null,
+    ...overrides,
+  };
+}
+
+function discovery(
+  file: string,
+  overrides: Partial<EndpointDeclarationData> = {},
+): DiscoveryEndpoint {
+  return { csrfCookieName: null, declaration: declaration(overrides), file };
+}
 
 describe("generateClientModuleEarly", () => {
   it("does not build a discovery bundle when the app has no endpoints", async () => {
@@ -90,32 +120,15 @@ describe("writeOpenApiDocument", () => {
 });
 
 describe("assertDiscoveryModule", () => {
-  it("accepts a discovery module with well-formed entries", () => {
+  it("accepts a discovery module carrying endpoint declarations", () => {
     const mod = {
-      endpointList: [
-        {
-          csrfCookieName: null,
-          file: "a.ts",
-          method: "GET",
-          idempotent: false,
-          multipart: false,
-          path: "/a",
-          socket: false,
-          sse: true,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-          errorStatuses: [],
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-        },
-      ],
+      endpointList: [discovery("a.ts", { output: { kind: "sse" } })],
     };
     expect(assertDiscoveryModule(mod)).toBe(mod);
     expect(assertDiscoveryModule({ endpointList: [] }).endpointList).toEqual([]);
-    const named = { endpointList: [{ ...mod.endpointList[0], csrfCookieName: "kamski_csrf" }] };
+    const named = {
+      endpointList: [{ ...mod.endpointList[0], csrfCookieName: "kamski_csrf" }],
+    };
     expect(assertDiscoveryModule(named)).toBe(named);
   });
 
@@ -132,78 +145,41 @@ describe("assertDiscoveryModule", () => {
     }
   });
 
-  it("rejects entries with malformed fields", () => {
-    const entry = {
-      csrfCookieName: null,
-      file: "a.ts",
-      method: "GET",
-      idempotent: false,
-      multipart: false,
-      path: "/a",
-      socket: false,
-      sse: false,
-      undescribedBody: false,
-      webhook: false,
-      cors: null,
-      errorStatuses: [],
-      rawErrorStatuses: [],
-      errorHeaders: {},
-      noContent: false,
-      responseHeaders: [],
-    };
+  it("rejects entries whose declaration is malformed", () => {
+    const entry = discovery("a.ts");
+    const badDeclaration = (patch: Record<string, unknown>) => ({
+      ...entry,
+      declaration: { ...entry.declaration, ...patch },
+    });
     for (const bad of [
       null,
       { ...entry, file: 1 },
-      { ...entry, method: 2 },
-      { ...entry, path: 3 },
-      { ...entry, multipart: "no" },
-      { ...entry, idempotent: "no" },
-      { ...entry, webhook: "no" },
-      { ...entry, cors: "no" },
-      { ...entry, cors: { credentials: "yes" } },
-      { ...entry, sse: "no" },
-      { ...entry, undescribedBody: "no" },
-      { ...entry, errorStatuses: "no" },
-      { ...entry, errorStatuses: [401, "x"] },
-      { ...entry, rawErrorStatuses: null },
-      { ...entry, noContent: "no" },
-      { ...entry, responseHeaders: "no" },
-      { ...entry, responseHeaders: [{ name: 1, required: true }] },
-      { ...entry, responseHeaders: [{ name: "etag", required: "yes" }] },
-      { ...entry, responseHeaders: [null] },
-      { ...entry, errorHeaders: [] },
-      { ...entry, errorHeaders: null },
-      { ...entry, errorHeaders: { 412: "no" } },
       { ...entry, csrfCookieName: 42 },
+      { ...entry, declaration: null },
+      badDeclaration({ method: 2 }),
+      badDeclaration({ path: 3 }),
+      badDeclaration({ body: null }),
+      badDeclaration({ body: { description: null, kind: "xml" } }),
+      badDeclaration({ output: null }),
+      badDeclaration({ output: { kind: 1 } }),
+      badDeclaration({ errors: "no" }),
+      badDeclaration({ errors: [{ description: null, headers: null, status: "x" }] }),
+      badDeclaration({ responseHeaders: [] }),
+      badDeclaration({ responseHeaders: { etag: { required: "yes" } } }),
+      badDeclaration({ cors: "no" }),
+      badDeclaration({ cors: { credentials: "yes" } }),
+      badDeclaration({ idempotency: "no" }),
+      badDeclaration({ webhook: "no" }),
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
-        "kamski endpoint discovery entries must carry key, method, and path strings",
+        "kamski endpoint discovery entries must carry a file and an endpoint declaration",
       );
     }
   });
 });
 
 describe("checkClientFreshness", () => {
-  const endpointList = [
-    {
-      csrfCookieName: null,
-      file: "health.ts",
-      method: "GET",
-      idempotent: false,
-      multipart: false,
-      path: "/api/health",
-      socket: false,
-      sse: false,
-      undescribedBody: false,
-      webhook: false,
-      cors: null,
-      errorStatuses: [],
-      rawErrorStatuses: [],
-      errorHeaders: {},
-      noContent: false,
-      responseHeaders: [],
-    },
-  ];
+  const endpointList = [discovery("health.ts", { path: "/api/health" })];
 
   async function fakeBundle(_entry: string, outDir: string): Promise<void> {
     await mkdir(outDir, { recursive: true });
@@ -277,46 +253,27 @@ describe("checkClientFreshness", () => {
   });
 });
 
-describe("expectedClientSource idempotency", () => {
+describe("expectedClientSource from declarations", () => {
   it("marks idempotent endpoints in the generated route data", () => {
     const source = expectedClientSource(
       [
-        {
-          csrfCookieName: null,
-          errorStatuses: [400, 409, 422],
-          file: "checkout.ts",
-          idempotent: true,
+        discovery("checkout.ts", {
+          errors: [400, 409, 422].map((status) => ({
+            description: null,
+            headers: null,
+            status,
+          })),
+          idempotency: {
+            maxStoredResponseBytes: 1024,
+            principal: "custom",
+            retainCompletedMs: 1000,
+            retainPendingMs: 1000,
+            store: { kind: "ctx" },
+          },
           method: "POST",
-          multipart: false,
           path: "/api/orders",
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-        },
-        {
-          csrfCookieName: null,
-          errorStatuses: [],
-          file: "health.ts",
-          idempotent: false,
-          method: "GET",
-          multipart: false,
-          path: "/api/health",
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: false,
-          cors: null,
-        },
+        }),
+        discovery("health.ts", { path: "/api/health" }),
       ],
       "/app/endpoints",
     );
@@ -325,30 +282,19 @@ describe("expectedClientSource idempotency", () => {
     );
     expect(source).toContain('{ key: "GET /api/health", method: "GET", path: "/api/health" }');
   });
-});
 
-describe("expectedClientSource webhook", () => {
   it("marks signed webhook endpoints in the generated route data", () => {
     const source = expectedClientSource(
       [
-        {
-          csrfCookieName: null,
-          errorStatuses: [],
-          file: "payment-webhook.ts",
-          idempotent: false,
+        discovery("payment-webhook.ts", {
           method: "POST",
-          multipart: false,
           path: "/api/webhooks/payment",
-          rawErrorStatuses: [],
-          errorHeaders: {},
-          noContent: false,
-          responseHeaders: [],
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: true,
-          cors: null,
-        },
+          webhook: {
+            contentType: "application/json",
+            signatureHeader: "x-signature",
+            verify: "custom",
+          },
+        }),
       ],
       "/app/endpoints",
     );
@@ -356,30 +302,29 @@ describe("expectedClientSource webhook", () => {
       '{ key: "POST /api/webhooks/payment", method: "POST", path: "/api/webhooks/payment", webhook: true }',
     );
   });
-});
 
-describe("expectedClientSource cors", () => {
   it("carries the credentials mode, no-content mark, and declared headers", () => {
     const source = expectedClientSource(
       [
-        {
-          cors: { credentials: true },
-          csrfCookieName: null,
-          errorHeaders: { 412: [{ name: "etag", required: true }] },
-          errorStatuses: [412],
-          file: "me.ts",
-          idempotent: false,
+        discovery("me.ts", {
+          cors: {
+            credentials: true,
+            exposeHeaders: ["etag"],
+            maxAge: null,
+            origins: ["https://example.com"],
+          },
+          errors: [
+            {
+              description: null,
+              headers: { etag: { required: true } },
+              status: 412,
+            },
+          ],
           method: "DELETE",
-          multipart: false,
-          noContent: true,
+          output: { kind: "no-content" },
           path: "/api/me",
-          rawErrorStatuses: [],
-          responseHeaders: [{ name: "etag", required: true }],
-          socket: false,
-          sse: false,
-          undescribedBody: false,
-          webhook: false,
-        },
+          responseHeaders: { etag: { required: true } },
+        }),
       ],
       "/app/endpoints",
     );
