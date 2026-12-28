@@ -1,4 +1,4 @@
-import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";
+import { definePage, notFound, type LoadContext } from "@kamski-js/frontend";
 import { getCollection, getEntry, resolveReference } from "#kamski/content";
 
 export const page = definePage({
@@ -13,14 +13,19 @@ load({ params }: LoadContext) {
   }
   return { author: resolveReference(post.data.author), post };
 },
-title: (props: { post: { data: { title: string } } }): string =>
-  `${props.post.data.title} — mini-content`,
-meta: (props: { author: { data: { name: string } } }) => ({
-  description: `By ${props.author.data.name}`,
+title: (props: Record<string, unknown>): string =>
+  `${(props.post as { data: { title: string } }).data.title} — mini-content`,
+meta: (props: Record<string, unknown>) => ({
+  description: `By ${(props.author as { data: { name: string } }).data.name}`,
 }),
 });
 
-export default function Post(props: PageProps<typeof page>) {
+interface PostProps {
+  author: { data: { name: string; role: string } };
+  post: { html: string };
+}
+
+export default function Post(props: PostProps) {
   return (
     <main>
       <p>
