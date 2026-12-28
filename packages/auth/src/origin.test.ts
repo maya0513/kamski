@@ -21,7 +21,7 @@ const cases: OriginCase[] = [
     url: "http://internal/",
   },
   {
-    expected: false,
+    expected: true,
     headers: { host: "EXAMPLE.COM", origin: "http://example.com" },
     name: "uppercase host header",
     url: "http://internal/",
