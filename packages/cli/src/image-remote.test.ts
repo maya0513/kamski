@@ -35,9 +35,10 @@ describe("remote images", () => {
     });
     try {
       const root = await makeImageApp({});
-      const config = resolveConfig({
-        images: { formats: ["webp"], remote: { "hero.png": `${url}/hero.png?token=secret` } },
-      });
+      const config = {
+        ...resolveConfig({ images: { formats: ["webp"] } }),
+        images: { formats: ["webp" as const], remote: { "hero.png": `${url}/hero.png?token=secret` } },
+      };
       const { files, manifest } = await runGenerate(root, config);
       expect((manifest as Record<string, { width: number }>)["hero.png"]?.width).toBe(8);
       expect(files).toContain("images/hero.png");
@@ -54,14 +55,17 @@ describe("remote images", () => {
     });
     try {
       const root = await makeImageApp({ "fake-transformer.ts": FAKE_TRANSFORMER });
-      const config = resolveConfig({
+      const config = {
+        ...resolveConfig({
+          images: { quality: 70, transformer: "fake-transformer.ts", widths: [4] },
+        }),
         images: {
           quality: 70,
           remote: { "hero.png": `${url}/hero.png` },
           transformer: "fake-transformer.ts",
           widths: [4],
         },
-      });
+      };
       const { files, manifest, staging } = await runGenerate(root, config);
       expect(files).toContain("images/hero.png");
       expect(manifest).toEqual({
