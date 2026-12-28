@@ -1,11 +1,24 @@
 import type { ComponentChildren, ComponentType } from "preact";
 import { isRecord } from "../config-helpers.ts";
-import type { LoadProps, PageCacheDeclaration } from "./load.ts";
+import type {
+  ClientLoadFunction,
+  ClientLoadProps,
+  LoadFunction,
+  LoadProps,
+  LoadResult,
+  PageCacheDeclaration,
+} from "./load.ts";
 import type { PageMeta } from "./page-meta.ts";
 import type { RouteParams } from "./route-pattern.ts";
 
 export type RenderMode = "client" | "server" | "static";
+export type RenderKind = RenderMode;
 export type NavigationMode = "document" | "spa" | "swap";
+export type NavigationKind = NavigationMode;
+export type SitemapDeclaration = boolean | readonly string[];
+export type PageTitle<Props> = string | ((props: Props) => string);
+export type PageMetaDeclaration<Props> = PageMeta | ((props: Props) => PageMeta | undefined);
+export type PageLoad = (context: never) => LoadResult | Promise<unknown>;
 
 export interface StaticPath {
   params: Record<string, string | string[]>;
@@ -16,67 +29,206 @@ export interface StaticPathsContext<Ctx = unknown, Locale extends string = strin
   locale: Locale;
 }
 
-export type GetStaticPaths<Ctx = unknown> = (
-  context: StaticPathsContext<Ctx>,
+export type StaticPathsFunction<Ctx = unknown, Locale extends string = string> = (
+  context: StaticPathsContext<Ctx, Locale>,
 ) => readonly StaticPath[] | Promise<readonly StaticPath[]>;
 
-export interface PageBaseProps {
-  locale: string;
-  params: RouteParams;
+export type GetStaticPaths<Ctx = unknown, Locale extends string = string> = StaticPathsFunction<
+  Ctx,
+  Locale
+>;
+
+export interface PageBaseProps<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = RouteParams,
+> {
+  locale: Locale;
+  params: Params;
   pathname: string;
   request?: Request | undefined;
 }
 
-export type PageProps<Declaration = unknown> = Declaration extends { load?: unknown }
-  ? LoadProps<NonNullable<Declaration["load"]>> & PageBaseProps
-  : PageBaseProps;
+export interface LoadingProps<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
+  locale: Locale;
+  params: Params;
+  pathname: string;
+}
 
-export interface ErrorComponentProps {
+export interface PageErrorProps<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
   error: unknown;
+  locale: Locale;
+  params: Params;
+  pathname: string;
   retry(): void;
 }
 
-export interface LayoutProps<Data = Record<string, unknown>> {
+export type ErrorComponentProps = PageErrorProps;
+
+export interface NotFoundProps<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
+  locale: Locale;
+  params: Params;
+  pathname: string;
+}
+
+export interface LayoutProps<
+  Locale extends string = string,
+  Data = Record<string, unknown>,
+  Params extends Record<string, string | string[]> = RouteParams,
+> {
   children?: ComponentChildren | undefined;
   data?: Data | undefined;
-  locale: string;
-  params: RouteParams;
+  locale: Locale;
+  params: Params;
   pathname: string;
   slots: Record<string, ComponentChildren>;
 }
 
-export interface PageDeclaration<Props = Record<string, unknown>, Ctx = unknown> {
-  readonly __ctx?: Ctx | undefined;
-  cache?: PageCacheDeclaration | undefined;
+export interface LayoutDeclaration<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
+  error?: ComponentType<PageErrorProps<Locale, Params>> | undefined;
+  loading?: ComponentType<LoadingProps<Locale, Params>> | undefined;
+  notFound?: ComponentType<NotFoundProps<Locale, Params>> | undefined;
+}
+
+interface PageDeclarationBase<
+  Props,
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
   data?: Record<string, unknown> | undefined;
-  error?: ComponentType<ErrorComponentProps> | undefined;
-  getStaticPaths?:
-    | ((...args: never[]) => readonly StaticPath[] | Promise<readonly StaticPath[]>)
-    | undefined;
-  load?: ((...args: never[]) => unknown) | undefined;
-  loading?: ComponentType<Record<string, unknown>> | undefined;
-  meta?: PageMeta | ((props: Props) => PageMeta | undefined);
-  navigation?: NavigationMode | undefined;
-  notFound?: ComponentType<Record<string, unknown>> | undefined;
-  render?: RenderMode | undefined;
-  sitemap?: boolean | readonly string[] | undefined;
+  meta?: PageMetaDeclaration<Props & { locale: Locale; params: Params; pathname: string }>;
+  sitemap?: SitemapDeclaration | undefined;
+  title?: PageTitle<Props & { locale: Locale; params: Params; pathname: string }>;
+}
+
+export interface StaticPageDeclaration<
+  Ctx = unknown,
+  Locale extends string = string,
+  Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> extends PageDeclarationBase<
+  Load extends LoadFunction<never, never, never> ? LoadProps<Load> : Record<string, unknown>,
+  Locale,
+  Params
+> {
+  cache?: never;
+  error?: never;
+  getStaticPaths?: StaticPathsFunction<Ctx, Locale> | ((context: never) => unknown) | undefined;
+  load?: Load;
+  loading?: never;
+  navigation?: "document" | "swap" | undefined;
+  notFound?: never;
+  render?: "static" | undefined;
+  streaming?: never;
+}
+
+export interface ServerPageDeclaration<
+  Ctx = unknown,
+  Locale extends string = string,
+  Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> extends PageDeclarationBase<
+  Load extends LoadFunction<never, never, never> ? LoadProps<Load> : Record<string, unknown>,
+  Locale,
+  Params
+> {
+  cache?: PageCacheDeclaration | undefined;
+  error?: never;
+  getStaticPaths?: never;
+  load?: Load;
+  loading?: never;
+  navigation?: "document" | "swap" | undefined;
+  notFound?: never;
+  render: "server";
   streaming?: boolean | undefined;
-  title?: string | ((props: Props) => string) | undefined;
 }
 
-export interface LayoutDeclaration {
-  error?: ComponentType<ErrorComponentProps> | undefined;
-  loading?: ComponentType<Record<string, unknown>> | undefined;
-  notFound?: ComponentType<Record<string, unknown>> | undefined;
+export interface ClientPageDeclaration<
+  Locale extends string = string,
+  Load extends PageLoad | undefined = ClientLoadFunction<Locale> | undefined,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> extends PageDeclarationBase<
+  Load extends ClientLoadFunction<never, never> ? ClientLoadProps<Load> : Record<string, unknown>,
+  Locale,
+  Params
+> {
+  cache?: never;
+  error?: ComponentType<PageErrorProps<Locale, Params>> | undefined;
+  getStaticPaths?: never;
+  load?: Load;
+  loading?: ComponentType<LoadingProps<Locale, Params>> | undefined;
+  navigation?: "document" | "spa" | undefined;
+  notFound?: ComponentType<NotFoundProps<Locale, Params>> | undefined;
+  render: "client";
+  streaming?: never;
 }
 
-export function definePage<Declaration extends PageDeclaration>(
-  declaration: Declaration,
-): Omit<Declaration, "load"> & { load?: Declaration["load"] | undefined } {
+export type PageDeclaration<
+  Ctx = unknown,
+  Locale extends string = string,
+  Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> =
+  | StaticPageDeclaration<Ctx, Locale, Load, Params>
+  | ServerPageDeclaration<Ctx, Locale, Load, Params>
+  | ClientPageDeclaration<Locale, Load, Params>;
+
+type LoadContextProps<Load> = Load extends (context: infer Context) => unknown
+  ? Context extends { locale: infer Locale; params: infer Params }
+    ? { locale: Locale; params: Params; pathname: string }
+    : { locale: string; params: Record<string, string>; pathname: string }
+  : { locale: string; params: Record<string, string>; pathname: string };
+
+export type PageProps<Page = unknown> = Page extends { load?: infer Load }
+  ? (NonNullable<Load> extends LoadFunction<never, never, never>
+      ? LoadProps<NonNullable<Load>>
+      : NonNullable<Load> extends ClientLoadFunction<never, never>
+        ? ClientLoadProps<NonNullable<Load>>
+        : Record<string, unknown>) &
+      LoadContextProps<NonNullable<Load>>
+  : { locale: string; params: Record<string, string>; pathname: string };
+
+export function definePage<
+  Locale extends string,
+  Params extends Record<string, string | string[]>,
+  Load extends ClientLoadFunction<Locale, Params>,
+>(
+  declaration: ClientPageDeclaration<Locale, Load, Params>,
+): ClientPageDeclaration<Locale, Load, Params>;
+export function definePage<
+  Ctx,
+  Locale extends string,
+  Params extends Record<string, string | string[]>,
+  Load extends LoadFunction<Ctx, Locale, Params>,
+>(
+  declaration:
+    | StaticPageDeclaration<Ctx, Locale, Load, Params>
+    | ServerPageDeclaration<Ctx, Locale, Load, Params>,
+):
+  | StaticPageDeclaration<Ctx, Locale, Load, Params>
+  | ServerPageDeclaration<Ctx, Locale, Load, Params>;
+export function definePage<Load extends PageLoad | undefined>(
+  declaration: PageDeclaration<unknown, string, Load>,
+): PageDeclaration<unknown, string, Load>;
+export function definePage(declaration: PageDeclaration): PageDeclaration {
   return declaration;
 }
 
-export function defineLayout(declaration: LayoutDeclaration): LayoutDeclaration {
+export function defineLayout<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+>(declaration: LayoutDeclaration<Locale, Params>): LayoutDeclaration<Locale, Params> {
   return declaration;
 }
 

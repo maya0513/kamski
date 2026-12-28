@@ -218,6 +218,7 @@ export default defineConfig({
     "src/server/node.ts",
     "src/server/cloudflare.ts",
     "src/testing.ts",
+    "src/routes.ts",
   ]),
   run: {
     tasks: {
@@ -238,6 +239,7 @@ export default defineConfig({
       [
         "src/index.ts",
         "src/public.ts",
+        "src/routes.ts",
         "src/internal.ts",
         "src/internal/build.ts",
         "src/internal/dev.ts",

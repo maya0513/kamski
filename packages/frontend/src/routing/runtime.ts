@@ -22,7 +22,7 @@ import type { RuntimeResult } from "./runtime-result.ts";
 export type { RuntimeStreamResult } from "./runtime-result.ts";
 
 export type { RuntimeResult } from "./runtime-result.ts";
-export { staticFileCandidates } from "../server/static-files.ts";
+export { staticFileCandidates } from "../server/static-file-names.ts";
 
 export interface RuntimeEntry {
   bindEnv?(env: unknown): void;

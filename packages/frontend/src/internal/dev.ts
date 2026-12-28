@@ -12,4 +12,5 @@ export {
 export { createRouter, type Router } from "../routing/router.ts";
 export { applyStaticHeaders, textHeaders } from "../routing/security-headers.ts";
 export { withHooks } from "../routing/with-hooks.ts";
-export { mimeTypeFor, readFileOrNull, staticFileCandidates } from "../server/static-files.ts";
+export { mimeTypeFor, staticFileCandidates } from "../server/static-file-names.ts";
+export { readFileOrNull } from "../server/static-files.ts";

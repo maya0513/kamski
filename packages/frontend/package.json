@@ -47,7 +47,11 @@
       "import": "./dist/internal/markdown.js",
       "types": "./dist/internal/markdown.d.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./routes": {
+      "import": "./dist/routes.js",
+      "types": "./dist/routes.d.ts"
+    }
   },
   "publishConfig": {
     "access": "public",

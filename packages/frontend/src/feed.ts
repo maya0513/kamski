@@ -18,18 +18,18 @@ export interface FeedItem {
   title: string;
 }
 
-export interface FeedContext<Ctx = unknown> {
+export interface FeedContext<Ctx = unknown, Locale extends string = string> {
   ctx: Ctx;
-  locale: string;
+  locale: Locale;
 }
 
-export type FeedItems<Ctx = unknown> = (
-  context: FeedContext<Ctx>,
+export type FeedItems<Ctx = unknown, Locale extends string = string> = (
+  context: FeedContext<Ctx, Locale>,
 ) => FeedItem[] | Promise<FeedItem[]>;
 
-export interface FeedDefinition<Ctx = unknown> {
+export interface FeedDefinition<Ctx = unknown, Locale extends string = string> {
   declaration: FeedDeclaration;
-  items: FeedItems<Ctx>;
+  items: FeedItems<Ctx, Locale>;
 }
 
 export interface FeedOutput {
@@ -68,10 +68,10 @@ function validateDeclaration(declaration: FeedDeclaration): void {
   }
 }
 
-export function defineFeed<Ctx = unknown>(
+export function defineFeed<Ctx = unknown, Locale extends string = string>(
   declaration: FeedDeclaration,
-  items: FeedItems<Ctx>,
-): FeedDefinition<Ctx> {
+  items: FeedItems<Ctx, Locale>,
+): FeedDefinition<Ctx, Locale> {
   validateDeclaration(declaration);
   return { declaration, items };
 }
@@ -159,9 +159,9 @@ export function renderFeedXml(declaration: FeedDeclaration, items: readonly Feed
   return lines.join("\n");
 }
 
-export async function renderFeed<Ctx>(
-  definition: FeedDefinition<Ctx>,
-  context: FeedContext<Ctx>,
+export async function renderFeed<Ctx, Locale extends string = string>(
+  definition: FeedDefinition<Ctx, Locale>,
+  context: FeedContext<Ctx, Locale>,
   i18n?: ResolvedI18nConfig,
 ): Promise<FeedOutput> {
   const items: unknown = await definition.items(context);

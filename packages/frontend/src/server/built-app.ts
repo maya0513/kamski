@@ -11,6 +11,7 @@ export interface WorkerApp {
   feedPaths?: readonly string[] | undefined;
   hasError: boolean;
   hasNotfound: boolean;
+  loaderSrc?: string | undefined;
   ogImageRenderer?: OgImageRenderer | undefined;
   pages: readonly string[];
   runtimeApp?: RuntimeApp | undefined;

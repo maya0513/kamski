@@ -12,9 +12,10 @@ import { createRuntimeApp, createRuntimeHandler } from "../routing/runtime.ts";
 import { applyStaticHeaders } from "../routing/security-headers.ts";
 import type { WorkerApp } from "./built-app.ts";
 import { createStaticHitCache, type AssetHit } from "./static-cache.ts";
-import { mimeTypeFor, staticFileCandidates } from "./static-files.ts";
+import { mimeTypeFor, staticFileCandidates } from "./static-file-names.ts";
 
 export type { WorkerApp } from "./built-app.ts";
+export { createOgImageRenderer } from "../render/og-png.ts";
 
 export interface WorkerAssets {
   fetch(request: Request): Promise<Response>;

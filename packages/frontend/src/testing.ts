@@ -3,13 +3,23 @@ import {
   isCacheTaggedResult,
   isNotFoundResult,
   isRedirectResult,
+  type CacheTaggedResult,
   type LoadContext,
+  type NotFoundResult,
+  type RedirectResult,
 } from "./routing/load.ts";
-export { isNotFoundResult, isRedirectResult, resolveLoadOutcome } from "./routing/load.ts";
+export {
+  isCacheTaggedResult,
+  isNotFoundResult,
+  isRedirectResult,
+  resolveLoadOutcome,
+  type LoadOutcome,
+} from "./routing/load.ts";
 export { createJobsHarness, type JobsHarness, type JobsHarnessOptions } from "@kamski-js/core";
 
-export function loadProps<Props>(result: Props): Props;
-export function loadProps(result: unknown): unknown {
+export function loadProps<Props extends object>(
+  result: Props | RedirectResult | NotFoundResult | CacheTaggedResult<Props>,
+): Props {
   if (isRedirectResult(result)) {
     throw new TypeError(
       "load returned a redirect instead of props: assert the redirect result directly, or call loadProps on a props result",
@@ -21,10 +31,33 @@ export function loadProps(result: unknown): unknown {
   return isCacheTaggedResult(result) ? result.props : result;
 }
 
+export interface LoadContextOptions<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
+  locale?: Locale | undefined;
+  params?: Params | undefined;
+  pathname?: string | undefined;
+  request?: Request | undefined;
+  searchParams?: URLSearchParams | undefined;
+}
+
+export function loadContext<
+  Ctx,
+  Locale extends string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+>(
+  ctx: Ctx,
+  options: LoadContextOptions<Locale, Params> & { locale: Locale },
+): LoadContext<Ctx, Locale, Params>;
+export function loadContext<
+  Ctx,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+>(ctx: Ctx, options?: LoadContextOptions<string, Params>): LoadContext<Ctx, string, Params>;
 export function loadContext<Ctx>(
   ctx: Ctx,
-  overrides: Partial<Omit<LoadContext<Ctx>, "ctx">> = {},
-): LoadContext<Ctx> {
+  overrides: LoadContextOptions<string, Record<string, string | string[]>> = {},
+): LoadContext<Ctx, string, Record<string, string | string[]>> {
   const request = overrides.request ?? new Request("http://localhost/"),
     url = new URL(request.url);
   return {

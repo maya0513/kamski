@@ -1,9 +1,72 @@
+import type { DispatchHooks } from "@kamski-js/core";
 import { isRecord } from "./config-helpers.ts";
+import type { PluginPrepareContribution } from "./plugin-prepare.ts";
+import type { Middleware } from "./routing/middleware.ts";
+
+export type PluginOptions =
+  | boolean
+  | null
+  | number
+  | string
+  | readonly PluginOptions[]
+  | { readonly [key: string]: PluginOptions };
+
+export interface PluginVitePlugin {
+  name: string;
+  [key: string]: unknown;
+}
+
+export type PluginViteContribution = PluginVitePlugin | readonly PluginVitePlugin[];
+
+export type PluginVitePluginFactory<Options = PluginOptions> = (
+  options: Options,
+) => PluginViteContribution | Promise<PluginViteContribution>;
+
+export interface PluginBuildContext {
+  endpoints: readonly { method: string; path: string }[];
+  feeds: readonly string[];
+  lang: string;
+  pages: readonly string[];
+  site?: string | undefined;
+  title: string;
+}
+
+export interface PluginBuildOutput {
+  content: string | ((context: PluginBuildContext) => string | Promise<string>);
+  path: string;
+}
+
+export interface PluginBuildContribution {
+  outputs: readonly PluginBuildOutput[];
+}
+
+export type PluginBuildPlugin<Options = PluginOptions> =
+  | PluginBuildContribution
+  | ((options: Options) => PluginBuildContribution | Promise<PluginBuildContribution>);
+
+export interface PluginServerContribution<Ctx = unknown> {
+  hooks?: DispatchHooks<Ctx> | undefined;
+  middleware?: Middleware | undefined;
+}
+
+export type PluginServerPlugin<Options = PluginOptions, Ctx = unknown> =
+  | PluginServerContribution<Ctx>
+  | ((options: Options) => PluginServerContribution<Ctx>);
+
+export interface PluginPrepareContext {
+  root: string;
+}
+
+export type { PluginPrepareContribution } from "./plugin-prepare.ts";
+
+export type PluginPreparePlugin<Options = PluginOptions> =
+  | PluginPrepareContribution
+  | ((options: Options) => PluginPrepareContribution | Promise<PluginPrepareContribution>);
 
 export interface PluginModuleRef {
   export?: string | undefined;
   module: string;
-  options?: unknown;
+  options?: PluginOptions | undefined;
 }
 
 export interface PluginDeclaration {
@@ -122,7 +185,7 @@ function validateModuleRef(args: {
   }
   if (value.options !== undefined) {
     validateJsonOptions(value.options, new Set(), where);
-    ref.options = value.options;
+    ref.options = value.options as PluginOptions;
   }
   return ref;
 }
@@ -188,18 +251,38 @@ export function validatePlugins(
   return plugins;
 }
 
-export function defineBuildPlugin<T>(contribution: T): T {
-  return contribution;
+export function defineBuildPlugin<Options = PluginOptions>(
+  plugin: (options: Options) => PluginBuildContribution | Promise<PluginBuildContribution>,
+): (options: Options) => PluginBuildContribution | Promise<PluginBuildContribution>;
+export function defineBuildPlugin(plugin: PluginBuildContribution): PluginBuildContribution;
+export function defineBuildPlugin<Options = PluginOptions>(
+  plugin: PluginBuildPlugin<Options>,
+): PluginBuildPlugin<Options> {
+  return plugin;
 }
 
-export function defineServerPlugin<T>(contribution: T): T {
-  return contribution;
+export function defineServerPlugin<Options = PluginOptions, Ctx = unknown>(
+  plugin: (options: Options) => PluginServerContribution<Ctx>,
+): (options: Options) => PluginServerContribution<Ctx>;
+export function defineServerPlugin<Ctx = unknown>(
+  plugin: PluginServerContribution<Ctx>,
+): PluginServerContribution<Ctx>;
+export function defineServerPlugin<Options = PluginOptions, Ctx = unknown>(
+  plugin: PluginServerPlugin<Options, Ctx>,
+): PluginServerPlugin<Options, Ctx> {
+  return plugin;
 }
 
-export function defineVitePlugin<T>(contribution: T): T {
-  return contribution;
+export function defineVitePlugin<Plugin>(plugin: Plugin): Plugin {
+  return plugin;
 }
 
-export function definePreparePlugin<T>(contribution: T): T {
-  return contribution;
+export function definePreparePlugin<Options = PluginOptions>(
+  plugin: (options: Options) => PluginPrepareContribution | Promise<PluginPrepareContribution>,
+): (options: Options) => PluginPrepareContribution | Promise<PluginPrepareContribution>;
+export function definePreparePlugin(plugin: PluginPrepareContribution): PluginPrepareContribution;
+export function definePreparePlugin<Options = PluginOptions>(
+  plugin: PluginPreparePlugin<Options>,
+): PluginPreparePlugin<Options> {
+  return plugin;
 }

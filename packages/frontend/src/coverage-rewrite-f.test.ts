@@ -83,7 +83,7 @@ describe("coverage rewrite f http", () => {
     ]);
     const server = await startServer(root);
     try {
-      expect(server.port).toBe(3000);
+      expect(server.port).toBe(8080);
     } finally {
       await server.close();
     }

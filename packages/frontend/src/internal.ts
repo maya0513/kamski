@@ -44,3 +44,4 @@ export { loadBuiltApp } from "./server/load-built-app.ts";
 export { assertServerEntryModule, type ServerEntryModule } from "./server/server-entry-module.ts";
 export { createStaticResolver } from "./server/static-files.ts";
 export type { Middleware } from "./routing/middleware.ts";
+export type { ImageManifest, ImageManifestEntry } from "./render/image.ts";

@@ -355,7 +355,7 @@ export async function startServer(
   });
   await new Promise<void>((resolvePromise, rejectPromise) => {
     server.once("error", rejectPromise);
-    server.listen(options.port ?? 3000, host, resolvePromise);
+    server.listen(options.port ?? 8080, host, resolvePromise);
   });
   const { port } = server.address() as { port: number };
   let shuttingDown = false;

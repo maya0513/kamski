@@ -61,7 +61,19 @@ export function splitPathname(pathname: string): string[] {
     .map((segment) => decodePathSegment(segment));
 }
 
-export type RouteParams = Record<string, string | string[]>;
+type SegmentParams<Segment extends string> = Segment extends `[...${infer Name}]`
+  ? Record<Name, string[]>
+  : Segment extends `[${infer Name}]`
+    ? Record<Name, string>
+    : unknown;
+
+type PathParams<Path extends string> = Path extends `${infer Head}/${infer Tail}`
+  ? SegmentParams<Head> & PathParams<Tail>
+  : SegmentParams<Path>;
+
+export type RouteParams<Path extends string = string> = string extends Path
+  ? Record<string, string | string[]>
+  : PathParams<Path>;
 
 export function matchSegments(
   pattern: readonly RouteSegment[],

@@ -1,22 +1,18 @@
 import type { DispatchHooks } from "@kamski-js/core";
 import { errorMessage, isRecord } from "./config-helpers.ts";
+import type {
+  PluginBuildContribution,
+  PluginBuildOutput,
+  PluginServerContribution,
+} from "./plugin.ts";
 import { applyMiddleware, type Middleware } from "./routing/middleware.ts";
 
-export interface PluginBuildOutput {
-  content: string | (() => string | Promise<string>);
-  path: string;
-}
-
-export interface PluginBuildContribution {
-  outputs: PluginBuildOutput[];
-}
-
-export interface PluginServerContribution {
-  hooks?: DispatchHooks | undefined;
-  middleware?: Middleware | undefined;
-}
-
-export type PluginBuildContext = Record<string, unknown>;
+export type {
+  PluginBuildContext,
+  PluginBuildContribution,
+  PluginBuildOutput,
+  PluginServerContribution,
+} from "./plugin.ts";
 
 function unknownField(
   value: Record<string, unknown>,

@@ -2,13 +2,28 @@ import { isRecord } from "../config-helpers.ts";
 import { firstCodePoint } from "../escape.ts";
 import type { RouteParams } from "./route-pattern.ts";
 
-export interface LoadContext<Ctx = unknown> {
+export interface LoadContext<
+  Ctx = unknown,
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
   ctx: Ctx;
-  locale: string;
-  params: Record<string, string>;
+  locale: Locale;
+  params: Params;
   pathname: string;
   request: Request;
   searchParams: URLSearchParams;
+}
+
+export interface ClientLoadContext<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> {
+  locale: Locale;
+  params: Params;
+  pathname: string;
+  searchParams: URLSearchParams;
+  signal: AbortSignal;
 }
 
 const RESULT_BRAND = Symbol.for("kamski.loadResult");
@@ -29,11 +44,27 @@ export interface CacheTaggedResult<Props> {
   [RESULT_BRAND]: "cache-tags";
 }
 
-export type LoadResult<Props> = Props | RedirectResult | NotFoundResult | CacheTaggedResult<Props>;
+export type LoadResult<Props extends object = object> =
+  | Props
+  | RedirectResult
+  | NotFoundResult
+  | CacheTaggedResult<Props>;
 
-export type LoadFunction<Ctx = unknown, Props = unknown> = (
-  context: LoadContext<Ctx>,
-) => LoadResult<Props> | Promise<LoadResult<Props>>;
+export type LoadFunction<
+  Ctx = unknown,
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> = (context: LoadContext<Ctx, Locale, Params>) => LoadResult | Promise<LoadResult>;
+
+export type ClientLoadResult<Props extends object = object> =
+  | Props
+  | RedirectResult
+  | NotFoundResult;
+
+export type ClientLoadFunction<
+  Locale extends string = string,
+  Params extends Record<string, string | string[]> = Record<string, string>,
+> = (context: ClientLoadContext<Locale, Params>) => ClientLoadResult | Promise<ClientLoadResult>;
 
 type UnwrapLoadResult<Result> =
   Result extends CacheTaggedResult<infer Props>
@@ -43,6 +74,8 @@ type UnwrapLoadResult<Result> =
 export type LoadProps<Load> = Load extends (...args: never[]) => infer Result
   ? UnwrapLoadResult<Awaited<Result>>
   : never;
+
+export type ClientLoadProps<Load> = LoadProps<Load>;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 function hasControlOrSpace(value: string): boolean {
