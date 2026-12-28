@@ -62,7 +62,7 @@ export async function linkOrCopyTree(
     }
     if (info.isDirectory()) {
       await linkOrCopyTree(from, to, linkFile);
-    } else if (info.isFile()) {
+    } else {
       await mkdir(dirname(to), { recursive: true });
       try {
         await linkFile(from, to);

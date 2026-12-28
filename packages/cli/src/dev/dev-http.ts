@@ -57,7 +57,7 @@ async function handleModuleFile(
     islandsDir: ctx.config.islandsDir,
     root: ctx.root,
   }).replaceAll(
-    /(["'])(\/(?:home|Users|tmp|private|var)\/[^"']+)\1/gu,
+    /(["'])((?:\/(?:home|Users|tmp|private|var)\/|[A-Za-z]:[\\/])[^"']+)\1/gu,
     (m: string, q: string, spec: string) =>
       existsSync(spec.split("?")[0] as string)
         ? `${q}/@fs/${toPosix(spec).replace(/^\//u, "")}${q}`
