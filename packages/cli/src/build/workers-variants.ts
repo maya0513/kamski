@@ -114,7 +114,7 @@ export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plug
       if (resolved === null) {
         return null;
       }
-      const id = toPosix(resolved.id.split("?")[0] ?? resolved.id);
+      const id = toPosix(resolved.id.split("?")[0] as string);
       return byBase.get(id) ?? null;
     },
   };
@@ -124,7 +124,7 @@ export function moduleRecorderPlugin(used: Set<string>): Plugin {
   return {
     name: "kamski-module-recorder",
     transform(_code: string, id: string): null {
-      used.add(id.split("?")[0] ?? id);
+      used.add(id.split("?")[0] as string);
       return null;
     },
   };

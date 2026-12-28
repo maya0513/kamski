@@ -261,7 +261,7 @@ export async function assertClientModule(args: {
   frameworkPaths?: readonly string[] | undefined;
   id: string;
 }): Promise<void> {
-  const id = (args.id.split("?")[0] ?? args.id).split("\\").join("/");
+  const id = (args.id.split("?")[0] as string).split("\\").join("/");
   if (id.includes("/node_modules/") || id.includes("/.kamski/")) {
     return;
   }

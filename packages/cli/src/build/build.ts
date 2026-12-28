@@ -59,7 +59,7 @@ export interface ServerEntryLike {
 }
 
 const islandName = (file: string): string =>
-  (file.split("/").at(-1) ?? file).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
+  (file.split("/").at(-1) as string).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
 
 async function prepareBuild(root: string) {
   const config = await loadAppConfig(root);

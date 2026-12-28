@@ -24,7 +24,7 @@ export function appClientBoundary(
 }
 
 function islandName(file: string): string {
-  const base = file.split("/").at(-1) ?? file;
+  const base = file.split("/").at(-1) as string;
   return base.replace(/\.(?:tsx|ts|jsx|js)$/u, "");
 }
 

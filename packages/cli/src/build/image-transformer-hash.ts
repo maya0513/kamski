@@ -103,7 +103,7 @@ export async function imageTransformerHash(entry: string): Promise<string> {
   const bare = new Set<string>();
   const queue = [entry];
   while (queue.length > 0) {
-    const file = queue.shift() ?? "";
+    const file = queue.shift() as string;
     if (files.has(file)) {
       continue;
     }

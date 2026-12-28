@@ -290,7 +290,6 @@ export function bodyLimitNotes(
 export {
   assertDiscoveryModule,
   checkClientFreshness,
-  clientFileOf,
   discoverEndpoints,
   generateClientModuleEarly,
   type BuildBundle,

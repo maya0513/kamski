@@ -224,6 +224,8 @@ export default defineConfig({
         "src/cli/cli-entry.ts",
         "src/build/image-worker.ts",
         "src/dev/dev-context.ts",
+        "src/build/build-context.ts",
+        "src/build/client-entry-sources.ts",
       ],
     ),
   },

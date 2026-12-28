@@ -22,7 +22,7 @@ import type { BuildContext } from "./build-context.ts";
 import type { BuildResult } from "./build.ts";
 
 function islandName(file: string): string {
-  return (file.split("/").at(-1) ?? file).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
+  return (file.split("/").at(-1) as string).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
 }
 
 async function buildClientAssets(ctx: BuildContext) {

@@ -59,7 +59,7 @@ async function handleModuleFile(
   }).replaceAll(
     /(["'])(\/(?:home|Users|tmp|private|var)\/[^"']+)\1/gu,
     (m: string, q: string, spec: string) =>
-      existsSync(spec.split("?")[0] ?? spec) ? `${q}/@fs/${spec.replace(/^\//u, "")}${q}` : m,
+      existsSync(spec.split("?")[0] as string) ? `${q}/@fs/${spec.replace(/^\//u, "")}${q}` : m,
   );
   const islandPrefix = `${toPosix(join(ctx.root, ctx.config.islandsDir))}/`;
   const finalCode = rewritten

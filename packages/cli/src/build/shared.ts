@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -10,31 +10,9 @@ export function relativePosix(from: string, to: string): string {
   return toPosix(relative(from, to));
 }
 
-export async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function readTextOrNull(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, "utf8");
-  } catch {
-    return null;
-  }
-}
-
 export async function writeTextEnsured(path: string, source: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, source, "utf8");
-}
-
-export async function writeBytesEnsured(path: string, bytes: Uint8Array): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, bytes);
 }
 
 export async function scanFilesRecursive(dir: string): Promise<string[]> {
@@ -66,14 +44,6 @@ export async function measureFileBytes(path: string): Promise<FileMeasure | null
   try {
     const bytes = await readFile(path);
     return { bytes: bytes.byteLength, gzipBytes: gzipSync(bytes).byteLength };
-  } catch {
-    return null;
-  }
-}
-
-export async function fileSizeOrNull(path: string): Promise<number | null> {
-  try {
-    return (await stat(path)).size;
   } catch {
     return null;
   }

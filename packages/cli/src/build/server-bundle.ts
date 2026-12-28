@@ -1,11 +1,9 @@
-import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { build, type Plugin } from "vite";
 import { clientBoundaryPlugin, type ClientBoundaryOptions } from "./client-boundary.ts";
 import { frameworkModuleSideEffects, type FrameworkAlias } from "./framework-paths.ts";
 import { generatedImportsPlugin } from "./generated-imports.ts";
-import { toPosix } from "./shared.ts";
 import {
   assertWorkersBundleFreeOfNodeBuiltins,
   buildWorkersVariantBundle,
@@ -32,7 +30,7 @@ export function contentRuntimePlugin(contentRuntimeFile: string): Plugin {
     enforce: "pre",
     name: "kamski-content-runtime",
     resolveId(source: string): string | null {
-      const clean = source.split("?")[0] ?? source;
+      const clean = source.split("?")[0] as string;
       return clean === "#kamski/content" ? contentRuntimeFile : null;
     },
   };
@@ -260,14 +258,6 @@ export async function buildServerBundles(args: {
   return { serverDir, workersDir };
 }
 
-export function bundleEntryExists(file: string): boolean {
-  return existsSync(file) && extname(file) !== "";
-}
-
-export function bundleDirOf(file: string): string {
-  return toPosix(dirname(file));
-}
-
 export async function extractServerCss(args: {
   alias: FrameworkAlias[];
   contentRuntimeFile?: string | undefined;
@@ -290,7 +280,7 @@ export async function extractServerCss(args: {
   });
   for (const file of files) {
     if (file.endsWith(".css")) {
-      const target = join(args.outDir, "assets", file.split("/").at(-1) ?? file);
+      const target = join(args.outDir, "assets", file.split("/").at(-1) as string);
       await mkdir(dirname(target), { recursive: true });
       await rename(join(cssDir, file), target).catch(async () => {
         await writeFile(target, await readFile(join(cssDir, file)));

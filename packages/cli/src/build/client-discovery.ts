@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { discoveryEntrySource } from "./generated-sources.ts";
 import type { ValidationMessages } from "./i18n-messages.ts";
@@ -169,8 +169,4 @@ export async function checkClientFreshness(args: {
     };
   }
   return { fresh: true, message: "generated client is fresh" };
-}
-
-export function clientFileOf(workDir: string): string {
-  return join(dirname(workDir), "client.ts");
 }

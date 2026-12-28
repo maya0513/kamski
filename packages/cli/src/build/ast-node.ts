@@ -26,10 +26,3 @@ export function childNodes(node: AstNode): AstNode[] {
   }
   return children;
 }
-
-export function walkAst(node: AstNode, visit: (node: AstNode) => void): void {
-  visit(node);
-  for (const child of childNodes(node)) {
-    walkAst(child, visit);
-  }
-}

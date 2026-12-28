@@ -23,7 +23,7 @@ import { prepareWorkersVariants } from "../build/workers-variants.ts";
 import type { DevContext } from "./dev-context.ts";
 
 function islandName(file: string): string {
-  return (file.split("/").at(-1) ?? file).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
+  return (file.split("/").at(-1) as string).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
 }
 
 export async function prepareDev(ctx: DevContext, changedFiles: string[] | null) {

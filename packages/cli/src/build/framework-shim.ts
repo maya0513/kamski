@@ -21,7 +21,7 @@ export async function renderPageResolved(node: ComponentChildren, options: { ima
   for (;;) {
     const match = /<div hidden id="kamski-async-src-([0-9]+)">/u.exec(html);
     if (match === null) break;
-    const id = match[1] ?? "";
+    const id = match[1] as string;
     const start = match.index + match[0].length;
     let depth = 1;
     let index = start;

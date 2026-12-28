@@ -15,7 +15,7 @@ import type { DevContext, DevState } from "./dev-context.ts";
 import { errorMessage } from "../build/shared.ts";
 
 function islandName(file: string): string {
-  return (file.split("/").at(-1) ?? file).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
+  return (file.split("/").at(-1) as string).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
 }
 
 import { prepareDev, renderDev } from "./dev-build-phases.ts";
@@ -122,7 +122,7 @@ async function buildDevState(ctx: DevContext, changedFiles: string[] | null): Pr
     const pageEntry = pageEntryFiles.get(route.pattern);
     return pageEntry === undefined
       ? route
-      : { ...route, src: `/assets/pages/${route.src?.split("/").at(-1) ?? ""}` };
+      : { ...route, src: `/assets/pages/${route.src?.split("/").at(-1) as string}` };
   });
   await writeFile(
     join(workDir, "internal", "entry-client.tsx"),

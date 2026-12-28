@@ -21,7 +21,7 @@ function isCodeFile(path: string): boolean {
 }
 
 function isTestFile(path: string): boolean {
-  const basename = path.split("/").at(-1) ?? path;
+  const basename = path.split("/").at(-1) as string;
   return /\.(?:spec|test)\.[^.]+$/u.test(basename) || basename.includes(".test-helpers.");
 }
 
@@ -325,7 +325,7 @@ export async function assertNoOrphanEndpointDeclarations(args: {
     mark(join(root, config.endpointsDir, file));
   }
   while (queue.length > 0) {
-    const path = queue.shift() ?? "";
+    const path = queue.shift() as string;
     if (!isCodeFile(path)) {
       continue;
     }

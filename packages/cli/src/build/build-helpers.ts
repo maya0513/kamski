@@ -36,7 +36,7 @@ export function isSkippedScanDirectory(
     return true;
   }
   const segments = normalized.split("/");
-  const last = segments.at(-1) ?? "";
+  const last = segments.at(-1) as string;
   if (last.startsWith(".")) {
     return true;
   }

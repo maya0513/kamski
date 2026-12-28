@@ -113,7 +113,7 @@ export async function collectDictionaries(args: {
         `kamski i18n: multiple messages files for locale ${locale}: keep one of ${candidates.join(", ")}`,
       );
     }
-    const fileName = candidates[0] ?? "";
+    const fileName = candidates[0] as string;
     const file = join(messagesDir, fileName);
     if (fileName.endsWith(".json")) {
       let parsed: unknown;

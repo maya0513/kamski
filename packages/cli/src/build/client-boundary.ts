@@ -103,8 +103,8 @@ function frameworkPathReason(resolved: string): string | null {
   if (match === null) {
     return null;
   }
-  const pkg = match[1] ?? "";
-  const rest = stripExtension(match[2] ?? "");
+  const pkg = match[1] as string;
+  const rest = stripExtension(match[2] as string);
   if (SERVER_ONLY_PACKAGES.has(pkg)) {
     return "the resolved path is a server-only entry point";
   }
@@ -138,7 +138,7 @@ export function assertClientImport(args: {
     return;
   }
   const [clean = source, query = ""] = source.split("?", 2);
-  const basename = clean.split("/").at(-1) ?? clean;
+  const basename = clean.split("/").at(-1) as string;
   if (
     basename === ".env" ||
     basename.startsWith(".env.") ||
@@ -218,9 +218,7 @@ export function assertClientImport(args: {
     ) {
       fail(source, importer, "the server declaration file runs on the server");
     }
-    const contentBase = stripExtension(
-      options.contentFile.split("/").at(-1) ?? options.contentFile,
-    );
+    const contentBase = stripExtension(options.contentFile.split("/").at(-1) as string);
     if (stripExtension(basename) === contentBase) {
       fail(source, importer, "the content declaration file runs at build time");
     }
@@ -228,7 +226,7 @@ export function assertClientImport(args: {
       fail(source, importer, "the config declaration file runs at build time");
     }
     if (underOrEqual(resolved, toPosix(options.serverAbsDir))) {
-      const dirName = toPosix(options.serverAbsDir).split("/").at(-1) ?? "server";
+      const dirName = toPosix(options.serverAbsDir).split("/").at(-1) as string;
       fail(source, importer, `server-only modules (the "${dirName}/" directory) run on the server`);
     }
     const allowed = (options.allowedPaths ?? []).some((path) =>
@@ -274,7 +272,7 @@ function packageRootOf(replacement: string): { layout: "dist" | "plain" | "src";
     .replace(/^[A-Za-z]:/u, "");
   const match = /^(.*)\/(src|dist)\//u.exec(normalized);
   if (match !== null) {
-    return { layout: match[2] as "dist" | "src", root: match[1] ?? "" };
+    return { layout: match[2] as "dist" | "src", root: match[1] as string };
   }
   const slash = normalized.lastIndexOf("/");
   return { layout: "plain", root: slash <= 0 ? normalized : normalized.slice(0, slash) };

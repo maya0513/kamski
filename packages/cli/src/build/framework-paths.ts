@@ -128,7 +128,7 @@ function siblingEntry(frontendDir: string, pkg: string, relative: string): strin
       return entryFile(join(candidate, layout), relative);
     }
   }
-  return relative.split("/").at(-1) ?? relative;
+  return relative.split("/").at(-1) as string;
 }
 
 export function frameworkEntries(dir: string = frameworkDir()): FrameworkEntries {
@@ -245,7 +245,7 @@ export function frameworkModuleSideEffects(
 ): (id: string) => boolean {
   const roots = frameworkRoots(alias).map((root) => root.split("\\").join("/"));
   return (id: string): boolean => {
-    const normalized = id.split("\\").join("/").split("?")[0] ?? "";
+    const normalized = id.split("\\").join("/").split("?")[0] as string;
     return !roots.some((root) => normalized === root || normalized.startsWith(`${root}/`));
   };
 }

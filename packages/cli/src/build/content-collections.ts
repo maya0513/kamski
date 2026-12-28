@@ -97,7 +97,7 @@ function entryFileOf(args: {
         `kamski content: collection "${args.collection}" declares localized: true but the config declares no i18n locales`,
       );
     }
-    const suffix = stem.split(".").at(-1) ?? "";
+    const suffix = stem.split(".").at(-1) as string;
     if (!args.i18n.locales.includes(suffix)) {
       throw new Error(
         `kamski content: ${relativeFile} must end with a declared locale (${args.i18n.locales.join(", ")}) before the extension, as in "hello.${args.i18n.defaultLocale}${extension}"`,

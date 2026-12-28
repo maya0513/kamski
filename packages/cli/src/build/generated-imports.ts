@@ -34,7 +34,7 @@ export function assertGeneratedImportsDeclared(root: string): void {
 }
 
 function generatedRelative(root: string, importer: string, source: string): string | null {
-  const clean = source.split("?")[0] ?? source;
+  const clean = source.split("?")[0] as string;
   let resolved: string | undefined;
   if (clean.startsWith("/@fs/")) {
     resolved = `/${clean.slice("/@fs/".length)}`;
@@ -65,7 +65,7 @@ export function assertGeneratedImportName(args: {
   if (importer === undefined) {
     return;
   }
-  const clean = source.split("?")[0] ?? source;
+  const clean = source.split("?")[0] as string;
   if (clean.startsWith("#kamski/")) {
     const name = clean.slice("#kamski/".length);
     if (!(GENERATED_MODULES as readonly string[]).includes(name)) {

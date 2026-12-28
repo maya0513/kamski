@@ -1,12 +1,11 @@
-import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { resolveBuildPlugin, type PluginDeclaration } from "@kamski-js/frontend/internal/build";
+import { resolveBuildPlugin } from "@kamski-js/frontend/internal/build";
 import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
 import type { FrameworkAlias } from "./framework-paths.ts";
 import { makeBuildBundle } from "./server-bundle.ts";
-import { errorMessage, isRecord, toPosix } from "./shared.ts";
+import { errorMessage, toPosix } from "./shared.ts";
 
 export function pluginModuleSpecifier(root: string, module: string): string {
   return module.startsWith("./") ? join(root, module.slice(2)) : module;
@@ -307,12 +306,4 @@ export function pluginServerDescriptors(
     });
   }
   return descriptors;
-}
-
-export function isPluginDeclaration(value: unknown): value is PluginDeclaration {
-  return isRecord(value) && typeof value.name === "string";
-}
-
-export function pluginModuleExists(root: string, module: string): boolean {
-  return module.startsWith("./") ? existsSync(join(root, module.slice(2))) : true;
 }
