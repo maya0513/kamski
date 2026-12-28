@@ -16,9 +16,7 @@ function devScripts(nonce: string | undefined): string {
 
 function injectDevScripts(html: string, nonce: string | undefined): string {
   const scripts = devScripts(nonce);
-  return html.includes("</body>")
-    ? html.replace("</body>", `${scripts}</body>`)
-    : `${html}${scripts}`;
+  return html.replace("</body>", `${scripts}</body>`);
 }
 
 export async function outcomeToResponse(args: {
