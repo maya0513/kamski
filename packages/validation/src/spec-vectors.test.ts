@@ -28,9 +28,7 @@ describe("file declaration", () => {
   });
 
   it("reports size and type violations together", () => {
-    const result = v
-      .file({ maxSize: 1, types: ["text/plain"] })
-      .run(fileValue(2, "image/jpeg"));
+    const result = v.file({ maxSize: 1, types: ["text/plain"] }).run(fileValue(2, "image/jpeg"));
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.issues.map((issue) => issue.code)).toEqual([
@@ -90,8 +88,8 @@ describe("coerce and length reading", () => {
   });
 
   it("counts string length in Unicode scalar values", () => {
-    expect(v.string({ minLength: 3 }).run("a\u{1f600}b").ok).toBe(true);
-    expect(v.string({ maxLength: 2 }).run("a\u{1f600}b").ok).toBe(false);
+    expect(v.string({ minLength: 3 }).run("a\u{1F600}b").ok).toBe(true);
+    expect(v.string({ maxLength: 2 }).run("a\u{1F600}b").ok).toBe(false);
   });
 });
 
