@@ -1,0 +1,149 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-core"
+
+import {
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn absolute_site_url(SiteOrigin?, String) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn check_requirements(Array[Requirement]) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub fn parse_query(String, @kamski-validation.Schema?) -> @json.Json
+
+pub fn resolve_site_origin(SiteOrigin?, String?) -> Result[SiteOrigin?, @kamski-validation.DeclarationError]
+
+// Errors
+
+// Types and methods
+pub(all) struct Capability {
+  kind : String
+  instance : Instance?
+}
+pub fn Capability::anonymous(String) -> Self
+pub fn Capability::of(String, Instance) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CapabilityRequirement {
+  Specific(String, Instance)
+  AnyInstance(String)
+}
+pub fn CapabilityRequirement::kind(Self) -> String
+
+pub struct Headers {
+  entries : Array[(String, String)]
+}
+pub fn Headers::appended(Self, String, String) -> Self
+pub fn Headers::empty() -> Self
+pub fn Headers::entries(Self) -> Array[(String, String)]
+pub fn Headers::get(Self, String) -> String?
+pub fn Headers::get_all(Self, String) -> Array[String]
+pub fn Headers::has_duplicates(Self, String) -> Bool
+pub fn Headers::new(Array[(String, String)]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct Instance {
+  id : Int32
+}
+pub fn Instance::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Method {
+  Get
+  Head
+  Options
+  Post
+  Put
+  Patch
+  Delete
+}
+pub fn Method::parse(String) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn Method::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ParamValue {
+  Single(String)
+  Rest(Array[String])
+}
+
+pub struct Request {
+  method : Method
+  path : String
+  query : String
+  headers : Headers
+  body : Bytes
+}
+pub fn Request::new(method~ : Method, path~ : String, query? : String, headers? : Headers, body? : Bytes) -> Result[Self, @kamski-validation.DeclarationError]
+
+pub(all) struct Requirement {
+  name : String
+  provides : Array[Capability]
+  requires : Array[CapabilityRequirement]
+}
+pub fn Requirement::new(name~ : String, provides? : Array[Capability], requires? : Array[CapabilityRequirement]) -> Self
+
+pub struct Resolved[T] {
+  entries : Array[(Requirement, T)]
+}
+pub fn[T] Resolved::get_at(Self[T], Int32) -> T?
+pub fn[T] Resolved::get_by_capability(Self[T], String) -> T?
+pub fn[T] Resolved::get_by_name(Self[T], String) -> T?
+pub fn[T] Resolved::length(Self[T]) -> Int32
+pub fn[T] Resolved::new(Array[(Requirement, T)]) -> Result[Self[T], @kamski-validation.DeclarationError]
+
+pub struct Response {
+  status : Int32
+  headers : Headers
+  body : Bytes
+}
+pub fn Response::body_text(Self) -> String
+pub fn Response::error_json(Int32, String) -> Self
+pub fn Response::json(Int32, @json.Json) -> Self
+pub fn Response::new(status~ : Int32, headers? : Headers, body? : Bytes) -> Result[Self, @kamski-validation.DeclarationError]
+
+#derive(Eq, @debug.Debug)
+pub struct RouteMatch {
+  params : Array[(String, ParamValue)]
+}
+pub fn RouteMatch::get(Self, String) -> String?
+pub fn RouteMatch::get_rest(Self, String) -> Array[String]?
+pub fn RouteMatch::params(Self) -> Array[(String, ParamValue)]
+
+pub struct RoutePattern {
+  source : String
+  segments : Array[Segment]
+}
+pub fn RoutePattern::compare_specificity(Self, Self) -> Int32
+pub fn RoutePattern::match_path(Self, String) -> RouteMatch?
+pub fn RoutePattern::param_names(Self) -> Array[String]
+pub fn RoutePattern::parse(String) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn RoutePattern::rest_name(Self) -> String?
+pub fn RoutePattern::source(Self) -> String
+
+pub struct Router[T] {
+  entries : Array[(RoutePattern, T)]
+}
+pub fn[T] Router::add(Self[T], RoutePattern, T) -> Unit
+pub fn[T] Router::candidates(Self[T], String) -> Array[(T, RouteMatch)]
+pub fn[T] Router::match_path(Self[T], String) -> (T, RouteMatch)?
+pub fn[T] Router::new() -> Self[T]
+
+pub enum Segment {
+  Static(String)
+  Param(String)
+  Rest(String)
+}
+
+pub struct SiteOrigin {
+  origin : String
+}
+pub fn SiteOrigin::absolute_url(Self, String) -> Result[String, @kamski-validation.DeclarationError]
+pub fn SiteOrigin::parse(String) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn SiteOrigin::to_string(Self) -> String
+
+// Type aliases
+
+// Traits
