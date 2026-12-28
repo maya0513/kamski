@@ -59,7 +59,7 @@ describe("cropImage", () => {
       expect(
         cropImage(gradient(8, 4), {
           height: 4,
-          position: position as `${number}% ${number}%`,
+          position,
           width: 4,
         }).data[0],
       ).toBe(position === "1000% 0%" ? 4 : 2);

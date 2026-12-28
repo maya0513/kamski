@@ -1,9 +1,9 @@
-export type ImageFormat = "png" | "jpeg" | "webp" | "avif";
+export type ImageFormat = "avif" | "jpeg" | "png" | "webp";
 
 export interface DecodedImage {
-  data: Uint8ClampedArray;
-  width: number;
-  height: number;
+  readonly data: Uint8ClampedArray;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface ImageTransformer {
