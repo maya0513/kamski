@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..");
-const skipped = new Set([".git", ".kamski", ".local", "artifacts", "coverage", "dist", "node_modules"]);
+const skipped = new Set([".git", ".kamski", ".local", "_build", "artifacts", "coverage", "dist", "node_modules", "target"]);
 const extensions = [".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"];
 const cliRequire = createRequire(join(root, "packages", "cli", "package.json"));
 const parser = cliRequire("vite") as {
