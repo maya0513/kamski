@@ -112,6 +112,37 @@ describe("transformImage", () => {
     expect(centered).toEqual(["decode:png:1", "encode:png:80:50:25:0"]);
   });
 
+  it("accepts the quality boundaries and rejects values outside them", async () => {
+    const lowest: string[] = [];
+    await transformImage(new Uint8Array([1]), {
+      from: "png",
+      quality: 1,
+      transformer: fakeTransformer(lowest),
+    });
+    expect(lowest).toEqual(["decode:png:1", "encode:png:1:100:0:0"]);
+    const highest: string[] = [];
+    await transformImage(new Uint8Array([1]), {
+      from: "png",
+      quality: 100,
+      transformer: fakeTransformer(highest),
+    });
+    expect(highest).toEqual(["decode:png:1", "encode:png:100:100:0:0"]);
+    await expect(
+      transformImage(new Uint8Array([1]), {
+        from: "png",
+        quality: 0,
+        transformer: fakeTransformer([]),
+      }),
+    ).rejects.toThrow("quality must be an integer between 1 and 100");
+    await expect(
+      transformImage(new Uint8Array([1]), {
+        from: "png",
+        quality: 80.5,
+        transformer: fakeTransformer([]),
+      }),
+    ).rejects.toThrow("quality must be an integer between 1 and 100");
+  });
+
   it("exposes the default transformer for runtime use", () => {
     expect(typeof defaultImageTransformer.decode).toBe("function");
     expect(typeof defaultImageTransformer.resize).toBe("function");

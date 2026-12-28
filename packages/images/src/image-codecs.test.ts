@@ -17,6 +17,7 @@ function solidImage(width: number, height: number): DecodedImage {
 describe("imageFormatFromPath", () => {
   it("maps extensions to formats, case-insensitively", () => {
     expect(imageFormatFromPath("hero.png")).toBe("png");
+    expect(imageFormatFromPath("a.png")).toBe("png");
     expect(imageFormatFromPath("PHOTO.JPG")).toBe("jpeg");
     expect(imageFormatFromPath("blog/photo.jpeg")).toBe("jpeg");
     expect(imageFormatFromPath("hero.webp")).toBe("webp");
@@ -27,6 +28,7 @@ describe("imageFormatFromPath", () => {
     expect(imageFormatFromPath("notes.txt")).toBeNull();
     expect(imageFormatFromPath("hero.gif")).toBeNull();
     expect(imageFormatFromPath("noextension")).toBeNull();
+    expect(imageFormatFromPath("png")).toBeNull();
   });
 });
 
@@ -164,8 +166,8 @@ describe("defaultImageTransformer (sharp)", () => {
         await sharp(buf, raw).removeAlpha().jpeg({ mozjpeg: true, quality: 80 }).toBuffer(),
       ),
     );
-    expect(await defaultImageTransformer.encode(source, "webp", 80)).toEqual(
-      new Uint8Array(await sharp(buf, raw).webp({ effort: 4, quality: 80 }).toBuffer()),
+    expect(await defaultImageTransformer.encode(source, "webp", 35)).toEqual(
+      new Uint8Array(await sharp(buf, raw).webp({ effort: 4, quality: 35 }).toBuffer()),
     );
   });
 

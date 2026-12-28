@@ -1,30 +1,26 @@
 {
-  "1d4av8xd6l0": {
-    "reason": "等価: async 関数の戻り値として Promise を返すため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/codecs.ts:37:17 await sharpCache -> sharpCache"
+  "1vlad826tlo": {
+    "reason": "等価: PERCENT は ASCII の数字・ドット・% だけからなるため、u フラグの有無で照合結果は変わらない",
+    "where": "src/crop.ts:9:17 /^\\d+(?:\\.\\d+)?%$/u -> /^\\d+(?:\\.\\d+)?%$/"
   },
-  "1psfy7p151r": {
-    "reason": "受入: heif 形式で av1 以外の圧縮（HEIC 等）のデータでのみ観測できる差であり、この sharp ビルドは HEVC エンコーダを持たずフィクスチャを生成できない。AVIF の判定自体は round-trip テストで検証済み",
-    "where": "src/codecs.ts:62:37 metadata.compression === \"av1\" -> true"
+  "2bulcy2y3vu": {
+    "reason": "等価: else if は imageAspect > targetAspect でない場合にしか届かず、等しいとき cropHeight の式 Math.round(image.width / targetAspect) は image.height に戻るため、条件を true にしても切り取り範囲は変わらない",
+    "where": "src/crop.ts:55:14 imageAspect < targetAspect -> true"
   },
-  "212q0w6iql2": {
-    "reason": "受入: heif 形式で av1 以外の圧縮（HEIC 等）のデータでのみ観測できる差であり、この sharp ビルドは HEVC エンコーダを持たずフィクスチャを生成できない。AVIF の判定自体は round-trip テストで検証済み",
-    "where": "src/codecs.ts:62:7 metadata.format === \"heif\" && metadata.compression === \"av1\" -> (metadata.format === \"heif\" || metadata.compression === \"av1\")"
+  "6xxd1clbsi": {
+    "reason": "等価: positionFractions の分割パターンは \\s+ だけからなり \\s の一致集合は u フラグで変わらないため、分割結果は変わらない",
+    "where": "src/crop.ts:16:54 /\\s+/u -> /\\s+/"
   },
-  "21ti7tbryi4": {
-    "reason": "等価: position が undefined のとき { position: undefined } を渡しても cropImage は center として扱うため、省略した場合と結果が同じ",
-    "where": "src/index.ts:31:17 options.position === undefined -> false"
+  "99ky2v2r7y": {
+    "reason": "等価: imageAspect と targetAspect が等しいとき cropWidth の式 Math.round(image.height * targetAspect) は image.width に戻るため、等号で分岐に入っても切り取り範囲は変わらない",
+    "where": "src/crop.ts:53:7 imageAspect > targetAspect -> imageAspect >= targetAspect"
   },
-  "9wy1ha9t88": {
-    "reason": "等価: quality 80 と effort 4 は sharp の WebP 既定値そのものであり、オプションを空にしても出力バイト列は同じ。宣言品質が変わる経路はエンコーダオプションのテストで固定済み",
-    "where": "src/codecs.ts:77:47 { effort: 4, quality } -> {}"
+  "d5geent2cz": {
+    "reason": "等価: loadSharp は async 関数で sharpCache.promise の解決値がその戻り値の Promise に平坦化されるため、await の有無で呼び出し側が受け取る factory と例外は変わらない",
+    "where": "src/codecs.ts:36:19 await sharpCache.promise -> sharpCache.promise"
   },
-  "clqqtqptqv": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/crop.ts:16:19 /^(?<x>\\d+(?:\\.\\d+)?)% (?<y>\\d+(?:\\.\\d+)?)%$/u -> /^(?<x>\\d+(?:\\.\\d+)?)% (?<y>\\d+(?:\\.\\d+)?)%$/"
-  },
-  "qybwjh5kjr": {
-    "reason": "受入: heif 形式で av1 以外の圧縮（HEIC 等）のデータでのみ観測できる差であり、この sharp ビルドは HEVC エンコーダを持たずフィクスチャを生成できない。AVIF の判定自体は round-trip テストで検証済み",
-    "where": "src/codecs.ts:58:7 metadata.format === \"heif\" -> true"
+  "fst4c2v6y6": {
+    "reason": "等価: imageAspect と targetAspect が等しいとき cropHeight の式 Math.round(image.width / targetAspect) は image.height に戻るため、等号で分岐に入っても切り取り範囲は変わらない",
+    "where": "src/crop.ts:55:14 imageAspect < targetAspect -> imageAspect <= targetAspect"
   }
 }

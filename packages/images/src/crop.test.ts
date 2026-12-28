@@ -33,6 +33,33 @@ describe("cropImage", () => {
     );
   });
 
+  it("reads position whitespace, keywords, and invalid tokens exactly", () => {
+    expect(cropImage(gradient(8, 4), { height: 4, position: " left ", width: 4 }).data[0]).toBe(0);
+    expect(cropImage(gradient(8, 4), { height: 4, position: "100%  0%", width: 4 }).data[0]).toBe(
+      4,
+    );
+    expect(
+      cropImage(gradient(8, 4), { height: 4, position: "100% 0% 50%", width: 4 }).data[0],
+    ).toBe(2);
+    expect(
+      cropImage(gradient(8, 4), { height: 4, position: "left center", width: 4 }).data[0],
+    ).toBe(0);
+    expect(cropImage(gradient(8, 4), { height: 4, position: "left bogus", width: 4 }).data[0]).toBe(
+      2,
+    );
+    expect(cropImage(gradient(4, 8), { height: 4, position: "center", width: 4 }).data[1]).toBe(2);
+    expect(cropImage(gradient(4, 8), { height: 4, position: "bogus", width: 4 }).data[1]).toBe(2);
+  });
+
+  it("crops to a non-square aspect and keeps an exact aspect whole", () => {
+    const wide = cropImage(gradient(8, 4), { height: 4, width: 6 });
+    expect([wide.width, wide.height, wide.data[0]]).toEqual([6, 4, 1]);
+    const tall = cropImage(gradient(4, 8), { height: 6, width: 4 });
+    expect([tall.width, tall.height, tall.data[1]]).toEqual([4, 6, 1]);
+    const exact = cropImage(gradient(8, 4), { height: 2, width: 4 });
+    expect([exact.width, exact.height, exact.data[0], exact.data[1]]).toEqual([8, 4, 0, 0]);
+  });
+
   it("rejects a non-positive target", () => {
     expect(() => cropImage(gradient(4, 4), { height: 0, width: 4 })).toThrow(
       "crop target must be positive integers: received 4x0",
