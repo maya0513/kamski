@@ -298,7 +298,9 @@ describe("definePasswordChangeEndpoint boundaries", () => {
         newPassword: { kind: "string", maxLength: 128, minLength: 8 },
       },
     });
-    expect((endpoint.errors[400] as unknown as { description?: unknown }).description).toEqual({
+    expect(
+      (endpoint.errors[400]?.schema as unknown as { description?: unknown }).description,
+    ).toEqual({
       kind: "object",
       shape: { error: { kind: "literal", value: "invalid_current_password" } },
     });
