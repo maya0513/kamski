@@ -88,7 +88,7 @@ export function parseWebhookBytes(
     if (repeated.length > 0) {
       return issueOutcome(repeated);
     }
-    return validateBody(schema, formRecord(entries, arrayKeys, schema));
+    return validateBody(schema, formRecord(entries, arrayKeys));
   }
   if (options.webhook.contentType === "text/plain") {
     return validateBody(schema, text);

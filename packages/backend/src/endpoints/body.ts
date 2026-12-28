@@ -136,14 +136,9 @@ export function validateBody(schema: Schema<unknown>, value: unknown): BodyOutco
 export function formRecord(
   entries: Iterable<readonly [string, FormDataEntryValue]>,
   arrayKeys: ReadonlySet<string>,
-  schema: Schema<unknown>,
 ): Record<string, unknown> {
   const record: Record<string, unknown> = {};
-  const optionalCoerce = optionalCoerceKeys(schema);
   for (const [name, value] of entries) {
-    if (value === "" && optionalCoerce.has(name) && !arrayKeys.has(name)) {
-      continue;
-    }
     if (arrayKeys.has(name)) {
       const existing = record[name];
       if (Array.isArray(existing)) {
@@ -161,22 +156,6 @@ export function formRecord(
     }
   }
   return record;
-}
-
-function optionalCoerceKeys(schema: Schema<unknown>): Set<string> {
-  const keys = new Set<string>();
-  if (schema.description?.kind !== "object") {
-    return keys;
-  }
-  for (const [name, field] of Object.entries(schema.description.shape)) {
-    if (
-      field.kind === "optional" &&
-      (field.inner.kind === "coerce-number" || field.inner.kind === "coerce-boolean")
-    ) {
-      keys.add(name);
-    }
-  }
-  return keys;
 }
 
 function emptyFileOmitted(
@@ -281,7 +260,7 @@ function finishMultipart(
   if (decodedBytes > options.maxBodyBytes) {
     return responseOutcome(json(413, { error: "payload_too_large" }));
   }
-  return validateBody(schema, formRecord(entries, options.arrayKeys, schema));
+  return validateBody(schema, formRecord(entries, options.arrayKeys));
 }
 
 export function parseJsonBody(

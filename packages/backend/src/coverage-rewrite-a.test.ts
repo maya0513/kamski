@@ -151,10 +151,9 @@ describe("coverage rewrite body and cors", () => {
           ["s", "x"],
         ],
         new Set(),
-        v.object({ n: v.optional(v.coerce.number()), s: v.string() }) as never,
       ),
-    ).toEqual({ s: "x" });
-    expect(formRecord([["a", "1"]], new Set(), v.string() as never)).toEqual({ a: "1" });
+    ).toEqual({ n: "", s: "x" });
+    expect(formRecord([["a", "1"]], new Set())).toEqual({ a: "1" });
     await expect(
       parseBodyBytes(undefined, new Uint8Array(), new Request("http://x/"), {
         arrayKeys: new Set(),
