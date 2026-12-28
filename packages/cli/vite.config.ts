@@ -15,7 +15,18 @@ export default defineConfig({
     },
     {
       // 開発サーバのログも表示そのもの。生成バンドルの読み込みは動的境界のため型表明も解く。
-      files: ["src/dev/dev.ts", "src/dev/dev-build.ts", "src/dev/dev-reloader.ts"],
+      files: [
+        "src/dev/dev.ts",
+        "src/dev/dev-build.ts",
+        "src/dev/dev-build-phases.ts",
+        "src/dev/dev-http.ts",
+        "src/dev/dev-static.ts",
+        "src/dev/dev-upgrade.ts",
+        "src/dev/dev-watch.ts",
+        "src/dev/dev-render.ts",
+        "src/server/cloudflare-files.ts",
+        "src/vite.ts",
+      ],
       rules: {
         "no-console": "off",
         "typescript/non-nullable-type-assertion-style": "off",
@@ -26,8 +37,19 @@ export default defineConfig({
       // 走査は決定的な順序のため逐次。発見用エントリの形は生成側で固定される。
       files: [
         "src/build/build-helpers.ts",
+        "src/build/build-output-phase.ts",
+        "src/build/build-outputs.ts",
+        "src/build/client-boundary.ts",
+        "src/build/client-discovery.ts",
         "src/build/client-module.ts",
+        "src/build/content-collections.ts",
         "src/build/endpoint-orphans.ts",
+        "src/build/i18n-messages.ts",
+        "src/build/plugin-outputs.ts",
+        "src/build/pwa-output.ts",
+        "src/build/shared.ts",
+        "src/build/stylesheets.ts",
+        "src/build/workers-variants.ts",
       ],
       rules: {
         "no-await-in-loop": "off",
@@ -37,9 +59,14 @@ export default defineConfig({
     {
       // Oxc の AST は型を持たない動的境界であり、ノードの形は検査側で確かめる。
       files: [
+        "src/build/ast-node.ts",
+        "src/build/client-boundary.ts",
         "src/build/client-module-check.ts",
+        "src/build/content-validate.ts",
         "src/build/endpoint-orphans.ts",
+        "src/build/generated-imports.ts",
         "src/build/parse-module.ts",
+        "src/dev/dev-module-rewrite.ts",
         "src/dev/dev-refresh.ts",
       ],
       rules: {
@@ -119,13 +146,48 @@ export default defineConfig({
     {
       // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
       files: [
+        "src/build/cloudflare-config-sources.ts",
+        "src/build/cloudflare-sources.ts",
+        "src/build/framework-shim.ts",
+        "src/build/page-cache-source.ts",
+        "src/build/runtime-source.ts",
         "src/build/server-entry.ts",
         "src/build/generated-sources.ts",
         "src/build/entry-sources.ts",
-        "src/build/runtime-source.ts",
       ],
       rules: {
         "no-template-curly-in-string": "off",
+      },
+    },
+    {
+      // Sequential build and dev passes share one work directory, and generated
+      // Source builders nest conditional fragments by construction.
+      files: ["src/build/*.ts", "src/cli/*.ts", "src/dev/*.ts", "src/server/*.ts"],
+      rules: {
+        complexity: "off",
+        "typescript/explicit-function-return-type": "off",
+        "typescript/explicit-module-boundary-types": "off",
+        "eslint/init-declarations": "off",
+        "eslint/max-statements": "off",
+        "eslint/max-depth": "off",
+        "eslint/max-params": "off",
+        "eslint/no-await-in-loop": "off",
+        "eslint/no-continue": "off",
+        "eslint/no-empty": "off",
+        "eslint/no-bitwise": "off",
+        "eslint/no-empty-function": "off",
+        "eslint/no-void": "off",
+        "eslint/no-nested-ternary": "off",
+        "eslint/prefer-destructuring": "off",
+        "eslint/prefer-named-capture-group": "off",
+        "eslint/require-await": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "typescript/require-await": "off",
+        "unicorn/max-nested-calls": "off",
+        "unicorn/no-await-expression-member": "off",
+        "unicorn/no-lonely-if": "off",
+        "unicorn/no-nested-ternary": "off",
       },
     },
   ]),

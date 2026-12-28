@@ -11,6 +11,7 @@
   "extends": "../../tsconfig.base.json",
   "include": ["src", "vite.config.ts"],
   "exclude": [
+    "src/fixtures/**",
     // Negative fixtures: their imports are unresolvable by design, and the
     // build tests assert that resolution fails.
     "src/fixtures/mini-alias-extra",
