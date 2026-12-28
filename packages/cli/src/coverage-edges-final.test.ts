@@ -244,3 +244,38 @@ describe("final build edge branches 3", () => {
     expect(source).toContain("1234");
   });
 });
+
+describe("final build edge branches 4", () => {
+  it("builds past a client-only css extraction failure", async () => {
+    const app = await copyFixture("mini-plain");
+    await mkdir(join(app, "lib"), { recursive: true });
+    await writeFile(
+      join(app, "kamski.config.ts"),
+      [
+        'import { defineConfig, definePlugin } from "@kamski-js/frontend";',
+        "export default defineConfig({",
+        '  plugins: [definePlugin({ name: "client-boom", vite: { module: "./lib/plugin.ts" } })],',
+        "});",
+        "",
+      ].join("\n"),
+    );
+    await writeFile(
+      join(app, "lib", "plugin.ts"),
+      [
+        'import { defineVitePlugin } from "@kamski-js/frontend";',
+        "export default defineVitePlugin(() => ({",
+        '  name: "client-boom",',
+        "  transform(code, id, options) {",
+        '    if (options?.ssr !== true && id.includes("entry-server")) {',
+        '      throw new Error("client extract boom");',
+        "    }",
+        "    return null;",
+        "  },",
+        "}));",
+        "",
+      ].join("\n"),
+    );
+    const result = await buildApp(app);
+    expect(result.written).toContain("dist/index.html");
+  });
+});
