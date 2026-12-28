@@ -5,7 +5,7 @@ import {
 } from "@kamski-js/frontend/internal/dev";
 type RuntimeResult = Record<string, unknown>;
 import type { DevState } from "./dev-context.ts";
-import { devErrorInfo, devErrorResponse, wantsHtml } from "./dev-error.ts";
+import { devErrorInfo, devErrorResponse } from "./dev-error.ts";
 
 export type { DevState } from "./dev-context.ts";
 
@@ -77,22 +77,12 @@ export async function errorResponse(args: {
         stylesheets: args.state.stylesheets,
         transformHtml: injectDevScripts,
       });
-      const text = await response.clone().text();
-      if (
-        !text.includes("Page error") &&
-        response.headers.get("content-type")?.includes("text/html") === true
-      ) {
-        return response;
-      }
       if (response.headers.get("content-type")?.includes("text/html") === true) {
         return response;
       }
     } catch {
       return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
     }
-  }
-  if (!wantsHtml(args.accept)) {
-    return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
   }
   return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
 }

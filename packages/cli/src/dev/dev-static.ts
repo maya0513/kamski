@@ -173,9 +173,6 @@ export async function devGeneratedAndPublicResponse(
     );
   }
   for (const candidate of staticFileCandidates(pathname)) {
-    if (candidate === "_headers" || candidate === "_redirects") {
-      continue;
-    }
     const response = await fileResponse(
       ctx,
       pathname,

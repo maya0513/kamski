@@ -290,7 +290,7 @@ export async function generateI18nModule(args: {
     workDir,
   });
   if (config.i18n.missingTranslation === "error") {
-    const fallback = dictionaries[config.i18n.defaultLocale] ?? {};
+    const fallback = dictionaries[config.i18n.defaultLocale] as Record<string, string>;
     for (const locale of config.i18n.locales) {
       if (locale === config.i18n.defaultLocale) {
         continue;

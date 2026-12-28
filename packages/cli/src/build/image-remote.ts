@@ -2,7 +2,8 @@ const MAX_REMOTE_IMAGE_BYTES = 25 * 1024 * 1024;
 
 export async function fetchRemoteImage(name: string, url: string): Promise<Uint8Array> {
   let current = url;
-  for (let redirects = 0; redirects <= 5; redirects += 1) {
+  let redirects = 0;
+  for (;;) {
     let response: Response | undefined;
     try {
       response = await fetch(current, { redirect: "manual" });
@@ -25,6 +26,7 @@ export async function fetchRemoteImage(name: string, url: string): Promise<Uint8
         throw new Error(`remote image "${name}" must be fetched over https`);
       }
       current = next.href;
+      redirects += 1;
       continue;
     }
     if (!response.ok) {
@@ -45,5 +47,4 @@ export async function fetchRemoteImage(name: string, url: string): Promise<Uint8
     }
     return bytes;
   }
-  throw new Error(`remote image "${name}" answered without a usable redirect`);
 }

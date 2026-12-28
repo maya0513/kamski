@@ -225,11 +225,7 @@ export async function buildOutputs(ctx: BuildContext): Promise<BuildResult> {
     ],
     root,
     workDir,
-    writtenPaths: written.map((file) => {
-      const normalized = toPosix(file);
-      const prefix = `${config.outDir}/`;
-      return normalized.startsWith(prefix) ? `/${normalized.slice(prefix.length)}` : normalized;
-    }),
+    writtenPaths: written.map((file) => `/${toPosix(file).slice(config.outDir.length + 1)}`),
   });
   const pluginPaths = await writePluginOutputs({ outDir, outputs: pluginOutputs, root, written });
   await writePwaFiles({ config, outDir, publicFiles, root, written });

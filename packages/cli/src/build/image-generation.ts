@@ -93,10 +93,10 @@ async function prepareImages(args: GenerateImagesArgs) {
   const widths = config.images?.widths ?? DEFAULT_WIDTHS;
   const quality = config.images?.quality ?? 80;
   const formats = config.images?.formats ?? ["webp"];
-  const transformerPath =
-    config.images?.transformer === undefined ? null : join(root, config.images.transformer);
+  const transformer = config.images?.transformer;
+  const transformerPath = transformer === undefined ? null : join(root, transformer);
   if (transformerPath !== null) {
-    await loadImageTransformer(transformerPath, config.images?.transformer ?? "");
+    await loadImageTransformer(transformerPath, transformer as string);
   }
   const transformerHash =
     transformerPath === null ? "default" : await imageTransformerHash(transformerPath);

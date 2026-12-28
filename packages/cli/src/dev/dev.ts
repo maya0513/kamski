@@ -90,7 +90,10 @@ async function closeHttpServer(server: Server): Promise<void> {
   });
 }
 
-function attachWatcher(ctx: DevContext, watcher: ReturnType<typeof createWatcherState>): void {
+export function attachWatcher(
+  ctx: DevContext,
+  watcher: ReturnType<typeof createWatcherState>,
+): void {
   const vite = ctx.vite as NonNullable<DevContext["vite"]>;
   vite.watcher.on("all", (event: string, file: string) => {
     if (!watcher.started || watcher.closed) {
@@ -141,22 +144,22 @@ export async function startDevServer(
     const stash = await prepareWorkDir(workDir);
     await restoreCloudflareState(workDir, stash);
     const entries = frameworkEntries();
-    const backendInputs = await collectBackendInputs(root, ctx.config).catch(() => null);
-    const alias = frameworkAlias(entries, backendInputs?.backend ?? null);
+    const backendInputs = await collectBackendInputs(root, ctx.config);
+    const alias = frameworkAlias(entries, backendInputs.backend);
     const vitePlugins = await loadVitePlugins({ alias, config: ctx.config, root, workDir }).catch(
       () => [] as Plugin[],
     );
-    const boundary =
-      backendInputs === null
-        ? null
-        : clientBoundaryOptions(appClientBoundary(root, ctx.config, backendInputs), alias);
+    const boundary = clientBoundaryOptions(
+      appClientBoundary(root, ctx.config, backendInputs),
+      alias,
+    );
     ctx.vite = await createViteServer({
       appType: "custom",
       configFile: false,
       oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
       logLevel: "warn",
       plugins: [
-        ...(boundary === null ? [] : [clientBoundaryPlugin(boundary)]),
+        clientBoundaryPlugin(boundary),
         generatedImportsPlugin(root, false),
         rewritePlugin(ctx),
         refreshFallbackPlugin(),
@@ -226,9 +229,7 @@ export async function startDevServer(
     };
   } catch (error) {
     watcher.closed = true;
-    if (watcher.debounce !== null) {
-      clearTimeout(watcher.debounce);
-    }
+    clearTimeout(watcher.debounce as ReturnType<typeof setTimeout>);
     await ctx.vite?.close().catch(() => {});
     await closeHttp();
     throw error;

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { build, type Plugin } from "vite";
 import { clientBoundaryPlugin, type ClientBoundaryOptions } from "./client-boundary.ts";
@@ -282,9 +282,7 @@ export async function extractServerCss(args: {
     if (file.endsWith(".css")) {
       const target = join(args.outDir, "assets", file.split("/").at(-1) as string);
       await mkdir(dirname(target), { recursive: true });
-      await rename(join(cssDir, file), target).catch(async () => {
-        await writeFile(target, await readFile(join(cssDir, file)));
-      });
+      await rename(join(cssDir, file), target);
     }
   }
   await rm(cssDir, { force: true, recursive: true });

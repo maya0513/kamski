@@ -191,7 +191,7 @@ async function buildDevState(ctx: DevContext, changedFiles: string[] | null): Pr
     await renameFile(
       join(ctx.assetsDir, "assets", "client.css"),
       join(ctx.assetsDir, "client.css"),
-    ).catch(() => {});
+    );
     await rm(join(ctx.assetsDir, "assets"), { force: true, recursive: true });
   }
   const pluginOutputs = await devPluginOutputs(ctx, prepared, rendered);
