@@ -36,7 +36,11 @@ export {
   type StoredEndpointResponse,
   type WithResponse,
 } from "@kamski-js/core";
-export { defineEndpoint } from "./endpoints/define-endpoint.ts";
+export {
+  defineEndpoint,
+  type DeclaredEndpoint,
+  type DeclaredEndpointTypes,
+} from "./endpoints/define-endpoint.ts";
 export { raw, socket } from "./endpoints/endpoint.ts";
 export { defineRequirement } from "./endpoints/requirements.ts";
 export { json } from "./endpoints/json.ts";
