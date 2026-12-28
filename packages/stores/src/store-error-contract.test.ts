@@ -122,13 +122,19 @@ describe("store error contract: absence and failure stay separate", () => {
     const r2 = createR2ObjectStore({
       delete: async () => {},
       get: async () => null,
-      head: async () => ({ etag: "etag-1", key: "bare.txt", size: 4 }),
+      head: async () => ({
+        etag: "etag-1",
+        key: "bare.txt",
+        size: 4,
+        uploaded: new Date("2026-01-02T03:04:05.000Z"),
+      }),
       list: async () => ({ objects: [], truncated: false }),
       put: async () => null,
     });
     await expect(r2.head("bare.txt")).resolves.toMatchObject({
       contentType: "application/octet-stream",
       etag: "etag-1",
+      lastModified: "2026-01-02T03:04:05.000Z",
       metadata: {},
       size: 4,
     });
