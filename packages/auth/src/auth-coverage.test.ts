@@ -33,7 +33,7 @@ describe("auth boundary cases", () => {
         challenge: "challenge-1",
         policy,
         response: {
-          attestationObject: base64UrlEncode(new Uint8Array([0xa0])),
+          attestationObject: base64UrlEncode(new Uint8Array([0xA0])),
           clientDataJSON: 42 as never,
           id: "credential-1",
         },
@@ -60,7 +60,7 @@ describe("auth boundary cases", () => {
         challenge: "challenge-1",
         policy,
         response: {
-          attestationObject: base64UrlEncode(new Uint8Array([0xa0])),
+          attestationObject: base64UrlEncode(new Uint8Array([0xA0])),
           clientDataJSON: base64UrlEncode(new TextEncoder().encode("not json")),
           id: "credential-1",
         },
