@@ -313,14 +313,13 @@ export function backendSource(args: {
     ...(args.maxBodyBytes === undefined ? [] : [`    maxBodyBytes: ${args.maxBodyBytes},`]),
     "  });",
     "}",
-    "export async function executeSocket(request: Request, transport: SocketTransport): Promise<boolean> {",
+    "export async function executeSocket(request: Request, transport: SocketTransport): Promise<SocketDispatchResult | null> {",
     "  ensurePageCacheStore();",
-    "  const result = await dispatchSocket(backendRoutes, request, {",
+    "  return dispatchSocket(backendRoutes, request, {",
     "    ctx: await ensureCtx(),",
     "    ...(hooks === null ? {} : { hooks }),",
     "    transport,",
     "  });",
-    '  return result !== null && "accepted" in result;',
     "}",
   ];
   return lines;

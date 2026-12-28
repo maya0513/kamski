@@ -197,8 +197,8 @@ export function serverEntryImportLines(
     lines.push(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
       args.openapi === null
-        ? 'import { dispatchRequest, dispatchSocket, type SocketTransport } from "@kamski-js/backend";'
-        : 'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketTransport } from "@kamski-js/backend";',
+        ? 'import { dispatchRequest, dispatchSocket, type SocketDispatchResult, type SocketTransport } from "@kamski-js/backend";'
+        : 'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketDispatchResult, type SocketTransport } from "@kamski-js/backend";',
     );
     for (const [index, file] of args.endpointsFiles.entries()) {
       lines.push(
