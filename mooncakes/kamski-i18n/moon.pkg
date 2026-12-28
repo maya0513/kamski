@@ -1,0 +1,7 @@
+import {
+  "maya0513/kamski-core" @core,
+  "maya0513/kamski-validation" @validation,
+  "moonbitlang/core/json",
+}
+
+warnings = "-test_unqualified_package-reserved_keyword"

@@ -1,0 +1,126 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-i18n"
+
+import {
+  "maya0513/kamski-core",
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn catalog(default_locale~ : String, dictionaries~ : Array[(String, Array[(String, String)])], fallback_ancestors? : Array[(String, String)], formatters? : Array[Formatter], missing? : MissingPolicy, format? : MessageFormatKind) -> Result[Catalog, @kamski-validation.DeclarationError]
+
+pub fn catalog_from_json(default_locale~ : String, dictionaries~ : @json.Json, fallback_ancestors? : Array[(String, String)], formatters? : Array[Formatter], missing? : MissingPolicy, format? : MessageFormatKind) -> Result[Catalog, @kamski-validation.DeclarationError]
+
+pub fn check_accessors(Catalog, Array[(String, String)]) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub fn formatter(locales~ : Array[String], number~ : (Locale, Double, NumberStyle) -> Result[String, String], date~ : (Locale, Int64, DateStyle) -> Result[String, String], time~ : (Locale, Int64, DateStyle) -> Result[String, String], plural_category~ : (Locale, Double, Bool) -> String) -> Result[Formatter, @kamski-validation.DeclarationError]
+
+pub fn generate_accessors(Catalog, Array[(String, String)], catalog_expr? : String, locale_expr? : String) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn localized_paths(Catalog, prefix_default? : Bool) -> LocalizedPaths
+
+pub fn localized_validation_message(Catalog, String, String, params? : Array[(String, @json.Json)]) -> Result[String?, @kamski-validation.DeclarationError]
+
+pub fn parse_accept_language(String) -> Array[LanguageRange]
+
+// Errors
+
+// Types and methods
+pub struct Catalog {
+  default_locale : Locale
+  entries : Array[CatalogEntry]
+  formatters : Array[Formatter]
+  missing : MissingPolicy
+  format_kind : MessageFormatKind
+}
+pub fn Catalog::default_locale(Self) -> Locale
+pub fn Catalog::format_message(Self, String, String, args? : Array[(String, @json.Json)]) -> Result[String, @kamski-validation.DeclarationError]
+pub fn Catalog::locales(Self) -> Array[Locale]
+pub fn Catalog::negotiate(Self, String?) -> Locale
+pub fn Catalog::placeholders(Self, String) -> Result[Array[(String, String)], @kamski-validation.DeclarationError]
+pub fn Catalog::resolve_locale(Self, String) -> Result[Locale, @kamski-validation.DeclarationError]
+
+type CatalogEntry
+
+type Civil
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DateStyle {
+  ShortStyle
+  MediumStyle
+  LongStyle
+  FullStyle
+}
+
+pub(all) struct Formatter {
+  locales : Array[String]
+  number : (Locale, Double, NumberStyle) -> Result[String, String]
+  date : (Locale, Int64, DateStyle) -> Result[String, String]
+  time : (Locale, Int64, DateStyle) -> Result[String, String]
+  plural_category : (Locale, Double, Bool) -> String
+}
+
+pub(all) struct LanguageRange {
+  tag : String
+  quality : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Locale {
+  language : String
+  script : String?
+  region : String?
+  variants : Array[String]
+}
+pub fn Locale::direction(Self) -> TextDirection
+pub fn Locale::fallback_chain(Self) -> Array[Self]
+pub fn Locale::has_ancestor(Self, Self) -> Bool
+pub fn Locale::parse(String) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn Locale::to_string(Self) -> String
+
+pub struct LocalizedPaths {
+  catalog : Catalog
+  prefix_default : Bool
+}
+pub fn LocalizedPaths::hreflang_alternates(Self, @kamski-core.SiteOrigin, String, available? : Array[String]?, x_default? : Bool) -> Result[Array[(String, String)], @kamski-validation.DeclarationError]
+pub fn LocalizedPaths::localize(Self, String, String) -> Result[String, @kamski-validation.DeclarationError]
+pub fn LocalizedPaths::split(Self, String) -> Result[(Locale?, String), @kamski-validation.DeclarationError]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MessageFormatKind {
+  IcuFormat
+  SimpleFormat
+}
+
+type MessageParser
+
+type MessagePart
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MissingPolicy {
+  MissingError
+  MissingKey
+  MissingEmpty
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NumberStyle {
+  DecimalStyle
+  IntegerStyle
+  PercentStyle
+}
+
+type PluralSelector
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TextDirection {
+  LeftToRight
+  RightToLeft
+}
+pub fn TextDirection::to_string(Self) -> String
+
+// Type aliases
+
+// Traits
