@@ -67,37 +67,21 @@ export async function loadPluginModule(args: {
   specifier: string;
   workDir: string;
 }): Promise<unknown> {
-  const isPath = args.specifier.startsWith("/");
-  if (!isPath) {
-    const entryDir = join(args.workDir, "internal", "plugin-load");
-    await mkdir(entryDir, { recursive: true });
-    loadCounter += 1;
-    const entry = join(entryDir, `entry-${args.realm}-${loadCounter}.ts`);
-    const exportName = args.exportName ?? "default";
-    await writeFile(
-      entry,
-      exportName === "default"
-        ? `import pluginModule from ${JSON.stringify(args.specifier)};\nexport default pluginModule;\n`
-        : `import { ${exportName} as pluginModule } from ${JSON.stringify(args.specifier)};\nexport default pluginModule;\n`,
-    );
-    const outDir = join(entryDir, `out-${loadCounter}`);
-    await makeBuildBundle({ alias: args.alias, root: args.root })(entry, outDir);
-    const bundled = join(outDir, `entry-${args.realm}-${loadCounter}.js`);
-    const module = (await import(
-      `${pathToFileURL(bundled).href}?t=${Date.now()}-${Math.random()}-${loadCounter}`
-    )) as Record<string, unknown>;
-    return module.default;
-  }
+  const isPath =
+    args.specifier.startsWith("/") ||
+    args.specifier.startsWith("\\") ||
+    /^[A-Za-z]:[\\/]/u.test(args.specifier);
   const entryDir = join(args.workDir, "internal", "plugin-load");
   await mkdir(entryDir, { recursive: true });
   loadCounter += 1;
   const entry = join(entryDir, `entry-${args.realm}-${loadCounter}.ts`);
   const exportName = args.exportName ?? "default";
+  const importSpecifier = isPath ? toPosix(args.specifier) : args.specifier;
   await writeFile(
     entry,
     exportName === "default"
-      ? `import pluginModule from ${JSON.stringify(toPosix(args.specifier))};\nexport default pluginModule;\n`
-      : `import { ${exportName} as pluginModule } from ${JSON.stringify(toPosix(args.specifier))};\nexport default pluginModule;\n`,
+      ? `import pluginModule from ${JSON.stringify(importSpecifier)};\nexport default pluginModule;\n`
+      : `import { ${exportName} as pluginModule } from ${JSON.stringify(importSpecifier)};\nexport default pluginModule;\n`,
   );
   const outDir = join(entryDir, `out-${loadCounter}`);
   await makeBuildBundle({ alias: args.alias, root: args.root })(entry, outDir);

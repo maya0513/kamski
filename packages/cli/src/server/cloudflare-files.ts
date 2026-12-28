@@ -15,7 +15,7 @@ import {
   wranglerJsoncSource,
 } from "../build/entry-sources.ts";
 import { frameworkDir, frameworkEntries } from "../build/framework-paths.ts";
-import { errorMessage } from "../build/shared.ts";
+import { errorMessage, toPosix } from "../build/shared.ts";
 
 export function workerNameFor(root: string): string {
   const name = basename(root)
@@ -29,7 +29,12 @@ export function workerNameFor(root: string): string {
 
 export function frameworkCloudflarePath(dir: string = frameworkDir()): string {
   const entries = frameworkEntries(dir);
-  if (dir.endsWith("frontend") || dir.endsWith("frontend/src") || dir.endsWith("frontend/dist")) {
+  const normalizedDir = toPosix(dir);
+  if (
+    normalizedDir.endsWith("frontend") ||
+    normalizedDir.endsWith("frontend/src") ||
+    normalizedDir.endsWith("frontend/dist")
+  ) {
     return entries.cloudflare;
   }
   const ts = join(dir, "server", "cloudflare.ts");

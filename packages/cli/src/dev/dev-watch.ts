@@ -84,7 +84,7 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
         if (!isSkippedScanDirectory(rel, ctx.config) && !entry.name.startsWith(".")) {
           await walk(file);
         }
-      } else if (entry.isFile() || entry.isSymbolicLink()) {
+      } else {
         if (!watchedRel(ctx, rel)) {
           continue;
         }

@@ -49,7 +49,7 @@ function serverClientPlugin(alias: readonly FrameworkAlias[]): Plugin {
     resolveId(source: string): string | null {
       const clean = toPosix(source.split("?")[0] as string);
       return clean === "@kamski-js/frontend/client" ||
-        clean === toPosix(clientAlias?.replacement ?? "")
+        clean === toPosix((clientAlias as FrameworkAlias).replacement)
         ? toPosix(replacement)
         : null;
     },
