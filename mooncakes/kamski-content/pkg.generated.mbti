@@ -1,0 +1,165 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-content"
+
+import {
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn collection(name~ : String, kind~ : CollectionKind, runtime~ : CollectionRuntime, dir~ : String, schema~ : @kamski-validation.Schema, search_fields? : Array[String], draft_field? : String?, locales? : Array[String], trust? : ContentTrust, allow_raw_html? : Bool) -> Result[CollectionDecl, @kamski-validation.DeclarationError]
+
+pub fn content_store(collections~ : Array[CollectionDecl], entries~ : Array[EntryInput], default_locale? : String?) -> Result[ContentStore, @kamski-validation.DeclarationError]
+
+pub fn content_store_from_manifest(collections~ : Array[CollectionDecl], manifest~ : @json.Json, default_locale? : String?) -> Result[ContentStore, @kamski-validation.DeclarationError]
+
+pub fn entry_input(collection~ : String, id~ : String, locale? : String?, data~ : @json.Json, body? : String?) -> EntryInput
+
+pub fn feed_decl(title~ : String, link~ : String, description? : String?, language? : String?, updated? : String?) -> Result[FeedDecl, @kamski-validation.DeclarationError]
+
+pub fn feed_item(title~ : String, link~ : String, id? : String?, summary? : String?, content? : String?, published? : String?, updated? : String?, author? : String?) -> FeedItem
+
+pub fn frontmatter_data(String, (String) -> Result[YamlValue, String]) -> Result[(@json.Json, String), @kamski-validation.DeclarationError]
+
+pub fn render_atom(FeedDecl, Array[FeedItem]) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn render_markdown(String, allow_raw_html? : Bool) -> String
+
+pub fn render_rss(FeedDecl, Array[FeedItem]) -> Result[String, @kamski-validation.DeclarationError]
+
+pub fn split_frontmatter(String) -> Result[(String?, String), @kamski-validation.DeclarationError]
+
+pub fn yaml_scalar_to_json(String) -> Result[@json.Json, @kamski-validation.DeclarationError]
+
+pub fn yaml_to_json(YamlValue) -> Result[@json.Json, @kamski-validation.DeclarationError]
+
+// Errors
+
+// Types and methods
+pub struct CollectionDecl {
+  name : String
+  kind : CollectionKind
+  runtime : CollectionRuntime
+  dir : String
+  schema : @kamski-validation.Schema
+  search_fields : Array[String]
+  draft_field : String?
+  locales : Array[String]
+  allow_raw_html : Bool
+  references : Array[ReferenceField]
+}
+pub fn CollectionDecl::kind(Self) -> CollectionKind
+pub fn CollectionDecl::name(Self) -> String
+pub fn CollectionDecl::references(Self) -> Array[ReferenceField]
+pub fn CollectionDecl::runtime(Self) -> CollectionRuntime
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CollectionKind {
+  ContentCollection
+  DataCollection
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CollectionRuntime {
+  BuildRuntime
+  ServerRuntime
+}
+
+pub struct ContentStore {
+  collections : Array[CollectionDecl]
+  entries : Array[Entry]
+  default_locale : String?
+}
+pub fn ContentStore::collections(Self) -> Array[CollectionDecl]
+pub fn ContentStore::embedded_sizes(Self) -> (Int64, Array[(String, Int64)])
+pub fn ContentStore::entries(Self, String) -> Result[Array[Entry], @kamski-validation.DeclarationError]
+pub fn ContentStore::entries_for_request(Self, String) -> Result[Array[Entry], @kamski-validation.DeclarationError]
+pub fn ContentStore::get(Self, String, String, locale? : String?) -> Result[Entry?, @kamski-validation.DeclarationError]
+pub fn ContentStore::get_for_request(Self, String, String, locale? : String?) -> Result[Entry?, @kamski-validation.DeclarationError]
+pub fn ContentStore::resolve_reference(Self, Entry, String) -> Result[Array[Entry], @kamski-validation.DeclarationError]
+pub fn ContentStore::search(Self, String, String, locale? : String?) -> Result[Array[SearchHit], @kamski-validation.DeclarationError]
+pub fn ContentStore::size_warnings(Self) -> Array[String]
+pub fn ContentStore::to_manifest(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ContentTrust {
+  AuthorTrust
+  UntrustedTrust
+}
+
+pub struct Entry {
+  collection : String
+  id : String
+  locale : String?
+  data : @json.Json
+  body : String?
+  draft : Bool
+  allow_raw_html : Bool
+  html_cache : @ref.Ref[String?]
+}
+pub fn Entry::body(Self) -> String?
+pub fn Entry::collection(Self) -> String
+pub fn Entry::data(Self) -> @json.Json
+pub fn Entry::html(Self) -> String?
+pub fn Entry::id(Self) -> String
+pub fn Entry::is_draft(Self) -> Bool
+pub fn Entry::locale(Self) -> String?
+
+pub(all) struct EntryInput {
+  collection : String
+  id : String
+  locale : String?
+  data : @json.Json
+  body : String?
+}
+
+pub(all) struct FeedDecl {
+  title : String
+  link : String
+  description : String?
+  language : String?
+  updated : String?
+}
+
+pub(all) struct FeedItem {
+  title : String
+  link : String
+  id : String?
+  summary : String?
+  content : String?
+  published : String?
+  updated : String?
+  author : String?
+}
+
+type InlineState
+
+pub(all) struct ReferenceField {
+  field : String
+  collection : String
+  is_list : Bool
+  optional : Bool
+}
+
+pub(all) struct SearchHit {
+  entry : Entry
+  score : Int32
+  matched_terms : Int32
+  phrase_match : Bool
+}
+
+pub(all) enum YamlValue {
+  YamlNull
+  YamlBool(Bool)
+  YamlInt(Int64)
+  YamlFloat(Double)
+  YamlString(String)
+  YamlArray(Array[YamlValue])
+  YamlMapping(Array[(YamlValue, YamlValue)])
+}
+
+// Type aliases
+
+// Traits
