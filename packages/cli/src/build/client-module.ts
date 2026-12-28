@@ -44,9 +44,6 @@ function bodyFieldOf(description: unknown): BodyField | null {
     const inner = bodyFieldOf(description.item);
     return inner === null ? null : { ...inner, array: true, required: true };
   }
-  if (description.kind === "object" || description.kind === "union") {
-    return null;
-  }
   const field: BodyField = { kind: description.kind, required: true };
   if (typeof description.format === "string") {
     field.format = description.format;

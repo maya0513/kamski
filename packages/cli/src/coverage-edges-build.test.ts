@@ -156,9 +156,25 @@ describe("build edge branches 3", () => {
       status: 200,
       webhook: null,
     } as never;
-    expect(
-      clientModuleSource({ endpoints: [{ absPath: "/app/endpoints/profile.ts", declaration }] }),
-    ).toContain("formUnavailable: true");
+    const profileSource = clientModuleSource({
+      endpoints: [{ absPath: "/app/endpoints/profile.ts", declaration }],
+    });
+    expect(profileSource).toContain('"broken":{"kind":"object","required":false}');
+    expect(profileSource).toContain('"tags":{"kind":"object","required":true,"array":true}');
+    for (const shape of [
+      { field: { inner: 42, kind: "optional" } },
+      { field: { item: 42, kind: "array" } },
+    ]) {
+      const broken = {
+        ...(declaration as Record<string, unknown>),
+        body: { description: { kind: "object", shape }, kind: "json" },
+      } as never;
+      expect(
+        clientModuleSource({
+          endpoints: [{ absPath: "/app/endpoints/broken.ts", declaration: broken }],
+        }),
+      ).toContain("formUnavailable: true");
+    }
     const withShape = (shape: Record<string, unknown>) =>
       ({
         csrfCookieName: null,
@@ -197,7 +213,7 @@ describe("build edge branches 3", () => {
     } as never;
     expect(
       clientModuleSource({ endpoints: [{ absPath: "/app/endpoints/x.ts", declaration: scalar }] }),
-    ).toContain("formUnavailable: true");
+    ).toContain('"nested":{"kind":"union","required":true}');
     const plain = {
       ...(declaration as Record<string, unknown>),
       body: {
