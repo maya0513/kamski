@@ -62,7 +62,7 @@ export function pageMessageText(messages: PageMessages | undefined, locale: stri
 }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 const PAGE_FIELDS = ["render", "navigation", "load", "getStaticPaths", "cache", "streaming", "loading", "error", "notFound", "title", "meta", "data", "sitemap"];
-export function routeModule<Ctx = unknown>(input: { default: ComponentType<never>; page?: Record<string, unknown> }): RouteModule<Ctx> {
+export function routeModule<Ctx = unknown>(input: { default: ComponentType<never>; page?: object }): RouteModule<Ctx> {
   const record: unknown = input;
   if (!isRecord(record)) throw new TypeError("page declaration must be an object");
   for (const field of [...PAGE_FIELDS, "mode", "prerender"]) {
