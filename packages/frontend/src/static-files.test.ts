@@ -273,6 +273,30 @@ describe("applyStaticHeaders asset caching", () => {
   });
 });
 
+describe("applyStaticHeaders inferred content type", () => {
+  it("replaces a generic asset content type before applying managed headers", () => {
+    const response = applyStaticHeaders({
+      assetPath: "products/index.html",
+      csp: "default-src 'self'; block-all-mixed-content",
+      pathname: "/products",
+      response: new Response("<p>hi</p>", {
+        headers: { "content-type": "application/octet-stream" },
+      }),
+      rules: [],
+    });
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("content-security-policy")).toContain("block-all-mixed-content");
+    const missing = applyStaticHeaders({
+      assetPath: "index.html",
+      csp: "default-src 'self'",
+      pathname: "/index.html",
+      response: new Response(null),
+      rules: [],
+    });
+    expect(missing.headers.get("content-type")).toBe("text/html; charset=utf-8");
+  });
+});
+
 describe("static header pattern cache", () => {
   it("keeps missing constructor placeholders and compiles many patterns", () => {
     const constructorRules = parseHeadersFile("/*\n  X-Value: :constructor\n");

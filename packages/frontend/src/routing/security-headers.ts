@@ -256,11 +256,14 @@ export function applyStaticHeaders(args: {
 }): Response {
   const headers = new Headers(args.response.headers),
     extension = args.assetPath?.split(".").at(-1)?.toLowerCase(),
-    inferred = extension === undefined ? undefined : ASSET_CONTENT_TYPES[extension];
-  if (
-    inferred !== undefined &&
-    (!headers.has("content-type") || headers.get("content-type") === "text/plain;charset=UTF-8")
-  ) {
+    inferred = extension === undefined ? undefined : ASSET_CONTENT_TYPES[extension],
+    existing = headers.get("content-type"),
+    generic =
+      existing === null ||
+      ["application/octet-stream", "text/plain", "text/plain;charset=utf-8"].includes(
+        existing.toLowerCase().replaceAll(" ", ""),
+      );
+  if (inferred !== undefined && generic) {
     headers.set("content-type", inferred);
   }
   const contentType = headers.get("content-type") ?? inferred ?? "",
