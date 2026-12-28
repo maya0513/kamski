@@ -2,11 +2,7 @@ function frameworkShimChunk0(): string {
   return `export * from "@kamski-js/frontend/internal";
 import { Component, Fragment, h, type ComponentChildren, type ComponentType } from "preact";
 import { Slot } from "@kamski-js/frontend";
-import { resolveSite as resolveSiteImpl, type DispatchHooks, type HealthDeclaration, type Lifecycle } from "@kamski-js/core";
-import { assertHealthDeclaration, assertJobsDeclaration, assertLifecycle, attachJobQueue, deepFreezePlain } from "@kamski-js/core/internal";
-import { assertPageCacheStoreDeclaration, createPrefixedPageCacheStore, resolvePageCacheStore } from "@kamski-js/stores/internal";
-import type { PageCacheStore } from "@kamski-js/stores";
-import { normalizePageCache as normalizePageCacheImpl, renderFeedXml, renderPageStream, type FeedOutput, type Middleware } from "@kamski-js/frontend/internal";
+import { assertHealthDeclaration, assertJobsDeclaration, assertLifecycle, assertPageCacheStoreDeclaration, attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, normalizePageCache as normalizePageCacheImpl, renderFeedXml, renderPageStream, resolvePageCacheStore, resolveSite as resolveSiteImpl, type DispatchHooks, type FeedOutput, type HealthDeclaration, type Lifecycle, type Middleware, type PageCacheStore } from "@kamski-js/frontend/internal";
 export { attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, resolvePageCacheStore };
 export async function renderPageResolved(node: ComponentChildren, options: { imageManifest?: unknown; islandInfo?: unknown } = {}): Promise<{ bodyHtml: string; islands: { id: number; name: string; props: string; src: string; trigger: string }[] }> {
   const iterator = renderPageStream(node as never, options as never)[Symbol.asyncIterator]();
