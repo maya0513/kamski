@@ -111,7 +111,6 @@ pub fn build_router() -> Result<Router, DeclarationError> {
     build_router_with_ttl(Some(3600))
 }
 
-#[allow(clippy::arc_with_non_send_sync)] // SessionStore has no Send/Sync bound in the contract
 pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, DeclarationError> {
     let session_store = Arc::new(MemorySessionStore::new());
     let mut config = SessionConfig::new(
@@ -193,7 +192,9 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
             .requires(vec![Box::new(session_requirement(sessions.clone()))])
             .output(object(vec![("bookings", array(booking_output()))]))
             .build(move |_, resolved| {
-                let user_id = &resolved[0]["data"]["userId"];
+                let user_id = &resolved
+                    .get("session")
+                    .expect("session requirement resolved")["data"]["userId"];
                 let bookings: Vec<Value> = list_state
                     .list_bookings()
                     .into_iter()
@@ -237,7 +238,7 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
                 let booking = json!({
                     "id": "",
                     "hallId": input.body["hallId"],
-                    "userId": resolved[0]["data"]["userId"],
+                    "userId": resolved.get("session").expect("session requirement resolved")["data"]["userId"],
                     "date": input.body["date"],
                     "purpose": input.body["purpose"],
                     "slot": input.body["slot"],
@@ -261,7 +262,10 @@ pub fn build_router_with_ttl(ttl_seconds: Option<u64>) -> Result<Router, Declara
             ])
             .output(object(vec![("ok", boolean())]))
             .build(move |_, resolved| {
-                let session_id = resolved[0]["id"].as_str().unwrap_or_default();
+                let session_id = resolved
+                    .get("session")
+                    .and_then(|session| session["id"].as_str())
+                    .unwrap_or_default();
                 let clearing = logout_sessions.destroy_session_by_id(session_id);
                 HandlerResult::with_cookies(json!({ "ok": true }), clearing)
             })?,

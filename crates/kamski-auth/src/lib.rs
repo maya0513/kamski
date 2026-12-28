@@ -1,10 +1,11 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac};
-use kamski_core::{DeclarationError, Request, Requirement, Response};
+use kamski_core::{Capability, DeclarationError, Prior, Request, Requirement, Response};
 use kamski_stores::SessionStore;
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -64,6 +65,7 @@ pub struct CreatedSession {
 }
 
 pub struct SessionManager {
+    instance_id: u64,
     secret: Vec<u8>,
     store: Arc<dyn SessionStore>,
     cookie_name: String,
@@ -92,7 +94,13 @@ impl SessionManager {
                     .to_string(),
             ));
         }
+        // Instance ids distinguish managers in capability matching:
+        // a CSRF requirement only accepts a session provided by the
+        // same manager instance. Ids are process-local and never 0,
+        // which means "any instance" in a required capability.
+        static NEXT_INSTANCE_ID: AtomicU64 = AtomicU64::new(1);
         Ok(Self {
+            instance_id: NEXT_INSTANCE_ID.fetch_add(1, Ordering::Relaxed),
             secret: config.secret,
             store: config.store,
             cookie_name: config.cookie_name,
@@ -101,6 +109,22 @@ impl SessionManager {
             secure: config.secure,
             same_site: config.same_site,
         })
+    }
+
+    /// This manager's instance id, as named in the capabilities its
+    /// requirements provide and require.
+    pub fn instance_id(&self) -> u64 {
+        self.instance_id
+    }
+
+    /// The capability a session from this manager provides.
+    pub fn session_capability(&self) -> Capability {
+        Capability::new("session", self.instance_id)
+    }
+
+    /// The capability a CSRF check bound to this manager provides.
+    pub fn csrf_capability(&self) -> Capability {
+        Capability::new("csrf", self.instance_id)
     }
 
     pub fn create_session(&self, data: Value) -> CreatedSession {
@@ -283,6 +307,7 @@ fn now_ms() -> u64 {
 
 pub struct SessionRequirement {
     manager: Arc<SessionManager>,
+    provides: [Capability; 1],
 }
 
 impl Requirement for SessionRequirement {
@@ -290,7 +315,11 @@ impl Requirement for SessionRequirement {
         "session"
     }
 
-    fn resolve(&self, req: &Request, _prior: &[Value]) -> Result<Value, Response> {
+    fn provides(&self) -> &[Capability] {
+        &self.provides
+    }
+
+    fn resolve(&self, req: &Request, _prior: &Prior<'_>) -> Result<Value, Response> {
         match self.manager.read_session(req) {
             Some(session) => Ok(json!({ "id": session.id, "data": session.data })),
             None => Err(Response::error(401, "unauthorized")),
@@ -300,6 +329,8 @@ impl Requirement for SessionRequirement {
 
 pub struct CsrfRequirement {
     manager: Arc<SessionManager>,
+    provides: [Capability; 1],
+    requires: [Capability; 1],
 }
 
 impl Requirement for CsrfRequirement {
@@ -307,10 +338,23 @@ impl Requirement for CsrfRequirement {
         "csrf"
     }
 
-    fn resolve(&self, req: &Request, prior: &[Value]) -> Result<Value, Response> {
+    fn provides(&self) -> &[Capability] {
+        &self.provides
+    }
+
+    fn requires(&self) -> &[Capability] {
+        &self.requires
+    }
+
+    fn resolve(&self, req: &Request, prior: &Prior<'_>) -> Result<Value, Response> {
+        // The session value must come from the same manager instance:
+        // declaration-time checking enforces the ordering, and looking
+        // the value up by that exact capability keeps a direct call
+        // (or another manager's session) failing closed.
         let session_id = prior
-            .iter()
-            .find_map(|value| value.get("id").and_then(Value::as_str));
+            .get_capability(self.manager.session_capability())
+            .and_then(|value| value.get("id"))
+            .and_then(Value::as_str);
         let presented = req.header("x-csrf-token");
         match (session_id, presented) {
             (Some(id), Some(token))
@@ -324,9 +368,16 @@ impl Requirement for CsrfRequirement {
 }
 
 pub fn session_requirement(manager: Arc<SessionManager>) -> SessionRequirement {
-    SessionRequirement { manager }
+    let provides = [manager.session_capability()];
+    SessionRequirement { manager, provides }
 }
 
 pub fn csrf_requirement(manager: Arc<SessionManager>) -> CsrfRequirement {
-    CsrfRequirement { manager }
+    let provides = [manager.csrf_capability()];
+    let requires = [manager.session_capability()];
+    CsrfRequirement {
+        manager,
+        provides,
+        requires,
+    }
 }

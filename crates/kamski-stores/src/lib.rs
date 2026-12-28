@@ -103,7 +103,9 @@ pub struct SessionRecord {
 
 /// The session store contract. Implementations declare their `scope`;
 /// a store without a scope declaration cannot implement this trait.
-pub trait SessionStore {
+/// A store is retained by the session manager and used concurrently
+/// from many threads, so it must be `Send + Sync`.
+pub trait SessionStore: Send + Sync {
     fn get(&self, id: &str) -> Option<SessionRecord>;
     fn set(&self, id: &str, data: Value, ttl_seconds: Option<u64>);
     fn delete(&self, id: &str);

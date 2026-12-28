@@ -1,3 +1,5 @@
+use std::cmp::Ordering;
+
 use kamski_validation::DeclarationError;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -158,6 +160,34 @@ impl RoutePattern {
                 Segment::Static(_) => None,
             })
             .collect()
+    }
+
+    /// Specificity order for routing (spec B-02): compare segment by
+    /// segment, where a static segment beats a parameter and a
+    /// parameter beats a rest parameter. A pattern that ends exactly
+    /// beats one that continues with a rest parameter, which also
+    /// matches the shorter path. Patterns of equal specificity compare
+    /// `Equal`; the router breaks that tie by registration order.
+    /// Static segment text and parameter names do not take part.
+    pub fn specificity_cmp(&self, other: &RoutePattern) -> Ordering {
+        fn rank(segment: Option<&Segment>) -> u8 {
+            match segment {
+                Some(Segment::Static(_)) => 0,
+                Some(Segment::Param(_)) => 1,
+                // Ended exactly: more specific than a trailing rest
+                // parameter that matched zero segments.
+                None => 2,
+                Some(Segment::Rest(_)) => 3,
+            }
+        }
+        let length = self.segments.len().max(other.segments.len());
+        for index in 0..length {
+            let order = rank(self.segments.get(index)).cmp(&rank(other.segments.get(index)));
+            if order != Ordering::Equal {
+                return order;
+            }
+        }
+        Ordering::Equal
     }
 
     pub fn match_path(&self, path: &str) -> Option<Params> {

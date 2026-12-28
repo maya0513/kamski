@@ -1,6 +1,6 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use kamski_core::{ParamValue, Request, Response, parse_query};
+use kamski_core::{ParamValue, Prior, Request, Resolved, ResolvedValue, Response, parse_query};
 use kamski_validation::{Issue, PathSegment, Schema, Value, validate};
 use serde_json::{Map, json};
 
@@ -33,18 +33,23 @@ impl Endpoint {
             return Response::error(413, "payload_too_large");
         }
 
-        let mut resolved: Vec<Value> = Vec::new();
+        let mut resolved: Vec<ResolvedValue> = Vec::new();
         if let Auth::Requires(requirements) = &self.auth {
             for requirement in requirements {
-                let outcome =
-                    catch_unwind(AssertUnwindSafe(|| requirement.resolve(req, &resolved)));
+                let prior = Prior::new(&resolved);
+                let outcome = catch_unwind(AssertUnwindSafe(|| requirement.resolve(req, &prior)));
                 match outcome {
-                    Ok(Ok(value)) => resolved.push(value),
+                    Ok(Ok(value)) => resolved.push(ResolvedValue::new(
+                        requirement.name(),
+                        requirement.provides().to_vec(),
+                        value,
+                    )),
                     Ok(Err(response)) => return response,
                     Err(_) => return Response::error(500, "internal_error"),
                 }
             }
         }
+        let resolved = Resolved::new(resolved);
 
         if self.body.is_some() && !is_json_content_type(req.header("content-type")) {
             return Response::error(415, "unsupported_media_type");

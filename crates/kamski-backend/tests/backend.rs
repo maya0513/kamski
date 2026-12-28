@@ -1,5 +1,5 @@
 use kamski_backend::{Endpoint, HandlerResult, Router};
-use kamski_core::{Method, Request, Requirement, Response};
+use kamski_core::{Method, Prior, Request, Requirement, Response};
 use kamski_validation::{
     Value, array, boolean, coerce_number, literal, number, object, string, union,
 };
@@ -31,7 +31,7 @@ impl Requirement for Deny {
     fn name(&self) -> &str {
         "deny"
     }
-    fn resolve(&self, _req: &Request, _prior: &[Value]) -> Result<Value, Response> {
+    fn resolve(&self, _req: &Request, _prior: &Prior<'_>) -> Result<Value, Response> {
         Err(Response::error(401, "unauthorized"))
     }
 }
@@ -160,7 +160,7 @@ fn rest_params_bind_decoded_segments() {
 }
 
 #[test]
-fn registration_order_decides_route_conflicts() {
+fn specificity_decides_route_conflicts_not_registration_order() {
     let build = |static_first: bool| {
         let mut router = Router::new();
         let static_endpoint = Endpoint::builder()
@@ -187,10 +187,13 @@ fn registration_order_decides_route_conflicts() {
         }
         router
     };
-    let response = build(true).dispatch(&request(Method::Get, "/users/new"));
-    assert_eq!(body_json(&response), json!({ "who": "static" }));
-    let response = build(false).dispatch(&request(Method::Get, "/users/new"));
-    assert_eq!(body_json(&response), json!({ "who": "new" }));
+    // Static beats parameter whichever was registered first (B-02).
+    for static_first in [true, false] {
+        let response = build(static_first).dispatch(&request(Method::Get, "/users/new"));
+        assert_eq!(body_json(&response), json!({ "who": "static" }));
+        let response = build(static_first).dispatch(&request(Method::Get, "/users/42"));
+        assert_eq!(body_json(&response), json!({ "who": "42" }));
+    }
 }
 
 #[test]

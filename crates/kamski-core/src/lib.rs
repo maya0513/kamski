@@ -1,10 +1,14 @@
 //! Core routing and HTTP value types for kamski (Rust prototype).
 
 mod query;
+mod requirement;
 mod route;
 
 pub use kamski_validation::{DeclarationError, Schema, Value};
 pub use query::parse_query;
+pub use requirement::{
+    Capability, Prior, Requirement, Resolved, ResolvedValue, check_requirement_dependencies,
+};
 pub use route::{ParamValue, Params, RoutePattern};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -144,13 +148,4 @@ impl Response {
     pub fn set_header(&mut self, name: &str, value: impl Into<String>) {
         self.headers.push((name.to_string(), value.into()));
     }
-}
-
-/// A named precondition resolved before the handler runs (auth, CSRF, ...).
-/// `prior` holds the success values of requirements resolved before this
-/// one, in declaration order. Returning `Err(response)` rejects the
-/// request with that response; the handler is not called.
-pub trait Requirement {
-    fn name(&self) -> &str;
-    fn resolve(&self, req: &Request, prior: &[Value]) -> Result<Value, Response>;
 }

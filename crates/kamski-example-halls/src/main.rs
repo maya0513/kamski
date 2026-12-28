@@ -1,5 +1,6 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::Arc;
 
 use kamski_core::{Method, Request, Response};
 use kamski_example_halls::build_router;
@@ -9,13 +10,16 @@ fn main() {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(3000);
-    let router = build_router().expect("the example app declaration must be valid");
+    let router = Arc::new(build_router().expect("the example app declaration must be valid"));
     let listener =
         TcpListener::bind(("127.0.0.1", port)).expect("the example port must be bindable");
     println!("kamski-example-halls listening on http://127.0.0.1:{port}");
     for stream in listener.incoming() {
         match stream {
-            Ok(stream) => handle(stream, &router),
+            Ok(stream) => {
+                let router = Arc::clone(&router);
+                std::thread::spawn(move || handle(stream, &router));
+            }
             Err(error) => eprintln!("accept failed: {error}"),
         }
     }

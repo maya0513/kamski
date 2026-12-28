@@ -3,7 +3,9 @@ mod dispatch;
 
 use declare::{check_errors, check_params, check_status};
 
-use kamski_core::{DeclarationError, Method, Requirement, RoutePattern};
+use kamski_core::{
+    DeclarationError, Method, Requirement, Resolved, RoutePattern, check_requirement_dependencies,
+};
 use kamski_validation::{Schema, Value};
 
 pub const DEFAULT_MAX_BODY_BYTES: usize = 1024 * 1024;
@@ -81,7 +83,9 @@ impl HandlerResult {
     }
 }
 
-type Handler = Box<dyn Fn(&Input, &[Value]) -> HandlerResult>;
+/// A handler is retained by the router and called concurrently from
+/// many threads, so it must be `Fn + Send + Sync + 'static`.
+type Handler = Box<dyn Fn(&Input, &Resolved) -> HandlerResult + Send + Sync>;
 
 pub struct Endpoint {
     pub(crate) method: Method,
@@ -205,7 +209,7 @@ impl EndpointBuilder {
 
     pub fn build<F>(self, handler: F) -> Result<Endpoint, DeclarationError>
     where
-        F: Fn(&Input, &[Value]) -> HandlerResult + 'static,
+        F: Fn(&Input, &Resolved) -> HandlerResult + Send + Sync + 'static,
     {
         let path = self.path.clone().unwrap_or_else(|| "<missing path>".into());
         let label = format!(
@@ -246,6 +250,9 @@ impl EndpointBuilder {
                  explicitly or list at least one requirement"
                     .into(),
             ));
+        }
+        if let Auth::Requires(requirements) = &auth {
+            check_requirement_dependencies(&format!("endpoint {label}"), requirements)?;
         }
 
         let output = self.output.ok_or_else(|| {
@@ -297,6 +304,12 @@ impl Router {
             )));
         }
         self.endpoints.push(endpoint);
+        // Route order is specificity order (static > parameter > rest,
+        // segment by segment), not registration order; the sort is
+        // stable, so equally specific routes keep registration order
+        // as the tie-break (spec B-02).
+        self.endpoints
+            .sort_by(|a, b| a.pattern.specificity_cmp(&b.pattern));
         Ok(())
     }
 }

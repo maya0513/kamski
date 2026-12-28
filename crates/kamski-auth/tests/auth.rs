@@ -1,13 +1,12 @@
 use std::sync::Arc;
 
 use kamski_auth::{SameSite, SessionConfig, SessionManager, csrf_requirement, session_requirement};
-use kamski_core::{Method, Request, Requirement};
+use kamski_core::{Capability, Method, Prior, Request, Requirement, Resolved, ResolvedValue};
 use kamski_stores::MemorySessionStore;
 use serde_json::json;
 
 const SECRET: &[u8] = b"test-secret-that-is-at-least-32-bytes-long";
 
-#[allow(clippy::arc_with_non_send_sync)] // SessionStore has no Send/Sync bound in the contract
 fn manager() -> Arc<SessionManager> {
     let store = Arc::new(MemorySessionStore::new());
     Arc::new(SessionManager::new(SessionConfig::new(SECRET.to_vec(), store)).unwrap())
@@ -158,18 +157,40 @@ fn requirements_resolve_session_then_csrf() {
     let csrf_req = csrf_requirement(manager.clone());
     assert_eq!(session_req.name(), "session");
     assert_eq!(csrf_req.name(), "csrf");
+    // CSRF requires the session capability of the same manager
+    // instance, and provides its own capability under that instance.
+    assert_eq!(session_req.provides(), [manager.session_capability()]);
+    assert_eq!(csrf_req.requires(), [manager.session_capability()]);
+    assert_eq!(csrf_req.provides(), [manager.csrf_capability()]);
+    assert_ne!(manager.instance_id(), 0);
+    let other = crate::manager();
+    assert_ne!(other.instance_id(), manager.instance_id());
+    assert!(
+        !csrf_req.requires()[0].is_satisfied_by(other.session_capability()),
+        "another manager's session must not satisfy this CSRF requirement"
+    );
+    assert_eq!(
+        Capability::any("session").instance,
+        0,
+        "instance 0 in a requirement means any instance"
+    );
 
     let anonymous = request(vec![]);
-    let Err(response) = session_req.resolve(&anonymous, &[]) else {
+    let Err(response) = session_req.resolve(&anonymous, &Prior::empty()) else {
         panic!("anonymous request must be rejected");
     };
     assert_eq!(response.status, 401);
 
     let req = request(vec![cookie_header(&created.set_cookie)]);
-    let session_value = session_req.resolve(&req, &[]).unwrap();
+    let session_value = session_req.resolve(&req, &Prior::empty()).unwrap();
     assert_eq!(session_value["data"]["userId"], json!("u1"));
 
-    let Err(response) = csrf_req.resolve(&req, std::slice::from_ref(&session_value)) else {
+    let prior = Resolved::new(vec![ResolvedValue::new(
+        "session",
+        session_req.provides().to_vec(),
+        session_value.clone(),
+    )]);
+    let Err(response) = csrf_req.resolve(&req, &prior.prior()) else {
         panic!("missing CSRF token must be rejected");
     };
     assert_eq!(response.status, 403);
@@ -179,14 +200,23 @@ fn requirements_resolve_session_then_csrf() {
         cookie_header(&created.set_cookie),
         ("x-csrf-token".into(), token),
     ]);
-    assert_eq!(
-        csrf_req.resolve(&req, &[session_value]).unwrap(),
-        json!(true)
-    );
+    assert_eq!(csrf_req.resolve(&req, &prior.prior()).unwrap(), json!(true));
 
     // Without a prior session value the CSRF check fails closed.
-    let Err(response) = csrf_req.resolve(&req, &[]) else {
+    let Err(response) = csrf_req.resolve(&req, &Prior::empty()) else {
         panic!("CSRF without a session must be rejected");
     };
     assert_eq!(response.status, 403);
+}
+
+#[test]
+fn manager_requirements_and_store_are_send_and_sync() {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<SessionManager>();
+    assert_send_sync::<Arc<SessionManager>>();
+    assert_send_sync::<kamski_auth::SessionRequirement>();
+    assert_send_sync::<kamski_auth::CsrfRequirement>();
+    assert_send_sync::<MemorySessionStore>();
+    assert_send_sync::<Arc<dyn kamski_stores::SessionStore>>();
+    assert_send_sync::<Box<dyn Requirement>>();
 }

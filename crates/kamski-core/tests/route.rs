@@ -80,7 +80,7 @@ fn control_characters_in_params_do_not_match() {
 }
 
 // Vector 30 at the routing layer: both patterns match /users/new, so the
-// winner is decided by registration order in the router, not specificity.
+// winner is decided by specificity order in the router (B-02).
 #[test]
 fn vector_30_both_patterns_match() {
     assert!(params("/users/new", "/users/new").is_some());
@@ -174,4 +174,30 @@ fn response_constructors() {
     let res = Response::no_content(204);
     assert!(res.body.is_empty());
     assert!(res.headers.is_empty());
+}
+
+#[test]
+fn specificity_order_is_static_then_param_then_rest() {
+    use std::cmp::Ordering;
+
+    let cmp = |a: &str, b: &str| {
+        RoutePattern::parse(a)
+            .unwrap()
+            .specificity_cmp(&RoutePattern::parse(b).unwrap())
+    };
+    assert_eq!(cmp("/users/new", "/users/[id]"), Ordering::Less);
+    assert_eq!(cmp("/users/[id]", "/users/new"), Ordering::Greater);
+    assert_eq!(cmp("/files/[name]", "/files/[...path]"), Ordering::Less);
+    assert_eq!(cmp("/files/[...path]", "/files/[name]"), Ordering::Greater);
+    // An exact ending beats a rest parameter matching zero segments.
+    assert_eq!(cmp("/files", "/files/[...path]"), Ordering::Less);
+    assert_eq!(cmp("/a/[x]", "/a/[x]/[...rest]"), Ordering::Less);
+    // Comparison is segment by segment: the first differing segment
+    // decides, even if a later segment is static in the other pattern.
+    assert_eq!(cmp("/a/b/[y]", "/a/[x]/c"), Ordering::Less);
+    assert_eq!(cmp("/a/[id]", "/b/[name]"), Ordering::Equal);
+    // Equal specificity is the router's registration-order tie-break;
+    // parameter names and static text do not take part.
+    assert_eq!(cmp("/users/[id]", "/users/[name]"), Ordering::Equal);
+    assert_eq!(cmp("/users/new", "/users/old"), Ordering::Equal);
 }
