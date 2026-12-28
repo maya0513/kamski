@@ -1,127 +1,71 @@
+import { readFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
-import type { DevContext } from "./dev-context.ts";
 import {
-  mimeTypeFor,
-  applyStaticHeaders,
-  readFileOrNull,
-  staticFileCandidates,
-  textHeaders,
-  textResponse,
-} from "@kamski-js/frontend/internal/dev";
-import {
-  devServiceWorkerSource,
   parseHeadersFile,
-  pwaManifestSource,
-  serviceWorkerRegisterSource,
   staticContentSecurityPolicy,
+  textResponse,
   type StaticHeaderRule,
-} from "@kamski-js/frontend/internal/build";
+} from "@kamski-js/frontend/internal";
+import {
+  applyStaticHeaders,
+  mimeTypeFor,
+  staticFileCandidates,
+} from "@kamski-js/frontend/internal/dev";
+import type { DevContext } from "./dev-context.ts";
 
 export function sendText(res: ServerResponse, status: number, body: string): void {
-  res.writeHead(status, textHeaders());
+  res.writeHead(status, {
+    "cache-control": "private, no-store",
+    "content-type": "text/plain; charset=utf-8",
+    "referrer-policy": "same-origin",
+    "x-content-type-options": "nosniff",
+  });
   res.end(body);
 }
 
-export async function devHeaderRules(ctx: DevContext): Promise<StaticHeaderRule[]> {
-  const source = await readFileOrNull(join(ctx.root, ctx.config.publicDir, "_headers"));
-  return source === null ? [] : parseHeadersFile(source.toString("utf8"));
-}
-
-interface DevStaticArgs {
-  assetPath: string;
-  csp?: string | undefined;
-  pathname: string;
-  rules: readonly StaticHeaderRule[];
-}
-
-async function fileResponse(
-  dir: string,
-  rel: string,
-  args: DevStaticArgs,
-): Promise<Response | null> {
-  const target = join(dir, rel),
-    body = await readFileOrNull(target);
-  if (body === null) {
-    return null;
+async function userRules(ctx: DevContext): Promise<StaticHeaderRule[]> {
+  try {
+    const source = await readFile(join(ctx.root, ctx.config.publicDir, "_headers"), "utf8");
+    return parseHeadersFile(source);
+  } catch {
+    return [];
   }
-  const contentType = mimeTypeFor(target);
+}
+
+export async function withHeaders(
+  ctx: DevContext,
+  pathname: string,
+  assetPath: string,
+  response: Response,
+): Promise<Response> {
   return applyStaticHeaders({
-    assetPath: args.assetPath,
+    assetPath,
     cacheAssets: false,
-    csp: args.csp,
-    pathname: args.pathname,
-    response: new Response(new Uint8Array(body), {
-      headers: { "content-type": contentType },
-      status: 200,
-    }),
-    rules: args.rules,
+    csp: staticContentSecurityPolicy(ctx.config.csp),
+    pathname,
+    response,
+    rules: await userRules(ctx),
   });
 }
 
-async function generatedResponse(
+async function fileResponse(
   ctx: DevContext,
   pathname: string,
-  rules: readonly StaticHeaderRule[],
+  file: string,
+  assetPath: string,
 ): Promise<Response | null> {
-  if (pathname.startsWith("/images/")) {
-    const image = await fileResponse(
-      join(ctx.workDir, "internal", "images"),
-      pathname.slice("/images/".length),
-      { assetPath: pathname.slice(1), pathname, rules },
+  try {
+    const body = await readFile(file);
+    return await withHeaders(
+      ctx,
+      pathname,
+      assetPath,
+      new Response(body, { headers: { "content-type": mimeTypeFor(assetPath) } }),
     );
-    if (image !== null) {
-      return image;
-    }
+  } catch {
+    return null;
   }
-  if (ctx.config.pwa !== undefined && pathname === "/manifest.webmanifest") {
-    return new Response(pwaManifestSource(ctx.config.pwa, ctx.config.lang), {
-      headers: { "content-type": "application/manifest+json; charset=utf-8" },
-    });
-  }
-  if (ctx.config.pwa !== undefined && pathname === "/kamski-sw-register.js") {
-    return new Response(serviceWorkerRegisterSource(), {
-      headers: { "content-type": "text/javascript; charset=utf-8" },
-    });
-  }
-  if (ctx.config.pwa !== undefined && pathname === "/sw.js") {
-    return new Response(devServiceWorkerSource(), {
-      headers: { "cache-control": "no-cache", "content-type": "text/javascript; charset=utf-8" },
-    });
-  }
-  if ("state" in ctx.status) {
-    const pluginOutput = ctx.status.state.pluginOutputs?.get(pathname);
-    if (pluginOutput !== undefined) {
-      return applyStaticHeaders({
-        assetPath: pathname.slice(1),
-        cacheAssets: false,
-        csp: undefined,
-        pathname,
-        response: new Response(pluginOutput, {
-          headers: {
-            "content-type": mimeTypeFor(pathname),
-          },
-          status: 200,
-        }),
-        rules,
-      });
-    }
-    const feedXml = ctx.status.state.feeds.get(pathname);
-    if (feedXml !== undefined) {
-      return applyStaticHeaders({
-        assetPath: pathname.slice(1),
-        cacheAssets: false,
-        csp: undefined,
-        pathname,
-        response: new Response(feedXml, {
-          headers: { "content-type": "application/rss+xml; charset=utf-8" },
-          status: 200,
-        }),
-        rules,
-      });
-    }
-  }
-  return null;
 }
 
 export async function devAssetsResponse(
@@ -132,14 +76,12 @@ export async function devAssetsResponse(
   if (!pathname.startsWith("/assets/") || (method !== "GET" && method !== "HEAD")) {
     return null;
   }
-  const rules = await devHeaderRules(ctx),
-    asset = await fileResponse(ctx.assetsDir, pathname.slice("/assets/".length), {
-      assetPath: pathname.slice(1),
-      csp: staticContentSecurityPolicy(ctx.config.csp, true),
-      pathname,
-      rules,
-    });
-  return asset ?? textResponse(404, "not found");
+  const rel = pathname.slice("/assets/".length);
+  if (rel === "" || rel.includes("..")) {
+    return textResponse(404, "not found");
+  }
+  const response = await fileResponse(ctx, pathname, join(ctx.assetsDir, rel), pathname.slice(1));
+  return response ?? textResponse(404, "not found");
 }
 
 export async function devGeneratedAndPublicResponse(
@@ -149,33 +91,100 @@ export async function devGeneratedAndPublicResponse(
   if (pathname === "/_headers" || pathname === "/_redirects") {
     return null;
   }
-  const rules = await devHeaderRules(ctx),
-    generated = await generatedResponse(ctx, pathname, rules);
-  if (generated !== null) {
-    return generated;
-  }
-  const publicDir = join(ctx.root, ctx.config.publicDir),
-    csp = staticContentSecurityPolicy(ctx.config.csp, true),
-    [firstCandidate, ...rest] = staticFileCandidates(pathname),
-    first = await fileResponse(publicDir, firstCandidate, {
-      assetPath: firstCandidate,
-      csp,
+  const state = "state" in ctx.status ? ctx.status.state : null;
+  const feed = state?.feeds.get(pathname);
+  if (feed !== undefined) {
+    return withHeaders(
+      ctx,
       pathname,
-      rules,
-    });
-  if (first !== null || rest.length === 0) {
-    return first;
+      pathname.slice(1),
+      new Response(feed, {
+        headers: { "content-type": "application/rss+xml; charset=utf-8" },
+      }),
+    );
   }
-  const attempts = await Promise.all(
-    rest.map(async (candidate) => {
-      const response = await fileResponse(publicDir, candidate, {
-        assetPath: candidate,
-        csp,
+  const plugin = state?.pluginOutputs?.get(pathname);
+  if (plugin !== undefined) {
+    return withHeaders(
+      ctx,
+      pathname,
+      pathname.slice(1),
+      new Response(plugin, { headers: { "content-type": mimeTypeFor(pathname) } }),
+    );
+  }
+  if (pathname.startsWith("/images/")) {
+    const rel = pathname.slice("/images/".length);
+    const generated = await fileResponse(
+      ctx,
+      pathname,
+      join(ctx.workDir, "internal", "images", rel),
+      `images/${rel}`,
+    );
+    if (generated !== null) {
+      return generated;
+    }
+  }
+  if (pathname === "/openapi.json" || pathname.endsWith("/openapi.json")) {
+    const document = state?.module.openApiDocument;
+    if (document !== null && document !== undefined) {
+      return withHeaders(
+        ctx,
         pathname,
-        rules,
-      });
+        pathname.slice(1),
+        new Response(`${JSON.stringify(document, null, 2)}\n`, {
+          headers: { "content-type": "application/json; charset=utf-8" },
+        }),
+      );
+    }
+  }
+  if (
+    ctx.config.pwa !== undefined &&
+    ["/manifest.webmanifest", "/sw.js", "/kamski-sw-register.js"].includes(pathname)
+  ) {
+    const { devServiceWorkerSource, pwaManifestSource, serviceWorkerRegisterSource } =
+      await import("@kamski-js/frontend/internal/build");
+    const body =
+      pathname === "/manifest.webmanifest"
+        ? pwaManifestSource(ctx.config.pwa, ctx.config.lang)
+        : pathname === "/sw.js"
+          ? devServiceWorkerSource()
+          : serviceWorkerRegisterSource();
+    return withHeaders(
+      ctx,
+      pathname,
+      pathname.slice(1),
+      new Response(body, { headers: { "content-type": mimeTypeFor(pathname) } }),
+    );
+  }
+  if (pathname === "/sitemap.xml" && ctx.config.site !== undefined && state !== null) {
+    const { renderSitemapXml, sitemapPlan } = await import("../build/sitemap.ts");
+    const plan = sitemapPlan({
+      declarations: state.module.pageDeclarations,
+      i18n: undefined,
+      routes: [],
+    });
+    return withHeaders(
+      ctx,
+      pathname,
+      "sitemap.xml",
+      new Response(renderSitemapXml(ctx.config.site, plan.paths), {
+        headers: { "content-type": "application/xml; charset=utf-8" },
+      }),
+    );
+  }
+  for (const candidate of staticFileCandidates(pathname)) {
+    if (candidate === "_headers" || candidate === "_redirects") {
+      continue;
+    }
+    const response = await fileResponse(
+      ctx,
+      pathname,
+      join(ctx.root, ctx.config.publicDir, candidate),
+      candidate,
+    );
+    if (response !== null) {
       return response;
-    }),
-  );
-  return attempts.find((response) => response !== null) ?? null;
+    }
+  }
+  return null;
 }

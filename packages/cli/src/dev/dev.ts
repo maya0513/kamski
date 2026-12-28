@@ -1,216 +1,241 @@
+import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
-import { join, resolve } from "node:path";
-import prefresh from "@prefresh/vite";
-import { createLogger, createServer as createViteServer, type ViteDevServer } from "vite";
-import { pageCacheGenerationId } from "../build/page-cache-source.ts";
-import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
-import { baseViteOptions } from "../build/server-bundle.ts";
+import { dirname, join } from "node:path";
+import preactRefresh from "@prefresh/vite";
+import { resolveConfig } from "@kamski-js/frontend/internal";
+import { createServer as createViteServer, type Plugin } from "vite";
+import { collectBackendInputs } from "../build/backend-inputs.ts";
+import { appClientBoundary } from "../build/client-assets.ts";
+import { clientBoundaryOptions, clientBoundaryPlugin } from "../build/client-boundary.ts";
+import { PREACT_DEDUPE, frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
 import { generatedImportsPlugin } from "../build/generated-imports.ts";
-import { resolveConfig } from "@kamski-js/frontend/internal/build";
+import { loadAppConfig } from "../build/prepare-build.ts";
+import { loadVitePlugins } from "../build/vite-plugins.ts";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
-import { refreshFallbackPlugin } from "./dev-refresh.ts";
-import { loadVitePlugins, vitePluginDeclarationKey } from "../build/vite-plugins.ts";
-import { handleDevUpgrade } from "./dev-upgrade.ts";
-import { buildPass } from "./dev-build.ts";
-import type { DevContext, DevServer, StartDevServerOptions } from "./dev-context.ts";
+import type { DevContext, DevStats } from "./dev-context.ts";
 import { createRequestHandler } from "./dev-http.ts";
+import { rewriteDevModuleImports } from "./dev-module-rewrite.ts";
+import { refreshFallbackPlugin } from "./dev-refresh.ts";
+import { handleDevUpgrade } from "./dev-upgrade.ts";
 import { snapshotSources } from "./dev-watch.ts";
-import { createReloader, type Reloader } from "./dev-reloader.ts";
+import { createWatcherState } from "./dev-watcher-state.ts";
 
-export type {
-  DevContext,
-  DevServer,
-  DevServerStats,
-  DevState,
-  ServerHandle,
-  StartDevServerOptions,
-} from "./dev-context.ts";
+export type { DevContext, DevState, DevStats } from "./dev-context.ts";
 
-interface StartListeningArgs {
-  ctx: DevContext;
-  framework: ReturnType<typeof frameworkEntries>;
-  http: Server;
-  options?: StartDevServerOptions | undefined;
-  root: string;
-  stats: DevContext["stats"];
+export interface DevServer {
+  close(): Promise<void>;
+  port: number;
+  shuttingDown: boolean;
+  stats: DevStats;
 }
 
-async function waitForWatcher(
-  vite: ViteDevServer,
-  root: string,
-  attemptsLeft = 200,
-): Promise<void> {
-  if (vite.watcher.getWatched()[root] !== undefined || attemptsLeft === 0) {
-    return;
-  }
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 10);
-  });
-  await waitForWatcher(vite, root, attemptsLeft - 1);
-}
-
-async function startListening(
-  args: StartListeningArgs,
-): Promise<{ port: number; reloader: Reloader }> {
-  const { ctx, framework, http, options, root, stats } = args;
-  let vite: ViteDevServer | null = null;
-  let reloader: Reloader | null = null;
-  try {
-    const logger = createLogger("warn");
-    const warn = logger.warn.bind(logger);
-    logger.warn = (message, warnOptions): void => {
-      if (!message.includes("dynamic import cannot be analyzed")) {
-        warn(message, warnOptions);
+function rewritePlugin(ctx: DevContext): Plugin {
+  return {
+    apply: "serve",
+    name: "kamski-dev-module-rewrite",
+    transform(code: string, id: string): { code: string; map: null } | null {
+      if (id.includes("node_modules") || !/\.(?:tsx|ts|jsx|js|mts|mjs)(?:\?|$)/u.test(id)) {
+        return null;
       }
-    };
-    const alias = frameworkAlias(framework, null);
-    ctx.vitePluginKey = vitePluginDeclarationKey(ctx.config);
-    vite = await createViteServer({
-      ...baseViteOptions(root, alias),
-      appType: "custom",
-      customLogger: logger,
-      envPrefix: [],
-      plugins: [
-        generatedImportsPlugin(root, false),
-        refreshFallbackPlugin(),
-        await prefresh(),
-        ...(await loadVitePlugins({
-          alias,
-          config: ctx.config,
-          root,
-          workDir: ctx.workDir,
-        })),
-      ],
-      server: {
-        ws: { server: http },
-        middlewareMode: true,
-        watch: { ignored: ["**/.kamski/**", "**/node_modules/**", "**/coverage/**"] },
-      },
-    });
-    ctx.vite = vite;
-    const resync = (): void => {
-      reloader?.resync().catch((error: unknown) => {
-        reloader?.noteWatchError(error);
+      const rewritten = rewriteDevModuleImports({
+        code,
+        islandsDir: ctx.config.islandsDir,
+        root: ctx.root,
       });
-    };
-    vite.watcher.on("all", (event: string, file: string) => {
-      reloader?.schedule(event, file);
-    });
-    vite.watcher.on("error", (error: unknown) => {
-      reloader?.noteWatchError(error);
-    });
-    vite.watcher.on("ready", () => {
-      resync();
-    });
-    reloader = createReloader(ctx, await snapshotSources(ctx), stats);
-    await waitForWatcher(vite, root);
-    resync();
-    for (const delay of [250, 1000, 3000]) {
-      setTimeout(resync, delay).unref();
-    }
-    await new Promise<void>((resolvePromise, rejectPromise) => {
-      http.once("error", rejectPromise);
-      http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
-    });
-    const { port } = http.address() as AddressInfo;
-    return { port, reloader };
-  } catch (error) {
-    reloader?.dispose();
-    if (vite !== null) {
-      try {
-        await vite.close();
-      } catch {
-        ctx.vite = null;
-      }
-    }
-    await new Promise<void>((resolvePromise) => {
-      http.close(() => {
-        resolvePromise();
-      });
-      http.closeIdleConnections();
-    });
-    throw error;
-  }
+      return rewritten === code ? null : { code: rewritten, map: null };
+    },
+  };
 }
 
-export async function startDevServer(
-  rootInput: string,
-  options?: StartDevServerOptions,
-): Promise<DevServer> {
-  process.env.NODE_ENV ??= "development";
-  const root = resolve(rootInput),
-    workDir = join(root, ".kamski");
-  const cloudflareStash = await prepareWorkDir(workDir);
-  await restoreCloudflareState(workDir, cloudflareStash);
-  const ctx: DevContext = {
+async function createDevContext(root: string, workDir: string): Promise<DevContext> {
+  return {
     assetsDir: join(workDir, "internal", "dev-assets"),
     bundleFile: join(workDir, "internal", "server", "entry-server.js"),
-    clients: new Set(),
-    config: resolveConfig(),
-    pageCacheGeneration: pageCacheGenerationId(),
-    root,
-    stamp: 0,
-    status: { error: "not built yet" },
-    vite: null,
-    workDir,
-    workersVariants: 0,
     changedFiles: [],
+    clients: new Set(),
+    config: await loadAppConfig(root, "development").catch(() => resolveConfig({})),
     contentDirs: [],
+    pageCacheGeneration: randomUUID(),
     preparePlugins: [],
     preparePrimed: false,
+    root,
+    stamp: 0,
     stats: {
       broadcasts: 0,
-      building: false,
       builds: 0,
+      building: false,
       dirty: false,
       watchBatches: 0,
       watchFailures: 0,
     },
+    status: { error: "not built" },
+    vite: null,
+    workDir,
+    workersVariants: 0,
   };
-  await buildPass(ctx);
-  if (ctx.workersVariants > 0) {
-    console.log(
-      `kamski dev: ${ctx.workersVariants} workers variant(s) found; dev always uses the default module graph, so variants take effect only in the Workers build`,
-    );
-  }
-  const http: Server = createServer(createRequestHandler(ctx));
-  http.on("upgrade", (req, socket, head) => {
-    handleDevUpgrade({ ctx, head, req, socket }).catch(console.error);
-  });
-  const framework = frameworkEntries();
-  const { port, reloader } = await startListening({
-    ctx,
-    framework,
-    http,
-    options,
-    root,
-    stats: ctx.stats,
-  });
-  let shuttingDown = false;
-  const close = async (): Promise<void> => {
-      shuttingDown = true;
-      reloader.dispose();
-      await (ctx.vite as ViteDevServer).close();
-      for (const client of ctx.clients) {
-        client.end();
+}
+
+async function closeHttpServer(server: Server): Promise<void> {
+  server.closeAllConnections();
+  return new Promise<void>((resolvePromise) => {
+    let done = false;
+    const finish = (): void => {
+      if (!done) {
+        done = true;
+        resolvePromise();
       }
-      ctx.clients.clear();
-      await new Promise<void>((resolvePromise) => {
-        http.close(() => {
-          resolvePromise();
-        });
-        http.closeIdleConnections();
+    };
+    server.close(finish);
+    setTimeout(finish, 2000);
+  });
+}
+
+function attachWatcher(ctx: DevContext, watcher: ReturnType<typeof createWatcherState>): void {
+  const vite = ctx.vite;
+  if (vite === null) {
+    return;
+  }
+  vite.watcher.on("all", (event: string, file: string) => {
+    if (!watcher.started || watcher.closed) {
+      return;
+    }
+    watcher.pendingEvents.push({ event, file });
+    watcher.schedule();
+  });
+  vite.watcher.on("error", () => {
+    ctx.stats.watchFailures += 1;
+  });
+  vite.watcher.on("ready", () => {
+    if (!watcher.started || watcher.closed) {
+      return;
+    }
+    void (async (): Promise<void> => {
+      try {
+        const next = await snapshotSources(ctx);
+        const changed = [...next.keys()].filter(
+          (file) => !watcher.snapshot.has(file) || watcher.snapshot.get(file) !== next.get(file),
+        );
+        const removed = [...watcher.snapshot.keys()].filter((file) => !next.has(file));
+        watcher.snapshot = next;
+        if (changed.length === 0 && removed.length === 0) {
+          return;
+        }
+        ctx.stats.watchBatches += 1;
+        ctx.changedFiles.push(...changed, ...removed);
+        watcher.queueBuild(true);
+      } catch {
+        ctx.stats.watchFailures += 1;
+      }
+    })();
+  });
+}
+
+export async function startDevServer(
+  root: string,
+  options: { port?: number } = {},
+): Promise<DevServer> {
+  process.env.NODE_ENV ??= "development";
+  const workDir = join(root, ".kamski");
+  const ctx = await createDevContext(root, workDir);
+  const watcher = createWatcherState(ctx);
+  const server: Server = createServer(createRequestHandler(ctx));
+  const closeHttp = async (): Promise<void> => closeHttpServer(server);
+  try {
+    const stash = await prepareWorkDir(workDir);
+    await restoreCloudflareState(workDir, stash);
+    const entries = frameworkEntries();
+    const backendInputs = await collectBackendInputs(root, ctx.config).catch(() => null);
+    const alias = frameworkAlias(entries, backendInputs?.backend ?? null);
+    const vitePlugins = await loadVitePlugins({ alias, config: ctx.config, root, workDir }).catch(
+      () => [] as Plugin[],
+    );
+    const boundary =
+      backendInputs === null
+        ? null
+        : clientBoundaryOptions(appClientBoundary(root, ctx.config, backendInputs), alias);
+    ctx.vite = await createViteServer({
+      appType: "custom",
+      configFile: false,
+      oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+      logLevel: "warn",
+      plugins: [
+        ...(boundary === null ? [] : [clientBoundaryPlugin(boundary)]),
+        generatedImportsPlugin(root, false),
+        rewritePlugin(ctx),
+        refreshFallbackPlugin(),
+        await preactRefresh(),
+        ...vitePlugins,
+      ],
+      publicDir: false,
+      resolve: { alias, dedupe: PREACT_DEDUPE },
+      root,
+      optimizeDeps: { exclude: ["@prefresh/core", "@prefresh/utils"] },
+      server: {
+        fs: {
+          allow: [
+            root,
+            ...(typeof entries.index === "string" ? [dirname(dirname(entries.index))] : []),
+          ],
+        },
+        ws: { server },
+        middlewareMode: true,
+        watch: { ignored: ["**/.kamski/**", "**/node_modules/**"] },
+      },
+    });
+    const { vite } = ctx;
+    attachWatcher(ctx, watcher);
+    watcher.snapshot = await snapshotSources(ctx);
+    await watcher.runBuild();
+    server.on("upgrade", (req, socket, head) => {
+      void handleDevUpgrade({ ctx, head, req, socket });
+    });
+    await new Promise<void>((resolvePromise, rejectPromise) => {
+      server.once("error", rejectPromise);
+      server.listen(options.port ?? 5173, "127.0.0.1", resolvePromise);
+    });
+    watcher.started = true;
+    const watched = vite.watcher.getWatched();
+    if (Object.keys(watched).length === 0) {
+      await new Promise((resolvePromise) => {
+        setTimeout(resolvePromise, 10);
       });
-    },
-    server: DevServer = {
-      close,
+    }
+    const address = server.address();
+    const port =
+      typeof address === "object" && address !== null ? address.port : (options.port ?? 5173);
+    return {
+      async close(): Promise<void> {
+        watcher.closed = true;
+        if (watcher.debounce !== null) {
+          clearTimeout(watcher.debounce);
+        }
+        watcher.pendingEvents = [];
+        watcher.queuedNotify = null;
+        for (const client of ctx.clients) {
+          client.end();
+        }
+        ctx.clients.clear();
+        await Promise.race([
+          ctx.vite?.close() ?? Promise.resolve(),
+          new Promise<void>((resolvePromise) => {
+            setTimeout(resolvePromise, 2000);
+          }),
+        ]).catch(() => {});
+        await closeHttp();
+      },
       port,
       get shuttingDown(): boolean {
-        return shuttingDown;
+        return watcher.closed;
       },
-      shutdown: close,
       stats: ctx.stats,
     };
-  return server;
+  } catch (error) {
+    watcher.closed = true;
+    if (watcher.debounce !== null) {
+      clearTimeout(watcher.debounce);
+    }
+    await ctx.vite?.close().catch(() => {});
+    await closeHttp();
+    throw error;
+  }
 }

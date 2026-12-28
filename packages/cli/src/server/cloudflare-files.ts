@@ -1,219 +1,206 @@
 import { existsSync } from "node:fs";
-import { cp, link, mkdir, readdir, rename, rm } from "node:fs/promises";
+import { cp, link, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { errorMessage } from "@kamski-js/core/internal";
-import {
-  assertServerEntryModule,
-  type KamskiConfig,
-  parseHeadersFile,
-  readOgImageFonts,
-  resolveOgImageResvgFiles,
-  type ServerEntryModule,
-} from "@kamski-js/frontend/internal/build";
+import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import { readOgImageFonts, resolveOgImageResvgFiles } from "@kamski-js/frontend/internal/build";
 import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
   cloudflareWorkerDeclaration,
-  type JobsQueueDeclaration,
+  cronSchedulesOf,
+  jobsQueueDeclarationOf,
   workerEntrySource,
   wranglerConfigSource,
   wranglerJsoncSource,
 } from "../build/entry-sources.ts";
-import { ogResvgTypesSource, ogWasmTypesSource } from "../build/og-sources.ts";
-import { writeFileWithDirs } from "@kamski-js/core/node";
-
-import { frameworkEntries } from "../build/framework-paths.ts";
-
-export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
-  return frameworkEntries(here).cloudflare;
-}
+import { frameworkDir, frameworkEntries } from "../build/framework-paths.ts";
+import { errorMessage } from "../build/shared.ts";
 
 export function workerNameFor(root: string): string {
   const name = basename(root)
     .toLowerCase()
-    .replaceAll(/[^a-z0-9-]/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "");
+    .replaceAll(/[^a-z0-9]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "")
+    .slice(0, 63)
+    .replace(/-+$/u, "");
   return name === "" ? "kamski-app" : name;
 }
 
-const GENERATED_CLOUDFLARE_FILES = new Set([
-  "assets",
-  "cloudflare.config.ts",
-  "og-resvg.d.mts",
-  "og-resvg.mjs",
-  "og-resvg.wasm",
-  "og-wasm.d.ts",
-  "package.json",
-  "worker.ts",
-  "wrangler.config.ts",
-  "wrangler.jsonc",
-]);
-
-function cloudflareStashDir(workDir: string): string {
-  return join(dirname(workDir), ".kamski-cloudflare-stash");
-}
-
-export async function stashCloudflareDir(workDir: string): Promise<string | null> {
-  const dir = join(workDir, "internal", "cloudflare");
-  const stash = cloudflareStashDir(workDir);
-  if (!existsSync(dir)) {
-    return existsSync(join(stash, "cloudflare")) ? stash : null;
+export function frameworkCloudflarePath(dir: string = frameworkDir()): string {
+  const entries = frameworkEntries(dir);
+  if (dir.endsWith("frontend") || dir.endsWith("frontend/src") || dir.endsWith("frontend/dist")) {
+    return entries.cloudflare;
   }
-  await rm(stash, { force: true, recursive: true });
-  await mkdir(stash, { recursive: true });
-  await rename(dir, join(stash, "cloudflare"));
-  return stash;
-}
-
-export async function restoreCloudflareState(workDir: string, stash: string | null): Promise<void> {
-  if (stash === null) {
-    return;
-  }
-  const from = join(stash, "cloudflare");
-  if (existsSync(from)) {
-    const dir = join(workDir, "internal", "cloudflare");
-    await mkdir(dir, { recursive: true });
-    const entries = await readdir(from);
-    await Promise.all(
-      entries
-        .filter((entry) => !GENERATED_CLOUDFLARE_FILES.has(entry))
-        .map(async (entry) => {
-          await cp(join(from, entry), join(dir, entry), {
-            recursive: true,
-            verbatimSymlinks: true,
-          });
-        }),
-    );
-  }
-  await rm(stash, { force: true, recursive: true });
-}
-
-export async function prepareWorkDir(workDir: string): Promise<string | null> {
-  const stash = await stashCloudflareDir(workDir);
-  await rm(workDir, { force: true, recursive: true });
-  await mkdir(workDir, { recursive: true });
-  return stash;
+  const ts = join(dir, "server", "cloudflare.ts");
+  return existsSync(ts) ? ts : join(dir, "server", "cloudflare.js");
 }
 
 export async function linkOrCopyTree(
   source: string,
   target: string,
-  linkFile: (existingPath: string, newPath: string) => Promise<void> = link,
+  linkFile: (from: string, to: string) => Promise<void> = link,
 ): Promise<void> {
   await mkdir(target, { recursive: true });
-  const entries = await readdir(source, { withFileTypes: true });
-  await Promise.all(
-    entries.map(async (entry) => {
-      const from = join(source, entry.name),
-        to = join(target, entry.name);
-      if (entry.isDirectory()) {
-        await linkOrCopyTree(from, to, linkFile);
-      } else if (entry.isFile()) {
-        await linkFile(from, to).catch(async () => {
-          await cp(from, to);
-        });
-      } else {
-        await cp(from, to, { dereference: true, recursive: true });
-      }
-    }),
-  );
-}
-
-export async function writeCloudflareOutput(args: {
-  workDir: string;
-  root: string;
-  config: KamskiConfig;
-  pages: string[];
-  hasNotfound: boolean;
-  hasError: boolean;
-  feedPaths?: string[] | undefined;
-  stash?: string | null;
-  userHeadersSource?: string | null | undefined;
-  workersBundle?: boolean;
-  jobsQueue?: JobsQueueDeclaration | null | undefined;
-  cronSchedules?: readonly string[] | undefined;
-  assetsSourceDir?: string | undefined;
-  stylesheets?: readonly string[] | undefined;
-}): Promise<void> {
-  const dir = join(args.workDir, "internal", "cloudflare");
-  await mkdir(dir, { recursive: true });
-  const ogFonts = await readOgImageFonts(args.root, args.config);
-  const name = workerNameFor(args.root),
-    workerSource = workerEntrySource({
-      config: args.config,
-      entryModule:
-        args.workersBundle === true
-          ? "../server/entry-server.workers.js"
-          : "../server/entry-server.js",
-      feedPaths: args.feedPaths,
-      frameworkCloudflare: frameworkCloudflarePath(),
-      hasError: args.hasError,
-      hasNotfound: args.hasNotfound,
-      pages: args.pages,
-      ...(ogFonts === undefined
-        ? {}
-        : { ogImageFontsBase64: ogFonts.map((font) => Buffer.from(font).toString("base64")) }),
-      staticHeaderRules:
-        args.userHeadersSource === undefined || args.userHeadersSource === null
-          ? []
-          : parseHeadersFile(args.userHeadersSource),
-      stylesheets: args.stylesheets,
-    }),
-    declaration = cloudflareWorkerDeclaration({
-      d1Bindings: args.config.cloudflare?.d1Bindings,
-      kvBindings: args.config.cloudflare?.kvBindings,
-      r2Bindings: args.config.cloudflare?.r2Bindings,
-      queueBindings: args.config.cloudflare?.queueBindings,
-      jobsQueue: args.jobsQueue,
-      schedules: args.cronSchedules,
-      name,
-    }),
-    configSource = cloudflareConfigSource(declaration),
-    wranglerSource = wranglerConfigSource(declaration),
-    wranglerJsonc = wranglerJsoncSource(declaration),
-    packageSource = cloudflarePackageJsonSource({ name });
-  const ogFiles = ogFonts === undefined ? null : resolveOgImageResvgFiles();
-  await Promise.all([
-    writeFileWithDirs(join(dir, "worker.ts"), workerSource),
-    ...(ogFiles === null
-      ? []
-      : [
-          cp(ogFiles.modulePath, join(dir, "og-resvg.mjs")),
-          cp(ogFiles.wasmPath, join(dir, "og-resvg.wasm")),
-          writeFileWithDirs(join(dir, "og-resvg.d.mts"), ogResvgTypesSource()),
-          writeFileWithDirs(join(dir, "og-wasm.d.ts"), ogWasmTypesSource()),
-        ]),
-    writeFileWithDirs(join(dir, "cloudflare.config.ts"), configSource),
-    writeFileWithDirs(join(dir, "wrangler.config.ts"), wranglerSource),
-    writeFileWithDirs(join(dir, "wrangler.jsonc"), wranglerJsonc),
-    writeFileWithDirs(join(dir, "package.json"), packageSource),
-  ]);
-  const assetsDir = join(dir, declaration.assets.directory);
-  await rm(assetsDir, { force: true, recursive: true });
-  await (args.assetsSourceDir !== undefined && existsSync(args.assetsSourceDir)
-    ? linkOrCopyTree(args.assetsSourceDir, assetsDir)
-    : mkdir(assetsDir, { recursive: true }));
-  await restoreCloudflareState(args.workDir, args.stash ?? null);
-}
-
-export async function cloudflareJobsDeclaration(args: {
-  jobs: ServerEntryModule["jobs"];
-  workDir: string;
-  workersBundle: boolean;
-}): Promise<ServerEntryModule["jobs"]> {
-  if (!args.workersBundle) {
-    return args.jobs;
-  }
+  let entries;
   try {
-    const imported: unknown = await import(
-      pathToFileURL(join(args.workDir, "internal", "server", "entry-server.workers.js")).href
-    );
-    return assertServerEntryModule(imported).jobs;
+    entries = await readdir(source, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const from = join(source, entry.name);
+    const to = join(target, entry.name);
+    const info = await stat(from).catch(() => null);
+    if (info === null) {
+      continue;
+    }
+    if (info.isDirectory()) {
+      await linkOrCopyTree(from, to, linkFile);
+    } else if (info.isFile()) {
+      await mkdir(dirname(to), { recursive: true });
+      try {
+        await linkFile(from, to);
+      } catch {
+        await cp(from, to);
+      }
+    }
+  }
+}
+
+function stashDirFor(workDir: string): string {
+  return join(dirname(workDir), ".kamski-cloudflare-stash");
+}
+
+export async function stashCloudflareDir(workDir: string): Promise<string | null> {
+  const dir = join(workDir, "internal", "cloudflare");
+  const stash = stashDirFor(workDir);
+  if (!existsSync(dir)) {
+    return existsSync(stash) ? stash : null;
+  }
+  await rm(stash, { force: true, recursive: true });
+  await mkdir(dirname(stash), { recursive: true });
+  await rename(dir, stash);
+  return stash;
+}
+
+export async function prepareWorkDir(workDir: string): Promise<string | null> {
+  await mkdir(workDir, { recursive: true });
+  return stashCloudflareDir(workDir);
+}
+
+const RESTORED_ENTRIES = [".dev.vars", "node_modules", "package-lock.json"];
+
+export async function restoreCloudflareState(workDir: string, stash: string | null): Promise<void> {
+  if (stash === null || !existsSync(stash)) {
+    return;
+  }
+  const dir = join(workDir, "internal", "cloudflare");
+  for (const name of RESTORED_ENTRIES) {
+    const from = join(stash, name);
+    if (existsSync(from)) {
+      await mkdir(dir, { recursive: true });
+      await rm(join(dir, name), { force: true, recursive: true });
+      await rename(from, join(dir, name));
+    }
+  }
+  await rm(stash, { force: true, recursive: true });
+}
+
+export interface CloudflareOutputArgs {
+  assetsSourceDir?: string | undefined;
+  config: ResolvedKamskiConfig;
+  entry?: { jobs?: unknown } | undefined;
+  entryImport?: string | undefined;
+  feedPaths?: readonly string[] | undefined;
+  hasError: boolean;
+  hasNotfound: boolean;
+  jobs?: unknown;
+  loaderSrc?: string | undefined;
+  pages: readonly string[];
+  root: string;
+  stash?: string | null | undefined;
+  stylesheets?: readonly string[] | undefined;
+  workDir: string;
+  workersDir?: string | undefined;
+}
+
+async function jobsFromWorkersBundle(workersDir: string): Promise<unknown> {
+  const file = join(workersDir, "entry-server.workers.js");
+  const fallback = join(workersDir, "entry-server.js");
+  const target = existsSync(file) ? file : fallback;
+  try {
+    const mod = (await import(
+      `${pathToFileURL(target).href}?t=${Date.now()}-${Math.random()}`
+    )) as {
+      jobs?: unknown;
+    };
+    return mod.jobs ?? null;
   } catch (error) {
     throw new Error(
-      `kamski build: cannot read the job schedules from the workers server bundle, so the Cloudflare cron triggers cannot be generated from the defineJobs schedules: ${errorMessage(error)}`,
+      `cannot read the job schedules from the workers server bundle: ${errorMessage(error)}`,
       { cause: error },
     );
   }
+}
+
+export async function writeCloudflareOutput(
+  args: CloudflareOutputArgs,
+): Promise<{ notes: string[] }> {
+  const dir = join(args.workDir, "internal", "cloudflare");
+  await mkdir(dir, { recursive: true });
+  const jobs =
+    args.workersDir === undefined
+      ? (args.jobs ?? args.entry?.jobs ?? null)
+      : await jobsFromWorkersBundle(args.workersDir);
+  const fonts = await readOgImageFonts(args.root, args.config);
+  const worker = workerEntrySource({
+    config: args.config,
+    entryImport: args.entryImport,
+    feedPaths: args.feedPaths,
+    frameworkCloudflare: frameworkCloudflarePath(),
+    hasError: args.hasError,
+    hasNotfound: args.hasNotfound,
+    loaderSrc: args.loaderSrc,
+    ogImageFontsBase64:
+      fonts === undefined ? undefined : fonts.map((font) => Buffer.from(font).toString("base64")),
+    pages: args.pages,
+    stylesheets: args.stylesheets,
+  });
+  await writeFile(join(dir, "worker.ts"), worker);
+  if (fonts !== undefined) {
+    const { modulePath, wasmPath } = resolveOgImageResvgFiles();
+    await cp(modulePath, join(dir, "og-resvg.mjs"));
+    await cp(wasmPath, join(dir, "og-resvg.wasm"));
+    await writeFile(
+      join(dir, "og-resvg.d.mts"),
+      "export const Resvg: new (svg: string, options?: unknown) => { render(): { asPng(): Uint8Array } };\nexport function initWasm(input: unknown): Promise<void>;\n",
+    );
+    await writeFile(
+      join(dir, "og-wasm.d.ts"),
+      'declare module "*.wasm" {\n  const wasm: WebAssembly.Module;\n  export default wasm;\n}\n',
+    );
+  }
+  const name = workerNameFor(args.root);
+  const declaration = cloudflareWorkerDeclaration({
+    d1Bindings: args.config.cloudflare?.d1Bindings,
+    jobsQueue: jobsQueueDeclarationOf(jobs),
+    kvBindings: args.config.cloudflare?.kvBindings,
+    name,
+    queueBindings: args.config.cloudflare?.queueBindings,
+    r2Bindings: args.config.cloudflare?.r2Bindings,
+    schedules: cronSchedulesOf(jobs),
+  });
+  await writeFile(join(dir, "cloudflare.config.ts"), cloudflareConfigSource(declaration));
+  await writeFile(join(dir, "wrangler.config.ts"), wranglerConfigSource(declaration));
+  await writeFile(join(dir, "wrangler.jsonc"), wranglerJsoncSource(declaration));
+  await writeFile(join(dir, "package.json"), cloudflarePackageJsonSource({ name }));
+  const assets = join(dir, "assets");
+  await rm(assets, { force: true, recursive: true });
+  const source = args.assetsSourceDir ?? join(args.root, args.config.outDir);
+  await (existsSync(source) ? linkOrCopyTree(source, assets) : mkdir(assets, { recursive: true }));
+  if (args.stash !== undefined) {
+    await restoreCloudflareState(args.workDir, args.stash);
+  }
+  return { notes: [] };
 }

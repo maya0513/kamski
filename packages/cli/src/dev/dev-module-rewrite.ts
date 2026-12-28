@@ -1,83 +1,51 @@
 import { existsSync } from "node:fs";
-import { isAbsolute, resolve, sep } from "node:path";
-import { fsUrl } from "../build/posix-path.ts";
-
-const DEV_MODULE_FILE =
-  /\.(?:ts|tsx|js|jsx|mts|mjs|cjs|json|css|scss|sass|less|md|txt|png|jpg|jpeg|gif|svg|webp|avif|ico|woff|woff2|ttf|otf|mp4|webm|mp3|wav|pdf)$/u;
-const DEV_MODULE_IMPORT =
-  /\b(?:from\s*|import\s*\(?\s*|export\s+default\s+)["'](?:\/|[A-Za-z]:[\\/])[^"']+["']/gu;
-
-function decodeOrNull(value: string): string | null {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return null;
-  }
-}
-
-function rewrittenSpecifier(args: {
-  islandsDir: string;
-  root: string;
-  specifier: string;
-}): string | null {
-  const queryAt = args.specifier.indexOf("?"),
-    bare = queryAt === -1 ? args.specifier : args.specifier.slice(0, queryAt),
-    query = queryAt === -1 ? "" : args.specifier.slice(queryAt);
-  if (!DEV_MODULE_FILE.test(bare)) {
-    return null;
-  }
-  const decoded = decodeOrNull(bare);
-  if (decoded === null) {
-    return null;
-  }
-  const rootTarget = resolve(args.root, `.${decoded}`);
-  let target: string | null = null;
-  if (existsSync(rootTarget)) {
-    target = rootTarget;
-  } else if (isAbsolute(decoded) && existsSync(decoded)) {
-    target = resolve(decoded);
-  }
-  if (target === null) {
-    return null;
-  }
-  const relative = target.startsWith(`${args.root}${sep}`)
-    ? target.slice(args.root.length + 1)
-    : null;
-  if (
-    relative === null ||
-    relative.split(sep).includes("node_modules") ||
-    relative.startsWith(`.kamski${sep}`) ||
-    relative.startsWith(`${args.islandsDir}${sep}`)
-  ) {
-    return null;
-  }
-  return `${fsUrl(target)}${query}`;
-}
+import { isAbsolute, join, relative } from "node:path";
+import { toPosix } from "../build/shared.ts";
 
 export function rewriteDevModuleImports(args: {
   code: string;
   islandsDir: string;
   root: string;
 }): string {
-  const parts: string[] = [];
-  let last = 0;
-  for (const match of args.code.matchAll(DEV_MODULE_IMPORT)) {
-    const [text] = match,
-      quoteAt = Math.max(text.indexOf('"'), text.indexOf("'")),
-      quote = text.charAt(quoteAt),
-      rewritten = rewrittenSpecifier({
-        islandsDir: args.islandsDir,
-        root: args.root,
-        specifier: text.slice(quoteAt + 1, -1),
-      });
-    if (rewritten !== null) {
-      parts.push(
-        args.code.slice(last, match.index),
-        `${text.slice(0, quoteAt + 1)}${rewritten}${quote}`,
-      );
-      last = match.index + text.length;
-    }
-  }
-  parts.push(args.code.slice(last));
-  return parts.join("");
+  const rootPosix = toPosix(args.root);
+  return args.code.replaceAll(
+    /(\bfrom\s*|\bimport\s*\(?\s*|\bexport\s+default\s+)(["'])(\/(?:[^"'\s]+))\2/gu,
+    (match: string, prefix: string, quote: string, specifier: string) => {
+      if (
+        !/\.(?:tsx|ts|jsx|js|mts|mjs|cts|cjs|css|json|svg|png|jpg|jpeg|webp|avif|gif|md)(?:\?|$)/u.test(
+          specifier,
+        )
+      ) {
+        return match;
+      }
+      const [pathPart, ...queryParts] = specifier.split("?");
+      const query = queryParts.length > 0 ? `?${queryParts.join("?")}` : "";
+      let decoded: string | undefined;
+      try {
+        decoded = decodeURIComponent(pathPart ?? specifier);
+      } catch {
+        return match;
+      }
+      let absolute: string | undefined;
+      if (isAbsolute(decoded) && (decoded === rootPosix || decoded.startsWith(`${rootPosix}/`))) {
+        absolute = decoded;
+      } else if (
+        decoded.startsWith("/@") ||
+        decoded.startsWith("/node_modules/") ||
+        decoded.startsWith("/.kamski/") ||
+        decoded.startsWith(`/${args.islandsDir}/`) ||
+        decoded.startsWith("/assets/pages/")
+      ) {
+        return match;
+      } else {
+        absolute = join(args.root, decoded.slice(1));
+      }
+      const rel = relative(args.root, absolute);
+      if (rel.startsWith("..") || isAbsolute(rel) || !existsSync(absolute)) {
+        return match;
+      }
+      const fsPath = `/@fs/${toPosix(absolute).replace(/^\//u, "")}${query}`;
+      return `${prefix}${quote}${fsPath}${quote}`;
+    },
+  );
 }
