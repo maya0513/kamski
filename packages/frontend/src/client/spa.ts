@@ -1,395 +1,326 @@
-import { h, render, type ComponentType, type VNode } from "preact";
-import { ImageContext, type ImageManifest } from "../render/image.ts";
-import { resolveClientLoadOutcome, type ClientLoadOutcome } from "../routing/load.ts";
-import type { PageMeta } from "../routing/manifest.ts";
-import { importModuleBySrc } from "./import-module.ts";
-import { focusRendered } from "./navigation-dom.ts";
-import { pageMessageText, type PageMessages } from "./page-messages.ts";
-import { resolveMeta, resolveTitle, syncHead } from "./spa-head.ts";
+import { fireAndForget } from "../fire-and-forget.ts";
+import { h, render } from "preact";
+import { resolveClientLoadOutcome } from "../routing/load.ts";
+import { assertPageMeta, type PageMeta } from "../routing/page-meta.ts";
+import { resolvePageMeta, resolvePageTitle } from "../routing/page-head.ts";
 import type { ClientRouteMatch } from "./route-table.ts";
+import { syncHead } from "./spa-head.ts";
+import {
+  declared,
+  draw,
+  drawLoading,
+  focusRoot,
+  loadModule,
+  text,
+  type ClientPageRenderer,
+  type ClientPageRendererOptions,
+  type PageModule,
+  type RendererState,
+  type ShowOptions,
+} from "./spa-module.ts";
 
-export type { PageMessageKey, PageMessages } from "./page-messages.ts";
+export type { ClientPageRenderer, ClientPageRendererOptions, ShowOptions } from "./spa-module.ts";
 
-export interface ClientPageModule {
-  default: ComponentType<Record<string, unknown>>;
-  page?: {
-    load?(context: {
-      params: Record<string, string | string[]>;
-      locale: string;
-      pathname: string;
-      searchParams: URLSearchParams;
-      signal: AbortSignal;
-    }): Promise<unknown>;
-    loading?: ComponentType<Record<string, unknown>>;
-    error?: ComponentType<Record<string, unknown>>;
-    notFound?: ComponentType<Record<string, unknown>>;
-    title?: string | ((props: Record<string, unknown>) => string);
-    meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
-  };
-  layouts?: readonly ClientLayoutDeclaration[];
-}
-
-export interface ClientLayoutDeclaration {
-  loading?: ComponentType<Record<string, unknown>>;
-  error?: ComponentType<Record<string, unknown>>;
-  notFound?: ComponentType<Record<string, unknown>>;
-}
-
-export interface ClientPageRendererOptions {
-  root: Element;
-  defaultTitle: string;
-  imageManifest?: ImageManifest | undefined;
-  importModule?: ((src: string) => Promise<unknown>) | undefined;
-  pageMessages?: PageMessages | undefined;
-}
-
-export interface ClientPageShowOptions {
-  focus?: boolean;
-  initial?: boolean | undefined;
-  url: string;
-  onRedirect(url: string): void;
-}
-
-export interface ClientPageRenderer {
-  show(match: ClientRouteMatch, options: ClientPageShowOptions): Promise<void>;
-  prefetch(match: ClientRouteMatch): void;
-  dispose(): void;
-}
-
-function assertClientPageModule(value: unknown, src: string): ClientPageModule {
-  if (typeof value !== "object" || value === null || !("default" in value)) {
-    throw new TypeError(`client page module ${src} must default-export a component function`);
-  }
-  const mod = value as ClientPageModule;
-  if (typeof mod.default !== "function") {
-    throw new TypeError(`client page module ${src} must default-export a component function`);
-  }
-  return mod;
-}
-
-function declaredComponent(
-  mod: ClientPageModule | null,
-  field: "loading" | "error" | "notFound",
-): ComponentType<Record<string, unknown>> | undefined {
-  const own = mod?.page?.[field];
-  if (own !== undefined) {
-    return own;
-  }
-  const layouts = mod?.layouts ?? [];
-  for (let i = layouts.length - 1; i >= 0; i -= 1) {
-    const layout = layouts[i] as ClientLayoutDeclaration;
-    if (layout[field] !== undefined) {
-      return layout[field];
-    }
-  }
-  return undefined;
-}
-
-function renderWithManifest(
-  node: VNode | null,
-  root: Element,
-  imageManifest: ImageManifest | undefined,
-): void {
-  render(
-    node === null || imageManifest === undefined
-      ? node
-      : h(ImageContext.Provider, { value: imageManifest }, node),
-    root,
-  );
-}
-
-function renderDeclared(args: {
-  root: Element;
-  mod: ClientPageModule | null;
-  field: "loading" | "error" | "notFound";
-  props: Record<string, unknown>;
-  imageManifest: ImageManifest | undefined;
-}): boolean {
-  const declared = declaredComponent(args.mod, args.field);
-  if (declared === undefined) {
-    return false;
-  }
-  try {
-    renderWithManifest(h(declared, args.props), args.root, args.imageManifest);
-    return true;
-  } catch {
-    render(null, args.root);
-    return false;
-  }
-}
-
-function renderLoadingFallback(
-  root: Element,
-  locale: string,
-  pageMessages: PageMessages | undefined,
-): void {
-  render(h("p", { role: "status" }, pageMessageText(pageMessages, locale, "loading")), root);
-}
-
-function renderError(args: {
-  root: Element;
-  mod: ClientPageModule | null;
+interface ShowContext {
+  finish(): void;
+  gen: number;
+  keepShell: boolean;
   match: ClientRouteMatch;
-  error: unknown;
-  imageManifest: ImageManifest | undefined;
-  pageMessages: PageMessages | undefined;
-  retry(): void;
-}): void {
-  const { error, match, mod, retry } = args;
-  const props = {
-    error,
-    locale: match.locale,
-    params: match.params,
-    pathname: match.pathname,
-    retry,
-  };
-  if (
-    renderDeclared({
-      field: "error",
-      imageManifest: args.imageManifest,
-      mod,
-      props,
-      root: args.root,
-    })
-  ) {
-    return;
-  }
-  const loadFailedText = pageMessageText(args.pageMessages, match.locale, "loadFailed"),
-    retryText = pageMessageText(args.pageMessages, match.locale, "retry");
-  render(
-    h(
-      "div",
-      { role: "alert" },
-      h("p", null, loadFailedText),
-      h("button", { onClick: retry, type: "button" }, retryText),
-    ),
-    args.root,
-  );
-}
-
-async function loadOutcome(args: {
-  match: ClientRouteMatch;
-  mod: ClientPageModule;
+  options: ShowOptions;
   signal: AbortSignal;
-  url: string;
-}): Promise<ClientLoadOutcome> {
-  const { match, mod, signal, url } = args;
-  if (mod.page?.load === undefined) {
-    return { kind: "props", props: {} };
+  src: string;
+  state: RendererState;
+}
+
+function retryShow(ctx: ShowContext, fresh: boolean): void {
+  const { match, options, src, state } = ctx;
+  let target = match;
+  if (fresh) {
+    const count = (state.retries.get(src) ?? 0) + 1;
+    state.retries.set(src, count);
+    state.resolved.delete(src);
+    state.pending.delete(src);
+    target = { ...match, route: { ...match.route, src: `${src}?retry=${count}` } };
   }
-  const requestUrl = new URL(url, globalThis.location.href);
-  return resolveClientLoadOutcome(
-    match.route.pattern,
-    await mod.page.load({
-      locale: match.locale,
-      params: match.params,
-      pathname: match.pathname,
-      searchParams: requestUrl.searchParams,
-      signal,
+  fireAndForget(
+    showPage(state, target, { ...options, focus: true, initial: false }).catch((error: unknown) => {
+      console.error(error);
     }),
   );
 }
 
-interface ModuleLoader {
-  load(src: string, importSrc: string): Promise<unknown>;
-  ready(src: string): boolean;
-  evict(src: string): void;
-  prefetch(src: string): void;
+function drawDeclaredError(args: {
+  ctx: ShowContext;
+  error: unknown;
+  fresh: boolean;
+  mod?: PageModule | undefined;
+}): boolean {
+  const { ctx, error, fresh, mod } = args;
+  const component = mod === undefined ? undefined : declared(mod, "error");
+  if (component === undefined) {
+    return false;
+  }
+  try {
+    draw(
+      ctx.state,
+      h(component, {
+        error,
+        retry: () => {
+          retryShow(ctx, fresh);
+        },
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function createModuleLoader(importModule: (src: string) => Promise<unknown>): ModuleLoader {
-  const promises = new Map<string, Promise<unknown>>();
-  const resolved = new Set<string>();
-  const load = async (src: string, importSrc: string): Promise<unknown> => {
-    let pending = promises.get(src);
-    if (pending === undefined) {
-      pending = (async (): Promise<unknown> => {
-        try {
-          const mod = await importModule(importSrc);
-          resolved.add(src);
-          return mod;
-        } catch (error) {
-          promises.delete(src);
-          throw error;
-        }
-      })();
-      promises.set(src, pending);
+function drawDefaultError(ctx: ShowContext, fresh: boolean): void {
+  const failed = text(ctx.state, ctx.match.locale, "loadFailed"),
+    retryLabel = text(ctx.state, ctx.match.locale, "retry"),
+    button = h(
+      "button",
+      {
+        onClick: () => {
+          retryShow(ctx, fresh);
+        },
+        type: "button",
+      },
+      retryLabel,
+    );
+  draw(ctx.state, h("div", { role: "alert", tabIndex: -1 }, h("p", null, failed), button));
+}
+
+function focusError(ctx: ShowContext): void {
+  if (ctx.options.focus === true) {
+    const alert = ctx.state.options.root.querySelector<HTMLElement>('[role="alert"]');
+    if (alert === null) {
+      focusRoot(ctx.state);
+    } else {
+      if (!alert.hasAttribute("tabindex")) {
+        alert.setAttribute("tabindex", "-1");
+      }
+      alert.focus();
     }
-    const mod = await pending;
-    return mod;
-  };
-  return {
-    evict: (src: string): void => {
-      promises.delete(src);
-      resolved.delete(src);
-    },
-    load,
-    prefetch: (src: string): void => {
-      load(src, src).catch(() => null);
-    },
-    ready: (src: string): boolean => resolved.has(src),
-  };
+  }
 }
 
-function renderLoadingState(args: {
-  baseProps: Record<string, unknown>;
-  match: ClientRouteMatch;
-  mod: ClientPageModule;
-  moduleReady: boolean;
-  options: ClientPageRendererOptions;
-  shellLoading: boolean;
+function drawError(args: {
+  ctx: ShowContext;
+  error: unknown;
+  fresh: boolean;
+  mod?: PageModule | undefined;
 }): void {
-  const { match, mod, options } = args;
-  if (mod.page?.load === undefined || args.shellLoading) {
-    return;
+  const { ctx, fresh } = args;
+  ctx.finish();
+  if (!drawDeclaredError(args)) {
+    drawDefaultError(ctx, fresh);
   }
-  const hasDeclaredLoading = declaredComponent(mod, "loading") !== undefined;
-  if (!hasDeclaredLoading && !args.moduleReady) {
-    return;
-  }
-  if (
-    hasDeclaredLoading &&
-    renderDeclared({
-      field: "loading",
-      imageManifest: options.imageManifest,
-      mod,
-      props: args.baseProps,
-      root: options.root,
-    })
-  ) {
-    return;
-  }
-  renderLoadingFallback(options.root, match.locale, options.pageMessages);
+  focusError(ctx);
 }
 
-function renderOutcome(args: {
-  baseProps: Record<string, unknown>;
-  match: ClientRouteMatch;
-  mod: ClientPageModule;
-  options: ClientPageRendererOptions;
-  outcome: ClientLoadOutcome;
-  showOptions: ClientPageShowOptions;
-}): void {
-  const { match, mod, options, outcome, showOptions } = args;
+function drawDeclaredLoading(ctx: ShowContext, mod: PageModule): void {
+  const loading = declared(mod, "loading");
+  if (loading === undefined) {
+    drawLoading(ctx.state, ctx.match.locale);
+    return;
+  }
+  try {
+    draw(ctx.state, h(loading, {}));
+  } catch {
+    drawLoading(ctx.state, ctx.match.locale);
+  }
+}
+
+function drawNotFound(ctx: ShowContext, mod: PageModule): void {
+  const component = declared(mod, "notFound");
+  let drawn = false;
+  if (component !== undefined) {
+    try {
+      draw(
+        ctx.state,
+        h(component, {
+          locale: ctx.match.locale,
+          params: ctx.match.params,
+          pathname: ctx.match.pathname,
+        }),
+      );
+      drawn = true;
+    } catch {
+      drawn = false;
+    }
+  }
+  if (!drawn) {
+    draw(ctx.state, h("h1", null, text(ctx.state, ctx.match.locale, "notFound")));
+  }
+  syncHead(ctx.state.options.defaultTitle ?? document.title, undefined, ctx.match.pathname);
+  ctx.finish();
+  if (ctx.options.focus === true) {
+    focusRoot(ctx.state);
+  }
+}
+
+async function loadProps(
+  ctx: ShowContext,
+  mod: PageModule,
+): Promise<Record<string, unknown> | null> {
+  const { load } = mod.page;
+  if (typeof load !== "function") {
+    return {};
+  }
+  const result: unknown = await (load as (context: Record<string, unknown>) => Promise<unknown>)({
+    locale: ctx.match.locale,
+    params: ctx.match.params,
+    pathname: ctx.match.pathname,
+    searchParams: new URL(ctx.options.url, globalThis.location.href).searchParams,
+    signal: ctx.signal,
+  });
+  if (ctx.gen !== ctx.state.generation) {
+    return null;
+  }
+  const outcome = resolveClientLoadOutcome(ctx.match.route.pattern, result);
   if (outcome.kind === "redirect") {
-    showOptions.onRedirect(outcome.url);
-    return;
+    ctx.finish();
+    ctx.options.onRedirect(outcome.url);
+    return null;
   }
   if (outcome.kind === "notfound") {
-    syncHead(options.defaultTitle);
-    if (
-      !renderDeclared({
-        field: "notFound",
-        imageManifest: options.imageManifest,
-        mod,
-        props: args.baseProps,
-        root: options.root,
-      })
-    ) {
-      const notFoundText = pageMessageText(options.pageMessages, match.locale, "notFound");
-      render(h("main", null, h("h1", null, notFoundText)), options.root);
+    drawNotFound(ctx, mod);
+    return null;
+  }
+  return outcome.props;
+}
+
+function drawPage(ctx: ShowContext, mod: PageModule, props: Record<string, unknown>): void {
+  const pageProps = {
+      ...props,
+      locale: ctx.match.locale,
+      params: ctx.match.params,
+      pathname: ctx.match.pathname,
+    },
+    title = resolvePageTitle({
+      fallback: ctx.state.options.defaultTitle ?? document.title,
+      mod: mod.page,
+      pattern: ctx.match.pathname,
+      props: pageProps,
+    });
+  let meta: PageMeta | undefined = resolvePageMeta({
+    mod: mod.page,
+    pattern: ctx.match.route.pattern,
+    props: pageProps,
+  });
+  if (meta !== undefined) {
+    meta = assertPageMeta(meta, `page ${ctx.match.route.pattern}:`);
+  }
+  draw(ctx.state, h(mod.default, pageProps));
+  syncHead(title, meta, ctx.match.pathname);
+  ctx.finish();
+  if (ctx.options.focus === true) {
+    focusRoot(ctx.state);
+  }
+}
+
+async function showLoaded(ctx: ShowContext, mod: PageModule): Promise<void> {
+  try {
+    const props = await loadProps(ctx, mod);
+    if (props !== null) {
+      drawPage(ctx, mod, props);
     }
-  } else {
-    const props = { ...outcome.props, ...args.baseProps };
-    syncHead(
-      resolveTitle(mod, props, options.defaultTitle),
-      resolveMeta(mod, props, match.route.pattern),
-      match.pathname,
-    );
-    renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
+  } catch (error) {
+    if (ctx.gen === ctx.state.generation) {
+      drawError({ ctx, error, fresh: false, mod });
+    }
   }
-  if (showOptions.focus === true) {
-    focusRendered(options.root, "page");
+}
+
+async function loadShowModule(
+  ctx: ShowContext,
+  cached: PageModule | undefined,
+): Promise<PageModule | null> {
+  try {
+    if (!ctx.keepShell && cached === undefined) {
+      drawLoading(ctx.state, ctx.match.locale);
+    } else if (!ctx.keepShell && typeof cached?.page.load === "function") {
+      drawDeclaredLoading(ctx, cached);
+    }
+    return await loadModule(ctx.state, ctx.src);
+  } catch (error) {
+    if (ctx.gen === ctx.state.generation) {
+      drawError({ ctx, error, fresh: true });
+    }
+    return null;
   }
+}
+
+async function showPage(
+  state: RendererState,
+  match: ClientRouteMatch,
+  options: ShowOptions,
+): Promise<void> {
+  state.generation += 1;
+  const gen = state.generation;
+  state.controller?.abort();
+  state.controller = new AbortController();
+  const ctx: ShowContext = {
+    finish(): void {
+      if (gen === state.generation) {
+        state.options.root.removeAttribute("aria-busy");
+      }
+    },
+    gen,
+    keepShell: options.initial === true && state.options.root.childNodes.length > 0,
+    match,
+    options,
+    signal: state.controller.signal,
+    src: match.route.src ?? "",
+    state,
+  };
+  state.options.root.setAttribute("aria-busy", "true");
+  const cached = state.resolved.get(ctx.src),
+    mod = await loadShowModule(ctx, cached);
+  if (mod === null) {
+    return;
+  }
+  if (gen !== state.generation) {
+    return;
+  }
+  if (typeof mod.page.load === "function" && !ctx.keepShell && cached === undefined) {
+    const loading = declared(mod, "loading");
+    if (loading !== undefined) {
+      drawDeclaredLoading(ctx, mod);
+    }
+  }
+  await showLoaded(ctx, mod);
 }
 
 export function createClientPageRenderer(options: ClientPageRendererOptions): ClientPageRenderer {
-  const loader = createModuleLoader(options.importModule ?? importModuleBySrc);
-  let generation = 0;
-  let controller: AbortController | null = null;
-
-  const show = async (
-    match: ClientRouteMatch,
-    showOptions: ClientPageShowOptions,
-    retryCount = 0,
-  ): Promise<void> => {
-    generation += 1;
-    const mine = generation;
-    controller?.abort();
-    controller = new AbortController();
-    const { signal } = controller;
-    const src = match.route.src as string;
-    let mod: ClientPageModule | null = null;
-    const moduleReady = retryCount === 0 && loader.ready(src);
-    const shellLoading =
-      retryCount === 0 && showOptions.initial === true && options.root.firstChild !== null;
-    options.root.setAttribute("aria-busy", "true");
-    if (!moduleReady && !shellLoading) {
-      renderLoadingFallback(options.root, match.locale, options.pageMessages);
-    }
-    try {
-      const imported = await loader.load(
-        src,
-        retryCount === 0 ? src : `${src}?retry=${retryCount}`,
-      );
-      if (mine !== generation) {
-        return;
-      }
-      mod = assertClientPageModule(imported, src);
-      const baseProps = {
-        locale: match.locale,
-        params: match.params,
-        pathname: match.pathname,
-      };
-      renderLoadingState({ baseProps, match, mod, moduleReady, options, shellLoading });
-      const outcome = await loadOutcome({ match, mod, signal, url: showOptions.url });
-      if (mine !== generation) {
-        return;
-      }
-      renderOutcome({ baseProps, match, mod, options, outcome, showOptions });
-    } catch (error) {
-      if (mine !== generation) {
-        return;
-      }
-      if (mod === null) {
-        loader.evict(src);
-      }
-      renderError({
-        error,
-        imageManifest: options.imageManifest,
-        pageMessages: options.pageMessages,
-        root: options.root,
-        match,
-        mod,
-        retry: () => {
-          show(match, { ...showOptions, focus: true }, retryCount + 1).catch(
-            (retryError: unknown) => {
-              console.error(retryError);
-            },
-          );
-        },
-      });
-      if (showOptions.focus === true) {
-        focusRendered(options.root, "error");
-      }
-    } finally {
-      if (mine === generation) {
-        options.root.removeAttribute("aria-busy");
-      }
-    }
+  const state: RendererState = {
+    controller: null,
+    generation: 0,
+    importModule:
+      options.importModule ??
+      (async (src): Promise<unknown> => {
+        const mod: unknown = await import(src);
+        return mod;
+      }),
+    options,
+    pending: new Map(),
+    resolved: new Map(),
+    retries: new Map(),
   };
-
   return {
-    dispose: (): void => {
-      generation += 1;
-      controller?.abort();
+    dispose(): void {
+      state.generation += 1;
+      state.controller?.abort();
       render(null, options.root);
+      options.root.removeAttribute("aria-busy");
     },
-    prefetch: (match: ClientRouteMatch): void => {
-      loader.prefetch(match.route.src as string);
+    prefetch(match: ClientRouteMatch): void {
+      fireAndForget(loadModule(state, match.route.src ?? ""));
     },
-    show: async (match, showOptions): Promise<void> => {
-      await show(match, showOptions);
+    async show(match: ClientRouteMatch, showOptions: ShowOptions): Promise<void> {
+      await showPage(state, match, showOptions);
     },
   };
 }

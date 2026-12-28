@@ -1,98 +1,67 @@
-import {
-  type ComponentChildren,
-  type ComponentType,
-  type FunctionComponent,
-  createContext,
-  h,
-} from "preact";
+import { createContext, Fragment, h, type ComponentChildren, type ComponentType } from "preact";
 import { useContext } from "preact/hooks";
+import { isRecord } from "../config-helpers.ts";
+import { lastPathSegment } from "../escape.ts";
 import { serialize } from "../serializer.ts";
-import {
-  assertIslandOptions,
-  assertTrigger,
-  triggerToString,
-  type HydrateTrigger,
-  type IslandInstance,
-} from "./island-trigger.ts";
+import { triggerToString, validateTrigger, type HydrateTrigger } from "./island-trigger.ts";
 
-export {
-  parseTrigger,
-  triggerToString,
-  type HydrateTrigger,
-  type IslandInstance,
-} from "./island-trigger.ts";
+export { parseTrigger, triggerToString, type HydrateTrigger } from "./island-trigger.ts";
+
+export interface IslandDefinition<Props = Record<string, unknown>> {
+  component: ComponentType<Props>;
+  trigger: HydrateTrigger;
+}
+
+export type IslandComponent<Props extends object> = ((
+  props: Props & { children?: ComponentChildren | undefined; hydrate?: HydrateTrigger | undefined },
+) => ComponentChildren) & { definition: IslandDefinition<Props> };
+
+export interface IslandDefinitionLike {
+  component: unknown;
+  trigger: HydrateTrigger;
+}
 
 export interface IslandInfo {
   name: string;
   src: string;
 }
 
-export interface IslandDefinition<Props> {
-  component: ComponentType<Props>;
-  trigger: HydrateTrigger;
+export interface IslandInstance {
+  id: number;
+  name: string;
+  props: string;
+  src: string;
+  trigger: string;
 }
-
-export interface IslandIdentity {
-  trigger: HydrateTrigger;
-}
-
-export type IslandComponent<Props> = FunctionComponent<
-  Props & { children?: ComponentChildren; hydrate?: HydrateTrigger }
-> & {
-  definition: IslandDefinition<Props>;
-};
-
-export function resolveIslandTrigger(
-  definition: IslandIdentity,
-  hydrate: HydrateTrigger | undefined,
-): HydrateTrigger {
-  if (hydrate === undefined) {
-    return definition.trigger;
-  }
-  const trigger = assertTrigger(hydrate, "island hydrate prop");
-  if (definition.trigger === "none" && trigger !== "none") {
-    throw new Error(
-      'island hydrate prop cannot enable hydration: the island definition declares trigger "none", so no client JavaScript is emitted for it; change the definition trigger to declare hydration',
-    );
-  }
-  return trigger;
-}
-
-export type IslandInfoResolver = (definition: IslandIdentity) => IslandInfo | undefined;
 
 export interface IslandCollector {
-  register(definition: IslandIdentity, props: unknown, trigger?: HydrateTrigger): IslandInstance;
   instances: IslandInstance[];
+  register<Props>(
+    definition: IslandDefinition<Props>,
+    props: unknown,
+    trigger?: HydrateTrigger,
+  ): IslandInstance;
 }
 
-const triggerTextByDefinition = new WeakMap<object, string>();
-
-function triggerTextFor(definition: IslandIdentity): string {
-  let text = triggerTextByDefinition.get(definition);
-  if (text === undefined) {
-    text = triggerToString(definition.trigger);
-    triggerTextByDefinition.set(definition, text);
-  }
-  return text;
-}
-
-export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandCollector {
+export function createIslandCollector(
+  resolve: (definition: IslandDefinitionLike) => IslandInfo | undefined,
+): IslandCollector {
   const instances: IslandInstance[] = [];
   return {
     instances,
     register(definition, props, trigger): IslandInstance {
-      const info = resolveInfo?.(definition);
+      const info = resolve(definition);
       if (info === undefined) {
         throw new Error(
-          "island is not registered: its module is not an islands/ file known to this build",
+          "island is not registered in the build's island map: declare it under the islands directory",
         );
       }
       const instance: IslandInstance = {
         id: instances.length,
         name: info.name,
-        src: info.src,
         props: serialize(props),
-        trigger: trigger === undefined ? triggerTextFor(definition) : triggerToString(trigger),
+        src: info.src,
+        trigger: triggerToString(trigger ?? definition.trigger),
       };
       instances.push(instance);
       return instance;
@@ -100,53 +69,85 @@ export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandC
   };
 }
 
-export const IslandContext = createContext<IslandCollector | null>(null);
+export const IslandCollectorContext = createContext<IslandCollector | null>(null);
 
-const ISLAND_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
-
-export function islandNameFromFile(relPath: string): string {
-  const base = relPath.replaceAll("\\", "/").replace(/^.*\//u, "");
-  const name = base.replace(/\.(?:tsx|ts|jsx|js)$/u, "");
-  if (!ISLAND_NAME.test(name)) {
-    throw new Error(`invalid island file name: ${relPath}`);
-  }
-  return name;
+function readCollector(): IslandCollector | null {
+  return useContext(IslandCollectorContext);
 }
 
 export function defineIsland<Props extends object>(
   component: ComponentType<Props>,
   options: { trigger: HydrateTrigger },
 ): IslandComponent<Props> {
-  const trigger = assertIslandOptions(options);
-  const definition: IslandDefinition<Props> = { component, trigger };
-  const Island = Object.assign(
-    (props: Props & { children?: ComponentChildren; hydrate?: HydrateTrigger }) => {
-      const collector = useContext(IslandContext);
-      const effective = resolveIslandTrigger(definition, props.hydrate);
-      const copied: Props & { children?: ComponentChildren; hydrate?: HydrateTrigger } = {
-        ...props,
-      };
-      delete copied.hydrate;
-      if (effective === "none" || collector === null) {
-        return h(component, copied);
-      }
-      const { children } = copied;
-      delete copied.children;
-      const rest = copied;
-      const { id, name, src } = collector.register(definition, rest, effective);
-      return h(
-        "kamski-island",
-        {
-          "data-kamski-island": name,
-          "data-kamski-id": String(id),
-          "data-kamski-src": src,
-          "data-kamski-trigger": triggerToString(effective),
-        },
-        h(component, rest),
-        ...(children === undefined ? [] : [h("kamski-children", null, children)]),
-      );
+  const value: unknown = options;
+  if (!isRecord(value) || value.trigger === undefined) {
+    throw new TypeError(
+      'defineIsland options must declare the hydration trigger: defineIsland(Component, { trigger: "load" })',
+    );
+  }
+  for (const key of Object.keys(value)) {
+    if (key !== "trigger") {
+      throw new Error(`defineIsland options has an unknown option "${key}"`);
+    }
+  }
+  const definition: IslandDefinition<Props> = {
+    component,
+    trigger: validateTrigger(value.trigger, "defineIsland"),
+  };
+  function Island(
+    props: Props & {
+      children?: ComponentChildren | undefined;
+      hydrate?: HydrateTrigger | undefined;
     },
-    { definition },
-  );
-  return Island;
+  ): ComponentChildren {
+    const { children, hydrate } = props,
+      trigger =
+        hydrate === undefined
+          ? definition.trigger
+          : validateTrigger(hydrate, "island hydrate prop");
+    if (definition.trigger === "none" && trigger !== "none") {
+      throw new Error(
+        'island hydrate prop cannot enable hydration on an island declared with trigger "none"',
+      );
+    }
+    const collector = readCollector(),
+      restProps: Props = { ...props };
+    Reflect.deleteProperty(restProps, "children");
+    Reflect.deleteProperty(restProps, "hydrate");
+    if (collector === null) {
+      return h(definition.component, restProps);
+    }
+    const rendered: ComponentChildren = h(definition.component, restProps);
+    if (trigger === "none") {
+      return children === undefined
+        ? rendered
+        : h(Fragment, null, rendered, h("kamski-children", null, children));
+    }
+    const instance = collector.register(definition, restProps, trigger);
+    return h(
+      "kamski-island",
+      {
+        "data-kamski-id": String(instance.id),
+        "data-kamski-island": instance.name,
+        "data-kamski-src": instance.src,
+        "data-kamski-trigger": instance.trigger,
+      },
+      rendered,
+      children === undefined ? null : h("kamski-children", null, children),
+    );
+  }
+  return Object.assign(Island, { definition }) as IslandComponent<Props>;
+}
+
+const ISLAND_FILE = /^(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\.(?:tsx|ts|jsx|js)$/u;
+
+export function islandNameFromFile(file: string): string {
+  const base = lastPathSegment(file),
+    match = ISLAND_FILE.exec(base);
+  if (match?.groups?.name === undefined) {
+    throw new Error(
+      `invalid island file name "${file}": name the file after the island component, such as Counter.tsx`,
+    );
+  }
+  return match.groups.name;
 }

@@ -1,191 +1,257 @@
+import { alternateHrefs } from "@kamski-js/i18n";
 import type { KamskiConfig } from "../config.ts";
-import { renderDocument } from "../render/render.ts";
+import { firstPathSegment } from "../escape.ts";
+import { renderDocument, type DocumentOptions } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
-export { applyMiddleware } from "./middleware.ts";
-import { effectiveNavigation, navigationSpread, type NavigationKind } from "./navigation.ts";
 import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
+import type { RenderedResult, RouteRenderer, RuntimeResult } from "./runtime-result.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
-import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
-import { alternateHrefs, localizePath, splitLocalePath } from "@kamski-js/i18n";
+
+export type { RenderedResult, RouteRenderer, RuntimeResult } from "./runtime-result.ts";
 
 export interface PageResponseOptions {
   config: KamskiConfig;
   dev?: boolean | undefined;
   loaderSrc: string;
+  pathname?: string | undefined;
   stylesheets?: readonly string[] | undefined;
   transformHtml?: ((html: string, nonce: string | undefined) => string) | undefined;
-  pathname?: string | undefined;
 }
 
-function responseNonce(config: KamskiConfig): string | undefined {
-  return config.csp === false ? undefined : generateCspNonce();
+export function errorFallbackText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
-export interface PageRenderer {
-  renderRoute(
-    pattern: string,
-    pathname: string,
-    params: Record<string, string | string[]>,
-    config: KamskiConfig,
-  ): Promise<RuntimeRenderResult>;
-}
-
-export { errorMessage as errorFallbackText } from "@kamski-js/core/internal";
-
-export function textResponse(status: number, body: string): Response {
+export function textResponse(body: string, status: number): Response;
+export function textResponse(status: number, body: string): Response;
+export function textResponse(...args: unknown[]): Response {
+  const [first, second] = args,
+    body = typeof first === "string" ? first : String(second),
+    status = typeof first === "number" ? first : Number(second);
   return new Response(body, { headers: textHeaders(), status });
 }
 
-function navigationOf(
+function nonceFor(config: KamskiConfig, declared?: string): string | undefined {
+  if (config.csp === false) {
+    return undefined;
+  }
+  return declared ?? generateCspNonce();
+}
+
+function navigationSrcFor(
+  options: PageResponseOptions,
+  navigation: string | undefined,
+  clientPage: boolean,
+): string | undefined {
+  if (clientPage) {
+    return undefined;
+  }
+  const effective = navigation ?? (options.config.swapNavigation === true ? "swap" : "document");
+  return effective === "swap" ? options.loaderSrc : undefined;
+}
+
+function documentOptions(args: {
+  nonce: string | undefined;
+  options: PageResponseOptions;
+  pathname: string | undefined;
+  result: RenderedResult;
+}): DocumentOptions {
+  const { nonce, options, pathname, result } = args;
+  const { alternates, defaultAlternateHref } = alternateHrefs(
+    result.alternates,
+    options.config.site,
+    options.config.i18n?.defaultLocale ?? options.config.lang,
+  );
+  return {
+    alternates,
+    clientPage: result.clientPage === true,
+    defaultAlternateHref,
+    lang: result.locale ?? options.config.lang,
+    loaderSrc: options.loaderSrc,
+    meta: result.meta,
+    navigationSrc: navigationSrcFor(options, result.navigation, result.clientPage === true),
+    page: result.page,
+    pathname,
+    pwa: options.config.pwa,
+    scriptNonce: nonce,
+    site: options.config.site,
+    stylesheets: options.stylesheets,
+    title: result.title,
+  };
+}
+
+function renderedResponse(args: {
+  options: PageResponseOptions;
+  pathname: string | undefined;
+  result: RenderedResult;
+  status: number;
+}): Response {
+  const { options, pathname, result, status } = args,
+    nonce = nonceFor(options.config),
+    policy = contentSecurityPolicy(options.config.csp, nonce, { dev: options.dev }),
+    html = renderDocument(documentOptions({ nonce, options, pathname, result }));
+  return new Response(options.transformHtml?.(html, nonce) ?? html, {
+    headers: htmlHeaders(policy),
+    status,
+  });
+}
+
+async function streamResponse(
+  options: PageResponseOptions,
+  outcome: Extract<RuntimeResult, { stream: unknown }>,
+): Promise<Response> {
+  const { stream } = outcome,
+    nonce = nonceFor(options.config, stream.nonce),
+    policy = contentSecurityPolicy(options.config.csp, nonce, { dev: options.dev }),
+    { alternates, defaultAlternateHref } = alternateHrefs(
+      stream.alternates,
+      options.config.site,
+      options.config.i18n?.defaultLocale ?? options.config.lang,
+    ),
+    navigation =
+      stream.navigation ?? (options.config.swapNavigation === true ? "swap" : "document");
+  const response = await streamDocumentResponse(stream, {
+    alternates,
+    csp: policy,
+    defaultAlternateHref,
+    lang: stream.locale ?? options.config.lang,
+    loaderSrc: options.loaderSrc,
+    navigation,
+    pathname: options.pathname,
+    pwa: options.config.pwa,
+    scriptNonce: nonce,
+    site: options.config.site,
+    stylesheets: options.stylesheets,
+    transformTail: options.transformHtml,
+  });
+  return response;
+}
+
+function localizedErrorPath(
   config: KamskiConfig,
-  declared: NavigationKind | undefined,
-  clientPage?: boolean,
-): NavigationKind {
-  return (
-    declared ??
-    effectiveNavigation(clientPage === true ? "client" : "static", undefined, config.swapNavigation)
-  );
-}
-
-function documentResponse(
-  options: PageResponseOptions & {
-    status: number;
-    rendered: RuntimeRendered;
-    pathname: string | undefined;
-  },
-): Response {
-  const { config, loaderSrc, rendered } = options,
-    nonce = responseNonce(config),
-    html = renderDocument({
-      ...alternateHrefs(rendered.alternates, config.site, config.i18n?.defaultLocale),
-      lang: rendered.locale ?? config.lang,
-      loaderSrc,
-      stylesheets: options.stylesheets,
-      meta: rendered.meta,
-      pathname: options.pathname,
-      site: config.site,
-      ...(config.pwa === undefined ? {} : { pwa: config.pwa }),
-      scriptNonce: nonce,
-      clientPage: rendered.clientPage,
-      ...navigationSpread({
-        clientPage: rendered.clientPage,
-        islandCount: rendered.page.islands.length,
-        loaderSrc,
-        navigation: navigationOf(config, rendered.navigation, rendered.clientPage),
-      }),
-      page: rendered.page,
-      title: rendered.title,
-    });
-  return new Response(
-    options.transformHtml === undefined ? html : options.transformHtml(html, nonce),
-    {
-      headers: htmlHeaders(contentSecurityPolicy(config.csp, nonce, { dev: options.dev })),
-      status: options.status,
-    },
-  );
-}
-
-function errorPagePathname(options: PageResponseOptions, pattern: string): string {
-  if (options.config.i18n === undefined || options.pathname === undefined) {
-    return pattern;
+  pathname: string | undefined,
+  page: string,
+): string {
+  if (config.i18n === undefined || pathname === undefined) {
+    return page;
   }
-  const split = splitLocalePath(options.pathname, options.config.i18n);
-  return split === null ? pattern : localizePath(pattern, split.locale, options.config.i18n);
+  const first = firstPathSegment(pathname);
+  if (
+    config.i18n.locales.includes(first) &&
+    (first !== config.i18n.defaultLocale || config.i18n.prefixDefaultLocale)
+  ) {
+    return `/${first}${page}`;
+  }
+  return page;
 }
 
-export function notFoundResponse(
-  options: PageResponseOptions & {
-    hasNotfound: boolean;
-    renderer: PageRenderer;
-  },
-): Promise<Response> | Response {
-  if (!options.hasNotfound) {
-    return textResponse(404, "not found");
-  }
-  return (async (): Promise<Response> => {
-    const rendered = await options.renderer.renderRoute(
-      "/404",
-      errorPagePathname(options, "/404"),
-      {},
-      options.config,
-    );
-    if ("page" in rendered) {
-      return documentResponse({
-        ...options,
-        pathname: errorPagePathname(options, "/404"),
-        rendered,
-        status: 404,
-      });
+export interface PageResponseState {
+  config: KamskiConfig;
+  hasError: boolean;
+  hasNotfound: boolean;
+  module: RouteRenderer;
+  stylesheets?: readonly string[] | undefined;
+}
+
+function stateOptions(
+  state: PageResponseState,
+  loaderSrc: string,
+  pathname: string | undefined,
+): PageResponseOptions & { hasError: boolean; hasNotfound: boolean; renderer: RouteRenderer } {
+  return {
+    config: state.config,
+    hasError: state.hasError,
+    hasNotfound: state.hasNotfound,
+    loaderSrc,
+    pathname,
+    renderer: state.module,
+    stylesheets: state.stylesheets,
+  };
+}
+
+export async function notFoundResponse(
+  optionsOrState:
+    | (PageResponseOptions & { hasNotfound: boolean; renderer: RouteRenderer })
+    | PageResponseState,
+  loaderSrc?: string,
+  pathname?: string,
+): Promise<Response> {
+  const options =
+    "config" in optionsOrState && "renderer" in optionsOrState
+      ? optionsOrState
+      : stateOptions(optionsOrState, loaderSrc ?? "", pathname);
+  if (options.hasNotfound) {
+    const errorPath = localizedErrorPath(options.config, options.pathname, "/404"),
+      outcome = await options.renderer.renderRoute("/404", errorPath);
+    if ("page" in outcome) {
+      return renderedResponse({ options, pathname: errorPath, result: outcome, status: 404 });
     }
-    return textResponse(404, "not found");
-  })();
+  }
+  return textResponse("not found", 404);
 }
 
-export function errorResponse(
-  options: PageResponseOptions & {
-    fallbackText: string;
-    hasError: boolean;
-    renderer: PageRenderer;
-  },
-): Promise<Response> | Response {
-  if (!options.hasError) {
-    return textResponse(500, options.fallbackText);
+export async function errorResponse(
+  input:
+    | (PageResponseOptions & {
+        fallbackText: string;
+        hasError: boolean;
+        renderer: RouteRenderer;
+      })
+    | {
+        accept: string | null;
+        error: unknown;
+        loaderSrc: string;
+        pathname: string;
+        state: PageResponseState;
+      },
+): Promise<Response> {
+  const options =
+    "state" in input
+      ? {
+          ...stateOptions(input.state, input.loaderSrc, input.pathname),
+          fallbackText: errorFallbackText(input.error),
+        }
+      : input;
+  if (
+    "state" in input &&
+    input.accept !== null &&
+    !input.accept.includes("text/html") &&
+    !input.accept.includes("*/*")
+  ) {
+    return textResponse(options.fallbackText, 500);
   }
-  return (async (): Promise<Response> => {
+  if (options.hasError) {
     try {
-      const rendered = await options.renderer.renderRoute(
-        "/500",
-        errorPagePathname(options, "/500"),
-        {},
-        options.config,
-      );
-      if ("page" in rendered) {
-        return documentResponse({
-          ...options,
-          pathname: errorPagePathname(options, "/500"),
-          rendered,
-          status: 500,
-        });
+      const outcome = await options.renderer.renderRoute("/500", "/500");
+      if ("page" in outcome) {
+        return renderedResponse({ options, pathname: "/500", result: outcome, status: 500 });
       }
     } catch {
-      return textResponse(500, options.fallbackText);
+      return textResponse(options.fallbackText, 500);
     }
-    return textResponse(500, options.fallbackText);
-  })();
+  }
+  return textResponse(options.fallbackText, 500);
 }
 
-export function outcomeToResponse(
-  options: PageResponseOptions & {
-    outcome: RuntimeRenderResult;
-    hasNotfound: boolean;
-    renderer: PageRenderer;
-  },
-): Promise<Response | null> | Response | null {
-  const { config, loaderSrc, outcome } = options;
-  if ("stream" in outcome) {
-    const nonce = outcome.stream.nonce ?? responseNonce(config);
-    return streamDocumentResponse(outcome.stream, {
-      ...alternateHrefs(outcome.stream.alternates, config.site, config.i18n?.defaultLocale),
-      csp: contentSecurityPolicy(config.csp, nonce, { dev: options.dev }),
-      lang: outcome.stream.locale ?? config.lang,
-      loaderSrc,
-      stylesheets: options.stylesheets,
-      navigation: navigationOf(config, outcome.stream.navigation),
-      pathname: options.pathname,
-      scriptNonce: nonce,
-      site: config.site,
-      ...(config.pwa === undefined ? {} : { pwa: config.pwa }),
-      transformTail: options.transformHtml,
-    });
-  }
-  if ("page" in outcome) {
-    return documentResponse({
-      ...options,
-      pathname: options.pathname,
-      rendered: outcome,
-      status: 200,
-    });
-  }
+export async function outcomeToResponse(
+  input:
+    | (PageResponseOptions & {
+        hasNotfound: boolean;
+        outcome: RuntimeResult;
+        renderer: RouteRenderer;
+      })
+    | {
+        loaderSrc: string;
+        outcome: RuntimeResult;
+        pathname: string;
+        state: PageResponseState;
+      },
+): Promise<Response | null> {
+  const options =
+      "state" in input
+        ? { ...stateOptions(input.state, input.loaderSrc, input.pathname), outcome: input.outcome }
+        : input,
+    { outcome } = options;
   if ("redirect" in outcome) {
     return new Response(null, {
       headers: redirectHeaders(outcome.redirect.url),
@@ -193,7 +259,15 @@ export function outcomeToResponse(
     });
   }
   if ("notfound" in outcome) {
-    return notFoundResponse(options);
+    const response = await notFoundResponse(options);
+    return response;
+  }
+  if ("stream" in outcome) {
+    const response = await streamResponse(options, outcome);
+    return response;
+  }
+  if ("page" in outcome) {
+    return renderedResponse({ options, pathname: options.pathname, result: outcome, status: 200 });
   }
   return null;
 }

@@ -1,204 +1,94 @@
 import {
-  isSpaRoute,
   sameSpaScope,
   splitClientLocale,
   type ClientI18n,
   type ClientRouteMatch,
 } from "./route-table.ts";
-import { localePrefix } from "@kamski-js/i18n";
 
-export type NavigationDecision = "spa" | "swap" | "document";
+export type NavigationDecision = "document" | "spa" | "swap";
 
 export function decideNavigation(
   current: ClientRouteMatch | null,
   target: ClientRouteMatch | null,
   hasRoutes: boolean,
 ): NavigationDecision {
-  if (!hasRoutes) {
-    return "swap";
-  }
   if (current !== null && target !== null && sameSpaScope(current, target)) {
     return "spa";
   }
-  if (isSpaRoute(current) || target?.route.render === "client") {
-    return "document";
-  }
   if (
     target?.route.navigation === "swap" &&
-    (current === null || current.route.navigation === "swap")
+    current?.route.navigation !== "document" &&
+    !(hasRoutes && current?.route.navigation === "spa")
   ) {
     return "swap";
   }
   return "document";
 }
 
-const REMOVED_TAGS: ReadonlySet<string> = new Set([
-  "BASE",
-  "EMBED",
-  "IFRAME",
-  "META",
-  "OBJECT",
-  "base",
-  "embed",
-  "iframe",
-  "meta",
-  "object",
-]);
-const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
-  "action",
-  "background",
-  "cite",
-  "data",
-  "dynsrc",
-  "formaction",
-  "href",
-  "longdesc",
-  "lowsrc",
-  "manifest",
-  "poster",
-  "src",
-  "xlink:href",
-]);
+const URL_ATTRIBUTES = new Set(["action", "formaction", "href", "src", "xlink:href"]);
 
-function isUnsafeUrl(raw: string): boolean {
-  const value = raw
+function isUnsafeUrl(value: string): boolean {
+  const normalized = value
     .replaceAll(/[\t\n\r]/gu, "")
-    .trimStart()
+    .replace(/^[\s\uFEFF]+/u, "")
     .toLowerCase();
   return (
-    value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
-    value.startsWith("vbscript:") ||
-    value.startsWith("data:text/html")
+    normalized.startsWith(["java", "script:"].join("")) ||
+    normalized.startsWith("vbscript:") ||
+    normalized.startsWith("data:text/html")
   );
-}
-
-function sanitizeAttributes(el: Element): void {
-  const attrs = el.attributes;
-  for (let i = attrs.length - 1; i >= 0; i -= 1) {
-    const attr = attrs[i] as Attr,
-      rawName = attr.name,
-      name = rawName.toLowerCase();
-    if (name.startsWith("on") || name === "ping" || name === "srcdoc") {
-      el.removeAttribute(rawName);
-    } else if (URL_ATTRIBUTES.has(name) && isUnsafeUrl(attr.value)) {
-      el.removeAttribute(rawName);
-    }
-  }
 }
 
 export function sanitizeDocument(doc: Document): void {
-  for (const el of doc.querySelectorAll("*")) {
-    const tag = el.tagName;
-    if (
-      REMOVED_TAGS.has(tag) ||
-      ((tag === "SCRIPT" || tag === "script") && el.hasAttribute("src"))
-    ) {
-      el.remove();
-    } else {
-      sanitizeAttributes(el);
+  for (const element of doc.querySelectorAll("base, embed, iframe, object, script[src]")) {
+    element.remove();
+  }
+  for (const meta of doc.querySelectorAll("meta")) {
+    if (meta.getAttribute("http-equiv")?.toLowerCase() === "refresh") {
+      meta.remove();
+    }
+  }
+  for (const element of doc.querySelectorAll("*")) {
+    for (const attribute of element.attributes) {
+      const name = attribute.name.toLowerCase();
+      if (
+        name.startsWith("on") ||
+        name === "ping" ||
+        name === "srcdoc" ||
+        (URL_ATTRIBUTES.has(name) && isUnsafeUrl(attribute.value))
+      ) {
+        element.removeAttribute(attribute.name);
+      }
     }
   }
 }
 
-interface HistoryState {
-  kamskiScroll?: number;
+function localizedPath(path: string, locale: string, i18n: ClientI18n): string {
+  const split = splitClientLocale(path, i18n.defaultLocale, {
+      ...i18n,
+      prefixDefaultLocale: true,
+    }),
+    base = split?.path ?? path;
+  if (locale === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
+    return base;
+  }
+  return base === "/" ? `/${locale}` : `/${locale}${base}`;
 }
 
-export function scrollFromState(state: unknown): number | undefined {
-  if (typeof state === "object" && state !== null) {
-    const value = (state as HistoryState).kamskiScroll;
-    return typeof value === "number" ? value : undefined;
-  }
-  return undefined;
-}
+let cachedAnchors: HTMLAnchorElement[] = [];
+let cachedTargetPath: string | null = null;
 
-export function saveScroll(): void {
-  const state: unknown = globalThis.history.state,
-    base = typeof state === "object" && state !== null ? state : {};
-  globalThis.history.replaceState(
-    { ...base, kamskiScroll: globalThis.scrollY },
-    "",
-    globalThis.location.href,
-  );
+function switcherAnchors(previousPath: string): HTMLAnchorElement[] {
+  if (
+    cachedTargetPath === previousPath &&
+    cachedAnchors.length > 0 &&
+    cachedAnchors.every((anchor) => anchor.isConnected)
+  ) {
+    return cachedAnchors;
+  }
+  cachedAnchors = [...document.querySelectorAll<HTMLAnchorElement>("a[hreflang]")];
+  return cachedAnchors;
 }
-
-export function scrollFor(url: string, restore?: number): void {
-  if (restore !== undefined) {
-    globalThis.scrollTo(0, restore);
-    return;
-  }
-  const { hash } = new URL(url, globalThis.location.href);
-  if (hash.length > 1) {
-    const id = decodeURIComponent(hash.slice(1)).replaceAll('"', String.raw`\"`);
-    const target = document.querySelector(`[id="${id}"]`);
-    if (target !== null) {
-      target.scrollIntoView();
-      return;
-    }
-  }
-  globalThis.scrollTo(0, 0);
-}
-
-export function anchorOf(event: Event): HTMLAnchorElement | null {
-  const { target } = event;
-  if (!(target instanceof Element)) {
-    return null;
-  }
-  const anchor = target.closest<HTMLAnchorElement>("a[href]");
-  if (anchor === null || anchor.hasAttribute("download")) {
-    return null;
-  }
-  const targetAttr = anchor.getAttribute("target");
-  if (targetAttr !== null && targetAttr !== "_self") {
-    return null;
-  }
-  return anchor;
-}
-
-export async function fetchNavigationHtml(url: string): Promise<string> {
-  const response = await globalThis.fetch(url, {
-    headers: { "x-kamski-navigation": "1" },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `navigation fetch answered status ${response.status}: the target page did not render, so navigation falls back to a document load`,
-    );
-  }
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("text/html")) {
-    throw new Error(
-      "navigation fetch did not return HTML: the target answered with a non-HTML content type, so navigation falls back to a document load",
-    );
-  }
-  const finalUrl = new URL(response.url || url, globalThis.location.href);
-  if (finalUrl.origin !== globalThis.location.origin) {
-    throw new Error(
-      "navigation fetch redirected to another origin: swap navigation stays on this origin, so navigation falls back to a document load",
-    );
-  }
-  return response.text();
-}
-
-function localizedClientPath(path: string, locale: string, i18n: ClientI18n): string {
-  const prefix = localePrefix(locale, i18n);
-  if (prefix === "") {
-    return path;
-  }
-  return path === "/" ? prefix : `${prefix}${path}`;
-}
-
-interface SwitcherAnchor {
-  anchor: HTMLAnchorElement;
-  locale: string;
-}
-
-interface SwitcherCache {
-  anchors: SwitcherAnchor[];
-  i18n: ClientI18n;
-  targetPath: string;
-}
-
-let switcherCache: SwitcherCache | null = null;
 
 export function syncAlternateLinks(
   previousPath: string | undefined,
@@ -208,124 +98,127 @@ export function syncAlternateLinks(
   if (i18n === undefined) {
     return;
   }
-  const target = new URL(targetUrl, globalThis.location.href),
-    split = splitClientLocale(target.pathname, i18n.defaultLocale, i18n);
-  if (split === null) {
+  const target = new URL(targetUrl, globalThis.location.href);
+  if (splitClientLocale(target.pathname, i18n.defaultLocale, i18n) === null) {
     return;
   }
-  for (const link of document.head.querySelectorAll<HTMLLinkElement>(
-    'link[rel="alternate"][hreflang]',
-  )) {
-    const declared = link.getAttribute("hreflang") as string,
-      locale = declared === "x-default" ? i18n.defaultLocale : declared;
+  for (const link of document.head.querySelectorAll<HTMLLinkElement>("link[hreflang]")) {
+    const { hreflang } = link,
+      locale = hreflang === "x-default" ? i18n.defaultLocale : hreflang;
     if (i18n.locales.includes(locale)) {
-      const href = new URL(link.href, globalThis.location.href);
-      href.pathname = localizedClientPath(split.path, locale, i18n);
-      if (link.href !== href.href) {
-        link.href = href.href;
+      const current = link.getAttribute("href") ?? "",
+        origin = /^https?:\/\/[^/]+/u.exec(current)?.[0] ?? "",
+        next = `${origin}${localizedPath(target.pathname, locale, i18n)}`;
+      if (current !== next) {
+        link.href = next;
       }
     }
   }
   if (previousPath === undefined) {
+    cachedTargetPath = target.pathname;
     return;
   }
-  const hrefByLocale = new Map<string, string>();
-  const hrefFor = (locale: string): string => {
-    let href = hrefByLocale.get(locale);
-    if (href === undefined) {
-      href = `${localizedClientPath(split.path, locale, i18n)}${target.search}${target.hash}`;
-      hrefByLocale.set(locale, href);
-    }
-    return href;
-  };
-  const cached = switcherCache;
-  if (
-    cached?.i18n === i18n &&
-    cached.targetPath === previousPath &&
-    cached.anchors.length > 0 &&
-    cached.anchors.every((entry) => entry.anchor.isConnected)
-  ) {
-    for (const entry of cached.anchors) {
-      const href = hrefFor(entry.locale);
-      if (entry.anchor.getAttribute("href") !== href) {
-        entry.anchor.href = href;
-      }
-    }
-    cached.targetPath = split.path;
-    return;
-  }
-  const anchors: SwitcherAnchor[] = [];
-  for (const anchor of document.body.querySelectorAll<HTMLAnchorElement>("a[href][hreflang]")) {
-    const locale = anchor.getAttribute("hreflang") as string;
-    if (i18n.locales.includes(locale) && anchor.origin === globalThis.location.origin) {
-      const anchorSplit = splitClientLocale(anchor.pathname, i18n.defaultLocale, i18n);
-      if (anchorSplit?.path === previousPath) {
-        anchors.push({ anchor, locale });
-        anchor.href = hrefFor(locale);
+  for (const anchor of switcherAnchors(previousPath)) {
+    const locale = anchor.hreflang,
+      href = anchor.getAttribute("href") ?? "";
+    if (
+      i18n.locales.includes(locale) &&
+      href.startsWith("/") &&
+      !href.startsWith("//") &&
+      href.split(/[?#]/u)[0] === localizedPath(previousPath, locale, i18n)
+    ) {
+      const next = `${localizedPath(target.pathname, locale, i18n)}${target.search}${target.hash}`;
+      if (href !== next) {
+        anchor.href = next;
       }
     }
   }
-  switcherCache = { anchors, i18n, targetPath: split.path };
+  cachedTargetPath = target.pathname;
 }
 
-function focusElement(element: Element): void {
-  const target = element as HTMLElement;
-  if (!target.hasAttribute("tabindex")) {
-    target.setAttribute("tabindex", "-1");
+export function scrollFromState(state: unknown): number | undefined {
+  if (typeof state !== "object" || state === null) {
+    return undefined;
   }
-  target.focus({ preventScroll: true });
+  const value = (state as Record<string, unknown>).kamskiScroll;
+  return typeof value === "number" ? value : undefined;
 }
 
-export function focusRendered(root: Element, kind: "error" | "page"): void {
-  const target =
-    (kind === "error" ? root.querySelector('[role="alert"]') : null) ??
-    root.querySelector("h1") ??
-    root;
-  focusElement(target);
-}
-
-export interface NavigateOptions {
-  replace?: boolean;
-}
-
-export function navigate(url: string, options?: NavigateOptions): void {
-  const handled = !globalThis.dispatchEvent(
-    new CustomEvent("kamski:navigate", {
-      cancelable: true,
-      detail: { replace: options?.replace === true, url },
-    }),
+export function saveScroll(): void {
+  const state = globalThis.history.state as unknown,
+    base = typeof state === "object" && state !== null ? (state as Record<string, unknown>) : {};
+  if (scrollFromState(state) === globalThis.scrollY) {
+    return;
+  }
+  globalThis.history.replaceState(
+    { ...base, kamskiScroll: globalThis.scrollY },
+    "",
+    globalThis.location.href,
   );
-  if (!handled) {
-    if (options?.replace === true) {
-      globalThis.location.replace(url);
-    } else {
-      globalThis.location.assign(url);
-    }
-  }
+}
+
+function elementById(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[id="${id.replaceAll('"', String.raw`\"`)}"]`);
 }
 
 export function focusHashTarget(url: string): boolean {
-  const { hash } = new URL(url, globalThis.location.href);
+  const hash = url.includes("#") ? url.slice(url.indexOf("#")) : url;
   if (hash.length <= 1) {
     return false;
   }
-  const id = decodeURIComponent(hash.slice(1)).replaceAll('"', String.raw`\"`);
-  const target = document.querySelector<HTMLElement>(`[id="${id}"]`);
+  const target = elementById(decodeURIComponent(hash.slice(1)));
   if (target === null) {
     return false;
   }
-  focusElement(target);
+  if (!target.hasAttribute("tabindex")) {
+    target.setAttribute("tabindex", "-1");
+  }
+  target.focus();
   target.scrollIntoView();
   return true;
 }
 
-export function focusSwappedDocument(url: string, push: boolean): void {
-  if (push && focusHashTarget(url)) {
+export function focusSwappedDocument(url: string, focus = true): void {
+  if (!focus) {
+    return;
+  }
+  if (focusHashTarget(url)) {
     return;
   }
   const target =
     document.body.querySelector<HTMLElement>("h1") ??
-    document.body.querySelector<HTMLElement>("main") ??
-    document.body;
-  focusElement(target);
+    document.body.querySelector<HTMLElement>("main");
+  if (target !== null) {
+    if (!target.hasAttribute("tabindex")) {
+      target.setAttribute("tabindex", "-1");
+    }
+    target.focus();
+  }
+}
+
+export function scrollFor(url: string, saved?: number): void {
+  const { hash } = new URL(url, globalThis.location.href);
+  if (hash.length > 1) {
+    const target = elementById(decodeURIComponent(hash.slice(1)));
+    if (target !== null) {
+      target.scrollIntoView();
+      return;
+    }
+  }
+  globalThis.scrollTo(0, saved ?? 0);
+}
+
+export async function fetchNavigationHtml(url: string): Promise<string> {
+  const response = await fetch(url, { headers: { "x-kamski-navigation": "1" } });
+  if (!response.ok) {
+    throw new Error(`navigation fetch answered status ${response.status}`);
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.startsWith("text/html")) {
+    throw new Error("navigation fetch did not return HTML");
+  }
+  if (response.url !== "" && new URL(response.url).origin !== globalThis.location.origin) {
+    throw new Error("navigation fetch redirected to another origin");
+  }
+  return response.text();
 }

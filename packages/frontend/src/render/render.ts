@@ -1,17 +1,20 @@
-import { type VNode, h } from "preact";
+import { h, type ComponentChildren } from "preact";
 import { renderToString } from "preact-render-to-string";
-import { EMPTY_IMAGE_MANIFEST, ImageContext, type ImageManifest } from "./image.ts";
+import { escapeAttr, escapeText } from "../escape.ts";
+import type { PwaConfig } from "../config-pwa.ts";
+import type { PageMeta } from "../routing/page-meta.ts";
+import { ImageContext, type ImageManifest } from "./image.ts";
 import {
-  IslandContext,
+  createIslandCollector,
+  IslandCollectorContext,
+  type IslandDefinitionLike,
   type IslandInfo,
   type IslandInstance,
-  createIslandCollector,
 } from "./island.ts";
-import type { PageMeta } from "../routing/manifest.ts";
 import { metaHead } from "./meta-head.ts";
-import { escapeAttr, escapeText } from "../escape.ts";
 
 export { escapeAttr, escapeText } from "../escape.ts";
+export type { IslandInstance } from "./island.ts";
 
 export interface RenderedPage {
   bodyHtml: string;
@@ -19,37 +22,113 @@ export interface RenderedPage {
 }
 
 export interface RenderPageOptions {
-  islandInfo?: ReadonlyMap<object, IslandInfo>;
-  imageManifest?: ImageManifest;
+  imageManifest?: ImageManifest | undefined;
+  islandInfo?: Map<object, IslandInfo> | undefined;
 }
 
-export function renderPage<P>(node: VNode<P>, options?: RenderPageOptions): RenderedPage {
-  const info = options?.islandInfo,
-    collector = createIslandCollector((definition) => info?.get(definition)),
-    wrapped = h(
-      IslandContext.Provider,
-      { value: collector },
-      h(ImageContext.Provider, { value: options?.imageManifest ?? EMPTY_IMAGE_MANIFEST }, node),
+export function renderPage(node: ComponentChildren, options: RenderPageOptions = {}): RenderedPage {
+  const collector = createIslandCollector((definition: IslandDefinitionLike) =>
+      options.islandInfo?.get(definition),
     ),
-    bodyHtml = renderToString(wrapped);
-  return { bodyHtml, islands: collector.instances };
+    tree = h(
+      IslandCollectorContext.Provider,
+      { value: collector },
+      h(ImageContext.Provider, { value: options.imageManifest ?? null }, node),
+    );
+  return { bodyHtml: renderToString(tree), islands: collector.instances };
+}
+
+export interface DocumentAlternate {
+  href: string;
+  locale: string;
 }
 
 export interface DocumentOptions {
-  title: string;
-  lang?: string;
-  page: RenderedPage;
-  loaderSrc?: string;
-  stylesheets?: readonly string[] | undefined;
-  navigationSrc?: string | undefined;
+  alternates?: readonly DocumentAlternate[] | undefined;
   clientPage?: boolean | undefined;
-  meta?: PageMeta | undefined;
-  pathname?: string | undefined;
-  site?: string | undefined;
-  pwa?: { themeColor: string } | undefined;
-  scriptNonce?: string | undefined;
-  alternates?: readonly { locale: string; href: string }[] | undefined;
   defaultAlternateHref?: string | undefined;
+  lang?: string | undefined;
+  loaderSrc?: string | undefined;
+  meta?: PageMeta | undefined;
+  navigationSrc?: string | undefined;
+  page: RenderedPage;
+  pathname?: string | undefined;
+  pwa?: Pick<PwaConfig, "themeColor"> | undefined;
+  scriptNonce?: string | undefined;
+  site?: string | undefined;
+  stylesheets?: readonly string[] | undefined;
+  title: string;
+}
+
+export function documentHead(options: Omit<DocumentOptions, "page">): string {
+  const lines = [
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${escapeText(options.title)}</title>`,
+  ];
+  const meta = metaHead({
+    meta: options.meta,
+    pathname: options.pathname,
+    site: options.site,
+    title: options.title,
+  });
+  if (meta !== "") {
+    lines.push(meta.replace(/\n$/u, ""));
+  }
+  for (const alternate of options.alternates ?? []) {
+    lines.push(
+      `<link rel="alternate" hreflang="${escapeAttr(alternate.locale)}" href="${escapeAttr(alternate.href)}">`,
+    );
+  }
+  if (options.defaultAlternateHref !== undefined) {
+    lines.push(
+      `<link rel="alternate" hreflang="x-default" href="${escapeAttr(options.defaultAlternateHref)}">`,
+    );
+  }
+  if (options.pwa !== undefined) {
+    lines.push(
+      '<link rel="manifest" href="/manifest.webmanifest">',
+      `<meta name="theme-color" content="${escapeAttr(options.pwa.themeColor)}">`,
+    );
+  }
+  for (const stylesheet of options.stylesheets ?? []) {
+    lines.push(`<link rel="stylesheet" href="${escapeAttr(stylesheet)}">`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function nonceAttr(options: DocumentOptions): string {
+  return options.scriptNonce === undefined ? "" : ` nonce="${escapeAttr(options.scriptNonce)}"`;
+}
+
+export function documentTail(options: DocumentOptions): string {
+  const lines: string[] = [];
+  if (options.page.islands.length > 0) {
+    if (options.loaderSrc === undefined) {
+      throw new Error("loaderSrc is required when the page has islands");
+    }
+    const payload = JSON.stringify(options.page.islands).replaceAll("<", String.raw`\u003c`);
+    lines.push(
+      `<script type="application/json" data-kamski-payload${nonceAttr(options)}>${payload}</script>`,
+      `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonceAttr(options)}></script>`,
+    );
+  } else if (options.clientPage === true) {
+    if (options.loaderSrc === undefined) {
+      throw new Error("loaderSrc is required when the page renders in the browser");
+    }
+    lines.push(
+      `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonceAttr(options)}></script>`,
+    );
+  }
+  if (options.navigationSrc !== undefined) {
+    lines.push(
+      `<script type="module" src="${escapeAttr(options.navigationSrc)}"${nonceAttr(options)}></script>`,
+    );
+  }
+  if (options.pwa !== undefined) {
+    lines.push(`<script src="/kamski-sw-register.js"${nonceAttr(options)}></script>`);
+  }
+  return lines.length === 0 ? "" : `${lines.join("\n")}\n`;
 }
 
 export interface DocumentParts {
@@ -57,68 +136,13 @@ export interface DocumentParts {
   tail: string;
 }
 
-export function documentHead(options: Omit<DocumentOptions, "page">): string {
-  let head =
-    `<!doctype html>\n<html lang="${escapeAttr(options.lang ?? "en")}">\n<head>\n` +
-    `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
-    `<title>${escapeText(options.title)}</title>\n`;
-  head += metaHead({
-    meta: options.meta,
-    pathname: options.pathname,
-    site: options.site,
-    title: options.title,
-  });
-  if (options.pwa !== undefined) {
-    head +=
-      '<link rel="manifest" href="/manifest.webmanifest">\n' +
-      `<meta name="theme-color" content="${escapeAttr(options.pwa.themeColor)}">\n`;
-  }
-  for (const stylesheet of options.stylesheets ?? []) {
-    head += `<link rel="stylesheet" href="${escapeAttr(stylesheet)}">\n`;
-  }
-  for (const alternate of options.alternates ?? []) {
-    head += `<link rel="alternate" hreflang="${escapeAttr(alternate.locale)}" href="${escapeAttr(alternate.href)}">\n`;
-  }
-  if (options.defaultAlternateHref !== undefined) {
-    head += `<link rel="alternate" hreflang="x-default" href="${escapeAttr(options.defaultAlternateHref)}">\n`;
-  }
-  head += "</head>\n<body>\n";
-  return head;
-}
-
-export function documentTail(options: DocumentOptions): string {
-  const { page } = options,
-    nonce = options.scriptNonce === undefined ? "" : ` nonce="${escapeAttr(options.scriptNonce)}"`;
-  let tail = "\n";
-  if (page.islands.length > 0 || options.clientPage === true) {
-    if (options.loaderSrc === undefined) {
-      throw new Error(
-        page.islands.length > 0
-          ? "loaderSrc is required when the page has islands"
-          : "loaderSrc is required when the page renders in the browser",
-      );
-    }
-    if (page.islands.length > 0) {
-      const serialized = JSON.stringify(page.islands),
-        payload = serialized.includes("<")
-          ? serialized.replaceAll("<", String.raw`\u003c`)
-          : serialized;
-      tail += `<script type="application/json" data-kamski-payload${nonce}>${payload}</script>\n`;
-    }
-    tail += `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonce}></script>\n`;
-  }
-  if (options.pwa !== undefined) {
-    tail += `<script type="module" src="/kamski-sw-register.js"${nonce}></script>\n`;
-  }
-  if (options.navigationSrc !== undefined) {
-    tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"${nonce}></script>\n`;
-  }
-  tail += "</body>\n</html>\n";
-  return tail;
-}
-
 export function documentParts(options: DocumentOptions): DocumentParts {
-  return { head: documentHead(options), tail: documentTail(options) };
+  const lang = options.lang ?? "en",
+    tail = documentTail(options);
+  return {
+    head: `<!doctype html>\n<html lang="${escapeAttr(lang)}">\n<head>\n${documentHead(options)}</head>\n<body>\n`,
+    tail: `\n${tail}</body>\n</html>\n`,
+  };
 }
 
 export function renderDocument(options: DocumentOptions): string {

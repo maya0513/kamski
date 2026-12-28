@@ -1,16 +1,25 @@
 import type { ClientRoute } from "../routing/navigation.ts";
-import { createRouter, type Router } from "../routing/router.ts";
-import { splitLocalePath, type LocalePathConfig } from "@kamski-js/i18n";
+import {
+  matchSegments,
+  parsePattern,
+  splitPathname,
+  type RouteParams,
+} from "../routing/route-pattern.ts";
+import { sortByPattern } from "../routing/router.ts";
 
 export type { ClientRoute } from "../routing/navigation.ts";
 
-export type ClientI18n = LocalePathConfig;
+export interface ClientI18n {
+  defaultLocale: string;
+  locales: readonly string[];
+  prefixDefaultLocale: boolean;
+}
 
 export interface ClientRouteMatch {
-  route: ClientRoute;
-  params: Record<string, string | string[]>;
   locale: string;
+  params: RouteParams;
   pathname: string;
+  route: ClientRoute;
 }
 
 export function splitClientLocale(
@@ -18,37 +27,64 @@ export function splitClientLocale(
   lang: string,
   i18n: ClientI18n | undefined,
 ): { locale: string; path: string } | null {
-  return i18n === undefined ? { locale: lang, path: pathname } : splitLocalePath(pathname, i18n);
+  if (i18n === undefined) {
+    return { locale: lang, path: pathname };
+  }
+  const segments = pathname.split("/").filter((segment) => segment !== ""),
+    [first] = segments;
+  if (first !== undefined && i18n.locales.includes(first)) {
+    if (first === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
+      return null;
+    }
+    const rest = segments.slice(1);
+    return { locale: first, path: rest.length === 0 ? "/" : `/${rest.join("/")}` };
+  }
+  if (i18n.prefixDefaultLocale) {
+    return null;
+  }
+  return { locale: i18n.defaultLocale, path: pathname };
 }
 
-const routerByRoutes = new WeakMap<readonly ClientRoute[], Router<ClientRoute>>();
+interface PreparedRoute {
+  route: ClientRoute;
+  segments: ReturnType<typeof parsePattern>;
+}
 
-function routerFor(routes: readonly ClientRoute[]): Router<ClientRoute> {
-  let router = routerByRoutes.get(routes);
-  if (router === undefined) {
-    router = createRouter(routes.map((route) => ({ pattern: route.pattern, value: route })));
-    routerByRoutes.set(routes, router);
+const preparedTables = new WeakMap<readonly ClientRoute[], PreparedRoute[]>();
+
+function prepare(routes: readonly ClientRoute[]): PreparedRoute[] {
+  let prepared = preparedTables.get(routes);
+  if (prepared === undefined) {
+    prepared = sortByPattern(routes).map((route) => ({
+      route,
+      segments: parsePattern(route.pattern),
+    }));
+    preparedTables.set(routes, prepared);
   }
-  return router;
+  return prepared;
 }
 
 export function matchClientRoute(
   routes: readonly ClientRoute[],
   pathname: string,
-  options: { lang: string; i18n: ClientI18n | undefined },
+  options: { i18n: ClientI18n | undefined; lang: string },
 ): ClientRouteMatch | null {
   const split = splitClientLocale(pathname, options.lang, options.i18n);
   if (split === null) {
     return null;
   }
-  const found = routerFor(routes).match(split.path);
-  return found === null
-    ? null
-    : { locale: split.locale, params: found.params, pathname: split.path, route: found.value };
+  const segments = splitPathname(split.path);
+  for (const prepared of prepare(routes)) {
+    const params = matchSegments(prepared.segments, segments);
+    if (params !== null) {
+      return { locale: split.locale, params, pathname: split.path, route: prepared.route };
+    }
+  }
+  return null;
 }
 
 export function isSpaRoute(match: ClientRouteMatch | null): boolean {
-  return match?.route.render === "client" && match.route.navigation === "spa";
+  return match?.route.navigation === "spa";
 }
 
 export function sameSpaScope(a: ClientRouteMatch, b: ClientRouteMatch): boolean {

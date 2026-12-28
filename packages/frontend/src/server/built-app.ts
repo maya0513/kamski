@@ -1,29 +1,47 @@
+import type { ResolvedKamskiConfig } from "../config.ts";
+import type { OgImageRenderer } from "../render/og-png.ts";
+import type { StaticHeaderRule } from "../routing/security-headers.ts";
 import { loadBuiltApp } from "./load-built-app.ts";
-import type { KamskiConfig } from "../config.ts";
-import { createRuntimeApp, type RuntimeApp } from "../routing/runtime.ts";
 import { loadOgImageRenderer } from "./og-image-node.ts";
+import { createRuntimeApp, type RuntimeApp, type RuntimeEntry } from "../routing/runtime.ts";
 
-export interface BuiltRuntimeApp {
-  config: KamskiConfig;
-  runtimeApp: RuntimeApp;
+export interface WorkerApp {
+  config: ResolvedKamskiConfig;
+  entry: RuntimeEntry;
+  feedPaths?: readonly string[] | undefined;
+  hasError: boolean;
+  hasNotfound: boolean;
+  ogImageRenderer?: OgImageRenderer | undefined;
+  pages: readonly string[];
+  runtimeApp?: RuntimeApp | undefined;
+  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
+  stylesheets?: readonly string[] | undefined;
 }
 
-export async function buildRuntimeApp(root: string): Promise<BuiltRuntimeApp> {
-  const { config, entry, feedPaths, hasError, hasNotfound, pages, staticHeaderRules, stylesheets } =
-    await loadBuiltApp(root);
-  const ogImageRenderer = await loadOgImageRenderer(root, config);
+export async function buildRuntimeApp(
+  root: string,
+): Promise<WorkerApp & { runtimeApp: RuntimeApp }> {
+  const built = await loadBuiltApp(root),
+    ogImageRenderer = await loadOgImageRenderer(root, built.config);
   return {
-    config,
     runtimeApp: createRuntimeApp({
-      config,
+      config: built.config,
+      entry: built.entry,
+      feedPaths: built.feedPaths,
+      hasError: built.hasError,
+      hasNotfound: built.hasNotfound,
       ogImageRenderer,
-      entry,
-      feedPaths,
-      hasError,
-      hasNotfound,
-      pages,
-      staticHeaderRules,
-      stylesheets,
+      pages: built.pages,
+      stylesheets: built.stylesheets,
     }),
+    config: built.config,
+    entry: built.entry,
+    feedPaths: built.feedPaths,
+    hasError: built.hasError,
+    hasNotfound: built.hasNotfound,
+    ogImageRenderer,
+    pages: built.pages,
+    staticHeaderRules: built.staticHeaderRules,
+    stylesheets: built.stylesheets,
   };
 }

@@ -1,147 +1,129 @@
-import { assertConfigKnownKeys, assertConfigRecord } from "./config-helpers.ts";
+import { assertKnownKeys, isRecord, nonEmptyString } from "./config-helpers.ts";
 
 export interface PwaIcon {
-  src: string;
+  purpose?: string | undefined;
   sizes: string;
+  src: string;
   type: string;
-  purpose?: string;
 }
 
 export interface PwaConfig {
-  name: string;
-  shortName?: string;
-  description?: string;
-  themeColor: string;
   backgroundColor: string;
-  display?: "standalone" | "fullscreen" | "minimal-ui" | "browser";
-  startUrl?: string;
-  offline?: string;
-  precache?: "shell" | "all";
+  description?: string | undefined;
+  display?: "browser" | "fullscreen" | "minimal-ui" | "standalone" | undefined;
   icons: PwaIcon[];
+  name: string;
+  offline?: string | undefined;
+  precache?: "all" | "shell" | undefined;
+  shortName?: string | undefined;
+  startUrl?: string | undefined;
+  themeColor: string;
 }
 
-const COLOR = /^#[0-9a-fA-F]{6}$/u;
-const DISPLAYS = new Set(["standalone", "fullscreen", "minimal-ui", "browser"]);
+const KNOWN_KEYS = [
+  "name",
+  "shortName",
+  "description",
+  "themeColor",
+  "backgroundColor",
+  "display",
+  "startUrl",
+  "offline",
+  "precache",
+  "icons",
+];
+const DISPLAYS: readonly NonNullable<PwaConfig["display"]>[] = [
+  "standalone",
+  "fullscreen",
+  "minimal-ui",
+  "browser",
+];
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/u;
 
-function nonEmpty(label: string, value: unknown): string {
+function hexColor(name: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new TypeError(`kamski config: pwa.${label} must be a non-empty string`);
+    throw new TypeError(`${name} must be a hex color such as "#111111"`);
   }
-  if (value.trim() === "") {
-    throw new Error(`kamski config: pwa.${label} must be a non-empty string`);
+  if (!HEX_COLOR.test(value)) {
+    throw new Error(`${name} must be a hex color such as "#111111": ${value}`);
   }
   return value;
 }
 
-function color(label: string, value: unknown): string {
+function rootRelativePath(name: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new TypeError(`kamski config: pwa.${label} must be a hex color such as "#ffffff"`);
+    throw new TypeError(`${name} must be a root-relative path such as "/offline"`);
   }
-  if (!COLOR.test(value)) {
-    throw new Error(`kamski config: pwa.${label} must be a hex color such as "#ffffff"`);
+  if (!value.startsWith("/") || value.startsWith("//") || /[\s\\]/u.test(value)) {
+    throw new Error(`${name} must be a root-relative path such as "/offline": ${value}`);
   }
   return value;
 }
 
-function rootPath(label: string, value: unknown): string {
-  if (typeof value !== "string") {
-    throw new TypeError(
-      `kamski config: pwa.${label} must be a root-relative path such as "/offline"`,
-    );
+function validateIcon(value: unknown, index: number): PwaIcon {
+  const where = `pwa.icons[${index}]`;
+  if (!isRecord(value)) {
+    throw new TypeError(`${where} must be an object`);
   }
-  if (!value.startsWith("/") || value.startsWith("//")) {
-    throw new Error(`kamski config: pwa.${label} must be a root-relative path such as "/offline"`);
-  }
-  return value;
-}
-
-function assertPwaChoices(record: Record<string, unknown>): void {
-  if (record.precache !== undefined && typeof record.precache !== "string") {
-    throw new TypeError('kamski config: pwa.precache must be "shell" or "all"');
-  }
-  if (record.precache !== undefined && record.precache !== "shell" && record.precache !== "all") {
-    throw new Error('kamski config: pwa.precache must be "shell" or "all"');
-  }
-  if (record.display !== undefined && typeof record.display !== "string") {
-    throw new TypeError(
-      'kamski config: pwa.display must be "standalone", "fullscreen", "minimal-ui", or "browser"',
-    );
-  }
-  if (typeof record.display === "string" && !DISPLAYS.has(record.display)) {
-    throw new Error(
-      'kamski config: pwa.display must be "standalone", "fullscreen", "minimal-ui", or "browser"',
-    );
-  }
-}
-
-export function validatePwa(value: unknown): PwaConfig {
-  assertConfigRecord("pwa", value);
-  const record = value;
-  assertConfigKnownKeys(
-    "pwa.",
-    record,
-    new Set([
-      "name",
-      "shortName",
-      "description",
-      "themeColor",
-      "backgroundColor",
-      "display",
-      "startUrl",
-      "offline",
-      "precache",
-      "icons",
-    ]),
-  );
-  if (!Array.isArray(record.icons)) {
-    throw new TypeError(
-      'kamski config: pwa.icons must declare at least one icon such as { src: "/icon.svg", sizes: "any", type: "image/svg+xml" }',
-    );
-  }
-  if (record.icons.length === 0) {
-    throw new Error(
-      'kamski config: pwa.icons must declare at least one icon such as { src: "/icon.svg", sizes: "any", type: "image/svg+xml" }',
-    );
-  }
-  const icons = record.icons.map((icon: unknown, index: number) => {
-    assertConfigRecord(`pwa.icons[${index}]`, icon);
-    const iconRecord = icon;
-    assertConfigKnownKeys(
-      `pwa.icons[${index}].`,
-      iconRecord,
-      new Set(["src", "sizes", "type", "purpose"]),
-    );
-    return {
-      sizes: nonEmpty(`icons[${index}].sizes`, iconRecord.sizes),
-      src: rootPath(`icons[${index}].src`, iconRecord.src),
-      type: nonEmpty(`icons[${index}].type`, iconRecord.type),
-      ...(iconRecord.purpose === undefined
-        ? {}
-        : { purpose: nonEmpty(`icons[${index}].purpose`, iconRecord.purpose) }),
-    };
-  });
-  assertPwaChoices(record);
-  return {
-    backgroundColor: color("backgroundColor", record.backgroundColor),
-    icons,
-    name: nonEmpty("name", record.name),
-    themeColor: color("themeColor", record.themeColor),
-    ...(record.description === undefined
-      ? {}
-      : { description: nonEmpty("description", record.description) }),
-    ...(record.display === "standalone" ||
-    record.display === "fullscreen" ||
-    record.display === "minimal-ui" ||
-    record.display === "browser"
-      ? { display: record.display }
-      : {}),
-    ...(record.offline === undefined ? {} : { offline: rootPath("offline", record.offline) }),
-    ...(record.precache === "shell" || record.precache === "all"
-      ? { precache: record.precache }
-      : {}),
-    ...(record.shortName === undefined
-      ? {}
-      : { shortName: nonEmpty("shortName", record.shortName) }),
-    ...(record.startUrl === undefined ? {} : { startUrl: rootPath("startUrl", record.startUrl) }),
+  assertKnownKeys(value, ["src", "sizes", "type", "purpose"], where);
+  const icon: PwaIcon = {
+    sizes: nonEmptyString(`${where}.sizes`, value.sizes),
+    src: rootRelativePath(`${where}.src`, value.src),
+    type: nonEmptyString(`${where}.type`, value.type),
   };
+  if (value.purpose !== undefined) {
+    icon.purpose = nonEmptyString(`${where}.purpose`, value.purpose);
+  }
+  return icon;
+}
+
+export function validatePwaConfig(value: unknown): PwaConfig {
+  if (!isRecord(value)) {
+    throw new TypeError("pwa must be an object");
+  }
+  assertKnownKeys(value, KNOWN_KEYS, "pwa");
+  if (!Array.isArray(value.icons)) {
+    throw new TypeError("pwa.icons must be an array");
+  }
+  if (value.icons.length === 0) {
+    throw new Error("pwa.icons must declare at least one icon");
+  }
+  const pwa: PwaConfig = {
+    backgroundColor: hexColor("pwa.backgroundColor", value.backgroundColor),
+    icons: value.icons.map((icon, index) => validateIcon(icon, index)),
+    name: nonEmptyString("pwa.name", value.name),
+    themeColor: hexColor("pwa.themeColor", value.themeColor),
+  };
+  if (value.shortName !== undefined) {
+    pwa.shortName = nonEmptyString("pwa.shortName", value.shortName);
+  }
+  if (value.description !== undefined) {
+    pwa.description = nonEmptyString("pwa.description", value.description);
+  }
+  if (value.display !== undefined) {
+    if (typeof value.display !== "string") {
+      throw new TypeError(`pwa.display must be one of ${DISPLAYS.join(", ")}`);
+    }
+    const display = DISPLAYS.find((candidate) => candidate === value.display);
+    if (display === undefined) {
+      throw new Error(`pwa.display must be one of ${DISPLAYS.join(", ")}: ${value.display}`);
+    }
+    pwa.display = display;
+  }
+  if (value.startUrl !== undefined) {
+    pwa.startUrl = rootRelativePath("pwa.startUrl", value.startUrl);
+  }
+  if (value.offline !== undefined) {
+    pwa.offline = rootRelativePath("pwa.offline", value.offline);
+  }
+  if (value.precache !== undefined) {
+    if (typeof value.precache !== "string") {
+      throw new TypeError('pwa.precache must be "shell" or "all"');
+    }
+    if (value.precache !== "shell" && value.precache !== "all") {
+      throw new Error(`pwa.precache must be "shell" or "all": ${value.precache}`);
+    }
+    pwa.precache = value.precache;
+  }
+  return pwa;
 }

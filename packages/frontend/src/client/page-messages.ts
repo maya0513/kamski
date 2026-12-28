@@ -1,29 +1,27 @@
-export const pageMessageKeys = ["loadFailed", "loading", "notFound", "retry"] as const;
+export interface PageMessages {
+  defaultLocale: string;
+  messages: Record<string, Record<string, string>>;
+}
+
+export const pageMessageKeys = ["loading", "loadFailed", "notFound", "retry"] as const;
 
 export type PageMessageKey = (typeof pageMessageKeys)[number];
 
-export interface PageMessages {
-  defaultLocale: string;
-  messages: Record<string, Partial<Record<PageMessageKey, string>>>;
-}
-
-export const standardPageMessages: Record<PageMessageKey, string> = {
+const STANDARD_TEXT: Record<PageMessageKey, string> = {
   loadFailed: "This page could not be loaded.",
-  loading: "Loading…",
+  loading: "Loading\u2026",
   notFound: "Not found.",
   retry: "Retry",
 };
 
 export function pageMessageText(
-  pageMessages: PageMessages | undefined,
+  messages: PageMessages | undefined,
   locale: string,
   key: PageMessageKey,
 ): string {
   return (
-    pageMessages?.messages[locale]?.[key] ??
-    (pageMessages === undefined
-      ? undefined
-      : pageMessages.messages[pageMessages.defaultLocale]?.[key]) ??
-    standardPageMessages[key]
+    messages?.messages[locale]?.[key] ??
+    (messages === undefined ? undefined : messages.messages[messages.defaultLocale]?.[key]) ??
+    STANDARD_TEXT[key]
   );
 }

@@ -1,131 +1,122 @@
-import type { PageMeta } from "../routing/manifest.ts";
-import { resolveMetaValue, resolveTitleValue } from "../routing/page-meta.ts";
+import { resolveMetaUrl } from "../render/meta-head.ts";
 import { ogImagePath } from "../render/og-image.ts";
+import type { PageMeta } from "../routing/page-meta.ts";
 
-export interface PageHeadModule {
-  page?: {
-    title?: string | ((props: Record<string, unknown>) => string);
-    meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
-  };
-}
-
-interface MetaTagSpec {
-  attrName: string;
-  attrValue: string;
-  selector: string;
-}
-
-function metaSpec(attrName: string, attrValue: string): MetaTagSpec {
-  return { attrName, attrValue, selector: `meta[${attrName}="${attrValue}"]` };
-}
-
-const DESCRIPTION_META = metaSpec("name", "description"),
-  OG_TITLE_META = metaSpec("property", "og:title"),
-  OG_DESCRIPTION_META = metaSpec("property", "og:description"),
-  OG_IMAGE_META = metaSpec("property", "og:image"),
-  OG_TYPE_META = metaSpec("property", "og:type"),
-  OG_IMAGE_ALT_META = metaSpec("property", "og:image:alt"),
-  OG_URL_META = metaSpec("property", "og:url"),
-  ROBOTS_META = metaSpec("name", "robots"),
-  TWITTER_CARD_META = metaSpec("name", "twitter:card"),
-  TWITTER_TITLE_META = metaSpec("name", "twitter:title"),
-  TWITTER_DESCRIPTION_META = metaSpec("name", "twitter:description"),
-  TWITTER_IMAGE_META = metaSpec("name", "twitter:image");
-
-function setMetaTag(spec: MetaTagSpec, content: string | undefined): void {
-  const existing = document.head.querySelector<HTMLMetaElement>(spec.selector);
+function setMeta(selector: string, create: () => HTMLElement, content: string | undefined): void {
+  const existing = document.head.querySelector(selector);
   if (content === undefined) {
     existing?.remove();
     return;
   }
+  const element = existing ?? create();
   if (existing === null) {
-    const tag = document.createElement("meta");
-    tag.setAttribute(spec.attrName, spec.attrValue);
-    tag.setAttribute("content", content);
-    document.head.append(tag);
-  } else if (existing.getAttribute("content") !== content) {
-    existing.setAttribute("content", content);
+    document.head.append(element);
   }
+  if (element.getAttribute("content") !== content) {
+    element.setAttribute("content", content);
+  }
+}
+
+function namedMeta(name: string): () => HTMLElement {
+  return () => {
+    const element = document.createElement("meta");
+    element.setAttribute("name", name);
+    return element;
+  };
+}
+
+function propertyMeta(property: string): () => HTMLElement {
+  return () => {
+    const element = document.createElement("meta");
+    element.setAttribute("property", property);
+    return element;
+  };
+}
+
+function headImage(meta: PageMeta | undefined, pathname: string | undefined): string | undefined {
+  if (meta?.image !== undefined) {
+    return resolveMetaUrl(meta.image);
+  }
+  if (meta?.ogImage !== undefined && pathname !== undefined) {
+    return ogImagePath(pathname);
+  }
+  return undefined;
+}
+
+function syncMetaTags(args: {
+  canonical: string | undefined;
+  image: string | undefined;
+  meta: PageMeta | undefined;
+  title: string;
+}): void {
+  const { canonical, image, meta, title } = args;
+  const present = meta !== undefined;
+  setMeta('meta[name="description"]', namedMeta("description"), meta?.description);
+  setMeta('meta[name="robots"]', namedMeta("robots"), meta?.robots);
+  setMeta('meta[property="og:title"]', propertyMeta("og:title"), present ? title : undefined);
+  setMeta(
+    'meta[property="og:type"]',
+    propertyMeta("og:type"),
+    present ? (meta.type ?? "website") : undefined,
+  );
+  setMeta('meta[property="og:description"]', propertyMeta("og:description"), meta?.description);
+  setMeta('meta[property="og:url"]', propertyMeta("og:url"), canonical);
+  setMeta('meta[property="og:image"]', propertyMeta("og:image"), image);
+  setMeta(
+    'meta[property="og:image:alt"]',
+    propertyMeta("og:image:alt"),
+    image === undefined ? undefined : meta?.imageAlt,
+  );
+  const card = image === undefined ? "summary" : "summary_large_image";
+  setMeta('meta[name="twitter:card"]', namedMeta("twitter:card"), present ? card : undefined);
+  setMeta('meta[name="twitter:title"]', namedMeta("twitter:title"), present ? title : undefined);
+  setMeta('meta[name="twitter:description"]', namedMeta("twitter:description"), meta?.description);
+  setMeta('meta[name="twitter:image"]', namedMeta("twitter:image"), image);
 }
 
 function syncCanonical(canonical: string | undefined): void {
-  const existing = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const link = document.head.querySelector('link[rel="canonical"]');
   if (canonical === undefined) {
-    existing?.remove();
-    return;
-  }
-  if (existing === null) {
-    const link = document.createElement("link");
-    link.setAttribute("rel", "canonical");
+    link?.remove();
+  } else if (link === null) {
+    const created = document.createElement("link");
+    created.setAttribute("rel", "canonical");
+    created.setAttribute("href", canonical);
+    document.head.append(created);
+  } else if (link.getAttribute("href") !== canonical) {
     link.setAttribute("href", canonical);
-    document.head.append(link);
-  } else if (existing.getAttribute("href") !== canonical) {
-    existing.setAttribute("href", canonical);
   }
 }
 
-function syncStructuredData(data: PageMeta["structuredData"]): void {
-  for (const script of document.head.querySelectorAll('script[type="application/ld+json"]')) {
-    script.remove();
-  }
-  if (data === undefined) {
+function syncStructuredData(meta: PageMeta | undefined): void {
+  const script = document.head.querySelector('script[type="application/ld+json"]');
+  if (meta?.structuredData === undefined) {
+    script?.remove();
     return;
   }
-  const items = Array.isArray(data) ? data : [data];
-  for (const item of items) {
-    const script = document.createElement("script");
-    script.setAttribute("type", "application/ld+json");
-    script.textContent = JSON.stringify(
-      item["@context"] === undefined ? { "@context": "https://schema.org", ...item } : item,
+  const entries = Array.isArray(meta.structuredData) ? meta.structuredData : [meta.structuredData],
+    text = JSON.stringify(
+      entries.map((entry) =>
+        "@context" in entry
+          ? entry
+          : Object.fromEntries([["@context", "https://schema.org"], ...Object.entries(entry)]),
+      ),
     );
-    document.head.append(script);
+  if (script === null) {
+    const created = document.createElement("script");
+    created.setAttribute("type", "application/ld+json");
+    created.textContent = text;
+    document.head.append(created);
+  } else if (script.textContent !== text) {
+    script.textContent = text;
   }
-}
-
-function declaredUrl(value: string | undefined): string | undefined {
-  return value !== undefined && /^(?:https?:\/\/|\/)/u.test(value) ? value : undefined;
 }
 
 export function syncHead(title: string, meta?: PageMeta, pathname?: string): void {
   document.title = title;
-  const image =
-    declaredUrl(meta?.image) ??
-    (meta?.ogImage === undefined || pathname === undefined ? undefined : ogImagePath(pathname));
-  const canonical = declaredUrl(meta?.canonical);
-  setMetaTag(DESCRIPTION_META, meta?.description);
-  setMetaTag(OG_TITLE_META, meta === undefined ? undefined : title);
-  setMetaTag(OG_TYPE_META, meta === undefined ? undefined : (meta.type ?? "website"));
-  setMetaTag(OG_DESCRIPTION_META, meta?.description);
-  setMetaTag(OG_IMAGE_META, image);
-  setMetaTag(OG_IMAGE_ALT_META, image === undefined ? undefined : meta?.imageAlt);
-  setMetaTag(OG_URL_META, canonical);
-  setMetaTag(ROBOTS_META, meta?.robots);
-  const card = image === undefined ? "summary" : "summary_large_image";
-  setMetaTag(TWITTER_CARD_META, meta === undefined ? undefined : card);
-  setMetaTag(TWITTER_TITLE_META, meta === undefined ? undefined : title);
-  setMetaTag(TWITTER_DESCRIPTION_META, meta?.description);
-  setMetaTag(TWITTER_IMAGE_META, image);
+  const canonical = meta?.canonical === undefined ? undefined : resolveMetaUrl(meta.canonical),
+    image = headImage(meta, pathname);
+  syncMetaTags({ canonical, image, meta, title });
   syncCanonical(canonical);
-  syncStructuredData(meta?.structuredData);
-}
-
-export function resolveTitle(
-  mod: PageHeadModule,
-  props: Record<string, unknown>,
-  fallback: string,
-): string {
-  return resolveTitleValue({
-    fallback,
-    pattern: String(props.pathname),
-    props,
-    title: mod.page?.title,
-  });
-}
-
-export function resolveMeta(
-  mod: PageHeadModule,
-  props: Record<string, unknown>,
-  pattern: string,
-): PageMeta | undefined {
-  return resolveMetaValue({ meta: mod.page?.meta, pattern, props, validateDeclaredObject: true });
+  syncStructuredData(meta);
 }

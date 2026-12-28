@@ -1,66 +1,45 @@
-import { useRef, useState } from "preact/hooks";
-import type { ApiClient } from "./api-client.ts";
-import type { ApiCallErrors, ApiRouteData } from "./api-types.ts";
-import type { SignInForm, SignInFormOptions } from "./auth.ts";
-import type { FormControls, FormFieldBinding, FormFields, FormValuesOf } from "./form.ts";
 import {
-  assertFormControlsAvailable,
-  indexApiRoutes,
-  isDeclaredErrorForKey,
-} from "./api-routes.ts";
+  createApiClient as createBrowserApiClient,
+  type ApiClient,
+  type ApiClientOptions,
+} from "./api-client.ts";
+import type { ApiRouteData } from "./api-routes.ts";
+import type { SignInFormOptions, SignInFormState } from "./auth.ts";
+import type { FormControls, FormValuesOf } from "./form.ts";
 
 export * from "./client-shared.ts";
+export type {
+  ApiClient,
+  ApiClientOptions,
+  ApiEventHandlers,
+  ApiEventSource,
+  ApiFetch,
+  ApiRouteData,
+  ApiSubscription,
+} from "./api-client.ts";
+export type { SignInFormOptions, SignInFormState, SignInMessages } from "./auth.ts";
+
+const noop = (): void => undefined;
 
 function browserOnly(name: string): Error {
   return new Error(`${name} is available in the browser and cannot run during server rendering`);
 }
 
-export function readCsrfToken(): null {
-  return null;
-}
-
-export const clearCsrfToken = (): undefined => undefined;
-
-export function navigate(): never {
-  throw browserOnly("navigate");
-}
-
-function formControls<Values>(route: ApiRouteData): FormControls<Values> {
-  const fields: Record<string, FormFieldBinding> = Object.create(null) as Record<
-    string,
-    FormFieldBinding
-  >;
-  if (route.bodyFields !== undefined) {
-    for (const [name, field] of Object.entries(route.bodyFields)) {
-      fields[name] = {
-        errorFor: name,
-        ...(field.kind === undefined ? {} : { kind: field.kind }),
-        name,
-        type: field.format === "email" || field.format === "date" ? field.format : "text",
-      };
-    }
-  }
+export function createApiClient<
+  Endpoints extends Record<string, unknown> = Record<string, unknown>,
+>(routes: readonly ApiRouteData[], options: ApiClientOptions = {}): ApiClient<Endpoints> {
+  const client = createBrowserApiClient<Endpoints>(routes, options);
   return {
-    bind: () => (): undefined => undefined,
-    fields: fields as FormFields<Values>,
-  };
-}
-
-export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient<Map> {
-  const routeFor = indexApiRoutes(routes, (route) => route);
-  const client: ApiClient<Map> = {
-    form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
-      const route = routeFor(key);
-      assertFormControlsAvailable(route, key);
-      return formControls<FormValuesOf<Map[K]>>(route);
+    form<Key extends keyof Endpoints & string>(
+      key: Key,
+    ): FormControls<FormValuesOf<Endpoints[Key]>> {
+      const controls = client.form(key);
+      return {
+        bind: (): (() => void) => noop,
+        fields: controls.fields,
+      };
     },
-    isDeclaredError: <K extends keyof Map & string>(
-      key: K,
-      error: unknown,
-    ): error is ApiCallErrors<Map[K]> => {
-      routeFor(key);
-      return isDeclaredErrorForKey(key, error);
-    },
+    isDeclaredError: (key, error) => client.isDeclaredError(key, error),
     request: async (): Promise<never> => {
       await Promise.resolve();
       throw browserOnly("client request");
@@ -72,24 +51,23 @@ export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient
       throw browserOnly("client subscribe");
     },
   };
-  return client;
+}
+
+export function navigate(): never {
+  throw browserOnly("navigate");
 }
 
 export function useSignInForm<Values, Output>(
   form: FormControls<Values>,
   _signIn: (values: Values) => Promise<Output>,
   _options: SignInFormOptions<Output>,
-): SignInForm<Values> {
-  const formRef = useRef<HTMLFormElement>(null);
-  const [message] = useState("");
-  const [signedIn] = useState(false);
-  const [signingOut] = useState(false);
+): SignInFormState<Values> {
   return {
-    fields: form.fields as SignInForm<Values>["fields"],
-    formRef,
-    message,
-    signedIn,
-    signingOut,
+    fields: form.fields,
+    formRef: noop,
+    message: "",
+    signedIn: false,
+    signingOut: false,
     signOut: async (): Promise<void> => {
       await Promise.resolve();
     },

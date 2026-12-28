@@ -1,102 +1,98 @@
-import type { IslandInstance } from "./island.ts";
-import { documentHead, documentTail } from "./render.ts";
-import { navigationSpread, type NavigationKind } from "../routing/navigation.ts";
-import { htmlHeaders } from "../routing/security-headers.ts";
+import type { PwaConfig } from "../config-pwa.ts";
+import type { NavigationMode } from "../routing/page-declaration.ts";
 import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
-
-const encoder = new TextEncoder();
+import { htmlHeaders } from "../routing/security-headers.ts";
+import type { IslandInstance } from "./island.ts";
+import { documentParts, type DocumentAlternate } from "./render.ts";
 
 export interface StreamDocumentOptions {
+  alternates?: readonly DocumentAlternate[] | undefined;
   csp?: string | undefined;
+  defaultAlternateHref?: string | undefined;
   lang: string;
   loaderSrc: string;
-  stylesheets?: readonly string[] | undefined;
-  navigation: NavigationKind;
-  scriptNonce?: string | undefined;
-  alternates?: readonly { locale: string; href: string }[] | undefined;
-  defaultAlternateHref?: string | undefined;
-  transformTail?: ((tail: string, nonce: string | undefined) => string) | undefined;
+  navigation: NavigationMode;
   pathname?: string | undefined;
+  pwa?: Pick<PwaConfig, "themeColor"> | undefined;
+  scriptNonce?: string | undefined;
   site?: string | undefined;
-  pwa?: { themeColor: string } | undefined;
+  stylesheets?: readonly string[] | undefined;
+  transformTail?: ((tail: string, nonce: string | undefined) => string) | undefined;
 }
 
 export async function streamDocumentResponse(
-  result: RuntimeStreamResult,
+  stream: RuntimeStreamResult,
   options: StreamDocumentOptions,
 ): Promise<Response> {
-  const { body } = result,
-    first = await body.next();
-  const head = documentHead({
-      lang: options.lang,
-      title: result.title,
-      ...(result.meta === undefined ? {} : { meta: result.meta }),
-      ...(options.pathname === undefined ? {} : { pathname: options.pathname }),
-      ...(options.site === undefined ? {} : { site: options.site }),
-      ...(options.pwa === undefined ? {} : { pwa: options.pwa }),
-      ...(options.alternates === undefined ? {} : { alternates: options.alternates }),
-      ...(options.defaultAlternateHref === undefined
-        ? {}
-        : { defaultAlternateHref: options.defaultAlternateHref }),
-      stylesheets: options.stylesheets,
-    }),
-    tailFor = (islands: IslandInstance[]): string =>
-      documentTail({
-        ...(options.pwa === undefined ? {} : { pwa: options.pwa }),
-        loaderSrc: options.loaderSrc,
-        scriptNonce: options.scriptNonce,
-        page: { bodyHtml: "", islands },
-        title: result.title,
-        ...navigationSpread({
-          islandCount: islands.length,
-          loaderSrc: options.loaderSrc,
-          navigation: options.navigation,
-        }),
-      });
-  let headSent = false,
-    firstPending: string | null = null,
-    finished = false,
-    finalIslands: IslandInstance[] = [];
-  if (first.done === true) {
-    finished = true;
-    finalIslands = first.value;
-  } else {
-    firstPending = first.value;
-  }
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller): Promise<void> {
-      if (!headSent) {
-        headSent = true;
-        if (firstPending === null) {
-          controller.enqueue(encoder.encode(head));
-        } else {
-          const chunk = firstPending;
-          firstPending = null;
-          controller.enqueue(encoder.encode(head + chunk));
-        }
-        return;
-      }
-      if (finished) {
-        controller.close();
-        return;
-      }
-      const next = await body.next();
-      if (next.done === true) {
-        finished = true;
-        finalIslands = next.value;
-        const tail = tailFor(finalIslands),
-          renderedTail =
-            options.transformTail === undefined
-              ? tail
-              : options.transformTail(tail, options.scriptNonce);
-        controller.enqueue(encoder.encode(renderedTail));
-        return;
-      }
-      controller.enqueue(encoder.encode(next.value));
-    },
+  const iterator = stream.body[Symbol.asyncIterator](),
+    first = await iterator.next(),
+    encoder = new TextEncoder();
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
     async cancel(): Promise<void> {
-      await body.return([]);
+      cancelled = true;
+      await iterator.return?.();
+    },
+    async start(controller): Promise<void> {
+      const headParts = documentParts({
+        alternates: options.alternates,
+        defaultAlternateHref: options.defaultAlternateHref,
+        lang: options.lang,
+        loaderSrc: options.loaderSrc,
+        meta: stream.meta,
+        navigationSrc: options.navigation === "swap" ? options.loaderSrc : undefined,
+        page: { bodyHtml: "", islands: [] },
+        pathname: options.pathname,
+        pwa: options.pwa,
+        scriptNonce: options.scriptNonce,
+        site: options.site,
+        stylesheets: options.stylesheets,
+        title: stream.title,
+      });
+      const pump = async (): Promise<IslandInstance[]> => {
+        const step = await iterator.next();
+        if (cancelled) {
+          return [];
+        }
+        if (step.done === true) {
+          return Array.isArray(step.value) ? step.value : [];
+        }
+        controller.enqueue(encoder.encode(step.value));
+        const islands = await pump();
+        return islands;
+      };
+      let islands: IslandInstance[] = [];
+      if (first.done === true) {
+        if (Array.isArray(first.value)) {
+          islands = first.value;
+        }
+        controller.enqueue(encoder.encode(headParts.head));
+      } else {
+        controller.enqueue(encoder.encode(headParts.head + first.value));
+        islands = await pump();
+      }
+      if (cancelled) {
+        return;
+      }
+      const tailParts = documentParts({
+          alternates: options.alternates,
+          defaultAlternateHref: options.defaultAlternateHref,
+          lang: options.lang,
+          loaderSrc: options.loaderSrc,
+          meta: stream.meta,
+          navigationSrc: options.navigation === "swap" ? options.loaderSrc : undefined,
+          page: { bodyHtml: "", islands },
+          pathname: options.pathname,
+          pwa: options.pwa,
+          scriptNonce: options.scriptNonce,
+          site: options.site,
+          stylesheets: options.stylesheets,
+          title: stream.title,
+        }),
+        tail = options.transformTail?.(tailParts.tail, options.scriptNonce) ?? tailParts.tail;
+      controller.enqueue(encoder.encode(tail));
+      controller.close();
     },
   });
-  return new Response(stream, { headers: htmlHeaders(options.csp), status: 200 });
+  return new Response(body, { headers: htmlHeaders(options.csp), status: 200 });
 }

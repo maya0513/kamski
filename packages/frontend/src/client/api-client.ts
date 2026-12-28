@@ -1,32 +1,37 @@
-import { localizeValidationIssues } from "./api-error.ts";
-import { readApiResponse } from "./api-response.ts";
+import { isDeclaredApiError } from "./api-error.ts";
+import type { ValidationMessages } from "./api-response.ts";
+import {
+  crossOrigin,
+  requestEndpoint,
+  routeFor,
+  routeMap,
+  type ClientState,
+} from "./api-request.ts";
+import type { ApiRouteData } from "./api-routes.ts";
+import {
+  connectSocket,
+  type ApiSocket,
+  type ApiWebSocketFactory,
+  type SocketHandlers,
+} from "./api-socket.ts";
+import {
+  subscribeEvents,
+  type ApiEventSource,
+  type ApiEventSourceFactory,
+  type ApiSubscription,
+} from "./api-subscribe.ts";
 import type {
   ApiCallErrors,
+  ApiCallEvents,
   ApiCallInput,
   ApiCallResult,
-  ApiClientOptions,
-  ApiEventSource,
-  ApiEventSourceFactory,
-  ApiFetch,
-  ApiRequestInput,
-  ApiRouteData,
+  ApiCallStreamError,
   ApiSocketReceive,
   ApiSocketSend,
-  SocketKeyOf,
-  SseHandlersOf,
-  SseKeyOf,
-  SseSubscription,
 } from "./api-types.ts";
-import { DEFAULT_CSRF_COOKIE_NAME } from "./csrf-cookie.ts";
+import { buildUrl, type ApiCallInputData } from "./api-url.ts";
+import { DEFAULT_CSRF_COOKIE } from "./csrf-cookie.ts";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
-import { subscribeToRoute } from "./api-subscribe.ts";
-import {
-  assertFormControlsAvailable,
-  indexApiRoutes,
-  isDeclaredErrorForKey,
-} from "./api-routes.ts";
-import { buildUrl, parseRouteSegments, scalarText } from "./api-url.ts";
-import { connectSocket, type ClientSocket, type SocketHandlers } from "./api-socket.ts";
 
 export {
   createApiError,
@@ -38,298 +43,184 @@ export {
   isValidationError,
   isValidationFailure,
   type ApiError,
-  type ApiErrorKind,
   type DeclaredApiError,
-  type UnauthorizedErrorBody,
   type ValidationError,
-  type ValidationFailureBody,
+  type ValidationFailure,
   type ValidationIssue,
 } from "./api-error.ts";
-export type { ClientSocket, SocketHandlers } from "./api-socket.ts";
+export type { ApiRouteData } from "./api-routes.ts";
+export type { ApiEventSource, ApiSubscription } from "./api-subscribe.ts";
+export type SseSubscription = ApiSubscription;
+export interface ApiRequestInput {
+  body?: unknown;
+  headers?: Record<string, string | number | undefined> | undefined;
+  idempotencyKey?: unknown;
+  params?: Record<string, unknown> | undefined;
+  query?: Record<string, unknown> | undefined;
+}
 export type {
-  ApiBodyField,
-  ApiCallEvents,
   ApiCallErrors,
+  ApiCallEvents,
   ApiCallHeaders,
   ApiCallInput,
   ApiCallOutput,
   ApiCallResult,
-  ApiDeclaredHeader,
   ApiCallStreamError,
-  ApiClientOptions,
-  ApiEventSource,
-  ApiEventSourceFactory,
-  ApiFetch,
-  ApiRequestInput,
-  ApiRouteData,
-  ApiSocketReceive,
-  ApiSocketSend,
-  SocketKeyOf,
-  SseHandlersOf,
-  SseListener,
-  SseSubscription,
-  ValidationMessages,
 } from "./api-types.ts";
+export { readCsrfToken } from "./csrf-cookie.ts";
 
-export interface ApiClient<Map> {
-  request<K extends keyof Map & string>(
-    key: K,
-    input?: ApiCallInput<Map[K]>,
-  ): Promise<ApiCallResult<Map[K]>>;
-  isDeclaredError<K extends keyof Map & string>(
-    key: K,
-    error: unknown,
-  ): error is ApiCallErrors<Map[K]>;
-  form<K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>>;
-  subscribe<K extends SseKeyOf<Map>>(
-    key: K,
-    handlers: SseHandlersOf<Map[K]>,
-    input?: ApiCallInput<Map[K]>,
-  ): SseSubscription;
-  socket<K extends SocketKeyOf<Map>>(
-    key: K,
-    handlers: SocketHandlers<ApiSocketReceive<Map[K]>>,
-    input?: ApiCallInput<Map[K]>,
-  ): ClientSocket<ApiSocketSend<Map[K]>>;
-}
-
-export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
-  if (typeof document === "undefined") {
-    return null;
-  }
-  const prefix = `${cookieName}=`;
-  for (const part of document.cookie.split(";")) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith(prefix)) {
-      const value = trimmed.slice(prefix.length);
-      return value === "" ? null : value;
-    }
-  }
-  return null;
-}
-
-export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): void {
+export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE): void {
   if (typeof document === "undefined") {
     return;
   }
-  const secure = /^__(?:host|secure)-/iu.test(cookieName) ? "; Secure" : "";
+  const secure = cookieName.startsWith("__Host-") ? "; Secure" : "";
   document.cookie = `${cookieName}=; Max-Age=0; Path=/${secure}`;
 }
 
-function appendFormValue(data: FormData, name: string, value: unknown): void {
-  if (value instanceof Blob) {
-    data.append(name, value);
-    return;
-  }
-  data.append(
-    name,
-    scalarText(value, `body field "${name}"`, "string, number, boolean, bigint, or file"),
-  );
+export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface ApiClientOptions {
+  baseUrl?: string | undefined;
+  csrfCookieName?: string | undefined;
+  eventSource?: ApiEventSourceFactory | undefined;
+  fetch?: ApiFetch | undefined;
+  headers?: Record<string, string> | undefined;
+  locale?: string | undefined;
+  validationMessages?: ValidationMessages | undefined;
+  webSocket?: ApiWebSocketFactory | undefined;
 }
 
-function appendFormField(data: FormData, name: string, value: unknown): void {
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (item !== undefined) {
-        appendFormValue(data, name, item);
-      }
-    }
-    return;
-  }
-  appendFormValue(data, name, value);
+export type ApiEventHandlers<Endpoint> = {
+  [Name in keyof ApiCallEvents<Endpoint> | "onError" | "onStreamError"]?: Name extends "onError"
+    ? ((error: unknown) => void) | undefined
+    : Name extends "onStreamError"
+      ? ((data: ApiCallStreamError<Endpoint>) => void) | undefined
+      : ((data: ApiCallEvents<Endpoint>[Name & keyof ApiCallEvents<Endpoint>]) => void) | undefined;
+};
+
+type RequiredKeys<Value> = {
+  [Key in keyof Value]-?: undefined extends Value[Key] ? never : Key;
+}[keyof Value];
+
+type InputArgs<Endpoint> = [RequiredKeys<ApiCallInput<Endpoint>>] extends [never]
+  ? [input?: ApiCallInput<Endpoint>]
+  : [input: ApiCallInput<Endpoint>];
+
+export interface ApiClient<Endpoints = Record<string, unknown>> {
+  form<Key extends keyof Endpoints & string>(key: Key): FormControls<FormValuesOf<Endpoints[Key]>>;
+  isDeclaredError<Key extends keyof Endpoints & string>(
+    key: Key,
+    error: unknown,
+  ): error is ApiCallErrors<Endpoints[Key]>;
+  request<Key extends keyof Endpoints & string>(
+    key: Key,
+    ...args: InputArgs<Endpoints[Key]>
+  ): Promise<ApiCallResult<Endpoints[Key]>>;
+  socket<Key extends keyof Endpoints & string>(
+    key: Key,
+    handlers: SocketHandlers<ApiSocketReceive<Endpoints[Key]>>,
+    input?: ApiCallInput<Endpoints[Key]>,
+  ): ApiSocket<ApiSocketSend<Endpoints[Key]>>;
+  subscribe<Key extends keyof Endpoints & string>(
+    key: Key,
+    handlers: ApiEventHandlers<Endpoints[Key]>,
+    input?: ApiCallInput<Endpoints[Key]>,
+  ): ApiSubscription;
 }
 
-const IDEMPOTENCY_KEY_PATTERN = /^[\u0021-\u007E]{1,512}$/u;
-
-function applyIdempotencyKey(args: {
-  headers: Record<string, string>;
-  key: string;
-  route: ApiRouteData;
-  supplied: unknown;
-}): void {
-  const { headers, key, route, supplied } = args;
-  if (route.idempotency !== true) {
-    if (supplied !== undefined) {
-      throw new Error(
-        `endpoint ${key} does not declare idempotency: remove idempotencyKey, or declare idempotency on the endpoint so the key has declared retention`,
-      );
-    }
-    return;
-  }
-  const existingName = Object.keys(headers).find(
-    (name) => name.toLowerCase() === "idempotency-key",
-  );
-  let idempotencyKey: unknown = supplied ?? headers[existingName ?? ""];
-  if (idempotencyKey === undefined) {
-    if (typeof globalThis.crypto.randomUUID !== "function") {
-      throw new TypeError(
-        `endpoint ${key} declares idempotency but this environment cannot generate a key: crypto.randomUUID needs a secure context, so supply idempotencyKey per logical operation`,
-      );
-    }
-    idempotencyKey = globalThis.crypto.randomUUID();
-  }
-  if (typeof idempotencyKey !== "string" || !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
-    throw new TypeError(
-      `endpoint ${key} idempotencyKey must be a non-empty string of at most 512 visible ASCII characters: use one key per logical operation and reuse it only to retry that operation`,
+function formControls(state: ClientState, key: string): FormControls {
+  const route = routeFor(state, key);
+  if (route.webhook === true) {
+    throw new Error(
+      `endpoint ${key} is a signed webhook endpoint: declare a separate endpoint for browser use`,
     );
   }
-  if (existingName !== undefined && existingName !== "idempotency-key") {
-    Reflect.deleteProperty(headers, existingName);
+  if (route.formUnavailable === true) {
+    throw new Error(
+      `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
+    );
   }
-  headers["idempotency-key"] = idempotencyKey;
+  return createFormControls(route.bodyFields);
 }
 
-function buildFormData(body: unknown): FormData {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    throw new TypeError("a multipart request body must be an object of fields");
+function socketEndpoint(args: {
+  handlers: SocketHandlers<unknown>;
+  input?: ApiCallInputData | undefined;
+  key: string;
+  state: ClientState;
+}): ApiSocket<unknown> {
+  const { handlers, input, key, state } = args;
+  const route = routeFor(state, key);
+  if (route.socket !== true) {
+    throw new Error(`endpoint ${key} is not a socket endpoint: use request() instead`);
   }
-  const data = new FormData();
-  for (const [name, value] of Object.entries(body)) {
-    if (value !== undefined) {
-      appendFormField(data, name, value);
-    }
+  if (input?.headers !== undefined && Object.keys(input.headers).length > 0) {
+    throw new Error("a socket connection cannot send custom headers");
   }
-  return data;
+  const url = buildUrl(state.options.baseUrl, route.path, input);
+  return connectSocket(url, handlers, state.options.webSocket);
 }
 
-export function createApiClient<Map>(
+function subscribeEndpoint(args: {
+  handlers: Record<string, unknown>;
+  input?: ApiCallInputData | undefined;
+  key: string;
+  state: ClientState;
+}): ApiSubscription {
+  const { handlers, input, key, state } = args;
+  const route = routeFor(state, key);
+  if (route.sse !== true) {
+    throw new Error(`endpoint ${key} is not a server-sent events endpoint: use request() instead`);
+  }
+  if (input?.headers !== undefined && Object.keys(input.headers).length > 0) {
+    throw new Error("EventSource cannot send custom headers");
+  }
+  const url = buildUrl(state.options.baseUrl, route.path, input),
+    factory =
+      state.options.eventSource ??
+      ((target: string, init?: { withCredentials: boolean }): ApiEventSource =>
+        new globalThis.EventSource(target, init)),
+    init =
+      crossOrigin(state.options.baseUrl) && route.cors !== undefined
+        ? { withCredentials: route.cors.credentials }
+        : undefined;
+  return subscribeEvents(factory(url, init), handlers);
+}
+
+export function createApiClient<Endpoints = Record<string, unknown>>(
   routes: readonly ApiRouteData[],
-  options?: ApiClientOptions,
-): ApiClient<Map> {
-  const routeFor = indexApiRoutes(routes, (route) => ({
-    route,
-    segments: parseRouteSegments(route.path),
-  }));
-  const doFetch: ApiFetch =
-      options?.fetch ??
-      (async (url, init): Promise<Response> => {
-        const response = await globalThis.fetch(url, init);
-        return response;
-      }),
-    baseUrl = options?.baseUrl ?? "";
-  let baseIsSameOrigin: boolean | null = null;
-  const openEventSource: ApiEventSourceFactory =
-      options?.eventSource ??
-      ((url: string, init?: { withCredentials: boolean }): ApiEventSource =>
-        new EventSource(url, init)),
-    baseSameOrigin = (): boolean => {
-      baseIsSameOrigin ??=
-        baseUrl === "" ||
-        ("location" in globalThis &&
-          new URL(baseUrl, globalThis.location.href).origin === globalThis.location.origin);
-      return baseIsSameOrigin;
-    };
-  const client: ApiClient<Map> = {
-    form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
-      const { route } = routeFor(key);
-      assertFormControlsAvailable(route, key);
-      return createFormControls<FormValuesOf<Map[K]>>(route.bodyFields);
+  options: ApiClientOptions = {},
+): ApiClient<Endpoints> {
+  const state: ClientState = { byKey: routeMap(routes), options };
+  const client = {
+    form(key: string): FormControls {
+      return formControls(state, key);
     },
-    isDeclaredError: <K extends keyof Map & string>(
-      key: K,
-      error: unknown,
-    ): error is ApiCallErrors<Map[K]> => {
-      routeFor(key);
-      return isDeclaredErrorForKey(key, error);
+    isDeclaredError(key: string, error: unknown): boolean {
+      routeFor(state, key);
+      return isDeclaredApiError(error) && error.key === key;
     },
-    request: async <K extends keyof Map & string>(
-      key: K,
-      input?: ApiCallInput<Map[K]>,
-    ): Promise<ApiCallResult<Map[K]>> => {
-      const prepared = routeFor(key),
-        { route } = prepared;
-      if (route.webhook === true) {
-        throw new Error(
-          `endpoint ${key} is a signed webhook endpoint: the provider signs deliveries with a server secret, so the generated client cannot call it; declare a separate endpoint for browser use`,
-        );
-      }
-      if (route.sse === true) {
-        throw new Error(
-          `endpoint ${key} is a server-sent events endpoint: use subscribe() instead of request()`,
-        );
-      }
-      if (route.socket === true) {
-        throw new Error(`endpoint ${key} is a socket endpoint: use socket() instead of request()`);
-      }
-      const raw = (input ?? {}) as unknown as ApiRequestInput,
-        headers: Record<string, string> = { ...options?.headers };
-      for (const [name, value] of Object.entries(raw.headers ?? {})) {
-        if (value !== undefined) {
-          headers[name] = scalarText(value, `header "${name}"`);
-        }
-      }
-      applyIdempotencyKey({ headers, key, route, supplied: raw.idempotencyKey });
-      const init: RequestInit = { headers, method: route.method };
-      const hasCsrfHeader = Object.keys(headers).some(
-        (name) => name.toLowerCase() === "x-csrf-token",
-      );
-      if (route.cors !== undefined && !baseSameOrigin()) {
-        init.credentials = route.cors.credentials ? "include" : "omit";
-      }
-      if (!hasCsrfHeader && baseSameOrigin()) {
-        const csrfToken = readCsrfToken(options?.csrfCookieName);
-        if (csrfToken !== null) {
-          headers["x-csrf-token"] = csrfToken;
-        }
-      }
-      if (raw.body !== undefined) {
-        if (route.multipart === true) {
-          init.body = buildFormData(raw.body);
-        } else {
-          headers["content-type"] = "application/json";
-          init.body = JSON.stringify(raw.body);
-        }
-      }
-      const response = await doFetch(`${baseUrl}${buildUrl(prepared, raw)}`, init);
-      return (await readApiResponse(route, response, (issues) =>
-        localizeValidationIssues(
-          issues,
-          options?.validationMessages,
-          options?.locale ??
-            (typeof document === "undefined" ? undefined : document.documentElement.lang),
-        ),
-      )) as ApiCallResult<Map[K]>;
+    async request(
+      key: string,
+      input?: ApiCallInputData,
+    ): Promise<{ body: unknown; headers: Record<string, string | undefined> }> {
+      const result = await requestEndpoint(state, key, input);
+      return result;
     },
-    subscribe: <K extends SseKeyOf<Map>>(
-      key: K,
-      handlers: SseHandlersOf<Map[K]>,
-      input?: ApiCallInput<Map[K]>,
-    ): SseSubscription => {
-      const prepared = routeFor(key);
-      return subscribeToRoute({
-        baseUrl,
-        handlers,
-        input: input ?? {},
-        key,
-        openEventSource,
-        prepared,
-        withCredentials: prepared.route.cors?.credentials === true && !baseSameOrigin(),
-      });
+    socket(
+      key: string,
+      handlers: SocketHandlers<unknown>,
+      input?: ApiCallInputData,
+    ): ApiSocket<unknown> {
+      return socketEndpoint({ handlers, input, key, state });
     },
-    socket: <K extends SocketKeyOf<Map>>(
-      key: K,
-      handlers: SocketHandlers<ApiSocketReceive<Map[K]>>,
-      input?: ApiCallInput<Map[K]>,
-    ): ClientSocket<ApiSocketSend<Map[K]>> => {
-      const prepared = routeFor(key);
-      if (prepared.route.socket !== true) {
-        throw new Error(`endpoint ${key} is not a socket endpoint: use request() instead`);
-      }
-      const rawInput = (input ?? {}) as unknown as ApiRequestInput;
-      if (rawInput.headers !== undefined && Object.keys(rawInput.headers).length > 0) {
-        throw new Error(
-          `endpoint ${key} declares input.headers: a WebSocket cannot send custom headers, so socket() cannot supply them`,
-        );
-      }
-      const factory = options?.webSocket;
-      return connectSocket(
-        `${baseUrl}${buildUrl(prepared, rawInput)}`,
-        handlers,
-        factory === undefined
-          ? undefined
-          : (url: string): never => factory(url) as unknown as never,
-      );
+    subscribe(
+      key: string,
+      handlers: Record<string, unknown>,
+      input?: ApiCallInputData,
+    ): ApiSubscription {
+      return subscribeEndpoint({ handlers, input, key, state });
     },
   };
-  return client;
+  return client as unknown as ApiClient<Endpoints>;
 }

@@ -1,13 +1,16 @@
-import { isRecord } from "@kamski-js/core/internal";
-import { assertConfigKnownKeys } from "../config-helpers.ts";
+import { assertKnownKeys, isRecord } from "../config-helpers.ts";
 
-export type CspDirectives = Record<string, readonly string[] | true>;
+export type CspDirectiveValue = true | readonly string[];
 
-export type CspConfig = boolean | { directives?: CspDirectives };
+export interface CspConfig {
+  directives?: Record<string, CspDirectiveValue> | undefined;
+}
 
-const DEFAULT_DIRECTIVES: readonly (readonly [string, readonly string[]])[] = [
+export type CspDeclaration = boolean | CspConfig;
+
+const DEFAULT_DIRECTIVES: [string, string[]][] = [
   ["default-src", ["'self'"]],
-  ["script-src", ["'self'", "'nonce'"]],
+  ["script-src", ["'self'"]],
   ["style-src", ["'self'", "'unsafe-inline'"]],
   ["img-src", ["'self'", "data:", "blob:", "https:"]],
   ["font-src", ["'self'", "data:"]],
@@ -19,212 +22,141 @@ const DEFAULT_DIRECTIVES: readonly (readonly [string, readonly string[]])[] = [
   ["frame-ancestors", ["'self'"]],
 ];
 
-const DIRECTIVE_NAME = /^[a-z][a-z0-9-]*$/u;
-const SOURCE_VALUE = /^[^\s;,]+$/u;
-
-const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-
-const nonceBytes = new Uint8Array(16);
-
 export function generateCspNonce(): string {
-  crypto.getRandomValues(nonceBytes);
-  let group = 0,
-    count = 0,
-    nonce = "";
-  for (const byte of nonceBytes) {
-    group = group * 256 + byte;
-    count += 1;
-    if (count === 3) {
-      nonce +=
-        BASE64URL.charAt(Math.floor(group / 262_144)) +
-        BASE64URL.charAt(Math.floor(group / 4096) % 64) +
-        BASE64URL.charAt(Math.floor(group / 64) % 64) +
-        BASE64URL.charAt(group % 64);
-      group = 0;
-      count = 0;
-    }
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCodePoint(byte);
   }
-  return nonce + BASE64URL.charAt(Math.floor(group / 4)) + BASE64URL.charAt((group % 4) * 16);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-function validateDirectives(value: unknown): CspDirectives {
-  if (!isRecord(value)) {
-    throw new TypeError("kamski config: csp.directives must be an object");
+function resolveSources(args: {
+  declared: CspDirectiveValue;
+  dev: boolean;
+  name: string;
+  nonce: string | undefined;
+}): string[] | true | null {
+  const { declared, dev, name, nonce } = args;
+  if (declared === true) {
+    return true;
   }
-  const directives: CspDirectives = {};
-  for (const [name, sources] of Object.entries(value)) {
-    if (!DIRECTIVE_NAME.test(name)) {
-      throw new Error(`kamski config: csp.directives has an invalid directive name: ${name}`);
-    }
-    if (sources === true) {
-      directives[name] = true;
+  if (declared.length === 0) {
+    return null;
+  }
+  const sources: string[] = [];
+  for (const source of declared) {
+    if (source === "'nonce'") {
+      if (nonce !== undefined) {
+        sources.push(`'nonce-${nonce}'`);
+      }
     } else {
-      if (!Array.isArray(sources)) {
-        throw new TypeError(
-          `kamski config: csp.directives.${name} must be true or an array of sources`,
-        );
-      }
-      const seen = new Set<string>();
-      for (const source of sources) {
-        if (typeof source !== "string") {
-          throw new TypeError(
-            `kamski config: csp.directives.${name} has an invalid source: ${String(source)}`,
-          );
-        }
-        if (!SOURCE_VALUE.test(source) || source.startsWith("'nonce-")) {
-          throw new Error(`kamski config: csp.directives.${name} has an invalid source: ${source}`);
-        }
-        seen.add(source);
-      }
-      directives[name] = [...seen];
+      sources.push(source);
     }
   }
-  return directives;
-}
-
-export function validateCspConfig(value: unknown): CspConfig {
-  if (typeof value === "boolean") {
-    return value;
+  if (
+    name === "script-src" &&
+    nonce !== undefined &&
+    !sources.includes(`'nonce-${nonce}'`) &&
+    !sources.includes("'unsafe-inline'")
+  ) {
+    sources.push(`'nonce-${nonce}'`);
   }
-  if (!isRecord(value)) {
-    throw new TypeError("kamski config: csp must be a boolean or an object");
+  if (name === "connect-src" && dev) {
+    sources.push("ws:", "wss:");
   }
-  assertConfigKnownKeys("csp.", value, new Set(["directives"]));
-  if (value.directives === undefined) {
-    return {};
-  }
-  return { directives: validateDirectives(value.directives) };
-}
-
-export interface ContentSecurityPolicyOptions {
-  dev?: boolean | undefined;
-}
-
-const DEFAULT_POLICY_HEAD = "default-src 'self'; script-src 'self' 'nonce-";
-const DEFAULT_POLICY_TAIL =
-  "'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; " +
-  "font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob: https:; " +
-  "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
-const DEFAULT_POLICY_TAIL_DEV =
-  "'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; " +
-  "font-src 'self' data:; connect-src 'self' ws: wss:; media-src 'self' data: blob: https:; " +
-  "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
-const DEFAULT_POLICY_STATIC =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; " +
-  "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
-  "form-action 'self'; frame-ancestors 'self'";
-const DEFAULT_POLICY_STATIC_DEV =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-  "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
-  "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
-  "form-action 'self'; frame-ancestors 'self'";
-
-function defaultPolicy(nonce: string | undefined, dev: boolean): string {
-  if (nonce === undefined) {
-    return dev ? DEFAULT_POLICY_STATIC_DEV : DEFAULT_POLICY_STATIC;
-  }
-  return DEFAULT_POLICY_HEAD + nonce + (dev ? DEFAULT_POLICY_TAIL_DEV : DEFAULT_POLICY_TAIL);
+  const deduped = [...new Set(sources)];
+  return deduped.length === 0 ? null : deduped;
 }
 
 export function contentSecurityPolicy(
-  config: CspConfig | undefined,
-  nonce?: string,
-  options?: ContentSecurityPolicyOptions,
+  config: CspDeclaration | undefined,
+  nonce: string | undefined,
+  options: { dev?: boolean | undefined } = {},
 ): string | undefined {
   if (config === false) {
     return undefined;
   }
-  const declared = typeof config === "object" ? config.directives : undefined,
-    dev = options?.dev === true;
-  if (declared === undefined || isEmptyDirectives(declared)) {
-    return defaultPolicy(nonce, dev);
-  }
-  return declaredPolicy(declared, nonce, dev);
-}
-
-function isEmptyDirectives(declared: CspDirectives): boolean {
-  for (const name in declared) {
-    if (Object.hasOwn(declared, name)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-const DEFAULT_DIRECTIVE_NAMES: ReadonlySet<string> = new Set(
-  DEFAULT_DIRECTIVES.map(([name]) => name),
-);
-
-function declaredPolicy(declared: CspDirectives, nonce: string | undefined, dev: boolean): string {
-  const nonceSource = nonce === undefined ? undefined : `'nonce-${nonce}'`;
-  const alreadyResolved = (sources: readonly string[], index: number, value: string): boolean => {
-    for (let i = 0; i < index; i += 1) {
-      const earlier = sources[i];
-      if (earlier === value || (earlier === "'nonce'" && nonceSource === value)) {
-        return true;
+  const declared: Record<string, CspDirectiveValue | undefined> =
+    typeof config === "object" ? (config.directives ?? {}) : {};
+  const dev = options.dev === true,
+    parts: string[] = [],
+    seen = new Set<string>();
+  for (const [name, defaults] of DEFAULT_DIRECTIVES) {
+    seen.add(name);
+    const value = Object.hasOwn(declared, name) ? declared[name] : defaults;
+    if (value !== undefined) {
+      const resolved = resolveSources({ declared: value, dev, name, nonce });
+      if (resolved === true) {
+        parts.push(name);
+      } else if (resolved !== null) {
+        parts.push(`${name} ${resolved.join(" ")}`);
       }
     }
-    return false;
-  };
-  const appendDirective = (
-    out: string,
-    name: string,
-    sources: readonly string[] | true,
-  ): string => {
-    if (sources === true) {
-      return out === "" ? name : `${out}; ${name}`;
-    }
-    let part = "";
-    for (const [index, source] of sources.entries()) {
-      const value = source === "'nonce'" ? nonceSource : source;
-      if (value !== undefined && !alreadyResolved(sources, index, value)) {
-        part = part === "" ? value : `${part} ${value}`;
+  }
+  for (const [name, value] of Object.entries(declared)) {
+    if (!seen.has(name) && value !== undefined) {
+      const resolved = resolveSources({ declared: value, dev, name, nonce });
+      if (resolved === true) {
+        parts.push(name);
+      } else if (resolved !== null) {
+        parts.push(`${name} ${resolved.join(" ")}`);
       }
     }
-    if (
-      name === "script-src" &&
-      nonceSource !== undefined &&
-      !sources.includes("'nonce'") &&
-      !sources.includes("'unsafe-inline'")
-    ) {
-      part = `${part} ${nonceSource}`;
-    }
-    if (dev && name === "connect-src") {
-      for (const extra of ["ws:", "wss:"]) {
-        if (!sources.includes(extra)) {
-          part = part === "" ? extra : `${part} ${extra}`;
-        }
-      }
-    }
-    if (part === "") {
-      return out;
-    }
-    return out === "" ? `${name} ${part}` : `${out}; ${name} ${part}`;
-  };
-  let out = "";
-  for (const [name, defaultSources] of DEFAULT_DIRECTIVES) {
-    const sources = Object.hasOwn(declared, name) ? declared[name] : defaultSources;
-    if (sources !== undefined && (sources === true || sources.length > 0)) {
-      out = appendDirective(out, name, sources);
-    }
   }
-  for (const name of Object.keys(declared)) {
-    const sources = declared[name];
-    if (
-      !DEFAULT_DIRECTIVE_NAMES.has(name) &&
-      sources !== undefined &&
-      (sources === true || sources.length > 0)
-    ) {
-      out = appendDirective(out, name, sources);
-    }
-  }
-  return out;
+  return parts.join("; ");
 }
 
 export function staticContentSecurityPolicy(
-  config: CspConfig | undefined,
-  dev = false,
+  config: CspDeclaration | undefined,
+  dev?: boolean,
 ): string | undefined {
   return contentSecurityPolicy(config, undefined, { dev });
+}
+
+const DIRECTIVE_NAME = /^[a-z][a-z0-9-]*$/u;
+const SOURCE = /^[^\s;,]+$/u;
+
+export function validateCspConfig(value: unknown): CspDeclaration {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (!isRecord(value)) {
+    throw new TypeError("csp must be a boolean or an object");
+  }
+  assertKnownKeys(value, ["directives"], "csp");
+  if (value.directives === undefined) {
+    return {};
+  }
+  if (!isRecord(value.directives)) {
+    throw new TypeError("csp.directives must be an object");
+  }
+  const directives: Record<string, CspDirectiveValue> = {};
+  for (const [name, directive] of Object.entries(value.directives)) {
+    if (!DIRECTIVE_NAME.test(name)) {
+      throw new Error(`csp.directives has an invalid directive name: ${name}`);
+    }
+    if (directive === true) {
+      directives[name] = true;
+    } else {
+      if (!Array.isArray(directive)) {
+        throw new TypeError(`csp.directives.${name} must be true or an array of sources`);
+      }
+      const sources: string[] = [];
+      for (const source of directive) {
+        if (
+          typeof source !== "string" ||
+          !SOURCE.test(source) ||
+          (source.startsWith("'nonce-") && source !== "'nonce'")
+        ) {
+          throw new Error(`csp.directives.${name} has an invalid source: ${String(source)}`);
+        }
+        if (!sources.includes(source)) {
+          sources.push(source);
+        }
+      }
+      directives[name] = sources;
+    }
+  }
+  return { directives };
 }

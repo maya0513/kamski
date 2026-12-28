@@ -1,64 +1,15 @@
+import { DEFAULT_CSRF_COOKIE } from "./client/csrf-cookie.ts";
 import {
   isCacheTaggedResult,
   isNotFoundResult,
   isRedirectResult,
-  type CacheTaggedResult,
   type LoadContext,
-  type NotFoundResult,
-  type RedirectResult,
 } from "./routing/load.ts";
-import { DEFAULT_CSRF_COOKIE_NAME } from "./client/csrf-cookie.ts";
+export { isNotFoundResult, isRedirectResult, resolveLoadOutcome } from "./routing/load.ts";
+export { createJobsHarness, type JobsHarness, type JobsHarnessOptions } from "@kamski-js/core";
 
-export {
-  isCacheTaggedResult,
-  isNotFoundResult,
-  isRedirectResult,
-  resolveLoadOutcome,
-  type LoadOutcome,
-} from "./routing/load.ts";
-
-export interface LoadContextOptions<
-  Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
-> {
-  params?: Params;
-  request?: Request;
-  locale?: Locale;
-  pathname?: string;
-  searchParams?: URLSearchParams;
-}
-
-export function loadContext<
-  Ctx,
-  Locale extends string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
->(
-  ctx: Ctx,
-  options: LoadContextOptions<Locale, Params> & { locale: Locale },
-): LoadContext<Ctx, Locale, Params>;
-export function loadContext<
-  Ctx,
-  Params extends Record<string, string | string[]> = Record<string, string>,
->(ctx: Ctx, options?: LoadContextOptions<string, Params>): LoadContext<Ctx, string, Params>;
-export function loadContext<Ctx>(
-  ctx: Ctx,
-  options: LoadContextOptions<string, Record<string, string | string[]>> = {},
-): LoadContext<Ctx, string, Record<string, string | string[]>> {
-  const request = options.request ?? new Request("http://localhost/"),
-    url = new URL(request.url);
-  return {
-    ctx,
-    locale: options.locale ?? "en",
-    params: options.params ?? {},
-    pathname: options.pathname ?? url.pathname,
-    request,
-    searchParams: options.searchParams ?? url.searchParams,
-  };
-}
-
-export function loadProps<T extends object>(
-  result: T | RedirectResult | NotFoundResult | CacheTaggedResult<T>,
-): T {
+export function loadProps<Props>(result: Props): Props;
+export function loadProps(result: unknown): unknown {
   if (isRedirectResult(result)) {
     throw new TypeError(
       "load returned a redirect instead of props: assert the redirect result directly, or call loadProps on a props result",
@@ -70,39 +21,48 @@ export function loadProps<T extends object>(
   return isCacheTaggedResult(result) ? result.props : result;
 }
 
-export type TestFetch = (url: string, init?: RequestInit) => Promise<Response>;
-
-export interface CsrfMirrorOptions {
-  csrfCookieName?: string;
+export function loadContext<Ctx>(
+  ctx: Ctx,
+  overrides: Partial<Omit<LoadContext<Ctx>, "ctx">> = {},
+): LoadContext<Ctx> {
+  const request = overrides.request ?? new Request("http://localhost/"),
+    url = new URL(request.url);
+  return {
+    ctx,
+    locale: overrides.locale ?? "en",
+    params: overrides.params ?? {},
+    pathname: overrides.pathname ?? url.pathname,
+    request,
+    searchParams: overrides.searchParams ?? url.searchParams,
+  };
 }
 
-export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions): TestFetch {
-  const cookieName = options?.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    prefix = `${cookieName}=`,
-    keepSecure = cookieName.startsWith("__Host-") || cookieName.startsWith("__Secure-");
-  return async (url: string, init?: RequestInit): Promise<Response> => {
-    const response = await fetchFn(url, init);
-    if (typeof document !== "undefined") {
-      const listed = response.headers.getSetCookie(),
-        combined = response.headers.get("set-cookie"),
-        setCookies =
-          listed.length > 0 || combined === null
-            ? listed
-            : combined.split(/, (?=[!#$%&'*+\-.^_`|~0-9A-Za-z]+=)/u);
-      for (const setCookie of setCookies) {
-        const semi = setCookie.indexOf(";"),
-          pair = semi === -1 ? setCookie : setCookie.slice(0, semi);
-        if (pair.startsWith(prefix)) {
-          document.cookie = keepSecure ? setCookie : setCookie.replace(/;\s*secure(?=;|$)/iu, "");
-        }
+export type TestFetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export function mirrorCsrfCookie(
+  fetchImpl: TestFetch,
+  options: { csrfCookieName?: string | undefined } = {},
+): TestFetch {
+  const cookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE;
+  return async (url, init) => {
+    const response = await fetchImpl(url, init);
+    if (typeof document === "undefined") {
+      return response;
+    }
+    let cookies = response.headers.getSetCookie();
+    if (cookies.length === 0) {
+      const combined = response.headers.get("set-cookie");
+      cookies = combined === null ? [] : combined.split(/, (?=[^;,=]+=)/u);
+    }
+    for (const cookie of cookies) {
+      const semi = cookie.indexOf(";"),
+        pair = cookie.slice(0, semi === -1 ? undefined : semi).trim();
+      if (pair.startsWith(`${cookieName}=`)) {
+        const secure =
+          cookieName.startsWith("__Host-") || cookieName.startsWith("__Secure-") ? "; Secure" : "";
+        document.cookie = `${pair}; Path=/${secure}`;
       }
     }
     return response;
   };
 }
-
-export {
-  createJobsHarness,
-  type JobsHarness,
-  type JobsHarnessOptions,
-} from "@kamski-js/core/internal";

@@ -1,34 +1,59 @@
-import {
-  isRecord,
-  normalizeRelativePath as normalizePath,
-  unknownKeyOf,
-} from "@kamski-js/core/internal";
+import { firstPathSegment } from "./escape.ts";
 
-export function assertConfigRecord(
-  label: string,
-  value: unknown,
-): asserts value is Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw new TypeError(`kamski config: ${label} must be an object`);
-  }
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function assertConfigKnownKeys(
-  labelPrefix: string,
+export function assertKnownKeys(
   value: Record<string, unknown>,
-  known: Set<string>,
+  known: readonly string[],
+  prefix: string,
 ): void {
-  const key = unknownKeyOf(value, known);
-  if (key !== undefined) {
-    throw new Error(
-      `kamski config: unknown key "${labelPrefix}${key}": known keys are ${[...known].join(", ")}`,
-    );
+  for (const key of Object.keys(value)) {
+    if (!known.includes(key)) {
+      const named = prefix === "" ? key : `${prefix}.${key}`;
+      throw new Error(`unknown key "${named}": known keys are ${known.join(", ")}`);
+    }
   }
 }
 
-export function normalizeRelativePath(label: string, value: unknown): string {
+const RESERVED_FIRST_SEGMENTS = new Set([".git", ".kamski", "node_modules"]);
+
+export function normalizeRelativePath(name: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new TypeError(`kamski config: ${label} must be a string`);
+    throw new TypeError(`${name} must be a string`);
   }
-  return normalizePath(`kamski config: ${label}`, value);
+  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
+    throw new Error(`${name} must be a relative path: ${value}`);
+  }
+  const segments = value.split("/").filter((segment) => segment !== "" && segment !== ".");
+  if (segments.includes("..")) {
+    throw new Error(`${name} must not contain ".." segments: ${value}`);
+  }
+  if (segments.length === 0) {
+    throw new Error(`${name} must not be empty`);
+  }
+  const first = firstPathSegment(segments.join("/"));
+  if (RESERVED_FIRST_SEGMENTS.has(first)) {
+    throw new Error(`${name} must not be inside ${first}: ${value}`);
+  }
+  return segments.join("/");
+}
+
+export function nonEmptyString(name: string, value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TypeError(`${name} must be a non-empty string`);
+  }
+  if (value === "") {
+    throw new Error(`${name} must be a non-empty string`);
+  }
+  return value;
+}
+
+export function pathsOverlap(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

@@ -1,209 +1,302 @@
 import {
-  checkedEpochMs,
-  checkedId,
-  checkedItems,
-  checkedString,
-  decodeNumber,
-  DEFAULT_MAX_DEPTH,
-  invalidEncoded,
   createSerializeError,
   createSignalDeserializeError,
+  DEFAULT_MAX_DEPTH,
+  depthError,
+  formatError,
+  type DeserializeOptions,
 } from "./serializer-format.ts";
 
-export interface DeserializeOptions {
-  maxDepth?: number;
-  createSignal?: ((value: unknown) => unknown) | undefined;
-}
-
-interface DecodeCtx {
-  refs: unknown[];
+interface DecodeState {
+  createSignal: ((inner: unknown) => unknown) | undefined;
   maxDepth: number;
-  createSignal: ((value: unknown) => unknown) | undefined;
-  decode(node: unknown, depth: number): unknown;
+  refs: Map<number, unknown>;
 }
 
-function checkedFlatItems(items: unknown): unknown[] {
-  const checked = checkedItems(items);
-  if (checked.length % 2 !== 0) {
-    throw invalidEncoded();
-  }
-  return checked;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function assignObjectValue(obj: Record<string, unknown>, key: string, decoded: unknown): void {
-  if (key === "__proto__") {
-    Object.defineProperty(obj, key, {
-      configurable: true,
-      enumerable: true,
-      value: decoded,
-      writable: true,
-    });
-  } else {
-    obj[key] = decoded;
-  }
-}
-
-function decodePlainJson(value: unknown, depth: number, maxDepth: number): unknown {
-  if (typeof value !== "object" || value === null) {
-    throw invalidEncoded();
-  }
-  const stack: unknown[] = [value],
-    depths: number[] = [depth];
-  while (stack.length > 0) {
-    const current = stack.pop(),
-      currentDepth = depths.pop() as number;
-    if (currentDepth > maxDepth) {
-      throw createSerializeError(
-        `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
-      );
+function checkJsonDepth(value: unknown, budget: number, state: DecodeState): void {
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return;
     }
-    if (Array.isArray(current)) {
-      for (const item of current) {
-        stack.push(item);
-        depths.push(currentDepth + 1);
-      }
-    } else if (typeof current === "object" && current !== null) {
-      const record = current as Record<string, unknown>;
-      for (const key of Object.keys(record)) {
-        stack.push(record[key]);
-        depths.push(currentDepth + 1);
-      }
+    if (budget < 1) {
+      throw depthError(state.maxDepth);
+    }
+    for (const item of value) {
+      checkJsonDepth(item, budget - 1, state);
+    }
+    return;
+  }
+  if (isRecord(value)) {
+    const entries = Object.values(value);
+    if (entries.length === 0) {
+      return;
+    }
+    if (budget < 1) {
+      throw depthError(state.maxDepth);
+    }
+    for (const item of entries) {
+      checkJsonDepth(item, budget - 1, state);
     }
   }
-  return value;
 }
 
-function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknown {
+function containerId(node: unknown[]): number {
+  const [, id] = node;
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
+    throw formatError();
+  }
+  return id;
+}
+
+function itemsOf(node: unknown[]): unknown[] {
+  const items = node.at(2);
+  if (node.length !== 3 || !Array.isArray(items)) {
+    throw formatError();
+  }
+  return items;
+}
+
+function spendBudget(items: unknown[], budget: number, state: DecodeState): number {
+  if (items.length === 0) {
+    return budget;
+  }
+  if (budget < 1) {
+    throw depthError(state.maxDepth);
+  }
+  return budget - 1;
+}
+
+function defineValue(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable: true,
+    value,
+    writable: true,
+  });
+}
+
+function decodeFlatObject(node: unknown[], budget: number, state: DecodeState): unknown {
+  const items = itemsOf(node);
+  if (items.length % 2 !== 0) {
+    throw formatError();
+  }
+  for (let index = 0; index < items.length; index += 2) {
+    if (typeof items[index] !== "string") {
+      throw formatError();
+    }
+  }
+  const inner = spendBudget(items, budget, state),
+    target: Record<string, unknown> = {};
+  state.refs.set(containerId(node), target);
+  for (let index = 0; index < items.length; index += 2) {
+    defineValue(target, items[index] as string, decode(items[index + 1], inner, state));
+  }
+  return target;
+}
+
+function decodePairObject(node: unknown[], budget: number, state: DecodeState): unknown {
+  const items = itemsOf(node);
+  for (const entry of items) {
+    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string") {
+      throw formatError();
+    }
+  }
+  const inner = spendBudget(items, budget, state),
+    target: Record<string, unknown> = {};
+  state.refs.set(containerId(node), target);
+  for (const entry of items as [string, unknown][]) {
+    defineValue(target, entry[0], decode(entry[1], inner, state));
+  }
+  return target;
+}
+
+function decodeFlatMap(node: unknown[], budget: number, state: DecodeState): unknown {
+  const items = itemsOf(node);
+  if (items.length % 2 !== 0) {
+    throw formatError();
+  }
+  const inner = spendBudget(items, budget, state),
+    target = new Map();
+  state.refs.set(containerId(node), target);
+  for (let index = 0; index < items.length; index += 2) {
+    target.set(decode(items[index], inner, state), decode(items[index + 1], inner, state));
+  }
+  return target;
+}
+
+function decodePairMap(node: unknown[], budget: number, state: DecodeState): unknown {
+  const items = itemsOf(node);
+  for (const entry of items) {
+    if (!Array.isArray(entry) || entry.length !== 2) {
+      throw formatError();
+    }
+  }
+  const inner = spendBudget(items, budget, state),
+    target = new Map();
+  state.refs.set(containerId(node), target);
+  for (const entry of items as [unknown, unknown][]) {
+    target.set(decode(entry[0], inner, state), decode(entry[1], inner, state));
+  }
+  return target;
+}
+
+function decodeArray(node: unknown[], budget: number, state: DecodeState): unknown {
+  const items = itemsOf(node),
+    inner = spendBudget(items, budget, state),
+    target: unknown[] = [];
+  state.refs.set(containerId(node), target);
+  for (const item of items) {
+    target.push(decode(item, inner, state));
+  }
+  return target;
+}
+
+function decodeSet(node: unknown[], budget: number, state: DecodeState): unknown {
+  const items = itemsOf(node),
+    inner = spendBudget(items, budget, state),
+    target = new Set<unknown>();
+  state.refs.set(containerId(node), target);
+  for (const item of items) {
+    target.add(decode(item, inner, state));
+  }
+  return target;
+}
+
+function decodeSpecialNumber(node: unknown[]): number {
+  if (node[1] === "NaN") {
+    return Number.NaN;
+  }
+  if (node[1] === "Infinity") {
+    return Infinity;
+  }
+  if (node[1] === "-Infinity") {
+    return -Infinity;
+  }
+  if (node[1] === "-0") {
+    return -0;
+  }
+  throw formatError();
+}
+
+function decodeRef(node: unknown[], state: DecodeState): unknown {
+  const [, id] = node;
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
+    throw formatError();
+  }
+  if (!state.refs.has(id)) {
+    throw createSerializeError(`encoded ref ${id} names no earlier value`);
+  }
+  return state.refs.get(id);
+}
+
+function decodeSignal(node: unknown[], budget: number, state: DecodeState): unknown {
+  if (state.createSignal === undefined) {
+    throw createSignalDeserializeError();
+  }
+  if (budget < 1) {
+    throw depthError(state.maxDepth);
+  }
+  return state.createSignal(decode(node[1], budget - 1, state));
+}
+
+function decodeScalarLeaf(node: unknown[], tag: unknown): unknown {
+  if (tag === "undef" && node.length === 1) {
+    return undefined;
+  }
+  if (
+    tag === "bigint" &&
+    node.length === 2 &&
+    typeof node[1] === "string" &&
+    /^-?\d+$/u.test(node[1])
+  ) {
+    return BigInt(node[1]);
+  }
+  if (tag === "num" && node.length === 2) {
+    return decodeSpecialNumber(node);
+  }
+  if (
+    tag === "date" &&
+    node.length === 2 &&
+    typeof node[1] === "number" &&
+    Number.isInteger(node[1])
+  ) {
+    return new Date(node[1]);
+  }
+  if (
+    tag === "regexp" &&
+    node.length === 3 &&
+    typeof node[1] === "string" &&
+    typeof node[2] === "string"
+  ) {
+    return new RegExp(node[1], node[2]);
+  }
+  throw formatError();
+}
+
+function decodeLeaf(node: unknown[], budget: number, state: DecodeState): unknown {
+  const [tag] = node;
+  if (tag === "ref" && node.length === 2) {
+    return decodeRef(node, state);
+  }
+  if (tag === "signal" && node.length === 2) {
+    return decodeSignal(node, budget, state);
+  }
+  if (tag === "json" && node.length === 2 && (Array.isArray(node[1]) || isRecord(node[1]))) {
+    checkJsonDepth(node[1], budget, state);
+    return node[1];
+  }
+  return decodeScalarLeaf(node, tag);
+}
+
+function decode(node: unknown, budget: number, state: DecodeState): unknown {
+  if (
+    node === null ||
+    typeof node === "string" ||
+    typeof node === "boolean" ||
+    typeof node === "number"
+  ) {
+    return node;
+  }
+  if (!Array.isArray(node) || typeof node[0] !== "string") {
+    throw formatError();
+  }
   switch (node[0]) {
-    case "json": {
-      return decodePlainJson(node[1], depth, ctx.maxDepth);
-    }
-    case "signal": {
-      if (ctx.createSignal === undefined) {
-        throw createSignalDeserializeError();
-      }
-      return ctx.createSignal(ctx.decode(node[1], depth + 1));
-    }
-    case "ref": {
-      const id = checkedId(node[1]),
-        found = ctx.refs[id];
-      if (found === undefined) {
-        throw createSerializeError(
-          `encoded ref ${id} names no earlier value: the payload was not produced by serialize(), or it was truncated`,
-        );
-      }
-      return found;
-    }
     case "arr": {
-      const items = checkedItems(node[2]);
-      const arr: unknown[] = [];
-      arr.length = items.length;
-      ctx.refs[checkedId(node[1])] = arr;
-      let index = 0;
-      for (const item of items) {
-        arr[index] = ctx.decode(item, depth + 1);
-        index += 1;
-      }
-      return arr;
-    }
-    case "obj": {
-      const obj: Record<string, unknown> = {};
-      ctx.refs[checkedId(node[1])] = obj;
-      for (const rawEntry of checkedItems(node[2])) {
-        const entry = checkedItems(rawEntry);
-        assignObjectValue(obj, checkedString(entry[0]), ctx.decode(entry[1], depth + 1));
-      }
-      return obj;
+      return decodeArray(node, budget, state);
     }
     case "obj2": {
-      const obj: Record<string, unknown> = {};
-      ctx.refs[checkedId(node[1])] = obj;
-      const items = checkedFlatItems(node[2]);
-      for (let index = 0; index < items.length; index += 2) {
-        assignObjectValue(
-          obj,
-          checkedString(items[index]),
-          ctx.decode(items[index + 1], depth + 1),
-        );
-      }
-      return obj;
+      return decodeFlatObject(node, budget, state);
     }
-    case "map": {
-      const map = new Map();
-      ctx.refs[checkedId(node[1])] = map;
-      for (const rawEntry of checkedItems(node[2])) {
-        const entry = checkedItems(rawEntry);
-        map.set(ctx.decode(entry[0], depth + 1), ctx.decode(entry[1], depth + 1));
-      }
-      return map;
+    case "obj": {
+      return decodePairObject(node, budget, state);
     }
     case "map2": {
-      const map = new Map();
-      ctx.refs[checkedId(node[1])] = map;
-      const items = checkedFlatItems(node[2]);
-      for (let index = 0; index < items.length; index += 2) {
-        map.set(ctx.decode(items[index], depth + 1), ctx.decode(items[index + 1], depth + 1));
-      }
-      return map;
+      return decodeFlatMap(node, budget, state);
+    }
+    case "map": {
+      return decodePairMap(node, budget, state);
     }
     case "set": {
-      const set = new Set();
-      ctx.refs[checkedId(node[1])] = set;
-      for (const item of checkedItems(node[2])) {
-        set.add(ctx.decode(item, depth + 1));
-      }
-      return set;
+      return decodeSet(node, budget, state);
     }
     default: {
-      throw invalidEncoded();
+      return decodeLeaf(node, budget, state);
     }
   }
 }
 
-export function decodeEncoded(root: unknown, options?: DeserializeOptions): unknown {
-  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
-  const ctx: DecodeCtx = {
-    createSignal: options?.createSignal,
-    decode(node: unknown, depth: number): unknown {
-      if (depth > maxDepth) {
-        throw createSerializeError(
-          `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
-        );
-      }
-      if (!Array.isArray(node)) {
-        if (
-          node === null ||
-          typeof node === "string" ||
-          typeof node === "number" ||
-          typeof node === "boolean"
-        ) {
-          return node;
-        }
-        throw invalidEncoded();
-      }
-      switch (node[0]) {
-        case "undef": {
-          return undefined;
-        }
-        case "num": {
-          return decodeNumber(node[1]);
-        }
-        case "bigint": {
-          return BigInt(checkedString(node[1]));
-        }
-        case "date": {
-          return new Date(checkedEpochMs(node[1]));
-        }
-        case "regexp": {
-          return new RegExp(checkedString(node[1]), checkedString(node[2]));
-        }
-        default: {
-          return decodeContainer(node, depth, ctx);
-        }
-      }
-    },
+export function deserialize(text: string, options: DeserializeOptions = {}): unknown {
+  const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
+  if (maxDepth < 0) {
+    throw depthError(maxDepth);
+  }
+  return decode(JSON.parse(text) as unknown, maxDepth, {
+    createSignal: options.createSignal,
     maxDepth,
-    refs: [],
-  };
-  return ctx.decode(root, 0);
+    refs: new Map(),
+  });
 }

@@ -1,29 +1,45 @@
-import type { PageMeta, RouteModule } from "./manifest.ts";
-import { resolveMetaValue, resolveTitleValue } from "./page-meta.ts";
+import { assertPageMeta, type PageMeta } from "./page-meta.ts";
+
+export interface PageHeadModule {
+  meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
+  title?: string | ((props: Record<string, unknown>) => string) | undefined;
+}
 
 export function resolvePageTitle(args: {
-  pattern: string;
-  mod: Pick<RouteModule, "title">;
-  props: Record<string, unknown>;
   fallback: string;
+  mod: PageHeadModule;
+  pattern: string;
+  props: Record<string, unknown>;
 }): string {
-  return resolveTitleValue({
-    fallback: args.fallback,
-    pattern: args.pattern,
-    props: args.props,
-    title: args.mod.title,
-  });
+  const { title } = args.mod;
+  if (title === undefined) {
+    return args.fallback;
+  }
+  if (typeof title === "string") {
+    return title;
+  }
+  const resolved: unknown = title(args.props);
+  if (typeof resolved !== "string") {
+    throw new TypeError(`page ${args.pattern} title function must return a string`);
+  }
+  return resolved;
 }
 
 export function resolvePageMeta(args: {
+  mod: PageHeadModule;
   pattern: string;
-  mod: Pick<RouteModule, "meta">;
   props: Record<string, unknown>;
 }): PageMeta | undefined {
-  return resolveMetaValue({
-    meta: args.mod.meta,
-    pattern: args.pattern,
-    props: args.props,
-    validateDeclaredObject: false,
-  });
+  const { meta } = args.mod;
+  if (meta === undefined) {
+    return undefined;
+  }
+  if (typeof meta !== "function") {
+    return meta;
+  }
+  const resolved = meta(args.props);
+  if (resolved === undefined) {
+    return undefined;
+  }
+  return assertPageMeta(resolved, `page ${args.pattern}:`);
 }

@@ -1,57 +1,70 @@
-import { splitLocalePath } from "@kamski-js/i18n";
 import type { KamskiConfig } from "../config.ts";
+import { firstPathSegment } from "../escape.ts";
 import { ogImagePagePath, resolveOgImageOptions } from "../render/og-image.ts";
 import { requireOgImageRenderer, type OgImageRenderer } from "../render/og-png.ts";
-import type { Router } from "./router.ts";
-import type { RuntimeRenderResult } from "./runtime-result.ts";
+import type { Router, RouterMatch } from "./router.ts";
+import type { PageMeta } from "./page-meta.ts";
+import type { RuntimeResult } from "./runtime-result.ts";
 
-export interface OgImageRouteArgs {
+function renderedMeta(
+  outcome: RuntimeResult,
+): { meta: PageMeta | undefined; title: string } | null {
+  if ("page" in outcome) {
+    return { meta: outcome.meta, title: outcome.title };
+  }
+  if ("stream" in outcome) {
+    return { meta: outcome.stream.meta, title: outcome.stream.title };
+  }
+  return null;
+}
+
+export async function ogImageResponse(args: {
   config: KamskiConfig;
   pages: Router<string>;
   pathname: string;
   renderPage(
-    match: { pattern: string; params: Record<string, string | string[]> },
-    pathname: string,
+    match: RouterMatch<string>,
+    pagePath: string,
     request: Request,
-  ): Promise<RuntimeRenderResult>;
+  ): Promise<RuntimeResult>;
   renderer: OgImageRenderer | undefined;
   request: Request;
-}
-
-export async function ogImageResponse(args: OgImageRouteArgs): Promise<Response | null> {
+}): Promise<Response | null> {
   const pagePath = ogImagePagePath(args.pathname);
   if (pagePath === null) {
     return null;
   }
-  const split = args.config.i18n === undefined ? null : splitLocalePath(pagePath, args.config.i18n);
-  if (args.config.i18n !== undefined && split === null) {
-    return null;
+  let routePath = pagePath;
+  const { i18n } = args.config;
+  if (i18n !== undefined) {
+    const first = firstPathSegment(pagePath);
+    if (i18n.locales.includes(first)) {
+      routePath = pagePath.slice(first.length + 1) || "/";
+    } else if (i18n.prefixDefaultLocale) {
+      return null;
+    }
   }
-  const match = args.pages.match(split?.path ?? pagePath);
+  const match = args.pages.match(routePath);
   if (match === null) {
     return null;
   }
-  const pageRequest = new Request(new URL(pagePath, args.request.url), {
-    headers: args.request.headers,
-    method: "GET",
-  });
-  const outcome = await args.renderPage(match, pagePath, pageRequest);
-  if (!("page" in outcome) && !("stream" in outcome)) {
+  const outcome = await args.renderPage(match, routePath, args.request);
+  const rendered = renderedMeta(outcome);
+  if (rendered === null) {
     return null;
   }
-  const { title, meta } = "page" in outcome ? outcome : outcome.stream;
-  if ("stream" in outcome) {
-    await outcome.stream.body.return([]);
-  }
-  const options = resolveOgImageOptions(title, meta, args.config.site);
+  const options = resolveOgImageOptions(rendered.title, rendered.meta, args.config.site);
   if (options === undefined) {
     return null;
   }
-  const png = await requireOgImageRenderer(args.renderer, pagePath)(options);
+  const renderer = requireOgImageRenderer(args.renderer, pagePath),
+    png = await renderer(options);
   return new Response(new Uint8Array(png), {
     headers: {
       "cache-control": "public, max-age=3600",
       "content-type": "image/png",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff",
     },
     status: 200,
   });

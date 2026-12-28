@@ -1,75 +1,156 @@
-import type { FileValue, FileValueBrand } from "@kamski-js/validation";
-import { isValidationError, type ValidationIssue } from "./api-error.ts";
-import type { ApiBodyField, ApiCallInput } from "./api-types.ts";
+import { fireAndForget } from "../fire-and-forget.ts";
+import type { FileValueBrand } from "@kamski-js/validation";
+import { isValidationError } from "./api-error.ts";
+import type { ApiBodyField } from "./api-routes.ts";
+export { type ApiBodyField as FormFieldDeclaration } from "./api-routes.ts";
+import type { SchemaInput } from "./api-types.ts";
 
-export type FormFieldValue<T> = T extends readonly (infer U)[]
-  ? FormFieldValue<U>[]
-  : T extends FileValue
-    ? FileValueBrand extends keyof T
-      ? File
-      : string
+type BodyOf<Endpoint> = Endpoint extends { readonly __types?: { input: infer Input } }
+  ? Input extends { body: infer Body }
+    ? Body extends { readonly kamskiMultipart: true; readonly schema: infer Schema }
+      ? SchemaInput<Schema>
+      : SchemaInput<Body>
+    : never
+  : never;
+
+type FormValue<Value> = FileValueBrand extends keyof Value
+  ? File
+  : Value extends readonly (infer Item)[]
+    ? FormValue<Item>[]
     : string;
 
-export type FormValuesOf<E> =
-  ApiCallInput<E> extends { body: infer B }
-    ? B extends FileValue
+type FormValuesForBody<Body> = [Body] extends [never]
+  ? Record<string, never>
+  : FileValueBrand extends keyof Body
+    ? Record<string, never>
+    : Body extends readonly unknown[]
       ? Record<string, never>
-      : B extends readonly unknown[]
-        ? Record<string, never>
-        : B extends object
-          ? { [K in keyof B]: FormFieldValue<B[K]> }
-          : Record<string, never>
-    : Record<string, never>;
+      : Body extends object
+        ? { [Name in keyof Body]: FormValue<Body[Name]> }
+        : Record<string, never>;
 
-function displayFieldOf(issue: ValidationIssue): string {
-  if (issue.path[0] === "body" && issue.path.length > 1) {
-    return String(issue.path[1]);
-  }
-  const last = issue.path.at(-1);
-  return last === undefined ? "" : String(last);
+export type FormValuesOf<Endpoint> = FormValuesForBody<NonNullable<BodyOf<Endpoint>>>;
+
+export interface FormFieldBinding {
+  errorFor: string;
+  kind?: string;
+  name: string;
+  type: string;
 }
-
-export interface FormFieldBinding<
-  Type extends "date" | "email" | "text" = "date" | "email" | "text",
-> {
-  readonly name: string;
-  readonly errorFor: string;
-  readonly kind?: string;
-  readonly type: Type;
-}
-
-export type FormFields<Values> = Readonly<Record<keyof Values & string, FormFieldBinding>>;
 
 export interface FormBindOptions<Values> {
-  onSubmit(values: Values): Promise<void> | void;
+  externalFields?: readonly string[] | undefined;
   onError(error: unknown): void;
-  onSuccess?(): void;
-  externalFields?: readonly (keyof Values & string)[];
+  onSubmit(values: Values): unknown;
+  onSuccess?: (() => void) | undefined;
 }
 
-export interface FormControls<Values> {
-  readonly fields: FormFields<Values>;
+export interface FormControls<Values = Record<string, FormDataEntryValue>> {
   bind(form: HTMLFormElement | null, options: FormBindOptions<Values>): () => void;
+  fields: { [K in keyof Values]: FormFieldBinding };
 }
 
-type CollectedValues = Record<string, FormDataEntryValue | FormDataEntryValue[]>;
+let errorSequence = 0;
 
-function collectFormValues(
+function fieldType(declaration: ApiBodyField): string {
+  if (declaration.format === "email") {
+    return "email";
+  }
+  if (declaration.format === "date") {
+    return "date";
+  }
+  if (declaration.kind === "file") {
+    return "file";
+  }
+  return "text";
+}
+
+interface BindState<Values> {
+  declarations: Record<string, ApiBodyField> | undefined;
+  errorElements: HTMLElement[];
+  form: HTMLFormElement;
+  options: FormBindOptions<Values>;
+  pending: boolean;
+  summary: HTMLElement | null;
+}
+
+function warnMissingFields<Values>(
+  declarations: Record<string, ApiBodyField> | undefined,
   form: HTMLFormElement,
-  arrayFields?: ReadonlySet<string>,
-  blankOmittedFields?: ReadonlySet<string>,
-): CollectedValues {
-  const values: CollectedValues = Object.create(null) as CollectedValues;
-  for (const [name, value] of new FormData(form).entries()) {
-    if (blankOmittedFields?.has(name) !== true || value !== "") {
-      if (arrayFields?.has(name) === true) {
-        const existing = values[name];
-        if (Array.isArray(existing)) {
-          existing.push(value);
-        } else {
-          values[name] = [value];
-        }
-      } else if (!Object.hasOwn(values, name)) {
+  options: FormBindOptions<Values>,
+): void {
+  const external = new Set(options.externalFields),
+    missing = Object.entries(declarations ?? {})
+      .filter(
+        ([name, declaration]) =>
+          declaration.required === true &&
+          !external.has(name) &&
+          form.querySelector(`[name="${name}"]`) === null,
+      )
+      .map(([name]) => name);
+  if (missing.length > 0) {
+    console.warn(
+      `kamski: the form does not provide required field(s) ${missing
+        .map((name) => `"${name}"`)
+        .join(
+          ", ",
+        )} declared by the endpoint; their submitted values will be undefined unless they are supplied outside the form`,
+    );
+  }
+}
+
+function prepareErrorElements(form: HTMLFormElement): HTMLElement[] {
+  const errorElements = [...form.querySelectorAll<HTMLElement>("[data-kamski-error-for]")];
+  for (const element of errorElements) {
+    if (element.id === "") {
+      errorSequence += 1;
+      element.id = `kamski-error-${element.dataset.kamskiErrorFor}-${errorSequence}`;
+    }
+    if (!element.hasAttribute("role")) {
+      element.setAttribute("role", "alert");
+    }
+  }
+  return errorElements;
+}
+
+function clearErrors<Values>(state: BindState<Values>): void {
+  for (const element of state.errorElements) {
+    element.textContent = "";
+  }
+  if (state.summary !== null) {
+    state.summary.textContent = "";
+  }
+  for (const control of state.form.querySelectorAll<HTMLElement>("[name]")) {
+    control.removeAttribute("aria-invalid");
+    const describedBy = control.dataset.kamskiDescribedBy;
+    if (describedBy === undefined || describedBy === "") {
+      control.removeAttribute("aria-describedby");
+    } else {
+      control.setAttribute("aria-describedby", describedBy);
+    }
+  }
+}
+
+function collectValues<Values>(state: BindState<Values>): Record<string, unknown> {
+  const data = new FormData(state.form),
+    values: Record<string, unknown> = {},
+    names = new Set<string>();
+  for (const name of data.keys()) {
+    names.add(name);
+  }
+  for (const name of names) {
+    const declaration = state.declarations?.[name],
+      entries = data.getAll(name);
+    if (declaration?.array === true) {
+      values[name] = entries;
+    } else {
+      const [value] = entries;
+      const omitEmpty =
+        value === "" &&
+        declaration !== undefined &&
+        declaration.required !== true &&
+        (declaration.kind === "coerce-number" || declaration.kind === "coerce-boolean");
+      if (!omitEmpty) {
         values[name] = value;
       }
     }
@@ -77,275 +158,222 @@ function collectFormValues(
   return values;
 }
 
-let nextErrorElementId = 0;
+function issueField(path: readonly (string | number)[]): string {
+  if (path[0] === "body" && typeof path[1] === "string") {
+    return path[1];
+  }
+  if (path.length === 0) {
+    return "";
+  }
+  return String(path.at(-1));
+}
 
-function wireErrorElements(form: HTMLFormElement): Map<string, string[]> {
+function groupIssues(
+  issues: readonly { message: string; path: readonly (string | number)[] }[],
+): Map<string, string[]> {
   const byField = new Map<string, string[]>();
-  for (const el of form.querySelectorAll<HTMLElement>("[data-kamski-error-for]")) {
-    const field = String(el.dataset.kamskiErrorFor);
-    if (el.id === "") {
-      nextErrorElementId += 1;
-      el.id = `kamski-error-${field}-${nextErrorElementId}`;
-    }
-    if (!el.hasAttribute("role")) {
-      el.setAttribute("role", "alert");
-    }
-    const existing = byField.get(field);
-    if (existing === undefined) {
-      byField.set(field, [el.id]);
-    } else {
-      existing.push(el.id);
-    }
+  for (const issue of issues) {
+    const field = issueField(issue.path),
+      messages = byField.get(field) ?? [];
+    messages.push(issue.message);
+    byField.set(field, messages);
   }
   return byField;
 }
 
-function controlsNamed(form: HTMLFormElement, field: string): Element[] {
-  return [...form.querySelectorAll("[name]")].filter((el) => el.getAttribute("name") === field);
-}
-
-function updateDescribedBy(el: Element, ids: readonly string[], add: boolean): void {
-  const tokens = (el.getAttribute("aria-describedby") ?? "")
-    .split(/\s+/u)
-    .filter((token) => token !== "" && !ids.includes(token));
-  if (add) {
-    tokens.push(...ids);
+function showFieldErrors<Values>(
+  state: BindState<Values>,
+  field: string,
+  messages: string[],
+): boolean {
+  const elements = state.errorElements.filter(
+      (element) => element.dataset.kamskiErrorFor === field,
+    ),
+    controls = [...state.form.querySelectorAll<HTMLElement>(`[name="${field}"]`)];
+  for (const element of elements) {
+    element.textContent = messages.join(" ");
   }
-  if (tokens.length === 0) {
-    el.removeAttribute("aria-describedby");
-  } else {
-    el.setAttribute("aria-describedby", tokens.join(" "));
-  }
-}
-
-function errorSummary(form: HTMLFormElement): HTMLElement | null {
-  return form.querySelector<HTMLElement>("[data-kamski-error-summary]");
-}
-
-function clearValidationErrors(
-  form: HTMLFormElement,
-  errorIdsByField: Map<string, string[]>,
-): void {
-  for (const el of form.querySelectorAll("[data-kamski-error-for]")) {
-    el.textContent = "";
-  }
-  const summary = errorSummary(form);
-  if (summary !== null) {
-    summary.textContent = "";
-  }
-  for (const el of form.querySelectorAll("[aria-invalid]")) {
-    el.removeAttribute("aria-invalid");
-  }
-  for (const [field, ids] of errorIdsByField) {
-    for (const el of controlsNamed(form, field)) {
-      updateDescribedBy(el, ids, false);
+  for (const control of controls) {
+    control.setAttribute("aria-invalid", "true");
+    if (elements.length > 0) {
+      control.dataset.kamskiDescribedBy ??= control.getAttribute("aria-describedby") ?? "";
+      const base = control.dataset.kamskiDescribedBy,
+        ids = elements.map((element) => element.id).join(" ");
+      control.setAttribute("aria-describedby", base === "" ? ids : `${base} ${ids}`);
     }
   }
+  return elements.length > 0;
 }
 
-function showValidationErrors(
-  form: HTMLFormElement,
-  issues: readonly ValidationIssue[],
-  errorIdsByField: Map<string, string[]>,
-): void {
-  const byField = new Map<string, string[]>();
-  for (const issue of issues) {
-    const field = displayFieldOf(issue),
-      existing = byField.get(field);
-    if (existing === undefined) {
-      byField.set(field, [issue.message]);
-    } else {
-      existing.push(issue.message);
-    }
+function warnUndisplayed(undisplayed: { field: string; message: string }[]): void {
+  if (undisplayed.length === 0) {
+    return;
   }
-  const undisplayed: [string, string[]][] = [];
-  for (const [field, messages] of byField) {
-    let displayed = false;
-    for (const el of form.querySelectorAll<HTMLElement>("[data-kamski-error-for]")) {
-      if (el.dataset.kamskiErrorFor === field) {
-        el.textContent = messages.join(" ");
-        displayed = true;
+  const fieldList = [...new Set(undisplayed.map((entry) => entry.field))]
+      .map((field) => `"${field}"`)
+      .join(", "),
+    grouped = new Map<string, string[]>();
+  for (const entry of undisplayed) {
+    const messages = grouped.get(entry.field) ?? [];
+    messages.push(entry.message);
+    grouped.set(entry.field, messages);
+  }
+  console.warn(
+    `kamski: the form has no error display element for field(s) ${fieldList} declared by the endpoint; their validation error(s) cannot be shown: ${[
+      ...grouped,
+    ]
+      .map(([field, messages]) =>
+        field === "" ? messages.join(" ") : `${field}: ${messages.join(" ")}`,
+      )
+      .join("; ")}`,
+  );
+}
+
+function showValidation<Values>(state: BindState<Values>, error: unknown): boolean {
+  if (!isValidationError(error)) {
+    return false;
+  }
+  const undisplayed: { field: string; message: string }[] = [];
+  for (const [field, messages] of groupIssues(error.issues)) {
+    if (!showFieldErrors(state, field, messages)) {
+      for (const message of messages) {
+        undisplayed.push({ field, message });
       }
     }
-    for (const el of controlsNamed(form, field)) {
-      el.setAttribute("aria-invalid", "true");
-      updateDescribedBy(el, errorIdsByField.get(field) ?? [], true);
-    }
-    if (!displayed) {
-      undisplayed.push([field, messages]);
-    }
   }
-  if (undisplayed.length > 0) {
-    const list = undisplayed.map(([field]) => `"${field}"`).join(", "),
-      details = undisplayed
-        .map(([field, messages]) => `${field}: ${messages.join(" ")}`)
-        .join("; ");
-    console.warn(
-      `kamski: the form has no error display element for field(s) ${list} declared by the endpoint; their validation error(s) cannot be shown: ${details}`,
-    );
+  if (state.summary !== null) {
+    state.summary.textContent = error.issues.map((issue) => issue.message).join(" ");
   }
-  const summary = errorSummary(form);
-  if (summary !== null) {
-    summary.textContent = [...byField.values()].flat().join(" ");
-  }
-  const invalid = [...form.querySelectorAll<HTMLElement>("[aria-invalid]")];
-  invalid[0]?.focus();
+  warnUndisplayed(undisplayed);
+  const firstInvalid = [...state.form.querySelectorAll<HTMLElement>("[name]")].find(
+    (control) => control.getAttribute("aria-invalid") === "true",
+  );
+  firstInvalid?.focus();
+  return true;
 }
 
-function warnMissingRequiredFields(
-  form: HTMLFormElement,
-  bodyFields: Record<string, ApiBodyField>,
-  externalFields: readonly string[] | undefined,
-): void {
-  const missing: string[] = [];
-  for (const [name, field] of Object.entries(bodyFields)) {
+function showSubmitError<Values>(state: BindState<Values>, error: unknown): void {
+  if (showValidation(state, error)) {
+    return;
+  }
+  if (state.summary !== null) {
+    state.summary.textContent = error instanceof Error ? error.message : String(error);
+    if (!state.summary.hasAttribute("tabindex")) {
+      state.summary.setAttribute("tabindex", "-1");
+    }
+    state.summary.focus();
+  }
+  try {
+    state.options.onError(error);
+  } catch (handlerError) {
+    console.error(handlerError);
+  }
+}
+
+async function runSubmit<Values>(args: {
+  active: Element | null;
+  state: BindState<Values>;
+  submitControls: { control: HTMLButtonElement | HTMLInputElement; wasDisabled: boolean }[];
+}): Promise<void> {
+  const { active, state, submitControls } = args;
+  let succeeded = false;
+  try {
+    await state.options.onSubmit(collectValues(state) as Values);
+    succeeded = true;
+    state.options.onSuccess?.();
+  } catch (error) {
+    showSubmitError(state, error);
+  } finally {
+    state.pending = false;
+    state.form.removeAttribute("aria-busy");
+    for (const { control, wasDisabled } of submitControls) {
+      control.disabled = wasDisabled;
+    }
     if (
-      field.required === true &&
-      externalFields?.includes(name) !== true &&
-      form.elements.namedItem(name) === null
+      succeeded &&
+      active instanceof HTMLElement &&
+      active.isConnected &&
+      (document.activeElement === document.body || document.activeElement === null)
     ) {
-      missing.push(name);
+      active.focus();
     }
-  }
-  if (missing.length > 0) {
-    const list = missing.map((name) => `"${name}"`).join(", ");
-    console.warn(
-      `kamski: the form does not provide required field(s) ${list} declared by the endpoint; their submitted values will be undefined unless they are supplied outside the form`,
-    );
   }
 }
 
-function fieldNamesWhere(
-  bodyFields: Record<string, ApiBodyField> | undefined,
-  include: (field: ApiBodyField) => boolean,
-): ReadonlySet<string> | undefined {
-  if (bodyFields === undefined) {
-    return undefined;
+function submitForm<Values>(state: BindState<Values>, event: Event): void {
+  event.preventDefault();
+  if (state.pending) {
+    return;
   }
-  const names = new Set<string>();
-  for (const [name, field] of Object.entries(bodyFields)) {
-    if (include(field)) {
-      names.add(name);
-    }
+  state.pending = true;
+  clearErrors(state);
+  const active = document.activeElement,
+    submitControls = [
+      ...state.form.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+        'button[type="submit"], input[type="submit"]',
+      ),
+    ].map((control) => ({ control, wasDisabled: control.disabled }));
+  state.form.setAttribute("aria-busy", "true");
+  for (const { control } of submitControls) {
+    control.disabled = true;
   }
-  return names;
+  fireAndForget(runSubmit({ active, state, submitControls }));
 }
 
-function attachForm<Values>(
+function bindForm<Values>(
+  declarations: Record<string, ApiBodyField> | undefined,
   form: HTMLFormElement | null,
   options: FormBindOptions<Values>,
-  bodyFields?: Record<string, ApiBodyField>,
 ): () => void {
   if (form === null) {
-    throw new TypeError(
-      "form controls bind() received no form element: pass the rendered form element, for example formRef.current inside useEffect",
-    );
+    throw new TypeError("form controls bind() received no form element");
   }
-  if (bodyFields !== undefined) {
-    warnMissingRequiredFields(form, bodyFields, options.externalFields);
+  warnMissingFields(declarations, form, options);
+  const summary = form.querySelector<HTMLElement>("[data-kamski-error-summary]");
+  if (summary?.hasAttribute("role") === false) {
+    summary.setAttribute("role", "alert");
   }
-  const arrayFields = fieldNamesWhere(bodyFields, (field) => field.array === true),
-    blankOmittedFields = fieldNamesWhere(
-      bodyFields,
-      (field) =>
-        field.array !== true &&
-        field.required !== true &&
-        (field.kind === "coerce-number" || field.kind === "coerce-boolean"),
-    );
-  const errorIdsByField = wireErrorElements(form);
-  const summaryAtBind = errorSummary(form);
-  if (summaryAtBind !== null && !summaryAtBind.hasAttribute("role")) {
-    summaryAtBind.setAttribute("role", "alert");
-  }
-  let pending = false;
-  const run = async (event: Event): Promise<void> => {
-    event.preventDefault();
-    if (pending) {
-      return;
-    }
-    pending = true;
-    form.setAttribute("aria-busy", "true");
-    const focusedSubmit =
-      document.activeElement instanceof HTMLElement &&
-      form.contains(document.activeElement) &&
-      document.activeElement.matches('button[type="submit"], input[type="submit"]')
-        ? document.activeElement
-        : null;
-    const submitControls = [
-        ...form.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
-          'button[type="submit"], input[type="submit"]',
-        ),
-      ],
-      disabledStates = submitControls.map((control) => control.disabled);
-    for (const control of submitControls) {
-      control.disabled = true;
-    }
-    clearValidationErrors(form, errorIdsByField);
-    try {
-      await options.onSubmit(
-        collectFormValues(form, arrayFields, blankOmittedFields) as unknown as Values,
-      );
-    } catch (error) {
-      if (isValidationError(error)) {
-        showValidationErrors(form, error.issues, errorIdsByField);
-      } else {
-        const summary = errorSummary(form);
-        if (summary !== null) {
-          summary.textContent = error instanceof Error ? error.message : String(error);
-          if (!summary.hasAttribute("tabindex")) {
-            summary.setAttribute("tabindex", "-1");
-          }
-          summary.focus();
-        }
-        options.onError(error);
-      }
-      return;
-    } finally {
-      pending = false;
-      form.removeAttribute("aria-busy");
-      for (const [index, control] of submitControls.entries()) {
-        control.disabled = Boolean(disabledStates[index]);
-      }
-      if (
-        focusedSubmit !== null &&
-        focusedSubmit.isConnected &&
-        document.activeElement === document.body
-      ) {
-        focusedSubmit.focus();
-      }
-    }
-    options.onSuccess?.();
+  const state: BindState<Values> = {
+    declarations,
+    errorElements: prepareErrorElements(form),
+    form,
+    options,
+    pending: false,
+    summary,
   };
-  const listener = (event: Event): void => {
-    run(event).catch((error: unknown) => {
-      console.error(error);
-    });
+  for (const control of form.querySelectorAll<HTMLElement>("[name]")) {
+    control.dataset.kamskiDescribedBy = control.getAttribute("aria-describedby") ?? "";
+  }
+  const onSubmit = (event: Event): void => {
+    submitForm(state, event);
   };
-  form.addEventListener("submit", listener);
-  return (): void => {
-    form.removeEventListener("submit", listener);
+  form.addEventListener("submit", onSubmit);
+  return () => {
+    form.removeEventListener("submit", onSubmit);
   };
 }
 
-export function createFormControls<Values>(
-  bodyFields: Record<string, ApiBodyField> | undefined,
+export function createFormControls<Values = Record<string, FormDataEntryValue>>(
+  declarations: Record<string, ApiBodyField> | undefined,
 ): FormControls<Values> {
-  const fields: Record<string, FormFieldBinding> = Object.create(null) as Record<
-    string,
-    FormFieldBinding
-  >;
-  if (bodyFields !== undefined) {
-    for (const [name, field] of Object.entries(bodyFields)) {
-      fields[name] = {
+  const fields: Record<string, FormFieldBinding> = {};
+  for (const [name, declaration] of Object.entries(declarations ?? {})) {
+    Object.defineProperty(fields, name, {
+      configurable: true,
+      enumerable: true,
+      value: {
         errorFor: name,
-        ...(field.kind === undefined ? {} : { kind: field.kind }),
+        ...(declaration.kind === undefined ? {} : { kind: declaration.kind }),
         name,
-        type: field.format === "email" || field.format === "date" ? field.format : "text",
-      };
-    }
+        type: fieldType(declaration),
+      },
+      writable: true,
+    });
   }
   return {
-    bind: (form, options) => attachForm(form, options, bodyFields),
-    fields: fields as FormFields<Values>,
+    bind(form, options): () => void {
+      return bindForm(declarations, form, options);
+    },
+    fields: fields as FormControls<Values>["fields"],
   };
 }

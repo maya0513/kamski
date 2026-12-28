@@ -1,10 +1,10 @@
-import type { Signal } from "@preact/signals";
-import { decodeEncoded, type DeserializeOptions } from "./serializer-decode.ts";
 import {
-  DEFAULT_MAX_DEPTH,
-  encodeNumber,
   createSerializeError,
-  type Encoded,
+  DEFAULT_MAX_DEPTH,
+  depthError,
+  isPlainObject,
+  isSignalValue,
+  type SerializeOptions,
 } from "./serializer-format.ts";
 
 export {
@@ -12,227 +12,200 @@ export {
   createSignalDeserializeError,
   isSerializeError,
   isSignalDeserializeError,
+  type DeserializeOptions,
   type SerializeError,
-  type SignalDeserializeError,
+  type SerializeOptions,
 } from "./serializer-format.ts";
+export { deserialize } from "./serializer-decode.ts";
 
-export interface SerializeOptions {
-  maxDepth?: number;
+const PASS_PLAIN = "pass plain data, a Date, a RegExp, a Map, a Set, or a signal";
+
+function notSerializable(what: string): Error {
+  return createSerializeError(`${what} is not serializable: ${PASS_PLAIN}`);
 }
 
-export type { DeserializeOptions } from "./serializer-decode.ts";
-
-const SIGNAL_BRAND = Symbol.for("preact-signals");
-
-function isSignal(value: object): value is Signal<unknown> {
-  return (value as { brand?: unknown }).brand === SIGNAL_BRAND;
-}
-
-function isPlainObject(v: object): v is Record<string, unknown> {
-  const proto: unknown = Object.getPrototypeOf(v);
-  return proto === Object.prototype || proto === null;
-}
-
-interface SeenObjects {
-  list: object[];
-  set: Set<object> | null;
-}
-
-function trackSeen(seen: SeenObjects, current: object): boolean {
-  if (
-    (seen.set === null ? seen.list.includes(current) : seen.set.has(current)) ||
-    "toJSON" in current
-  ) {
-    return false;
+function assertSerializableLeaf(value: unknown): void {
+  if (typeof value === "function") {
+    throw notSerializable("a function");
   }
-  if (seen.set === null) {
-    seen.list.push(current);
-    if (seen.list.length === 128) {
-      seen.set = new Set(seen.list);
+  if (typeof value === "symbol") {
+    throw notSerializable("a symbol");
+  }
+}
+
+function isContainer(value: unknown): value is object {
+  return (
+    Array.isArray(value) ||
+    value instanceof Map ||
+    value instanceof Set ||
+    isPlainObject(value) ||
+    isSignalValue(value)
+  );
+}
+
+function childValues(value: object): unknown[] {
+  if (Array.isArray(value)) {
+    return Array.from({ length: value.length }, (_, index) => value[index] ?? null);
+  }
+  if (value instanceof Map) {
+    return [...value.entries()].flat();
+  }
+  if (value instanceof Set) {
+    return [...value.values()];
+  }
+  if (isSignalValue(value)) {
+    return [value.value];
+  }
+  return Object.values(value as Record<string, unknown>);
+}
+
+function depthOf(value: unknown, seen: Set<object>): number {
+  assertSerializableLeaf(value);
+  if (!isContainer(value)) {
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      !(value instanceof Date) &&
+      !(value instanceof RegExp)
+    ) {
+      throw notSerializable("an object with a custom prototype");
     }
-  } else {
-    seen.set.add(current);
+    return 0;
   }
-  return true;
+  if (seen.has(value)) {
+    return 0;
+  }
+  seen.add(value);
+  const children = childValues(value);
+  if (children.length === 0 && !isSignalValue(value)) {
+    return 0;
+  }
+  return 1 + Math.max(0, ...children.map((child) => depthOf(child, seen)));
 }
 
-function pushPlainChildren(args: {
-  current: object;
-  depth: number;
-  depths: number[];
-  stack: unknown[];
-}): boolean {
-  const { current, depth, depths, stack } = args;
-  if (Array.isArray(current)) {
-    for (let index = 0; index < current.length; index += 1) {
-      if (!(index in current)) {
-        return false;
-      }
-      stack.push(current[index]);
-      depths.push(depth + 1);
-    }
-    return true;
+function plainJsonDepth(value: unknown, seen: Set<object>): number | null {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return 0;
   }
-  if (isPlainObject(current)) {
-    for (const key of Object.keys(current)) {
-      stack.push(current[key]);
-      depths.push(depth + 1);
-    }
-    return true;
+  if (typeof value === "number") {
+    return Number.isFinite(value) && !Object.is(value, -0) ? 0 : null;
   }
-  return false;
-}
-
-function isPlainJsonValue(value: unknown, maxDepth: number): boolean {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  if (!Array.isArray(value) && !isPlainObject(value)) {
-    return false;
-  }
-  const seen: SeenObjects = { list: [], set: null },
-    stack: unknown[] = [value],
-    depths: number[] = [0];
-  while (stack.length > 0) {
-    const current = stack.pop(),
-      depth = depths.pop() as number;
-    if (depth > maxDepth) {
-      return false;
-    }
-    if (typeof current === "number") {
-      if (!Number.isFinite(current) || Object.is(current, -0)) {
-        return false;
-      }
-    } else if (typeof current === "object" && current !== null) {
-      if (!trackSeen(seen, current) || !pushPlainChildren({ current, depth, depths, stack })) {
-        return false;
-      }
-    } else if (current !== null && typeof current !== "string" && typeof current !== "boolean") {
-      return false;
-    }
-  }
-  return true;
-}
-
-type EncodeValue = (value: unknown, depth: number) => Encoded;
-
-function encodeArrayItems(value: unknown[], depth: number, encode: EncodeValue): Encoded[] {
-  const items: Encoded[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (index in value) {
-      items[index] = encode(value[index], depth + 1);
-    }
-  }
-  items.length = value.length;
-  return items;
-}
-
-function encodeMapEntries(
-  value: Map<unknown, unknown>,
-  depth: number,
-  encode: EncodeValue,
-): Encoded[] {
-  const entries: Encoded[] = [];
-  for (const entry of value) {
-    entries.push(encode(entry[0], depth + 1), encode(entry[1], depth + 1));
-  }
-  return entries;
-}
-
-function encodeSetItems(value: Set<unknown>, depth: number, encode: EncodeValue): Encoded[] {
-  const items: Encoded[] = [];
-  for (const item of value) {
-    items.push(encode(item, depth + 1));
-  }
-  return items;
-}
-
-function encodeObjectEntries(
-  value: Record<string, unknown>,
-  depth: number,
-  encode: EncodeValue,
-): (string | Encoded)[] {
-  const keys = Object.keys(value);
-  const entries: (string | Encoded)[] = [];
-  for (const key of keys) {
-    entries.push(key, encode(value[key], depth + 1));
-  }
-  return entries;
-}
-
-export function serialize(value: unknown, options?: SerializeOptions): string {
-  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
-  if (isPlainJsonValue(value, maxDepth)) {
-    return JSON.stringify(["json", value]);
-  }
-  const ids = new Map<object, number>();
-  const encode = (v: unknown, depth: number): Encoded => {
-    if (depth > maxDepth) {
-      throw createSerializeError(
-        `value nesting exceeds the serializer max depth of ${maxDepth}: flatten the value, or raise maxDepth`,
-      );
-    }
-    if (v === null) {
+  if (Array.isArray(value)) {
+    if (seen.has(value) || Object.hasOwn(value, "toJSON")) {
       return null;
     }
-    if (v === undefined) {
-      return ["undef"];
+    if (Object.keys(value).length !== value.length) {
+      return null;
     }
-    if (typeof v === "number") {
-      return encodeNumber(v);
-    }
-    if (typeof v === "string" || typeof v === "boolean") {
-      return v;
-    }
-    if (typeof v === "bigint") {
-      return ["bigint", v.toString()];
-    }
-    if (typeof v === "function" || typeof v === "symbol") {
-      throw createSerializeError(
-        `a ${typeof v} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,
-      );
-    }
-    if (v instanceof Date) {
-      const epochMs = v.getTime();
-      if (Number.isNaN(epochMs)) {
-        throw createSerializeError(
-          "an invalid Date is not serializable: pass a Date with a finite time",
-        );
+    seen.add(value);
+    let depth = 0;
+    for (const item of value) {
+      const child = plainJsonDepth(item, seen);
+      if (child === null) {
+        return null;
       }
-      return ["date", epochMs];
+      depth = Math.max(depth, child);
     }
-    if (v instanceof RegExp) {
-      return ["regexp", v.source, v.flags];
+    return value.length === 0 ? 0 : depth + 1;
+  }
+  if (isPlainObject(value)) {
+    if (seen.has(value) || Object.hasOwn(value, "toJSON")) {
+      return null;
     }
-    if (isSignal(v)) {
-      return ["signal", encode(v.value, depth + 1)];
+    seen.add(value);
+    const entries = Object.entries(value);
+    let depth = 0;
+    for (const [, item] of entries) {
+      const child = plainJsonDepth(item, seen);
+      if (child === null) {
+        return null;
+      }
+      depth = Math.max(depth, child);
     }
-    const existing = ids.get(v);
-    if (existing !== undefined) {
-      return ["ref", existing];
-    }
-    const id = ids.size;
-    ids.set(v, id);
-    if (Array.isArray(v)) {
-      return ["arr", id, encodeArrayItems(v, depth, encode)];
-    }
-    if (v instanceof Map) {
-      return ["map2", id, encodeMapEntries(v, depth, encode)];
-    }
-    if (v instanceof Set) {
-      return ["set", id, encodeSetItems(v, depth, encode)];
-    }
-    if (isPlainObject(v)) {
-      return ["obj2", id, encodeObjectEntries(v, depth, encode)];
-    }
-    throw createSerializeError(
-      `${Object.prototype.toString.call(v)} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,
-    );
-  };
-  return JSON.stringify(encode(value, 0));
+    return entries.length === 0 ? 0 : depth + 1;
+  }
+  return null;
 }
 
-export function deserialize(text: string, options?: DeserializeOptions): unknown {
-  const parsed: unknown = JSON.parse(text);
-  return decodeEncoded(parsed, options);
+interface EncodeState {
+  ids: Map<object, number>;
+  nextId: number;
+}
+
+function encode(value: unknown, state: EncodeState): unknown {
+  if (value === undefined) {
+    return ["undef"];
+  }
+  if (typeof value === "bigint") {
+    return ["bigint", value.toString()];
+  }
+  if (typeof value === "number" && (!Number.isFinite(value) || Object.is(value, -0))) {
+    return ["num", Object.is(value, -0) ? "-0" : String(value)];
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (value instanceof Date) {
+    const time = value.getTime();
+    if (Number.isNaN(time)) {
+      throw createSerializeError("an invalid Date is not serializable");
+    }
+    return ["date", time];
+  }
+  if (value instanceof RegExp) {
+    return ["regexp", value.source, value.flags];
+  }
+  if (isSignalValue(value)) {
+    return ["signal", encode(value.value, state)];
+  }
+  const existing = state.ids.get(value);
+  if (existing !== undefined) {
+    return ["ref", existing];
+  }
+  const id = state.nextId;
+  state.nextId += 1;
+  state.ids.set(value, id);
+  if (Array.isArray(value)) {
+    return [
+      "arr",
+      id,
+      Array.from({ length: value.length }, (_, index) => encode(value[index] ?? null, state)),
+    ];
+  }
+  if (value instanceof Map) {
+    const flat: unknown[] = [];
+    for (const [key, item] of value.entries()) {
+      flat.push(encode(key, state), encode(item, state));
+    }
+    return ["map2", id, flat];
+  }
+  if (value instanceof Set) {
+    return ["set", id, [...value.values()].map((item) => encode(item, state))];
+  }
+  const flat: unknown[] = [];
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    flat.push(key, encode(item, state));
+  }
+  return ["obj2", id, flat];
+}
+
+export function serialize(value: unknown, options: SerializeOptions = {}): string {
+  const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    (Array.isArray(value) || isPlainObject(value))
+  ) {
+    const plainDepth = plainJsonDepth(value, new Set());
+    if (plainDepth !== null) {
+      if (plainDepth > maxDepth) {
+        throw depthError(maxDepth);
+      }
+      return JSON.stringify(["json", value]);
+    }
+  }
+  if (depthOf(value, new Set()) > maxDepth) {
+    throw depthError(maxDepth);
+  }
+  return JSON.stringify(encode(value, { ids: new Map(), nextId: 0 }));
 }

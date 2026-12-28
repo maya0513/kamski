@@ -1,345 +1,301 @@
-import { Fragment, createContext, h, type ComponentChildren, type VNode } from "preact";
+import { createContext, Fragment, h, type ComponentChildren } from "preact";
 import { useContext } from "preact/hooks";
 import { renderToString } from "preact-render-to-string";
+import { escapeAttr } from "../escape.ts";
+import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
+import { ImageContext, type ImageManifest } from "./image.ts";
 import {
-  IslandContext,
   createIslandCollector,
+  IslandCollectorContext,
   type IslandCollector,
+  type IslandDefinitionLike,
   type IslandInfo,
   type IslandInstance,
 } from "./island.ts";
-import { EMPTY_IMAGE_MANIFEST, ImageContext, type ImageManifest } from "./image.ts";
-import { escapeAttr, type RenderedPage } from "./render.ts";
-import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
-
-const MAX_GENERATION = 100;
-
-export type AsyncErrorFallback = ComponentChildren | ((error: unknown) => ComponentChildren);
+import type { RenderedPage } from "./render.ts";
 
 export type AsyncBoundaryTask = () => Promise<ComponentChildren>;
 
 export interface AsyncBoundaryProps {
-  fallback?: ComponentChildren;
-  errorFallback?: AsyncErrorFallback;
   children: AsyncBoundaryTask;
+  errorFallback?: ComponentChildren | ((error: unknown) => ComponentChildren) | undefined;
+  fallback?: ComponentChildren | undefined;
 }
 
-type BoundaryOutcome =
-  | { kind: "resolved"; content: ComponentChildren }
-  | { kind: "error"; error: unknown };
-
-interface BoundaryRecord {
+interface Boundary {
+  errorFallback: AsyncBoundaryProps["errorFallback"];
+  fallbackIds: number[];
+  generation: number;
   id: number;
+  promise: Promise<ComponentChildren>;
+  settled: boolean;
+}
+
+interface StreamContext {
+  collector: BoundaryCollector;
+  fallbackOf: number | null;
   generation: number;
-  errorFallback: AsyncErrorFallback | undefined;
-  outcome: Promise<BoundaryOutcome>;
+  imageManifest: ImageManifest | null;
+  islands: IslandCollector;
 }
 
-interface AsyncCollector {
-  records: BoundaryRecord[];
-  generation: number;
-  register(
-    task: () => Promise<ComponentChildren>,
-    errorFallback: AsyncErrorFallback | undefined,
-  ): BoundaryRecord;
+interface BoundaryCollector {
+  boundaries: Boundary[];
+  discarded: Set<number>;
+  register(boundary: Omit<Boundary, "fallbackIds" | "id" | "settled">): Boundary;
 }
 
-async function runBoundaryTask(task: () => Promise<ComponentChildren>): Promise<BoundaryOutcome> {
-  try {
-    return { content: await task(), kind: "resolved" };
-  } catch (error) {
-    return { error, kind: "error" };
-  }
-}
-
-function createAsyncCollector(): AsyncCollector {
-  const records: BoundaryRecord[] = [];
-  const collector: AsyncCollector = {
-    generation: 0,
-    records,
-    register(task, errorFallback) {
-      const { generation } = collector,
-        outcome: Promise<BoundaryOutcome> =
-          generation > MAX_GENERATION
-            ? Promise.resolve({
-                error: new Error(`async boundary nesting exceeded ${MAX_GENERATION} levels`),
-                kind: "error",
-              })
-            : runBoundaryTask(task),
-        record: BoundaryRecord = { errorFallback, generation, id: records.length, outcome };
-      records.push(record);
-      return record;
+function createBoundaryCollector(): BoundaryCollector {
+  const boundaries: Boundary[] = [];
+  return {
+    boundaries,
+    discarded: new Set<number>(),
+    register(boundary): Boundary {
+      const entry: Boundary = {
+        ...boundary,
+        fallbackIds: [],
+        id: boundaries.length,
+        settled: false,
+      };
+      boundaries.push(entry);
+      entry.promise.then(
+        () => {
+          entry.settled = true;
+        },
+        () => {
+          entry.settled = true;
+        },
+      );
+      return entry;
     },
   };
-  return collector;
 }
 
-const AsyncContext = createContext<AsyncCollector | null>(null);
+const AsyncContext = createContext<StreamContext | null>(null);
+const MAX_GENERATION = 100;
 
-export function AsyncBoundary(props: AsyncBoundaryProps): VNode {
-  const collector = useContext(AsyncContext);
+function renderNode(node: ComponentChildren, context: StreamContext): string {
+  const asyncTree = h(AsyncContext.Provider, { value: context }, node),
+    imageTree = h(ImageContext.Provider, { value: context.imageManifest }, asyncTree),
+    tree = h(IslandCollectorContext.Provider, { value: context.islands }, imageTree);
+  return renderToString(tree);
+}
+
+export function AsyncBoundary(props: AsyncBoundaryProps): ComponentChildren {
+  const context = useContext(AsyncContext);
   if (typeof props.children !== "function") {
     throw new TypeError(
       "AsyncBoundary children must be a function returning a promise (the async task)",
     );
   }
-  if (collector === null) {
-    return h(Fragment, null, props.fallback);
+  if (context === null) {
+    return h(Fragment, null, props.fallback ?? null);
   }
-  const record = collector.register(props.children, props.errorFallback);
-  return h(
-    Fragment,
-    null,
-    h("span", { "data-kamski-async-start": String(record.id), hidden: true }),
-    props.fallback,
-    h("span", { "data-kamski-async-end": String(record.id), hidden: true }),
-  );
+  const task = props.children,
+    boundary = context.collector.register({
+      errorFallback: props.errorFallback,
+      generation: context.generation,
+      promise:
+        context.generation > MAX_GENERATION
+          ? Promise.reject(new Error(`async boundary nesting exceeded ${MAX_GENERATION} levels`))
+          : Promise.resolve().then(task),
+    });
+  if (context.fallbackOf !== null) {
+    context.collector.boundaries[context.fallbackOf]?.fallbackIds.push(boundary.id);
+  }
+  const fallbackHtml = renderNode(props.fallback ?? null, {
+    ...context,
+    fallbackOf: boundary.id,
+  });
+  return h(Fragment, null, [
+    h("span", { "data-kamski-async-start": String(boundary.id), hidden: true }),
+    h("span", { dangerouslySetInnerHTML: { __html: fallbackHtml } }),
+    h("span", { "data-kamski-async-end": String(boundary.id), hidden: true }),
+  ]);
 }
 
 export function asyncSwap(id: number): void {
-  const src = document.querySelector(`#kamski-async-src-${id}`),
-    start = document.querySelector(`[data-kamski-async-start="${id}"]`);
-  if (src === null || start === null) {
-    src?.remove();
+  const source = document.querySelector(`[id="kamski-async-src-${id}"]`);
+  if (source === null) {
     return;
   }
-  const isEnd = (node: ChildNode | null): boolean =>
-    node instanceof HTMLElement && node.dataset.kamskiAsyncEnd === String(id);
-  let node: ChildNode | null = start.nextSibling;
-  while (node !== null && !isEnd(node)) {
+  const start = document.querySelector(`[data-kamski-async-start="${id}"]`),
+    startParent = start?.parentNode ?? null;
+  if (start === null || startParent === null) {
+    source.remove();
+    return;
+  }
+  const end = document.querySelector(`[data-kamski-async-end="${id}"]`),
+    parent = startParent;
+  let node: ChildNode | null = start;
+  while (node !== null && node !== end) {
     const next: ChildNode | null = node.nextSibling;
     node.remove();
     node = next;
   }
-  let anchor: ChildNode = start,
-    child: ChildNode | null = src.firstChild;
-  while (child !== null) {
-    if (node === null) {
-      anchor.after(child);
-      anchor = child;
-    } else {
-      node.before(child);
+  if (end === null) {
+    while (source.firstChild !== null) {
+      parent.append(source.firstChild);
     }
-    child = src.firstChild;
+  } else {
+    const anchor = document.createComment("");
+    end.parentNode?.insertBefore(anchor, end);
+    end.remove();
+    while (source.firstChild !== null) {
+      anchor.parentNode?.insertBefore(source.firstChild, anchor);
+    }
+    anchor.remove();
   }
-  start.remove();
-  node?.remove();
-  src.remove();
+  source.remove();
 }
 
-const ASYNC_SWAP_SOURCE = asyncSwap.toString();
-
-export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${ASYNC_SWAP_SOURCE};</script>`;
-
-function nonceAttribute(nonce: string | undefined): string {
-  return nonce === undefined ? "" : ` nonce="${escapeAttr(nonce)}"`;
-}
-
-function asyncSwapScript(nonce: string | undefined): string {
-  return nonce === undefined
-    ? ASYNC_SWAP_SCRIPT
-    : `<script${nonceAttribute(nonce)}>globalThis.__kamskiAsync=${ASYNC_SWAP_SOURCE};</script>`;
-}
+export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${asyncSwap.toString()}</script>`;
 
 export interface StreamRenderOptions {
-  islandInfo?: ReadonlyMap<object, IslandInfo>;
-  imageManifest?: ImageManifest;
-  scriptNonce?: string;
+  imageManifest?: ImageManifest | undefined;
+  islandInfo?: Map<object, IslandInfo> | undefined;
+  scriptNonce?: string | undefined;
 }
 
-interface RenderSession {
-  islands: IslandCollector;
-  async: AsyncCollector;
-  images: ImageManifest;
-  nonce: string | undefined;
-}
-
-function createSession(options?: StreamRenderOptions): RenderSession {
-  const info = options?.islandInfo;
+function createContextFor(options: StreamRenderOptions): StreamContext {
   return {
-    async: createAsyncCollector(),
-    images: options?.imageManifest ?? EMPTY_IMAGE_MANIFEST,
-    islands: createIslandCollector((definition) => info?.get(definition)),
-    nonce: options?.scriptNonce,
+    collector: createBoundaryCollector(),
+    fallbackOf: null,
+    generation: 0,
+    imageManifest: options.imageManifest ?? null,
+    islands: createIslandCollector((definition: IslandDefinitionLike) =>
+      options.islandInfo?.get(definition),
+    ),
   };
 }
 
-function renderOnce<P>(node: VNode<P>, session: RenderSession): string {
-  const wrapped = h(
-    IslandContext.Provider,
-    { value: session.islands },
-    h(
-      AsyncContext.Provider,
-      { value: session.async },
-      h(ImageContext.Provider, { value: session.images }, node),
-    ),
-  );
-  return renderToString(wrapped);
-}
-
-function isErrorFallbackFn(
-  value: AsyncErrorFallback,
-): value is (error: unknown) => ComponentChildren {
-  return typeof value === "function";
-}
-
-function renderBoundaryContent(
-  record: BoundaryRecord,
-  outcome: BoundaryOutcome,
-  session: RenderSession,
-): string {
-  const previous = session.async.generation;
-  session.async.generation = record.generation + 1;
+async function boundaryHtml(boundary: Boundary, context: StreamContext): Promise<string> {
+  for (const fallbackId of boundary.fallbackIds) {
+    context.collector.discarded.add(fallbackId);
+  }
   try {
-    if (outcome.kind === "error") {
-      const { errorFallback } = record;
-      if (isErrorFallbackFn(errorFallback)) {
-        return renderOnce(h(Fragment, null, errorFallback(outcome.error)), session);
-      }
-      if (errorFallback !== undefined) {
-        return renderOnce(h(Fragment, null, errorFallback), session);
-      }
-      return renderOnce(
-        h("div", { "data-kamski-async-error": String(record.id) }, "internal error"),
-        session,
-      );
+    const content = await boundary.promise;
+    return renderNode(content, {
+      ...context,
+      fallbackOf: null,
+      generation: boundary.generation + 1,
+    });
+  } catch (error) {
+    if (boundary.errorFallback === undefined) {
+      return `<div data-kamski-async-error="${boundary.id}">internal error</div>`;
     }
-    return renderOnce(h(Fragment, null, outcome.content), session);
-  } finally {
-    session.async.generation = previous;
+    const fallback =
+      typeof boundary.errorFallback === "function"
+        ? (boundary.errorFallback as (error: unknown) => ComponentChildren)(error)
+        : boundary.errorFallback;
+    return renderNode(fallback, {
+      ...context,
+      fallbackOf: null,
+      generation: boundary.generation + 1,
+    });
   }
 }
 
-function substituteBoundary(html: string, record: BoundaryRecord, contentHtml: string): string {
-  const startAttr = `data-kamski-async-start="${record.id}"`,
-    startAttrIndex = html.indexOf(startAttr);
-  if (startAttrIndex === -1) {
-    return html;
-  }
-  const endAttrIndex = html.indexOf(`data-kamski-async-end="${record.id}"`, startAttrIndex),
-    spanStart = html.lastIndexOf("<", startAttrIndex),
-    spanEnd = html.indexOf(">", endAttrIndex) + 1;
-  return html.slice(0, spanStart) + contentHtml + html.slice(spanEnd);
-}
-
-async function resolveRemaining(
-  html: string,
-  session: RenderSession,
-  outcomes: Map<number, BoundaryOutcome>,
-): Promise<string> {
-  const pending = session.async.records.filter((record) => !outcomes.has(record.id));
-  if (pending.length === 0) {
-    return html;
-  }
-  const settled = await Promise.all(
-    pending.map(async (record) => ({ outcome: await record.outcome, record })),
-  );
-  let next = html;
-  for (const { outcome, record } of settled) {
-    outcomes.set(record.id, outcome);
-  }
-  for (const { outcome, record } of settled) {
-    next = substituteBoundary(next, record, renderBoundaryContent(record, outcome, session));
-  }
-  return resolveRemaining(next, session, outcomes);
-}
-
-export async function renderPageResolved<P>(
-  node: VNode<P>,
-  options?: StreamRenderOptions,
+export async function renderPageResolved(
+  node: ComponentChildren,
+  options: StreamRenderOptions = {},
 ): Promise<RenderedPage> {
-  const session = createSession(options),
-    shell = renderOnce(node, session),
-    html =
-      session.async.records.length === 0
-        ? shell
-        : await resolveRemaining(shell, session, new Map());
-  return { bodyHtml: html, islands: session.islands.instances };
-}
-
-function patchChunk(id: number, contentHtml: string, nonce: string | undefined): string {
-  return `<div hidden id="kamski-async-src-${id}">${contentHtml}</div><script${nonceAttribute(nonce)}>globalThis.__kamskiAsync(${id})</script>`;
-}
-
-interface SettledBoundary {
-  record: BoundaryRecord;
-  outcome: BoundaryOutcome;
-}
-
-async function* streamRemaining(session: RenderSession): AsyncGenerator<string, void, undefined> {
-  const settled: SettledBoundary[] = [];
-  let notify: (() => void) | null = null,
-    attached = 0,
-    done = 0,
-    drained = 0;
+  const context = createContextFor(options);
+  let bodyHtml = renderNode(node, context);
+  const processed = new Set<number>();
   for (;;) {
-    if (done >= session.async.records.length) {
-      return;
+    const pending = context.collector.boundaries.filter(
+      (boundary) => !processed.has(boundary.id) && !context.collector.discarded.has(boundary.id),
+    );
+    if (pending.length === 0) {
+      break;
     }
-    while (attached < session.async.records.length) {
-      const record = session.async.records[attached] as BoundaryRecord;
-      attached += 1;
-      void record.outcome.then((outcome) => {
-        settled.push({ outcome, record });
-        notify?.();
-      });
+    for (const boundary of pending) {
+      processed.add(boundary.id);
+      const html = await boundaryHtml(boundary, context),
+        pattern = new RegExp(
+          `<span data-kamski-async-start="${boundary.id}" hidden></span>[\\s\\S]*?<span data-kamski-async-end="${boundary.id}" hidden>`,
+          "u",
+        );
+      bodyHtml = bodyHtml.replace(pattern, () => html);
     }
-    if (drained >= settled.length) {
-      await new Promise<void>((resolve) => {
-        notify = resolve;
-      });
-      notify = null;
-    }
-    const patches: string[] = [];
-    while (drained < settled.length) {
-      const next = settled[drained] as SettledBoundary;
-      drained += 1;
-      done += 1;
-      patches.push(
-        patchChunk(
-          next.record.id,
-          renderBoundaryContent(next.record, next.outcome, session),
-          session.nonce,
-        ),
-      );
-    }
-    yield patches.join("");
   }
+  return { bodyHtml, islands: context.islands.instances };
 }
 
-export async function* renderPageStream<P>(
-  node: VNode<P>,
-  options?: StreamRenderOptions,
+function swapScript(nonce: string | undefined): string {
+  return nonce === undefined
+    ? ASYNC_SWAP_SCRIPT
+    : `<script nonce="${escapeAttr(nonce)}">globalThis.__kamskiAsync=${asyncSwap.toString()}</script>`;
+}
+
+export async function* renderPageStream(
+  node: ComponentChildren,
+  options: StreamRenderOptions = {},
 ): AsyncGenerator<string, IslandInstance[], undefined> {
-  const session = createSession(options),
-    html = renderOnce(node, session);
-  yield session.async.records.length > 0 ? asyncSwapScript(session.nonce) + html : html;
-  yield* streamRemaining(session);
-  return session.islands.instances;
-}
-
-async function drainChunks(
-  body: AsyncGenerator<string, IslandInstance[], undefined>,
-  chunks: string[],
-): Promise<IslandInstance[]> {
-  const step = await body.next();
-  if (step.done === true) {
-    return step.value;
+  const context = createContextFor(options),
+    shell = renderNode(node, context);
+  if (context.collector.boundaries.length === 0) {
+    yield shell;
+    return context.islands.instances;
   }
-  chunks.push(step.value);
-  return drainChunks(body, chunks);
+  yield shell + swapScript(options.scriptNonce);
+  const processed = new Set<number>();
+  for (;;) {
+    const pending = context.collector.boundaries.filter(
+      (boundary) => !processed.has(boundary.id) && !context.collector.discarded.has(boundary.id),
+    );
+    if (pending.length === 0) {
+      break;
+    }
+    await Promise.race(
+      pending.map(async (boundary) => {
+        await boundary.promise.catch(() => null);
+      }),
+    );
+    await Promise.resolve();
+    const settled = pending.filter((boundary) => boundary.settled).toSorted((a, b) => a.id - b.id);
+    const ready = settled;
+    let chunk = "";
+    for (const boundary of ready) {
+      processed.add(boundary.id);
+      const html = await boundaryHtml(boundary, context),
+        nonce =
+          options.scriptNonce === undefined ? "" : ` nonce="${escapeAttr(options.scriptNonce)}"`;
+      chunk += `<div hidden id="kamski-async-src-${boundary.id}">${html}</div><script${nonce}>globalThis.__kamskiAsync(${boundary.id})</script>`;
+    }
+    yield chunk;
+  }
+  return context.islands.instances;
 }
 
 export async function collectStreamResult(result: RuntimeStreamResult): Promise<{
-  title: string;
+  alternates: RuntimeStreamResult["alternates"];
+  locale: string | undefined;
   meta: RuntimeStreamResult["meta"];
+  navigation: RuntimeStreamResult["navigation"];
   page: RenderedPage;
+  title: string;
 }> {
-  const chunks: string[] = [],
-    islands = await drainChunks(result.body, chunks);
+  const iterator = result.body[Symbol.asyncIterator]();
+  let bodyHtml = "",
+    islands: IslandInstance[] = [];
+  for (;;) {
+    const step = await iterator.next();
+    if (step.done === true) {
+      if (Array.isArray(step.value)) {
+        islands = step.value;
+      }
+      break;
+    }
+    bodyHtml += step.value;
+  }
   return {
+    alternates: result.alternates,
+    locale: result.locale,
     meta: result.meta,
-    page: { bodyHtml: chunks.join(""), islands },
+    navigation: result.navigation,
+    page: { bodyHtml, islands },
     title: result.title,
   };
 }

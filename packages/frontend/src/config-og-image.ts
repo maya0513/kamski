@@ -1,40 +1,31 @@
-import type { KamskiConfig } from "./config.ts";
-import {
-  assertConfigKnownKeys,
-  assertConfigRecord,
-  normalizeRelativePath,
-} from "./config-helpers.ts";
+import { assertKnownKeys, isRecord, normalizeRelativePath } from "./config-helpers.ts";
 
-const OG_IMAGE_KEYS = new Set(["fonts"]);
-const FONT_EXTENSIONS = [".ttf", ".otf", ".ttc", ".woff2"];
+export interface OgImageConfig {
+  fonts: string[];
+}
 
-export function validateOgImage(value: unknown): NonNullable<KamskiConfig["ogImage"]> {
-  assertConfigRecord("ogImage", value);
-  assertConfigKnownKeys("ogImage.", value, OG_IMAGE_KEYS);
-  const { fonts } = value as { fonts?: unknown };
-  if (!Array.isArray(fonts)) {
-    throw new TypeError(
-      'kamski config: ogImage.fonts must be a non-empty array of font file paths such as ["./fonts/NotoSansJP-Regular.ttf", "./fonts/NotoSansJP-Bold.ttf"]',
-    );
+const FONT_EXTENSION = /\.(?:ttf|otf|ttc|woff2)$/iu;
+
+export function validateOgImageConfig(value: unknown): OgImageConfig {
+  if (!isRecord(value)) {
+    throw new TypeError("ogImage must be an object");
   }
-  if (fonts.length === 0) {
-    throw new Error(
-      'kamski config: ogImage.fonts must be a non-empty array of font file paths such as ["./fonts/NotoSansJP-Regular.ttf", "./fonts/NotoSansJP-Bold.ttf"]',
-    );
+  assertKnownKeys(value, ["fonts"], "ogImage");
+  if (!Array.isArray(value.fonts) || value.fonts.length === 0) {
+    throw new Error("ogImage.fonts must be a non-empty array");
   }
-  const seen = new Set<string>();
-  const normalized = fonts.map((font) => {
-    const path = normalizeRelativePath("ogImage.fonts entry", font);
-    if (!FONT_EXTENSIONS.some((extension) => path.toLowerCase().endsWith(extension))) {
+  const fonts: string[] = [];
+  for (const font of value.fonts) {
+    const normalized = normalizeRelativePath("ogImage.fonts", font);
+    if (!FONT_EXTENSION.test(normalized)) {
       throw new Error(
-        `kamski config: ogImage.fonts entries must name .ttf, .otf, .ttc, or .woff2 font files: ${path}`,
+        `ogImage.fonts entries must name .ttf, .otf, .ttc, or .woff2 font files: ${normalized}`,
       );
     }
-    if (seen.has(path)) {
-      throw new Error(`kamski config: ogImage.fonts contains a duplicate: ${path}`);
+    if (fonts.includes(normalized)) {
+      throw new Error(`ogImage.fonts contains a duplicate: ${normalized}`);
     }
-    seen.add(path);
-    return path;
-  });
-  return { fonts: normalized };
+    fonts.push(normalized);
+  }
+  return { fonts };
 }

@@ -1,59 +1,88 @@
-import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
 import {
   createApiError,
   createDeclaredApiError,
   createValidationError,
   isValidationFailure,
+  type ValidationFailure,
   type ValidationIssue,
 } from "./api-error.ts";
-import type { ApiDeclaredHeader, ApiRouteData } from "./api-types.ts";
+import type { ApiRouteData } from "./api-routes.ts";
 
-function parseBody(text: string): unknown {
+export interface ValidationMessages {
+  defaultLocale: string;
+  format?(locale: string, template: string, params: Record<string, string | number>): string;
+  messages: Record<string, Record<string, string>>;
+}
+
+function localizeIssues(
+  failure: ValidationFailure,
+  locale: string | undefined,
+  validationMessages: ValidationMessages | undefined,
+): ValidationIssue[] {
+  if (validationMessages === undefined) {
+    return failure.issues;
+  }
+  const pageLocale =
+      locale ??
+      (typeof document === "undefined" ? undefined : document.documentElement.lang || undefined),
+    dictionary =
+      (pageLocale === undefined ? undefined : validationMessages.messages[pageLocale]) ??
+      validationMessages.messages[validationMessages.defaultLocale],
+    fallback = validationMessages.messages[validationMessages.defaultLocale];
+  return failure.issues.map((issue) => {
+    const template = dictionary?.[issue.code] ?? fallback?.[issue.code];
+    if (template === undefined) {
+      return issue;
+    }
+    const params = issue.params ?? {},
+      message =
+        validationMessages.format === undefined
+          ? template.replaceAll(/\{(?<name>[A-Za-z0-9_]+)\}/gu, (whole, name: string) =>
+              Object.hasOwn(params, name) ? String(params[name]) : whole,
+            )
+          : validationMessages.format(
+              pageLocale ?? validationMessages.defaultLocale,
+              template,
+              params,
+            );
+    return { ...issue, message };
+  });
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text();
   if (text === "") {
     return undefined;
   }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return text;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("json")) {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      return text;
+    }
   }
+  return text;
 }
 
-function declaredErrorBody(route: ApiRouteData, response: Response, text: string): unknown {
-  if (route.method === "HEAD") {
-    return null;
-  }
-  if (route.rawErrorStatuses?.includes(response.status) === true) {
-    return text;
-  }
-  if (text === "") {
-    return null;
-  }
-  return parseBody(text);
-}
-
-function missingHeaderError(status: number, body: unknown, name: string): Error {
-  return createApiError(
-    status,
-    body,
-    `api response is missing the declared required header "${name}": the server did not send it, or a cross-origin response did not expose it through the cors exposeHeaders declaration`,
-  );
-}
-
-function pickDeclaredHeaders(args: {
+function declaredHeaders(args: {
   body: unknown;
-  declared: readonly ApiDeclaredHeader[] | undefined;
+  declarations: readonly { name: string; required?: boolean | undefined }[] | undefined;
   response: Response;
   route: ApiRouteData;
 }): Record<string, string | undefined> {
-  const { body, declared, response, route } = args,
+  const { body, declarations, response, route } = args,
     headers: Record<string, string | undefined> = {};
-  for (const header of declared ?? []) {
-    const name = header.name.toLowerCase();
+  for (const declaration of declarations ?? []) {
+    const name = declaration.name.toLowerCase();
     if (name !== "set-cookie") {
       const value = response.headers.get(name);
-      if (value === null && header.required) {
-        throw missingHeaderError(response.status, body, name);
+      if (value === null && declaration.required === true) {
+        throw createApiError(
+          response.status,
+          body,
+          `api response for ${route.key} is missing the required header "${name}": declare it in the endpoint response headers and exposeHeaders for cross-origin calls`,
+        );
       }
       headers[name] = value ?? undefined;
     }
@@ -64,42 +93,43 @@ function pickDeclaredHeaders(args: {
   return headers;
 }
 
-export async function readApiResponse(
+export async function apiResponse(
   route: ApiRouteData,
   response: Response,
-  localizeIssues: (issues: ValidationIssue[]) => ValidationIssue[],
+  options: { locale?: string | undefined; validationMessages?: ValidationMessages | undefined },
 ): Promise<{ body: unknown; headers: Record<string, string | undefined> }> {
-  const text = route.method === "HEAD" ? "" : await response.text(),
+  const isHead = route.method === "HEAD";
+  if (response.ok) {
+    const body = isHead ? undefined : await readBody(response);
+    if (route.noContent === true && body !== undefined) {
+      throw createApiError(
+        response.status,
+        body,
+        `api response for ${route.key} carries a body against its no-content declaration`,
+      );
+    }
+    return {
+      body: route.noContent === true ? undefined : body,
+      headers: declaredHeaders({ body, declarations: route.responseHeaders, response, route }),
+    };
+  }
+  const rawBody = isHead ? undefined : await readBody(response),
+    body = rawBody === undefined ? null : rawBody,
     declared =
-      response.headers.get(DECLARED_ERROR_HEADER) === "1" &&
+      response.headers.get("x-kamski-declared-error") === "1" &&
       (route.errorStatuses?.includes(response.status) ?? false);
   if (declared) {
-    const body = declaredErrorBody(route, response, text),
-      headers = pickDeclaredHeaders({
-        body,
-        declared: route.errorHeaders?.[String(response.status)],
-        response,
-        route,
-      });
+    const headers = declaredHeaders({
+      body,
+      declarations: route.errorHeaders?.[response.status],
+      response,
+      route,
+    });
     throw createDeclaredApiError(route.key, response.status, body, headers);
   }
-  const body: unknown = parseBody(text);
   if (response.status === 400 && isValidationFailure(body)) {
-    const issues = localizeIssues(body.issues);
+    const issues = localizeIssues(body, options.locale, options.validationMessages);
     throw createValidationError(issues, { ...body, issues });
   }
-  if (!response.ok) {
-    throw createApiError(response.status, body);
-  }
-  if (route.noContent === true && text !== "") {
-    throw createApiError(
-      response.status,
-      body,
-      `api response for ${route.key} carries a body beside a no-content declaration: the endpoint answers without a body, so the response does not match its declaration`,
-    );
-  }
-  return {
-    body,
-    headers: pickDeclaredHeaders({ body, declared: route.responseHeaders, response, route }),
-  };
+  throw createApiError(response.status, body);
 }

@@ -1,225 +1,228 @@
-export interface Frontmatter {
-  data: Record<string, unknown>;
+export interface FrontmatterResult {
   body: string;
+  data: Record<string, unknown>;
 }
 
-const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
-const NUMBER_PATTERN = /^-?\d+(?:\.\d+)?$/u;
+const KEY_LINE = /^(?<key>[A-Za-z][A-Za-z0-9_-]*):(?: (?<value>.*))?$/u;
 
-export function parseFrontmatter(source: string, file?: string): Frontmatter {
-  if (source !== "---" && !source.startsWith("---\n")) {
-    return { data: {}, body: source };
-  }
-  const close = source.indexOf("\n---\n", 3);
-  const closeAtEnd = close === -1 && source.endsWith("\n---") ? source.length - 4 : -1;
-  const boundary = close === -1 ? closeAtEnd : close;
-  if (boundary === -1) {
-    throw frontmatterError(
+function fail(message: string, file: string | undefined, line: number): never {
+  throw new Error(`frontmatter: ${message} (${file === undefined ? "" : `${file} `}line ${line})`);
+}
+
+function parseScalar(raw: string, file: string | undefined, line: number): unknown {
+  const value = raw.trim();
+  if (value.startsWith("[") || value.startsWith("{")) {
+    fail(
+      "flow collections are not supported in frontmatter: use a block list or nested keys",
       file,
-      1,
-      "frontmatter is not closed: end it with a line holding only ---",
+      line,
     );
   }
-  const data = parseBlock(source.slice(4, boundary).split("\n"), file, 2);
-  return { data, body: close === -1 ? "" : source.slice(close + 5) };
-}
-
-function parseBlock(
-  lines: string[],
-  file: string | undefined,
-  firstLine: number,
-): Record<string, unknown> {
-  const parseEntryAt = (i: number, raw: string): ParsedEntry => {
-    const lineNo = firstLine + i;
-    const { key, rest } = splitKey(raw, file, lineNo);
-    if (rest !== "") {
-      return { key, value: parseScalar(rest, file, lineNo), lineNo, next: i + 1 };
-    }
-    const nested: string[] = [];
-    let j = i + 1;
-    let next = lines[j];
-    while (next !== undefined) {
-      if (next.trim() === "") {
-        const following = lines.slice(j + 1).find((candidate) => candidate.trim() !== "");
-        if (following === undefined || !following.startsWith("  ") || following.startsWith("   ")) {
-          break;
-        }
-        nested.push("");
-        j += 1;
-      } else if (!next.startsWith("  ") || next.startsWith("   ")) {
-        break;
-      } else {
-        nested.push(next.slice(2));
-        j += 1;
-      }
-      next = lines[j];
-    }
-    const content = nested
-      .map((nestedRaw, offset) => ({ raw: nestedRaw, lineNo: lineNo + 1 + offset }))
-      .filter((entry) => entry.raw.trim() !== "");
-    const [firstContent, ...restContent] = content;
-    if (firstContent === undefined) {
-      throw frontmatterError(
-        file,
-        lineNo,
-        `key "${key}" has no value: write a value after ":", or nest a list or map under it`,
-      );
-    }
-    return { key, value: parseNested(firstContent, restContent, file), lineNo, next: j };
-  };
-  const data: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  let skipUntil = 0;
-  for (const [i, raw] of lines.entries()) {
-    if (i >= skipUntil && raw.trim() !== "") {
-      if (raw.startsWith(" ") || raw.startsWith("\t")) {
-        throw frontmatterError(
-          file,
-          firstLine + i,
-          "indentation does not match the surrounding block: top-level keys start at the left margin",
-        );
-      }
-      const entry = parseEntryAt(i, raw);
-      if (Object.hasOwn(data, entry.key)) {
-        throw frontmatterError(
-          file,
-          entry.lineNo,
-          `duplicate key "${entry.key}": keep one of the two entries`,
-        );
-      }
-      data[entry.key] = entry.value;
-      skipUntil = entry.next;
+  if (value.startsWith('"')) {
+    try {
+      return JSON.parse(value) as string;
+    } catch {
+      return fail("the double-quoted string is not closed", file, line);
     }
   }
-  return data;
-}
-
-interface ParsedEntry {
-  key: string;
-  value: unknown;
-  lineNo: number;
-  next: number;
-}
-
-interface NestedLine {
-  raw: string;
-  lineNo: number;
-}
-
-function parseNested(
-  firstContent: NestedLine,
-  restContent: NestedLine[],
-  file: string | undefined,
-): Record<string, unknown> | unknown[] {
-  const lines = [firstContent, ...restContent];
-  if (firstContent.raw === "-" || firstContent.raw.startsWith("- ")) {
-    const items: unknown[] = [];
-    for (const { raw, lineNo } of lines) {
-      if (raw !== "-" && !raw.startsWith("- ")) {
-        throw frontmatterError(
-          file,
-          lineNo,
-          'frontmatter lists hold one scalar per line: start each item with "- "',
-        );
-      }
-      const token = raw === "-" ? "" : raw.slice(2).trim();
-      if (token === "") {
-        throw frontmatterError(
-          file,
-          lineNo,
-          'frontmatter list item has no value: write a scalar after "- "',
-        );
-      }
-      items.push(parseScalar(token, file, lineNo));
+  if (value.startsWith("'")) {
+    if (value.length < 2 || !value.endsWith("'")) {
+      fail("the single-quoted string is not closed", file, line);
     }
-    return items;
+    return value.slice(1, -1).replaceAll("''", "'");
   }
-  const map: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const { raw, lineNo } of lines) {
-    const { key, rest } = splitKey(raw, file, lineNo);
-    if (Object.hasOwn(map, key)) {
-      throw frontmatterError(file, lineNo, `duplicate key "${key}": keep one of the two entries`);
-    }
-    if (rest === "") {
-      throw frontmatterError(
-        file,
-        lineNo,
-        "frontmatter maps nest at most one level: write a scalar value for this key",
-      );
-    }
-    map[key] = parseScalar(rest, file, lineNo);
-  }
-  return map;
-}
-
-function splitKey(
-  raw: string,
-  file: string | undefined,
-  lineNo: number,
-): { key: string; rest: string } {
-  const colon = raw.indexOf(":");
-  const key = colon === -1 ? "" : raw.slice(0, colon);
-  if (!KEY_PATTERN.test(key)) {
-    throw frontmatterError(file, lineNo, 'expected a "key: value" line');
-  }
-  const after = raw.slice(colon + 1);
-  if (after !== "" && !after.startsWith(" ")) {
-    throw frontmatterError(file, lineNo, 'expected a space after ":" in "key: value"');
-  }
-  return { key, rest: after.trim() };
-}
-
-function parseScalar(token: string, file: string | undefined, lineNo: number): unknown {
-  if (token.startsWith('"')) {
-    return parseJsonString(token, file, lineNo);
-  }
-  if (token.startsWith("'")) {
-    if (token.length < 2 || !token.endsWith("'")) {
-      throw frontmatterError(file, lineNo, "the single-quoted string is not closed");
-    }
-    return token.slice(1, -1).replaceAll("''", "'");
-  }
-  if (token === "true") {
+  if (value === "true") {
     return true;
   }
-  if (token === "false") {
+  if (value === "false") {
     return false;
   }
-  if (token === "null" || token === "~") {
+  if (value === "null" || value === "~") {
     return null;
   }
-  if (NUMBER_PATTERN.test(token)) {
-    return Number(token);
+  if (/^-?\d+(?:\.\d+)?$/u.test(value)) {
+    return Number(value);
   }
-  if (token.startsWith("[") || token.startsWith("{")) {
-    throw frontmatterError(
-      file,
-      lineNo,
-      'lists and inline maps are not supported in frontmatter: write a list with "- " lines, or a nested map',
-    );
-  }
-  return token;
+  return value;
 }
 
-function parseJsonString(token: string, file: string | undefined, lineNo: number): string {
-  const attempt = (): unknown => {
-    try {
-      return JSON.parse(token);
-    } catch {
-      return undefined;
+function setKey(args: {
+  file: string | undefined;
+  key: string;
+  line: number;
+  target: Record<string, unknown>;
+  value: unknown;
+}): void {
+  const { file, key, line, target, value } = args;
+  if (Object.hasOwn(target, key)) {
+    fail(`duplicate key "${key}": keep one of the two entries`, file, line);
+  }
+  Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable: true,
+    value,
+    writable: true,
+  });
+}
+
+interface Line {
+  indent: number;
+  number: number;
+  text: string;
+}
+
+interface ParserState {
+  cursor: number;
+  data: Record<string, unknown>;
+  entries: Line[];
+  file: string | undefined;
+}
+
+function collectEntries(lines: string[], close: number): Line[] {
+  const entries: Line[] = [];
+  for (let index = 1; index < close; index += 1) {
+    const raw = lines[index] as string;
+    if (raw.trim() !== "") {
+      const indent = raw.length - raw.trimStart().length;
+      entries.push({ indent, number: index + 1, text: raw.trim() });
     }
-  };
-  const parsed = attempt();
-  if (typeof parsed !== "string") {
-    throw frontmatterError(
-      file,
-      lineNo,
-      "the double-quoted string is not closed or carries an invalid escape",
-    );
   }
-  return parsed;
+  return entries;
 }
 
-function frontmatterError(file: string | undefined, line: number, message: string): Error {
-  const where = file === undefined ? `line ${line}` : `${file} line ${line}`;
-  return new Error(`frontmatter: ${message} (${where})`);
+function parseEntry(
+  file: string | undefined,
+  entry: Line,
+): { key: string; value: string | undefined } {
+  const match = KEY_LINE.exec(entry.text);
+  if (match?.groups?.key === undefined) {
+    if (/^[A-Za-z][A-Za-z0-9_-]*:\S/u.test(entry.text)) {
+      fail('expected a space after ":" in a "key: value" line', file, entry.number);
+    }
+    fail('expected a "key: value" line', file, entry.number);
+  }
+  return { key: match.groups.key, value: match.groups.value };
+}
+
+function nestedLines(state: ParserState, entry: Line, key: string): Line[] {
+  const nested: Line[] = [];
+  while (state.cursor < state.entries.length && (state.entries[state.cursor] as Line).indent > 0) {
+    nested.push(state.entries[state.cursor] as Line);
+    state.cursor += 1;
+  }
+  if (nested.length === 0) {
+    fail(
+      `key "${key}" has no value: declare a scalar, a nested block, or a block list`,
+      state.file,
+      entry.number,
+    );
+  }
+  for (const child of nested) {
+    if (child.indent !== 2) {
+      fail(
+        "indentation does not match the surrounding block: nested entries indent by two spaces",
+        state.file,
+        child.number,
+      );
+    }
+  }
+  return nested;
+}
+
+function listValue(state: ParserState, nested: Line[]): unknown[] {
+  const list: unknown[] = [];
+  for (const child of nested) {
+    if (!child.text.startsWith("-")) {
+      fail("frontmatter lists hold one scalar per line", state.file, child.number);
+    }
+    const item = child.text.slice(1).trim();
+    if (item === "") {
+      fail(
+        'frontmatter list item has no value: write a scalar after "- "',
+        state.file,
+        child.number,
+      );
+    }
+    list.push(parseScalar(item, state.file, child.number));
+  }
+  return list;
+}
+
+function blockValue(state: ParserState, nested: Line[]): Record<string, unknown> {
+  const block: Record<string, unknown> = {};
+  for (const child of nested) {
+    if (child.text.startsWith("-")) {
+      fail("frontmatter lists hold one scalar per line", state.file, child.number);
+    }
+    const childEntry = parseEntry(state.file, child);
+    if (childEntry.value === undefined || childEntry.value.trim() === "") {
+      fail(
+        `key "${childEntry.key}" has no value: frontmatter blocks nest at most one level`,
+        state.file,
+        child.number,
+      );
+    }
+    setKey({
+      file: state.file,
+      key: childEntry.key,
+      line: child.number,
+      target: block,
+      value: parseScalar(childEntry.value, state.file, child.number),
+    });
+  }
+  return block;
+}
+
+function parseTopEntry(state: ParserState, entry: Line): void {
+  if (entry.indent !== 0) {
+    fail(
+      "indentation does not match the surrounding block: top-level keys start at the left margin",
+      state.file,
+      entry.number,
+    );
+  }
+  const { key, value } = parseEntry(state.file, entry);
+  state.cursor += 1;
+  if (value !== undefined && value.trim() !== "") {
+    setKey({
+      file: state.file,
+      key,
+      line: entry.number,
+      target: state.data,
+      value: parseScalar(value, state.file, entry.number),
+    });
+    return;
+  }
+  const nested = nestedLines(state, entry, key),
+    nestedValue = (nested[0] as Line).text.startsWith("-")
+      ? listValue(state, nested)
+      : blockValue(state, nested);
+  setKey({ file: state.file, key, line: entry.number, target: state.data, value: nestedValue });
+}
+
+export function parseFrontmatter(source: string, file?: string): FrontmatterResult {
+  const lines = source.split("\n");
+  if (lines[0]?.trimEnd() !== "---") {
+    return { body: source, data: {} };
+  }
+  let close = -1;
+  for (let index = 1; index < lines.length; index += 1) {
+    if (lines[index]?.trimEnd() === "---") {
+      close = index;
+      break;
+    }
+  }
+  if (close === -1) {
+    fail("frontmatter is not closed: end it with a line holding only ---", file, 1);
+  }
+  const state: ParserState = {
+    cursor: 0,
+    data: {},
+    entries: collectEntries(lines, close),
+    file,
+  };
+  while (state.cursor < state.entries.length) {
+    parseTopEntry(state, state.entries[state.cursor] as Line);
+  }
+  return { body: lines.slice(close + 1).join("\n"), data: state.data };
 }

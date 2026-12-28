@@ -58,7 +58,12 @@ describe("generated client data from backend introspection", () => {
     const routes = apiRouteDataFromDeclarations([
       {
         body: { description: null, kind: "multipart" },
-        cors: { credentials: true, exposeHeaders: [], maxAge: null, origins: ["https://a.example"] },
+        cors: {
+          credentials: true,
+          exposeHeaders: [],
+          maxAge: null,
+          origins: ["https://a.example"],
+        },
         errors: [
           {
             description: { contentTypes: ["image/svg+xml"], kind: "raw" },
@@ -156,6 +161,7 @@ describe("generated client data from backend introspection", () => {
       {
         auth: "public",
         errors: { 404: v.object({ error: v.literal("gone") }) },
+        input: { params: v.object({ id: v.string() }) },
         method: "GET",
         output: v.object({ ok: v.boolean() }),
         path: "/api/things/[id]",

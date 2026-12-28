@@ -1,30 +1,24 @@
-import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { readBuildManifest } from "./build-manifest.ts";
+import { readBuildManifest, type BuildManifest } from "./build-manifest.ts";
 import { assertServerEntryModule, type ServerEntryModule } from "./server-entry-module.ts";
-import type { KamskiConfig } from "../config.ts";
-import type { StaticHeaderRule } from "../routing/security-headers.ts";
 
-export interface LoadedBuiltApp {
-  config: KamskiConfig;
+export interface BuiltApp extends BuildManifest {
   entry: ServerEntryModule;
-  feedPaths: string[];
-  pages: string[];
-  hasError: boolean;
-  hasNotfound: boolean;
-  staticHeaderRules: StaticHeaderRule[];
-  stylesheets: string[];
+  root: string;
 }
 
-export async function loadBuiltApp(root: string): Promise<LoadedBuiltApp> {
+export async function loadBuiltApp(root: string): Promise<BuiltApp> {
   const manifest = await readBuildManifest(root),
-    bundleFile = join(root, ".kamski", "internal", "server", "entry-server.js");
-  if (!existsSync(bundleFile)) {
+    entryPath = join(root, ".kamski", "internal", "server", "entry-server.js");
+  try {
+    await access(entryPath);
+  } catch {
     throw new Error(
-      `kamski: no usable build output in ${join(root, ".kamski")}: run \`kamski build\` first (internal/server/entry-server.js is missing)`,
+      `the server bundle entry-server.js is missing at ${entryPath}: run the build first`,
     );
   }
-  const entry = assertServerEntryModule(await import(pathToFileURL(bundleFile).href));
-  return { ...manifest, entry };
+  const mod: unknown = await import(pathToFileURL(entryPath).href);
+  return { ...manifest, entry: assertServerEntryModule(mod), root };
 }

@@ -1,122 +1,102 @@
-import {
-  Component,
-  Fragment,
-  h,
-  type ComponentChildren,
-  type ComponentType,
-  type VNode,
-} from "preact";
-
-import type { LayoutProps } from "../routing/manifest.ts";
+import { Component, Fragment, h, type ComponentChildren, type ComponentType } from "preact";
+import type { LayoutProps } from "../routing/page-declaration.ts";
 
 export interface SlotProps {
-  name?: string;
-  children?: ComponentChildren;
+  children?: ComponentChildren | undefined;
+  name?: string | undefined;
 }
 
-export function Slot(props: SlotProps): VNode {
-  return h(Fragment, null, props.children);
+export function Slot(props: SlotProps): ComponentChildren {
+  return props.children ?? null;
 }
 
-export interface PageComposition {
-  content: VNode;
+export interface AnyVNode {
+  key?: string | number | null | undefined;
+  props: object;
+  type: unknown;
+}
+
+function isVNode(value: unknown): value is AnyVNode {
+  return typeof value === "object" && value !== null && "type" in value && "props" in value;
+}
+
+function isClassComponent(component: ComponentType<never>): boolean {
+  const proto: unknown = (component as { prototype?: unknown }).prototype;
+  return (
+    typeof proto === "object" &&
+    proto !== null &&
+    (proto instanceof Component || Object.getPrototypeOf(proto) === Component.prototype)
+  );
+}
+
+export interface ComposedPage {
+  content: AnyVNode;
   slots: Record<string, ComponentChildren>;
 }
 
 export function composePage(
-  component: ComponentType<Record<string, unknown>>,
+  component: ComponentType<never>,
   props: Record<string, unknown>,
-  extract: boolean,
-): PageComposition {
-  if (!extract || !isFunctionComponent(component)) {
-    return { content: h(component, props), slots: {} };
+  extractSlots: boolean,
+): ComposedPage {
+  if (!extractSlots || isClassComponent(component)) {
+    return { content: h(component as never, props as never), slots: {} };
   }
-  const tree = (component as (pageProps: Record<string, unknown>) => ComponentChildren)(props);
-  if (!isVNode(tree)) {
-    return { content: h(Fragment, null, tree), slots: {} };
+  const result: unknown = (component as (props: Record<string, unknown>) => unknown)(props);
+  if (!isVNode(result)) {
+    return { content: h(Fragment, null, result as ComponentChildren), slots: {} };
   }
-  return extractSlots(tree);
-}
-
-function isFunctionComponent(
-  component: ComponentType<Record<string, unknown>>,
-): component is (pageProps: Record<string, unknown>) => ComponentChildren {
-  return typeof component === "function" && !(component.prototype instanceof Component);
-}
-
-function isVNode(value: ComponentChildren): value is VNode {
-  return typeof value === "object" && value !== null && "type" in value && "props" in value;
-}
-
-function isSlotNode(node: ComponentChildren): node is VNode<SlotProps> {
-  return isVNode(node) && node.type === Slot;
-}
-
-function extractSlots(tree: VNode): PageComposition {
-  const root = tree as VNode<SlotProps>;
-  const collected = new Map<string, ComponentChildren[]>();
-  const addSlot = (name: string, children: ComponentChildren): void => {
-    const list = collected.get(name);
-    if (list === undefined) {
-      collected.set(name, [children]);
-    } else {
-      list.push(children);
+  if (result.type !== Fragment && result.type !== Slot) {
+    return { content: result, slots: {} };
+  }
+  const collect = (
+    node: AnyVNode,
+  ): { content: ComponentChildren[]; slots: Record<string, ComponentChildren[]> } => {
+    const slots: Record<string, ComponentChildren[]> = {},
+      content: ComponentChildren[] = [];
+    const children =
+      node.type === Fragment
+        ? ((node.props as { children?: ComponentChildren | undefined }).children ?? [])
+        : [node];
+    for (const child of Array.isArray(children) ? children : [children]) {
+      if (isVNode(child) && child.type === Slot) {
+        const slotProps = child.props as SlotProps;
+        if (slotProps.name === undefined) {
+          content.push(child as ComponentChildren);
+        } else {
+          const existing = slots[slotProps.name] ?? [];
+          existing.push(slotProps.children ?? null);
+          slots[slotProps.name] = existing;
+        }
+      } else {
+        content.push(child as ComponentChildren);
+      }
     }
+    return { content, slots };
   };
-  const content = contentOf(root, addSlot);
-  const slots: Record<string, ComponentChildren> = Object.create(null) as Record<
-    string,
-    ComponentChildren
-  >;
-  for (const [name, list] of collected) {
-    slots[name] = list.length === 1 ? list[0] : h(Fragment, null, ...list);
+  const { content, slots } = collect(result),
+    slotRecord: Record<string, ComponentChildren> = {};
+  for (const [name, parts] of Object.entries(slots)) {
+    Object.defineProperty(slotRecord, name, {
+      configurable: true,
+      enumerable: true,
+      value: parts.length === 1 ? parts[0] : h(Fragment, null, ...parts),
+      writable: true,
+    });
   }
-  return { content, slots };
-}
-
-function contentOf(
-  root: VNode<SlotProps>,
-  addSlot: (name: string, children: ComponentChildren) => void,
-): VNode {
-  if (root.type === Slot) {
-    if (root.props.name === undefined) {
-      return h(Fragment, null, root.props.children);
-    }
-    addSlot(root.props.name, root.props.children);
-    return h(Fragment, null);
-  }
-  if (root.type !== Fragment) {
-    return root;
-  }
-  const children: ComponentChildren[] = [root.props.children].flat();
-  const rest: ComponentChildren[] = [];
-  for (const child of children) {
-    if (isSlotNode(child) && child.props.name !== undefined) {
-      addSlot(child.props.name, child.props.children);
-    } else if (isSlotNode(child)) {
-      rest.push(child.props.children);
-    } else {
-      rest.push(child);
-    }
-  }
-  return h(Fragment, null, ...rest);
-}
-
-function isLayoutFunction(
-  component: ComponentType<LayoutProps<never>>,
-): component is (props: LayoutProps) => ComponentChildren {
-  return typeof component === "function" && !(component.prototype instanceof Component);
+  return {
+    content: h(Fragment, null, ...content),
+    slots: slotRecord,
+  };
 }
 
 export function layoutElement(
-  component: ComponentType<LayoutProps<never>>,
-  props: LayoutProps<string, Record<string, string | string[]>>,
+  layout: ComponentType<LayoutProps>,
+  props: Omit<LayoutProps, "children">,
   content: ComponentChildren,
-): VNode<LayoutProps<string, Record<string, string | string[]>>> {
-  if (!isLayoutFunction(component)) {
-    throw new TypeError("layout must be a component function");
+): ComponentChildren {
+  if (isClassComponent(layout as ComponentType<never>)) {
+    throw new TypeError("layout must be a component function, not a class component");
   }
-  return h(component, props as LayoutProps, content) as VNode<
-    LayoutProps<string, Record<string, string | string[]>>
-  >;
+  return h(layout, props, content);
 }

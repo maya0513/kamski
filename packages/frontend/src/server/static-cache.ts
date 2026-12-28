@@ -1,40 +1,54 @@
-const MAX_CACHE_ENTRIES = 512;
-
-export interface StaticHitCache<T extends { body: Uint8Array } | null> {
-  get(pathname: string): T | undefined;
-  store(pathname: string, hit: T): void;
-  touch(pathname: string, hit: T): void;
+export interface StaticHit {
+  assetPath?: string | undefined;
+  body: Uint8Array;
 }
 
-export function createStaticHitCache<T extends { body: Uint8Array } | null>(
+export interface AssetHit extends StaticHit {
+  assetPath: string;
+}
+
+export interface StaticHitCache<Hit extends StaticHit = StaticHit> {
+  get(pathname: string): Hit | null | undefined;
+  store(pathname: string, hit: Hit | null): void;
+  touch(pathname: string, hit: Hit): void;
+}
+
+export function createStaticHitCache<Hit extends StaticHit = StaticHit>(
   maxBytes: number,
-): StaticHitCache<T> {
-  const cache = new Map<string, T>();
-  let cacheBytes = 0;
+  maxEntries = Number.POSITIVE_INFINITY,
+): StaticHitCache<Hit> {
+  const entries = new Map<string, Hit | null>();
+  let total = 0;
+  const cost = (hit: Hit | null): number => hit?.body.byteLength ?? 0;
+  function evict(): void {
+    for (const oldest of entries.keys()) {
+      if (total <= maxBytes && entries.size <= maxEntries) {
+        break;
+      }
+      total -= cost(entries.get(oldest) ?? null);
+      entries.delete(oldest);
+    }
+  }
   return {
-    get: (pathname: string): T | undefined => cache.get(pathname),
-    store: (pathname: string, hit: T): void => {
-      const bytes = hit?.body.byteLength ?? 0;
-      if (bytes > maxBytes) {
+    get: (pathname) => entries.get(pathname),
+    store(pathname, hit): void {
+      if (hit !== null && hit.body.byteLength > maxBytes) {
         return;
       }
-      const previous = cache.get(pathname);
+      const previous = entries.get(pathname);
       if (previous !== undefined) {
-        cacheBytes -= previous?.body.byteLength ?? 0;
-        cache.delete(pathname);
+        total -= cost(previous);
+        entries.delete(pathname);
       }
-      while (cache.size >= MAX_CACHE_ENTRIES || cacheBytes + bytes > maxBytes) {
-        const oldest = String(cache.keys().next().value),
-          evicted = cache.get(oldest);
-        cacheBytes -= evicted?.body.byteLength ?? 0;
-        cache.delete(oldest);
-      }
-      cache.set(pathname, hit);
-      cacheBytes += bytes;
+      entries.set(pathname, hit);
+      total += cost(hit);
+      evict();
     },
-    touch: (pathname: string, hit: T): void => {
-      cache.delete(pathname);
-      cache.set(pathname, hit);
+    touch(pathname, hit): void {
+      if (entries.get(pathname) === hit) {
+        entries.delete(pathname);
+        entries.set(pathname, hit);
+      }
     },
   };
 }

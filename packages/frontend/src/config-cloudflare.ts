@@ -1,68 +1,58 @@
-import { assertConfigKnownKeys, assertConfigRecord, type KamskiConfig } from "./config.ts";
+import { assertKnownKeys, isRecord } from "./config-helpers.ts";
 
-const CLOUDFLARE_KEYS = new Set(["kvBindings", "d1Bindings", "r2Bindings", "queueBindings"]);
-const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
-
-function validateBindingNames(
-  label: "kvBindings" | "d1Bindings" | "r2Bindings" | "queueBindings",
-  names: unknown,
-  taken: ReadonlySet<string>,
-): { seen: Set<string>; values: string[] | undefined } {
-  if (names !== undefined && !Array.isArray(names)) {
-    throw new TypeError(`kamski config: cloudflare.${label} must be an array`);
-  }
-  const seen = new Set<string>(),
-    values: string[] = [];
-  for (const name of names ?? []) {
-    if (typeof name !== "string") {
-      throw new TypeError(
-        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${String(name)}`,
-      );
-    }
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
-      throw new Error(
-        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
-      );
-    }
-    if (RESERVED_BINDING_NAMES.has(name)) {
-      throw new Error(
-        `kamski config: cloudflare.${label} must not contain ${name}: ASSETS is reserved for static assets, and __proto__, constructor, and prototype are reserved names`,
-      );
-    }
-    if (seen.has(name)) {
-      throw new Error(`kamski config: cloudflare.${label} contains a duplicate: ${name}`);
-    }
-    if (taken.has(name)) {
-      throw new Error(
-        `kamski config: cloudflare.${label} contains a name also declared in another cloudflare binding list: ${name}`,
-      );
-    }
-    seen.add(name);
-    values.push(name);
-  }
-  return { seen, values: names === undefined ? undefined : values };
+export interface CloudflareConfig {
+  d1Bindings?: string[] | undefined;
+  kvBindings?: string[] | undefined;
+  queueBindings?: string[] | undefined;
+  r2Bindings?: string[] | undefined;
 }
 
-export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
-  assertConfigRecord("cloudflare", value);
-  if ("crons" in value) {
+const BINDING_LISTS = ["kvBindings", "d1Bindings", "queueBindings", "r2Bindings"] as const;
+const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+const RESERVED_BINDINGS = new Set(["ASSETS", "__proto__"]);
+
+export function validateCloudflareConfig(value: unknown): CloudflareConfig {
+  if (!isRecord(value)) {
+    throw new TypeError("cloudflare must be an object");
+  }
+  if (Object.hasOwn(value, "crons")) {
     throw new Error(
-      'kamski config: cloudflare.crons is no longer declared in kamski.config.ts: declare each schedule once in defineJobs({ schedules: [{ cron, job, payload, timeZone: "UTC" }] }) and the build generates the Cloudflare cron triggers from those schedules',
+      "cloudflare.crons is no longer declared in kamski.config.ts: declare schedules with defineJobs in the server declaration",
     );
   }
-  assertConfigKnownKeys("cloudflare.", value, CLOUDFLARE_KEYS);
-  const kv = validateBindingNames("kvBindings", value.kvBindings, new Set()),
-    d1 = validateBindingNames("d1Bindings", value.d1Bindings, kv.seen),
-    r2 = validateBindingNames("r2Bindings", value.r2Bindings, new Set([...kv.seen, ...d1.seen])),
-    queue = validateBindingNames(
-      "queueBindings",
-      value.queueBindings,
-      new Set([...kv.seen, ...d1.seen, ...r2.seen]),
-    );
-  return {
-    ...(d1.values === undefined ? {} : { d1Bindings: d1.values }),
-    ...(kv.values === undefined ? {} : { kvBindings: kv.values }),
-    ...(queue.values === undefined ? {} : { queueBindings: queue.values }),
-    ...(r2.values === undefined ? {} : { r2Bindings: r2.values }),
-  };
+  assertKnownKeys(value, BINDING_LISTS, "cloudflare");
+  const cloudflare: CloudflareConfig = {},
+    declared = new Map<string, string>();
+  for (const list of BINDING_LISTS) {
+    const entries = value[list];
+    if (entries !== undefined) {
+      if (!Array.isArray(entries)) {
+        throw new TypeError(`cloudflare.${list} must be an array`);
+      }
+      const names: string[] = [];
+      for (const entry of entries) {
+        if (typeof entry !== "string" || !BINDING_NAME.test(entry)) {
+          throw new TypeError(
+            `cloudflare.${list} entries must be binding names such as "PAGE_CACHE": ${String(entry)}`,
+          );
+        }
+        if (RESERVED_BINDINGS.has(entry)) {
+          throw new Error(`cloudflare.${list} must not contain ${entry}`);
+        }
+        if (names.includes(entry)) {
+          throw new Error(`cloudflare.${list} contains a duplicate: ${entry}`);
+        }
+        const other = declared.get(entry);
+        if (other !== undefined) {
+          throw new Error(
+            `cloudflare.${list} contains a name also declared in another cloudflare binding list: ${entry}`,
+          );
+        }
+        declared.set(entry, list);
+        names.push(entry);
+      }
+      cloudflare[list] = names;
+    }
+  }
+  return cloudflare;
 }

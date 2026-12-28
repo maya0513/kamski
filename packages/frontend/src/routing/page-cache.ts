@@ -1,22 +1,65 @@
 import type { NormalizedPageCache } from "./load.ts";
 
+export interface PageCacheRequestOptions {
+  nonceSource?: boolean | undefined;
+}
+
+export function requestMayUseCache(
+  request: Request,
+  declaration: NormalizedPageCache,
+  options: PageCacheRequestOptions = {},
+): boolean {
+  if (options.nonceSource === true) {
+    return false;
+  }
+  if (request.method !== "GET") {
+    return false;
+  }
+  if (request.headers.has("cookie") || request.headers.has("authorization")) {
+    return false;
+  }
+  const cacheControl = request.headers.get("cache-control");
+  if (cacheControl !== null && /(?:^|,)\s*(?:no-cache|no-store)\b/iu.test(cacheControl)) {
+    return false;
+  }
+  if (declaration.varyQuery.length === 0) {
+    const queryIndex = request.url.indexOf("?");
+    if (queryIndex !== -1 && request.url.length > queryIndex + 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function responseMayBeCached(response: Response): boolean {
+  if (response.status !== 200) {
+    return false;
+  }
+  if (response.headers.has("set-cookie")) {
+    return false;
+  }
+  const cacheControl = response.headers.get("cache-control");
+  if (cacheControl !== null && /(?:^|,)\s*(?:no-store|private)\b/iu.test(cacheControl)) {
+    return false;
+  }
+  const policy = response.headers.get("content-security-policy");
+  if (policy?.includes("'nonce-") === true) {
+    return false;
+  }
+  return true;
+}
+
 export function cacheKeyFor(
   base: string,
   request: Request,
   declaration: NormalizedPageCache,
 ): string {
-  if (declaration.varyQuery.length === 0 && declaration.varyHeaders.length === 0) {
-    return base;
-  }
-  const queryAt = request.url.indexOf("?"),
-    searchParams =
-      declaration.varyQuery.length === 0
-        ? null
-        : new URLSearchParams(queryAt === -1 ? "" : request.url.slice(queryAt + 1));
   let key = base;
-  if (searchParams !== null) {
+  if (declaration.varyQuery.length > 0) {
+    const queryIndex = request.url.indexOf("?"),
+      params = new URLSearchParams(queryIndex === -1 ? "" : request.url.slice(queryIndex + 1));
     for (const name of declaration.varyQuery) {
-      const values = searchParams.getAll(name);
+      const values = params.getAll(name);
       key += `\n${values.length}`;
       for (const value of values) {
         key += `\n${value.length}:${value}`;
@@ -28,17 +71,4 @@ export function cacheKeyFor(
     key += value === null ? "\n-" : `\n${value.length}:${value}`;
   }
   return key;
-}
-
-export function requestMayUseCache(request: Request, declaration: NormalizedPageCache): boolean {
-  if (request.method !== "GET") {
-    return false;
-  }
-  if (request.headers.get("authorization") !== null || request.headers.get("cookie") !== null) {
-    return false;
-  }
-  if (!request.url.includes("?")) {
-    return true;
-  }
-  return declaration.varyQuery.length > 0;
 }

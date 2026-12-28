@@ -1,96 +1,114 @@
-import { isSafeReturnPath } from "@kamski-js/core";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { clearCsrfToken, readCsrfToken } from "./api-client.ts";
-import type { FormControls, FormFieldBinding, FormFields } from "./form.ts";
-import { navigate } from "./navigation.ts";
+import { clearCsrfToken } from "./api-client.ts";
+import { readCsrfToken } from "./csrf-cookie.ts";
+import type { FormControls } from "./form.ts";
 
-export interface SignInFormMessages<Output> {
+export interface SignInMessages<Output> {
   signedIn(output: Output): string;
-  signedOut?: string;
-  signInFailed?(error: unknown): string;
-  signOutFailed?: string;
+  signedOut?: (() => string) | undefined;
+  signInFailed?: ((error: unknown) => string) | undefined;
+  signOutFailed?: ((error: unknown) => string) | undefined;
 }
 
 export interface SignInFormOptions<Output> {
-  csrfCookieName?: string;
-  messages: SignInFormMessages<Output>;
+  csrfCookieName?: string | undefined;
+  messages: SignInMessages<Output>;
   next?: string | undefined;
-  replace?: boolean;
-  signOut?(): Promise<unknown>;
+  replace?: boolean | undefined;
+  signOut?: (() => Promise<unknown>) | undefined;
 }
 
-export interface SignInForm<Values> {
-  fields: FormFields<Values> &
-    ("email" extends keyof Values ? { readonly email: FormFieldBinding<"email"> } : unknown);
-  formRef: { current: HTMLFormElement | null };
+export type SignInFormRef = (element: HTMLFormElement | null) => void;
+
+export interface SignInFormState<Values> {
+  fields: FormControls<Values>["fields"];
+  formRef: SignInFormRef;
   message: string;
   signedIn: boolean;
   signingOut: boolean;
   signOut(): Promise<void>;
 }
 
+function safeNext(next: string | undefined): string | undefined {
+  if (next === undefined || !next.startsWith("/") || next.startsWith("//")) {
+    return undefined;
+  }
+  return next;
+}
+
 export function useSignInForm<Values, Output>(
   form: FormControls<Values>,
   signIn: (values: Values) => Promise<Output>,
   options: SignInFormOptions<Output>,
-): SignInForm<Values> {
-  const formRef = useRef<HTMLFormElement>(null),
-    latest = useRef(options),
-    signingOutRef = useRef(false),
-    [message, setMessage] = useState(""),
+): SignInFormState<Values> {
+  const [message, setMessage] = useState(""),
     [signedIn, setSignedIn] = useState(() => readCsrfToken(options.csrfCookieName) !== null),
-    [signingOut, setSigningOut] = useState(false);
-  latest.current = options;
-  useEffect(
-    () =>
-      form.bind(formRef.current, {
-        onError: (error) => {
-          setMessage(
-            latest.current.messages.signInFailed?.(error) ??
-              "Sign in failed. Check your email and password.",
-          );
-        },
-        onSubmit: async (values) => {
-          const { current } = latest,
-            output = await signIn(values);
-          setSignedIn(true);
-          setMessage(current.messages.signedIn(output));
-          if (isSafeReturnPath(current.next)) {
-            navigate(current.next, { replace: current.replace === true });
-          }
-        },
-      }),
-    [form],
-  );
-  const signOut = async (): Promise<void> => {
-    const { current } = latest;
-    if (current.signOut === undefined || signingOutRef.current) {
-      return;
-    }
-    signingOutRef.current = true;
-    setSigningOut(true);
-    try {
-      await current.signOut();
-      setSignedIn(false);
-      setMessage(current.messages.signedOut ?? "Signed out.");
-    } catch {
-      clearCsrfToken(current.csrfCookieName);
-      setSignedIn(false);
-      setMessage(
-        current.messages.signOutFailed ??
-          "Sign out failed on the server; your local token was cleared anyway.",
-      );
-    } finally {
-      signingOutRef.current = false;
-      setSigningOut(false);
-    }
-  };
+    [signingOut, setSigningOut] = useState(false),
+    formElement = useRef<HTMLFormElement | null>(null),
+    signingOutRef = useRef(false);
+  useEffect(() => {
+    const element = formElement.current,
+      cleanup =
+        element === null
+          ? undefined
+          : form.bind(element, {
+              onError: (error) => {
+                setMessage(
+                  options.messages.signInFailed?.(error) ??
+                    "Sign in failed. Check your email and password.",
+                );
+              },
+              onSubmit: async (values) => {
+                const output = await signIn(values);
+                setSignedIn(true);
+                setMessage(options.messages.signedIn(output));
+                const next = safeNext(options.next);
+                if (next !== undefined) {
+                  const event = new CustomEvent("kamski:navigate", {
+                    cancelable: true,
+                    detail: { replace: options.replace === true, url: next },
+                  });
+                  if (globalThis.dispatchEvent(event)) {
+                    if (options.replace === true) {
+                      location.replace(next);
+                    } else {
+                      location.assign(next);
+                    }
+                  }
+                }
+              },
+            });
+    return cleanup;
+  }, [form]);
   return {
-    fields: form.fields as SignInForm<Values>["fields"],
-    formRef,
+    fields: form.fields,
+    formRef: (element): void => {
+      formElement.current = element;
+    },
     message,
     signedIn,
     signingOut,
-    signOut,
+    signOut: async (): Promise<void> => {
+      if (options.signOut === undefined || signingOutRef.current) {
+        return;
+      }
+      signingOutRef.current = true;
+      setSigningOut(true);
+      try {
+        await options.signOut();
+        setSignedIn(false);
+        setMessage(options.messages.signedOut?.() ?? "Signed out.");
+      } catch (error) {
+        clearCsrfToken(options.csrfCookieName);
+        setSignedIn(false);
+        setMessage(
+          options.messages.signOutFailed?.(error) ??
+            "Sign out failed, but the local token was cleared.",
+        );
+      } finally {
+        signingOutRef.current = false;
+        setSigningOut(false);
+      }
+    },
   };
 }

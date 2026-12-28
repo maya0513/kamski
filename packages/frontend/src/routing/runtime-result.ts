@@ -1,32 +1,61 @@
+import type { LocaleAlternate } from "@kamski-js/i18n";
 import type { IslandInstance } from "../render/island.ts";
 import type { RenderedPage } from "../render/render.ts";
-import type { PageMeta } from "./manifest.ts";
-import type { LocaleAlternate } from "@kamski-js/i18n";
-import type { NavigationKind } from "./navigation.ts";
+import type { NavigationMode } from "./page-declaration.ts";
+import type { PageMeta } from "./page-meta.ts";
 
-export interface RuntimeRendered {
-  title: string;
-  navigation?: NavigationKind | undefined;
-  clientPage?: boolean | undefined;
-  meta: PageMeta | undefined;
-  page: RenderedPage;
-  locale?: string;
+export interface RenderedResult {
   alternates?: LocaleAlternate[] | undefined;
+  clientPage?: true | undefined;
+  locale?: string | undefined;
+  meta: PageMeta | undefined;
+  navigation?: NavigationMode | undefined;
+  page: RenderedPage;
+  pattern?: string | undefined;
+  title: string;
+}
+
+export interface StreamBody extends AsyncIterable<string> {
+  [Symbol.asyncIterator](): AsyncIterator<string, IslandInstance[] | undefined, unknown>;
 }
 
 export interface RuntimeStreamResult {
-  nonce?: string;
-  title: string;
-  navigation?: NavigationKind | undefined;
-  meta: PageMeta | undefined;
-  locale?: string;
   alternates?: LocaleAlternate[] | undefined;
-  body: AsyncGenerator<string, IslandInstance[], undefined>;
+  body: StreamBody;
+  locale?: string | undefined;
+  meta: PageMeta | undefined;
+  navigation?: NavigationMode | undefined;
+  nonce?: string | undefined;
+  title: string;
 }
 
-export type RuntimeRenderResult =
-  | RuntimeRendered
-  | { stream: RuntimeStreamResult }
+export type RuntimeResult =
+  | RenderedResult
+  | { notfound: true }
+  | { redirect: { status: number; url: string } }
   | { skipped: true }
-  | { redirect: { url: string; status: number } }
-  | { notfound: true };
+  | { stream: RuntimeStreamResult };
+
+export interface RouteRenderer {
+  renderRoute(
+    pattern: string,
+    pathname: string,
+    params?: Record<string, string | string[]>,
+    config?: unknown,
+  ): Promise<RuntimeResult>;
+}
+
+export interface RenderedRoute {
+  alternates?: LocaleAlternate[] | undefined;
+  locale?: string | undefined;
+  meta: PageMeta | undefined;
+  navigation?: NavigationMode | undefined;
+  page: RenderedPage;
+  path: string;
+  pattern: string;
+  title: string;
+}
+
+export type RenderAllItem =
+  | RenderedRoute
+  | { note?: string | undefined; path: string; skipped: true };

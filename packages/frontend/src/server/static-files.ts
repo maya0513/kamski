@@ -1,8 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { extname, join } from "node:path";
-import { staticFileCandidates, type StaticResolver } from "../routing/runtime.ts";
+import { join } from "node:path";
 import { applyStaticHeaders, type StaticHeaderRule } from "../routing/security-headers.ts";
-import { createStaticHitCache } from "./static-cache.ts";
+import { createStaticHitCache, type AssetHit } from "./static-cache.ts";
 
 export const MIME_TYPES: Record<string, string> = {
   ".aac": "audio/aac",
@@ -15,6 +14,7 @@ export const MIME_TYPES: Record<string, string> = {
   ".flac": "audio/flac",
   ".gif": "image/gif",
   ".gz": "application/gzip",
+  ".htm": "text/html; charset=utf-8",
   ".html": "text/html; charset=utf-8",
   ".ico": "image/x-icon",
   ".jpeg": "image/jpeg",
@@ -51,7 +51,11 @@ export const MIME_TYPES: Record<string, string> = {
 };
 
 export function mimeTypeFor(path: string): string {
-  return MIME_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
+  const dot = path.lastIndexOf(".");
+  if (dot === -1) {
+    return "application/octet-stream";
+  }
+  return MIME_TYPES[path.slice(dot).toLowerCase()] ?? "application/octet-stream";
 }
 
 export type StaticFileReader = (path: string) => Promise<Uint8Array | null>;
@@ -64,84 +68,73 @@ export async function readFileOrNull(path: string): Promise<Buffer | null> {
   }
 }
 
-interface StaticHit {
-  assetPath: string;
-  body: Uint8Array<ArrayBuffer>;
-  contentType: string;
+export function staticFileCandidates(pathname: string): [string, ...string[]] {
+  const path = pathname.replaceAll(/^\/+|\/+$/gu, "");
+  if (path === "") {
+    return ["index.html"];
+  }
+  return [path, `${path}.html`, `${path}/index.html`];
 }
-
-function hitFor(candidate: string, body: Uint8Array): StaticHit {
-  return {
-    assetPath: candidate,
-    body: new Uint8Array(body),
-    contentType: mimeTypeFor(candidate),
-  };
-}
-
-const MAX_STATIC_CACHE_BYTES = 32 * 1024 * 1024;
 
 export interface StaticResolverOptions {
+  cacheAssets?: boolean | undefined;
   csp?: string | undefined;
   maxCacheBytes?: number | undefined;
   rules?: readonly StaticHeaderRule[] | undefined;
 }
 
+export type StaticResolver = (pathname: string, request: Request) => Promise<Response | null>;
+
 export function createStaticResolver(
   outDir: string,
   read: StaticFileReader = readFileOrNull,
-  options?: StaticResolverOptions,
+  options: StaticResolverOptions = {},
 ): StaticResolver {
-  const maxCacheBytes = options?.maxCacheBytes ?? MAX_STATIC_CACHE_BYTES,
-    csp = options?.csp,
-    rules = options?.rules ?? [];
-  const cache = createStaticHitCache<StaticHit | null>(maxCacheBytes);
-  const probe = async (pathname: string): Promise<StaticHit | null> => {
-    const [first, ...rest] = staticFileCandidates(pathname),
+  const cache = createStaticHitCache<AssetHit>(options.maxCacheBytes ?? 16 * 1024 * 1024, 512);
+  async function probe(pathname: string): Promise<AssetHit | null> {
+    const candidates = staticFileCandidates(pathname),
+      [first] = candidates,
       firstBody = await read(join(outDir, first));
     if (firstBody !== null) {
-      return hitFor(first, firstBody);
+      return { assetPath: first, body: firstBody };
     }
-    if (rest.length === 0) {
-      return null;
+    const probed = await Promise.all(
+      candidates.slice(1).map(async (candidate) => ({
+        assetPath: candidate,
+        body: await read(join(outDir, candidate)),
+      })),
+    );
+    for (const { assetPath, body } of probed) {
+      if (body !== null) {
+        return { assetPath, body };
+      }
     }
-    const attempts = await Promise.all(
-        rest.map(async (candidate) => {
-          const body = await read(join(outDir, candidate));
-          return { body, candidate };
-        }),
-      ),
-      hit = attempts.find((attempt) => attempt.body !== null),
-      hitBody = hit?.body ?? null;
-    if (hit === undefined || hitBody === null) {
-      return null;
-    }
-    return hitFor(hit.candidate, hitBody);
-  };
-  const respond = (pathname: string, hit: StaticHit | null): Response | null =>
-    hit === null
-      ? null
-      : applyStaticHeaders({
-          assetPath: hit.assetPath,
-          csp,
-          pathname,
-          response: new Response(hit.body, {
-            headers: { "content-type": hit.contentType },
-            status: 200,
-          }),
-          rules,
-        });
-  return (pathname: string): Promise<Response | null> | Response | null => {
+    return null;
+  }
+  return async (pathname) => {
     if (pathname === "/_headers" || pathname === "/_redirects") {
       return null;
     }
-    const hit = cache.get(pathname);
-    if (hit !== undefined) {
-      return respond(pathname, hit);
+    let hit = cache.get(pathname);
+    if (hit === undefined) {
+      hit = await probe(pathname);
+      cache.store(pathname, hit);
+    } else if (hit !== null) {
+      cache.touch(pathname, hit);
     }
-    return (async (): Promise<Response | null> => {
-      const probed = await probe(pathname);
-      cache.store(pathname, probed);
-      return respond(pathname, probed);
-    })();
+    if (hit === null) {
+      return null;
+    }
+    const { assetPath } = hit;
+    return applyStaticHeaders({
+      assetPath,
+      cacheAssets: options.cacheAssets,
+      csp: options.csp,
+      pathname,
+      response: new Response(new Uint8Array(hit.body), {
+        headers: { "content-type": mimeTypeFor(assetPath) },
+      }),
+      rules: options.rules ?? [],
+    });
   };
 }

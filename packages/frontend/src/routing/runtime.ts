@@ -1,73 +1,71 @@
-import type { KamskiConfig } from "../config.ts";
-import type {
-  DispatchHooks,
-  HealthDeclaration,
-  AnyJobsDeclaration,
-  Lifecycle,
-  SocketTransport,
-  SocketUpgradeResult,
-} from "@kamski-js/core";
-import type { Middleware } from "./middleware.ts";
 import {
-  applyMiddleware,
-  errorResponse,
-  notFoundResponse as notFoundPageResponse,
-  outcomeToResponse,
-} from "./page-response.ts";
-import { createRouter, type Router } from "./router.ts";
-import type { RuntimeRenderResult } from "./runtime-result.ts";
-import { withHooks } from "./with-hooks.ts";
-import { splitLocalePath } from "@kamski-js/i18n";
-import { requestUrlParts } from "@kamski-js/core/internal";
-import { ogImageResponse } from "./og-route.ts";
+  applyQueuedSetCookies,
+  applyRequestId,
+  healthResponse,
+  notifyError,
+  notifyRequest,
+  notifyResponse,
+  requestSnapshot,
+  type DispatchHooks,
+  type HealthDeclaration,
+} from "@kamski-js/core/internal";
+import type { AnyJobsDeclaration, Lifecycle } from "@kamski-js/core";
+import type { KamskiConfig } from "../config.ts";
+import { firstPathSegment } from "../escape.ts";
 import type { OgImageRenderer } from "../render/og-png.ts";
-import type { StaticHeaderRule } from "./security-headers.ts";
+import { applyMiddleware, type Middleware } from "./middleware.ts";
+import { ogImageResponse } from "./og-route.ts";
+import { errorResponse, notFoundResponse, outcomeToResponse } from "./page-response.ts";
+import { createRouter, type Router } from "./router.ts";
+import type { RuntimeResult } from "./runtime-result.ts";
 
-export type {
-  RuntimeRendered,
-  RuntimeRenderResult,
-  RuntimeStreamResult,
-} from "./runtime-result.ts";
+export type { RuntimeStreamResult } from "./runtime-result.ts";
+
+export type { RuntimeResult } from "./runtime-result.ts";
+export { staticFileCandidates } from "../server/static-files.ts";
 
 export interface RuntimeEntry {
+  bindEnv?(env: unknown): void;
+  drainJobs?: (() => Promise<void>) | undefined;
+  endpointList?: readonly {
+    file?: string | undefined;
+    method?: string | undefined;
+    path: string;
+    rateLimitRejectsMissingIp?: boolean | undefined;
+  }[];
+  executeBackend(request: Request): Promise<Response | null>;
+  executeSocket?: ((request: Request, transport: unknown) => Promise<boolean>) | undefined;
+  getCtx?: (() => Promise<unknown>) | undefined;
+  health?: HealthDeclaration<never> | null | undefined;
+  hooks?: DispatchHooks | null | undefined;
+  jobs?: AnyJobsDeclaration | null | undefined;
+  lifecycle?: Lifecycle | null | undefined;
+  middleware: Middleware | null;
+  renderRoute(
+    pattern: string,
+    pathname: string,
+    params?: Record<string, string | string[]>,
+    config?: KamskiConfig,
+  ): Promise<RuntimeResult>;
   renderRuntimeRoute(
     pattern: string,
     pathname: string,
     params: Record<string, string | string[]>,
     request: Request,
     config: KamskiConfig,
-  ): Promise<RuntimeRenderResult>;
-  renderRoute(
-    pattern: string,
-    pathname: string,
-    params: Record<string, string | string[]>,
-    config: KamskiConfig,
-  ): Promise<RuntimeRenderResult>;
-  executeBackend(request: Request): Promise<Response | null>;
-  executeSocket?:
-    | ((request: Request, transport: SocketTransport) => Promise<SocketUpgradeResult>)
-    | undefined;
-  getCtx?(): Promise<unknown>;
-  drainJobs?(): Promise<void>;
-  middleware: Middleware | null;
-  bindEnv?(env: unknown): void;
-  hooks?: DispatchHooks | null;
-  health?: HealthDeclaration<never> | null;
-  lifecycle?: Lifecycle | null;
-  jobs?: AnyJobsDeclaration<never> | null;
-  endpointList?: readonly { path: string; rateLimitRejectsMissingIp?: boolean }[];
+  ): Promise<RuntimeResult>;
 }
 
 export interface RuntimeApp {
   config: KamskiConfig;
-  ogImageRenderer?: OgImageRenderer | undefined;
-  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
-  pages: Router<string>;
-  hasNotfound: boolean;
-  hasError: boolean;
   entry: RuntimeEntry;
-  feedPaths?: ReadonlySet<string>;
-  hooks?: DispatchHooks | null;
+  feedPaths?: ReadonlySet<string> | undefined;
+  hasError: boolean;
+  hasNotfound: boolean;
+  hooks?: DispatchHooks | null | undefined;
+  loaderSrc?: string | undefined;
+  ogImageRenderer?: OgImageRenderer | undefined;
+  pages: Router<string>;
   stylesheets?: readonly string[] | undefined;
 }
 
@@ -76,170 +74,244 @@ export type StaticResolver = (
   request: Request,
 ) => Promise<Response | null> | Response | null;
 
-export interface RuntimeAppOptions {
+export function createRuntimeApp(args: {
   config: KamskiConfig;
-  ogImageRenderer?: OgImageRenderer | undefined;
-  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
   entry: RuntimeEntry;
-  feedPaths?: readonly string[];
+  feedPaths?: readonly string[] | undefined;
   hasError: boolean;
   hasNotfound: boolean;
+  hooks?: DispatchHooks | null | undefined;
+  loaderSrc?: string | undefined;
+  ogImageRenderer?: OgImageRenderer | undefined;
   pages: readonly string[];
   stylesheets?: readonly string[] | undefined;
-}
-
-export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
+}): RuntimeApp {
   const health = args.entry.health ?? null;
   if (health !== null) {
+    const taken = new Set([
+      ...args.pages,
+      ...(args.entry.endpointList ?? []).map((endpoint) => endpoint.path),
+    ]);
     for (const path of [health.livenessPath, health.readinessPath]) {
-      if (
-        args.pages.includes(path) ||
-        (args.entry.endpointList ?? []).some((endpoint) => endpoint.path === path)
-      ) {
+      if (taken.has(path)) {
         throw new Error(
-          `health path ${path} conflicts with a declared page or endpoint: declare the health path on a free path`,
+          `health path ${path} conflicts with a declared page or endpoint: declare the health paths elsewhere`,
         );
       }
     }
   }
   return {
     config: args.config,
-    ogImageRenderer: args.ogImageRenderer,
     entry: args.entry,
-    feedPaths: new Set(args.feedPaths),
+    feedPaths: args.feedPaths === undefined ? undefined : new Set(args.feedPaths),
     hasError: args.hasError,
     hasNotfound: args.hasNotfound,
-    hooks: args.entry.hooks ?? null,
-    staticHeaderRules: args.staticHeaderRules,
-    stylesheets: args.stylesheets,
+    hooks: args.hooks ?? args.entry.hooks ?? null,
+    loaderSrc: args.loaderSrc,
+    ogImageRenderer: args.ogImageRenderer,
     pages: createRouter(args.pages.map((pattern) => ({ pattern, value: pattern }))),
+    stylesheets: args.stylesheets,
   };
 }
 
-export function staticFileCandidates(pathname: string): [string, ...string[]] {
-  if (pathname === "/") {
-    return ["index.html"];
-  }
-  const rel = pathname.slice(1);
-  return [rel, `${rel}.html`, `${rel}/index.html`];
+function normalizePathname(pathname: string): string {
+  return pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
 }
 
-function notFoundResponse(app: RuntimeApp, pathname?: string): Promise<Response> | Response {
-  return notFoundPageResponse({
-    config: app.config,
-    hasNotfound: app.hasNotfound,
-    loaderSrc: "/assets/client.js",
-    stylesheets: app.stylesheets,
-    pathname,
-    renderer: app.entry,
+function splitLocale(
+  config: KamskiConfig,
+  pathname: string,
+): { locale: string | undefined; routePath: string } | null {
+  const { i18n } = config;
+  if (i18n === undefined) {
+    return { locale: undefined, routePath: pathname };
+  }
+  const first = firstPathSegment(pathname);
+  if (i18n.locales.includes(first)) {
+    if (first === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
+      return null;
+    }
+    return { locale: first, routePath: pathname.slice(first.length + 1) || "/" };
+  }
+  if (i18n.prefixDefaultLocale) {
+    return null;
+  }
+  return { locale: i18n.defaultLocale, routePath: pathname };
+}
+
+function mutableCopy(response: Response): Response {
+  return new Response(response.body, {
+    headers: new Headers(response.headers),
+    status: response.status,
+    statusText: response.statusText,
   });
+}
+
+async function staticResponseFor(args: {
+  app: RuntimeApp;
+  pathname: string;
+  request: Request;
+  staticResolver: StaticResolver;
+}): Promise<Response | null> {
+  const { app, pathname, request, staticResolver } = args;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return null;
+  }
+  const staticResponse = await staticResolver(pathname, request);
+  if (staticResponse === null) {
+    return null;
+  }
+  const response = app.entry.middleware === null ? staticResponse : mutableCopy(staticResponse);
+  if (app.feedPaths?.has(pathname) === true) {
+    const feed = mutableCopy(response);
+    feed.headers.set("content-type", "application/rss+xml; charset=utf-8");
+    return feed;
+  }
+  return response;
 }
 
 export function createRuntimeHandler(
   app: RuntimeApp,
-  resolveStatic: StaticResolver,
+  staticResolver: StaticResolver,
 ): (request: Request) => Promise<Response> {
-  const feedPaths = app.feedPaths ?? new Set<string>();
-  const dispatch = async (request: Request, pathname: string): Promise<Response> => {
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return notFoundResponse(app, pathname);
-    }
-    const og = await ogImageResponse({
-      config: app.config,
-      pages: app.pages,
-      pathname,
-      renderPage: async (match, pagePath, pageRequest) => {
-        const rendered = await app.entry.renderRuntimeRoute(
-          match.pattern,
-          pagePath,
-          match.params,
-          pageRequest,
-          app.config,
-        );
-        return rendered;
-      },
-      renderer: app.ogImageRenderer,
-      request,
-    });
-    if (og !== null) {
-      return og;
-    }
-    const split = app.config.i18n === undefined ? null : splitLocalePath(pathname, app.config.i18n);
-    if (app.config.i18n !== undefined && split === null) {
-      return notFoundResponse(app, pathname);
-    }
-    const pageMatch = app.pages.match(split?.path ?? pathname);
-    if (pageMatch !== null) {
-      const rendered = await app.entry.renderRuntimeRoute(
-        pageMatch.pattern,
-        pathname,
-        pageMatch.params,
-        request,
-        app.config,
-      );
-      const response = await outcomeToResponse({
-        config: app.config,
-        hasNotfound: app.hasNotfound,
-        loaderSrc: "/assets/client.js",
-        stylesheets: app.stylesheets,
-        outcome: rendered,
-        pathname,
-        renderer: app.entry,
-      });
-      if (response !== null) {
-        return response;
+  const loaderSrc = app.loaderSrc ?? "/assets/client.js",
+    pageOptions = { config: app.config, loaderSrc, stylesheets: app.stylesheets };
+  return async (request) => {
+    const url = new URL(request.url),
+      pathname = normalizePathname(url.pathname),
+      { entry } = app,
+      hooks = app.hooks ?? entry.hooks ?? null;
+    const producePage = async (): Promise<Response> => {
+      const staticResponse = await staticResponseFor({ app, pathname, request, staticResolver });
+      if (staticResponse !== null) {
+        return staticResponse;
       }
-    }
-    return notFoundResponse(app, pathname);
-  };
-  const produce = async (request: Request): Promise<Response> => {
-    let { pathname } = requestUrlParts(request.url);
-    if (pathname.length > 1 && pathname.endsWith("/")) {
-      pathname = pathname.slice(0, -1);
-    }
-    let answered: Response | null = null;
-    if (request.method === "GET" || request.method === "HEAD") {
-      answered = await resolveStatic(pathname, request);
-      if (answered !== null && feedPaths.has(pathname)) {
-        const headers = new Headers(answered.headers);
-        headers.set("content-type", "application/rss+xml; charset=utf-8");
-        answered = new Response(answered.body, {
-          headers,
-          status: answered.status,
-          statusText: answered.statusText,
+      const renderer = {
+        renderRoute: async (pattern: string, path: string): Promise<RuntimeResult> => {
+          const outcome = await entry.renderRoute(pattern, path, {}, app.config);
+          return outcome;
+        },
+      };
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return notFoundResponse({
+          ...pageOptions,
+          hasNotfound: app.hasNotfound,
+          pathname,
+          renderer,
         });
       }
-    }
-    if (app.entry.middleware === null) {
-      return answered ?? dispatch(request, pathname);
-    }
-    const run = async (): Promise<Response> => {
-      if (answered !== null) {
-        return answered;
+      const split = splitLocale(app.config, pathname);
+      if (split === null) {
+        return notFoundResponse({
+          ...pageOptions,
+          hasNotfound: app.hasNotfound,
+          pathname,
+          renderer,
+        });
       }
-      const dispatched = await dispatch(request, pathname);
-      return dispatched;
+      const match = app.pages.match(split.routePath);
+      if (match !== null) {
+        const outcome = await entry.renderRuntimeRoute(
+            match.pattern,
+            pathname,
+            match.params,
+            request,
+            app.config,
+          ),
+          response = await outcomeToResponse({
+            ...pageOptions,
+            hasNotfound: app.hasNotfound,
+            outcome,
+            pathname,
+            renderer,
+          });
+        if (response !== null) {
+          return response;
+        }
+      }
+      const og = await ogImageResponse({
+        config: app.config,
+        pages: app.pages,
+        pathname,
+        renderPage: async (ogMatch) => {
+          const outcome = await entry.renderRuntimeRoute(
+            ogMatch.pattern,
+            pathname,
+            ogMatch.params,
+            request,
+            app.config,
+          );
+          return outcome;
+        },
+        renderer: app.ogImageRenderer,
+        request,
+      });
+      if (og !== null) {
+        return og;
+      }
+      return notFoundResponse({
+        ...pageOptions,
+        hasNotfound: app.hasNotfound,
+        pathname,
+        renderer,
+      });
     };
-    return applyMiddleware(app.entry.middleware, request, run);
-  };
-  const error = (request: Request): Promise<Response> | Response =>
-    errorResponse({
-      config: app.config,
-      fallbackText: "internal error",
-      hasError: app.hasError,
-      loaderSrc: "/assets/client.js",
-      stylesheets: app.stylesheets,
-      pathname: requestUrlParts(request.url).pathname,
-      renderer: app.entry,
-    });
-  return async (request: Request): Promise<Response> => {
-    const response = await withHooks({
-      entry: app.entry,
-      errorResponse: (): Promise<Response> | Response => error(request),
-      hooks: app.hooks ?? null,
-      produce,
-      request,
-    });
-    return response;
+    const produce = async (): Promise<{ backend: boolean; response: Response }> => {
+      if (entry.health !== null && entry.health !== undefined) {
+        const health = await healthResponse(entry.health, request, entry.getCtx);
+        if (health !== null) {
+          return { backend: false, response: health };
+        }
+      }
+      const backend = await entry.executeBackend(request);
+      if (backend !== null) {
+        return { backend: true, response: backend };
+      }
+      const response =
+        entry.middleware === null
+          ? await producePage()
+          : await applyMiddleware(entry.middleware, request, producePage);
+      return { backend: false, response };
+    };
+    const finish = (response: Response): Response => applyQueuedSetCookies(request, response);
+    const errorPage = async (): Promise<Response> => {
+      const response = await errorResponse({
+        ...pageOptions,
+        fallbackText: "internal error",
+        hasError: app.hasError,
+        pathname,
+        renderer: {
+          renderRoute: async (pattern: string, path: string): Promise<RuntimeResult> => {
+            const outcome = await entry.renderRoute(pattern, path, {}, app.config);
+            return outcome;
+          },
+        },
+      });
+      return response;
+    };
+    if (hooks === null) {
+      try {
+        const { backend, response } = await produce();
+        return backend ? response : finish(response);
+      } catch {
+        return finish(await errorPage());
+      }
+    }
+    const snapshot = requestSnapshot(request),
+      ctx = entry.getCtx === undefined ? undefined : await entry.getCtx();
+    try {
+      const { backend, response } = await produce();
+      if (backend) {
+        return response;
+      }
+      notifyRequest(hooks, { ctx, snapshot });
+      const identified = applyRequestId(finish(response), snapshot);
+      notifyResponse(hooks, { ctx, response: identified, snapshot });
+      return identified;
+    } catch (error) {
+      notifyRequest(hooks, { ctx, snapshot });
+      notifyError(hooks, { ctx, error, snapshot });
+      return applyRequestId(finish(await errorPage()), snapshot);
+    }
   };
 }

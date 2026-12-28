@@ -1,140 +1,121 @@
-import type { KamskiConfig } from "./config.ts";
-import {
-  assertConfigKnownKeys,
-  assertConfigRecord,
-  normalizeRelativePath,
-} from "./config-helpers.ts";
+import { assertKnownKeys, isRecord, normalizeRelativePath } from "./config-helpers.ts";
 
-const IMAGE_KEYS = new Set(["widths", "quality", "transformer", "formats", "remote"]);
+export interface ImagesConfig {
+  formats?: ("avif" | "webp")[] | undefined;
+  quality?: number | undefined;
+  remote?: Record<string, string> | undefined;
+  transformer?: string | undefined;
+  widths?: number[] | undefined;
+}
 
-function validateImageFormats(formats: unknown): ("avif" | "webp")[] | undefined {
-  if (formats === undefined) {
-    return undefined;
+const KNOWN_KEYS = ["widths", "quality", "transformer", "formats", "remote"];
+
+function describeValue(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value)
+    : typeof value;
+}
+
+function validateWidths(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError("images.widths must be an array");
   }
-  if (!Array.isArray(formats)) {
-    throw new TypeError('kamski config: images.formats must be an array such as ["avif", "webp"]');
+  if (value.length > 16) {
+    throw new Error(`images.widths must declare at most 16 widths: ${value.length}`);
   }
-  const seen = new Set<unknown>(),
-    validated: ("avif" | "webp")[] = [];
-  for (const format of formats) {
+  const widths: number[] = [];
+  for (const width of value) {
+    if (typeof width !== "number") {
+      throw new TypeError(`images.widths must be positive integers: ${describeValue(width)}`);
+    }
+    if (!Number.isInteger(width) || width < 1) {
+      throw new Error(`images.widths must be positive integers: ${width}`);
+    }
+    widths.push(width);
+  }
+  return widths;
+}
+
+function validateFormats(value: unknown): ("avif" | "webp")[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError("images.formats must be an array");
+  }
+  const formats: ("avif" | "webp")[] = [];
+  for (const format of value) {
     if (typeof format !== "string") {
-      throw new TypeError(
-        `kamski config: images.formats entries must be "avif" or "webp": ${String(format)}`,
-      );
+      throw new TypeError(`images.formats entries must be "avif" or "webp": ${String(format)}`);
     }
     if (format !== "avif" && format !== "webp") {
-      throw new Error(`kamski config: images.formats entries must be "avif" or "webp": ${format}`);
+      throw new Error(`images.formats entries must be "avif" or "webp": ${format}`);
     }
-    if (seen.has(format)) {
-      throw new Error(`kamski config: images.formats must not repeat a format: ${format}`);
+    if (formats.includes(format)) {
+      throw new Error(`images.formats must not repeat a format: ${format}`);
     }
-    seen.add(format);
-    validated.push(format);
+    formats.push(format);
   }
-  return validated;
+  return formats;
 }
 
-function validateRemoteImages(remote: unknown): Record<string, string> | undefined {
-  if (remote === undefined) {
-    return undefined;
+function parseRemoteUrl(key: string, url: string): URL {
+  try {
+    return new URL(url);
+  } catch {
+    throw new Error(`images.remote["${key}"] must be an absolute URL: ${url}`);
   }
-  assertConfigRecord("images.remote", remote);
-  const validated: Record<string, string> = {};
-  for (const [name, url] of Object.entries(remote)) {
-    if (
-      name.startsWith("/") ||
-      name.split("/").includes("..") ||
-      !/\.(?:png|jpe?g|webp|avif)$/iu.test(name)
-    ) {
-      throw new Error(
-        `kamski config: images.remote keys must be relative image paths such as "hero.jpg": ${name}`,
-      );
+}
+
+function validateRemote(value: unknown): Record<string, string> {
+  if (!isRecord(value)) {
+    throw new TypeError("images.remote must be an object");
+  }
+  const remote: Record<string, string> = {};
+  for (const [key, url] of Object.entries(value)) {
+    if (key.startsWith("/") || key.includes("\\") || key.split("/").includes("..") || key === "") {
+      throw new Error(`images.remote keys must be relative image paths: ${key}`);
     }
     if (typeof url !== "string") {
-      throw new TypeError(`kamski config: images.remote["${name}"] must be a URL string`);
+      throw new TypeError(`images.remote["${key}"] must be a URL string`);
     }
-    const parsed = URL.parse(url);
-    if (parsed === null) {
-      throw new Error(
-        `kamski config: images.remote["${name}"] must be an absolute URL such as "https://cdn.example/hero.jpg"`,
-      );
-    }
-    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback)) {
-      throw new Error(
-        `kamski config: images.remote["${name}"] must use https (http is accepted for loopback hosts)`,
-      );
+    const parsed = parseRemoteUrl(key, url);
+    if (parsed.protocol !== "https:") {
+      throw new Error(`images.remote["${key}"] must use https: ${url}`);
     }
     if (parsed.username !== "" || parsed.password !== "" || parsed.hash !== "") {
-      throw new Error(
-        `kamski config: images.remote["${name}"] must not contain credentials or a fragment`,
-      );
+      throw new Error(`images.remote["${key}"] must not contain credentials or a fragment`);
     }
-    validated[name] = url;
+    remote[key] = url;
   }
-  return validated;
+  return remote;
 }
 
-function validateWidths(widths: unknown): number[] | undefined {
-  if (widths === undefined) {
-    return undefined;
+export function validateImagesConfig(value: unknown): ImagesConfig {
+  if (!isRecord(value)) {
+    throw new TypeError("images must be an object");
   }
-  if (!Array.isArray(widths)) {
-    throw new TypeError("kamski config: images.widths must be an array");
+  assertKnownKeys(value, KNOWN_KEYS, "images");
+  const images: ImagesConfig = {};
+  if (value.widths !== undefined) {
+    images.widths = validateWidths(value.widths);
   }
-  if (widths.length > 16) {
-    throw new Error("kamski config: images.widths must contain at most 16 entries");
-  }
-  const validated: number[] = [];
-  for (const width of widths) {
-    if (typeof width !== "number") {
+  if (value.quality !== undefined) {
+    if (typeof value.quality !== "number") {
       throw new TypeError(
-        `kamski config: images.widths must be positive integers: ${String(width)}`,
+        `images.quality must be an integer from 1 to 100: ${describeValue(value.quality)}`,
       );
     }
-    if (!Number.isInteger(width) || width <= 0 || width > 8192) {
-      throw new Error(`kamski config: images.widths must be positive integers: ${String(width)}`);
+    if (!Number.isInteger(value.quality) || value.quality < 1 || value.quality > 100) {
+      throw new Error(`images.quality must be an integer from 1 to 100: ${value.quality}`);
     }
-    validated.push(width);
+    images.quality = value.quality;
   }
-  return validated;
-}
-
-function validateQuality(quality: unknown): number | undefined {
-  if (quality === undefined) {
-    return undefined;
+  if (value.transformer !== undefined) {
+    images.transformer = normalizeRelativePath("images.transformer", value.transformer);
   }
-  if (typeof quality !== "number") {
-    const shown: unknown = quality;
-    throw new TypeError(
-      `kamski config: images.quality must be an integer from 1 to 100: ${String(shown)}`,
-    );
+  if (value.formats !== undefined) {
+    images.formats = validateFormats(value.formats);
   }
-  if (!Number.isInteger(quality) || quality < 1 || quality > 100) {
-    const shown: unknown = quality;
-    throw new Error(
-      `kamski config: images.quality must be an integer from 1 to 100: ${String(shown)}`,
-    );
+  if (value.remote !== undefined) {
+    images.remote = validateRemote(value.remote);
   }
-  return quality;
-}
-
-export function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
-  assertConfigRecord("images", value);
-  assertConfigKnownKeys("images.", value, IMAGE_KEYS);
-  const formats = validateImageFormats(value.formats),
-    quality = validateQuality(value.quality),
-    remote = validateRemoteImages(value.remote),
-    widths = validateWidths(value.widths),
-    transformer =
-      value.transformer === undefined
-        ? undefined
-        : normalizeRelativePath("images.transformer", value.transformer);
-  return {
-    ...(formats === undefined ? {} : { formats }),
-    ...(quality === undefined ? {} : { quality }),
-    ...(remote === undefined ? {} : { remote }),
-    ...(transformer === undefined ? {} : { transformer }),
-    ...(widths === undefined ? {} : { widths }),
-  };
+  return images;
 }

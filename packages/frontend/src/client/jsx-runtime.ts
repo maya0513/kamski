@@ -1,15 +1,17 @@
-import { h, type ComponentType, type VNode } from "preact";
-
+import { h, type Fragment, type VNode } from "preact";
 export { Fragment } from "preact";
 
-type JsxProps = Record<string, unknown> | null;
-
 export function jsx(
-  type: string | ComponentType<never>,
-  props: JsxProps,
+  type: string | typeof Fragment | ((props: never) => VNode),
+  props: Record<string, unknown> | null,
   key?: string | number,
 ): VNode {
-  return h(type as never, (key === undefined ? props : { ...props, key }) as never);
+  const { ref, ...rest } = props ?? {};
+  const vnode = h(type as never, { ...rest, key } as never);
+  if (ref !== undefined) {
+    vnode.ref = ref as NonNullable<VNode["ref"]>;
+  }
+  return vnode;
 }
 
 export const jsxs = jsx;

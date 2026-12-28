@@ -1,36 +1,36 @@
-export type Middleware = (
-  request: Request,
-  next: () => Promise<Response>,
-) => Promise<Response> | Response;
+export type MiddlewareNext = () => Promise<Response>;
+
+export type Middleware = (request: Request, next: MiddlewareNext) => Promise<Response>;
 
 export function defineMiddleware(middleware: Middleware): Middleware {
   if (typeof middleware !== "function") {
     throw new TypeError(
-      "middleware must be declared with defineMiddleware((request, next) => ...)",
+      "middleware must be declared with defineMiddleware((request, next) => next())",
     );
   }
   return middleware;
 }
 
 export async function applyMiddleware(
-  middleware: Middleware,
+  middleware: Middleware | { module: { middleware: Middleware | null } },
   request: Request,
-  run: () => Promise<Response>,
+  next: MiddlewareNext,
 ): Promise<Response> {
-  const state: { pending?: Promise<Response> } = {};
-  const next = async (): Promise<Response> => {
-    state.pending ??= (async (): Promise<Response> => {
-      const response = await run();
-      return new Response(response.body, response);
-    })();
-    const response = await state.pending;
+  if (typeof middleware !== "function") {
+    const declared = middleware.module.middleware;
+    return declared === null ? next() : applyMiddleware(declared, request, next);
+  }
+  let downstream: Promise<Response> | null = null;
+  const memoizedNext: MiddlewareNext = async () => {
+    downstream ??= next();
+    const response = await downstream;
     return response;
   };
-  const answered: unknown = await middleware(request, next);
-  if (!(answered instanceof Response)) {
+  const response: unknown = await middleware(request, memoizedNext);
+  if (!(response instanceof Response)) {
     throw new TypeError(
       "middleware must return a Response: return next() or a Response of its own",
     );
   }
-  return answered;
+  return response;
 }

@@ -1,151 +1,127 @@
-import type { ReadonlyCtx } from "./routing/load.ts";
+import type { ResolvedI18nConfig } from "@kamski-js/i18n";
+import { isRecord } from "./config-helpers.ts";
 import { escapeXml } from "./escape.ts";
-import { localizePath, type ResolvedI18nConfig } from "@kamski-js/i18n";
+
+export interface FeedDeclaration {
+  description?: string | undefined;
+  language?: string | undefined;
+  link: string;
+  path: string;
+  title: string;
+}
+
+export interface FeedItem {
+  date?: Date | string | undefined;
+  description?: string | undefined;
+  guid?: string | undefined;
+  link: string;
+  title: string;
+}
+
+export interface FeedContext<Ctx = unknown> {
+  ctx: Ctx;
+  locale: string;
+}
+
+export type FeedItems<Ctx = unknown> = (
+  context: FeedContext<Ctx>,
+) => FeedItem[] | Promise<FeedItem[]>;
+
+export interface FeedDefinition<Ctx = unknown> {
+  declaration: FeedDeclaration;
+  items: FeedItems<Ctx>;
+}
 
 export interface FeedOutput {
   path: string;
   xml: string;
 }
 
-export interface FeedContext<Ctx = unknown, Locale extends string = string> {
-  ctx: ReadonlyCtx<Ctx>;
-  locale: Locale;
-}
-
-export interface FeedItem {
-  title: string;
-  link: string;
-  description?: string;
-  date?: Date | string;
-  guid?: string;
-}
-
-export interface FeedDeclaration {
-  path: string;
-  title: string;
-  link: string;
-  description?: string;
-  language?: string;
-}
-
-export interface FeedDefinition<Ctx = unknown, Locale extends string = string> {
-  declaration: FeedDeclaration;
-  items(context: FeedContext<Ctx, Locale>): Promise<FeedItem[]> | FeedItem[];
-}
-
-function parseAbsoluteUrl(field: string, value: string): URL {
+function parseFeedLink(link: string): URL {
   try {
-    return new URL(value);
+    return new URL(link);
   } catch {
-    throw new Error(`feed ${field} must be an absolute URL such as "https://example.com/feed"`);
+    throw new Error('feed link must be an absolute URL such as "https://example.com/feed"');
   }
 }
 
-function assertAbsoluteUrl(field: string, value: string): void {
-  if (typeof value !== "string") {
-    throw new TypeError(`feed ${field} must be an absolute URL such as "https://example.com/feed"`);
+function validateDeclaration(declaration: FeedDeclaration): void {
+  const { link, path, title } = declaration;
+  if (typeof path !== "string") {
+    throw new TypeError(`feed path must be an absolute path ending in .xml: ${String(path)}`);
   }
-  const url = parseAbsoluteUrl(field, value);
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error(`feed ${field} must be an http(s) URL such as "https://example.com/feed"`);
+  if (path.includes("..") || path.includes("\\")) {
+    throw new Error(`feed path must not contain ".." or backslashes: ${path}`);
   }
-}
-
-export function defineFeed<Ctx = unknown, Locale extends string = string>(
-  declaration: FeedDeclaration,
-  items: (context: FeedContext<Ctx, Locale>) => Promise<FeedItem[]> | FeedItem[],
-): FeedDefinition<Ctx, Locale> {
-  if (typeof declaration.path !== "string") {
-    throw new TypeError(
-      `feed path must be an absolute path ending in .xml: ${String(declaration.path)}`,
-    );
+  if (!path.startsWith("/") || !path.endsWith(".xml")) {
+    throw new Error(`feed path must be an absolute path ending in .xml: ${path}`);
   }
-  if (!declaration.path.startsWith("/") || !declaration.path.endsWith(".xml")) {
-    throw new Error(`feed path must be an absolute path ending in .xml: ${declaration.path}`);
-  }
-  if (declaration.path.includes("..") || declaration.path.includes("\\")) {
-    throw new Error(`feed path must not contain ".." or backslashes: ${declaration.path}`);
-  }
-  if (typeof declaration.title !== "string") {
+  if (typeof title !== "string" || title === "") {
     throw new TypeError("feed title must not be empty");
   }
-  if (declaration.title.length === 0) {
-    throw new Error("feed title must not be empty");
+  if (typeof link !== "string") {
+    throw new TypeError('feed link must be an absolute URL such as "https://example.com/feed"');
   }
-  assertAbsoluteUrl("link", declaration.link);
+  const url = parseFeedLink(link);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error('feed link must be an http(s) URL such as "https://example.com/feed"');
+  }
+}
+
+export function defineFeed<Ctx = unknown>(
+  declaration: FeedDeclaration,
+  items: FeedItems<Ctx>,
+): FeedDefinition<Ctx> {
+  validateDeclaration(declaration);
   return { declaration, items };
 }
 
-function isFeedDeclaration(value: unknown): value is FeedDeclaration {
+function isFeedDeclaration(
+  value: Record<string, unknown>,
+): value is Record<string, unknown> & FeedDeclaration {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    "path" in value &&
     typeof value.path === "string" &&
-    "title" in value &&
     typeof value.title === "string" &&
-    "link" in value &&
     typeof value.link === "string" &&
-    (!("description" in value) ||
-      value.description === undefined ||
-      typeof value.description === "string") &&
-    (!("language" in value) || value.language === undefined || typeof value.language === "string")
+    (value.description === undefined || typeof value.description === "string") &&
+    (value.language === undefined || typeof value.language === "string")
   );
 }
 
-function isFeedItems(value: unknown): value is FeedDefinition["items"] {
+function isFeedItems(value: unknown): value is FeedItems {
   return typeof value === "function";
 }
 
+function isFeedItemArray(value: unknown): value is FeedItem[] {
+  return Array.isArray(value);
+}
+
 export function assertFeedDefinition(value: unknown, file: string): FeedDefinition {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("declaration" in value) ||
-    !("items" in value)
-  ) {
-    throw new TypeError(`feed file ${file} must default-export the result of defineFeed()`);
+  const fail = (): never => {
+    throw new Error(`feed file ${file} must default-export the result of defineFeed()`);
+  };
+  if (!isRecord(value) || typeof value.items !== "function" || !isRecord(value.declaration)) {
+    return fail();
   }
-  const declaration: unknown = value.declaration,
-    items: unknown = value.items;
+  const { declaration, items } = value;
   if (!isFeedDeclaration(declaration) || !isFeedItems(items)) {
-    throw new TypeError(`feed file ${file} must default-export the result of defineFeed()`);
+    return fail();
   }
   return defineFeed(declaration, items);
 }
 
-function formatPubDate(date: Date): string {
-  return date.toUTCString();
+function itemLink(declaration: FeedDeclaration, link: string): string {
+  if (/^https?:\/\//u.test(link)) {
+    return link;
+  }
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(link)) {
+    throw new Error(`feed item link must be an http(s) URL or a site path: ${link}`);
+  }
+  const { origin } = new URL(declaration.link);
+  return link.startsWith("/") ? `${origin}${link}` : `${origin}/${link}`;
 }
 
-function itemLines(declaration: FeedDeclaration, item: FeedItem): string[] {
-  const resolved = new URL(item.link, declaration.link);
-  if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
-    throw new Error(`feed item ${JSON.stringify(item.title)} link must be an http(s) URL`);
-  }
-  const link = resolved.href,
-    guid = item.guid ?? link,
-    lines = [
-      "    <item>",
-      `      <title>${escapeXml(item.title)}</title>`,
-      `      <link>${escapeXml(link)}</link>`,
-      `      <guid isPermaLink="${item.guid === undefined ? "true" : "false"}">${escapeXml(guid)}</guid>`,
-    ];
-  if (item.description !== undefined) {
-    lines.push(`      <description>${escapeXml(item.description)}</description>`);
-  }
-  if (item.date !== undefined) {
-    const date = item.date instanceof Date ? item.date : new Date(item.date);
-    if (Number.isNaN(date.getTime())) {
-      throw new TypeError(`feed item ${JSON.stringify(item.title)} date must be a valid date`);
-    }
-    lines.push(`      <pubDate>${formatPubDate(date)}</pubDate>`);
-  }
-  lines.push("    </item>");
-  return lines;
-}
-
-export function renderFeedXml(declaration: FeedDeclaration, items: FeedItem[]): string {
+export function renderFeedXml(declaration: FeedDeclaration, items: readonly FeedItem[]): string {
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0">',
@@ -158,33 +134,55 @@ export function renderFeedXml(declaration: FeedDeclaration, items: FeedItem[]): 
     lines.push(`    <language>${escapeXml(declaration.language)}</language>`);
   }
   for (const item of items) {
-    lines.push(...itemLines(declaration, item));
+    const link = itemLink(declaration, item.link);
+    lines.push(
+      "    <item>",
+      `      <title>${escapeXml(item.title)}</title>`,
+      `      <link>${escapeXml(link)}</link>`,
+      item.guid === undefined
+        ? `      <guid isPermaLink="true">${escapeXml(link)}</guid>`
+        : `      <guid isPermaLink="false">${escapeXml(item.guid)}</guid>`,
+    );
+    if (item.description !== undefined) {
+      lines.push(`      <description>${escapeXml(item.description)}</description>`);
+    }
+    if (item.date !== undefined) {
+      const date = item.date instanceof Date ? item.date : new Date(item.date);
+      if (Number.isNaN(date.getTime())) {
+        throw new TypeError(`feed item "${item.title}" date must be a valid date`);
+      }
+      lines.push(`      <pubDate>${date.toUTCString()}</pubDate>`);
+    }
+    lines.push("    </item>");
   }
   lines.push("  </channel>", "</rss>", "");
   return lines.join("\n");
 }
 
-export async function renderFeed(
-  definition: FeedDefinition,
-  context: FeedContext,
+export async function renderFeed<Ctx>(
+  definition: FeedDefinition<Ctx>,
+  context: FeedContext<Ctx>,
   i18n?: ResolvedI18nConfig,
 ): Promise<FeedOutput> {
-  const items = await definition.items(context);
-  if (!Array.isArray(items)) {
+  const items: unknown = await definition.items(context);
+  if (!isFeedItemArray(items)) {
     throw new TypeError(`feed items for ${definition.declaration.path} must return an array`);
   }
-  if (i18n === undefined) {
-    return { path: definition.declaration.path, xml: renderFeedXml(definition.declaration, items) };
+  let { declaration } = definition,
+    { path } = declaration;
+  if (i18n !== undefined) {
+    const prefix =
+      context.locale === i18n.defaultLocale && !i18n.prefixDefaultLocale
+        ? ""
+        : `/${context.locale}`;
+    path = `${prefix}${declaration.path}`;
+    const url = new URL(declaration.link);
+    url.pathname = `${prefix}${url.pathname === "/" ? "" : url.pathname}`;
+    declaration = {
+      ...declaration,
+      language: context.locale,
+      link: url.toString().replace(/\/$/u, ""),
+    };
   }
-  const link = new URL(definition.declaration.link);
-  link.pathname = localizePath(link.pathname, context.locale, i18n);
-  const declaration: FeedDeclaration = {
-    ...definition.declaration,
-    language: context.locale,
-    link: link.href,
-  };
-  return {
-    path: localizePath(definition.declaration.path, context.locale, i18n),
-    xml: renderFeedXml(declaration, items),
-  };
+  return { path, xml: renderFeedXml(declaration, items) };
 }

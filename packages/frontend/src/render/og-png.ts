@@ -3,21 +3,14 @@ import { renderOgImageSvg, type OgImageOptions } from "./og-image.ts";
 export type OgImageRenderer = (options: OgImageOptions) => Promise<Uint8Array>;
 
 export interface ResvgModule {
-  initWasm(input: unknown): Promise<void>;
   Resvg: new (
     svg: string,
-    options: {
-      font: {
-        loadSystemFonts: boolean;
-        fontBuffers: readonly Uint8Array[];
-        defaultFontFamily: string;
-        sansSerifFamily: string;
-      };
-    },
+    options?: { font?: { fontBuffers: Uint8Array[]; loadSystemFonts?: boolean | undefined } },
   ) => { render(): { asPng(): Uint8Array } };
+  initWasm(input: unknown): Promise<void>;
 }
 
-const initialized = new WeakMap<ResvgModule, Promise<void>>();
+const initialized = new WeakSet<object>();
 
 export function createOgImageRenderer(args: {
   fonts: readonly Uint8Array[];
@@ -26,25 +19,19 @@ export function createOgImageRenderer(args: {
 }): OgImageRenderer {
   if (args.fonts.length === 0) {
     throw new Error(
-      "kamski ogImage: at least one font file must be declared in ogImage.fonts in kamski.config.ts, because the share image renders text only with declared fonts",
+      "ogImage rendering requires declared fonts: at least one font file must be declared in ogImage.fonts",
     );
   }
-  return async (options: OgImageOptions): Promise<Uint8Array> => {
-    let ready = initialized.get(args.resvg);
-    if (ready === undefined) {
-      ready = args.resvg.initWasm(args.wasm);
-      initialized.set(args.resvg, ready);
+  const fonts = [...args.fonts];
+  return async (options) => {
+    if (!initialized.has(args.resvg)) {
+      initialized.add(args.resvg);
+      await args.resvg.initWasm(args.wasm);
     }
-    await ready;
-    const rendered = new args.resvg.Resvg(renderOgImageSvg(options), {
-      font: {
-        defaultFontFamily: "sans-serif",
-        fontBuffers: args.fonts,
-        loadSystemFonts: false,
-        sansSerifFamily: "sans-serif",
-      },
+    const resvg = new args.resvg.Resvg(renderOgImageSvg(options), {
+      font: { fontBuffers: fonts, loadSystemFonts: false },
     });
-    return rendered.render().asPng();
+    return resvg.render().asPng();
   };
 }
 
@@ -54,7 +41,7 @@ export function requireOgImageRenderer(
 ): OgImageRenderer {
   if (renderer === undefined) {
     throw new Error(
-      `kamski ogImage: page ${pathname} declares meta.ogImage, so kamski.config.ts must declare ogImage.fonts with font files covering the page text: the share image renders only with declared fonts, never with system fonts`,
+      `page ${pathname} declares meta.ogImage, so kamski.config.ts must declare ogImage.fonts`,
     );
   }
   return renderer;

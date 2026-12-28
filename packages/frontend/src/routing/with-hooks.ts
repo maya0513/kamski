@@ -1,9 +1,5 @@
 import {
-  applyQueuedSetCookies,
   applyRequestId,
-  hasHookCallbacks,
-  healthResponse,
-  type HealthDeclaration,
   notifyError,
   notifyRequest,
   notifyResponse,
@@ -11,62 +7,36 @@ import {
   type DispatchHooks,
 } from "@kamski-js/core/internal";
 
-export interface HookedEntry {
-  executeBackend(request: Request): Promise<Response | null>;
-  getCtx?(): Promise<unknown>;
-  health?: HealthDeclaration<never> | null;
+export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core";
+
+export interface HookEntry {
+  getCtx?: (() => Promise<unknown>) | undefined;
 }
 
 export async function withHooks(args: {
-  entry: HookedEntry;
-  errorResponse(error: unknown): Promise<Response> | Response;
-  hooks: DispatchHooks | null;
+  entry: HookEntry;
+  errorResponse(error: unknown): Promise<Response>;
+  hooks: DispatchHooks | null | undefined;
   produce(request: Request): Promise<Response>;
   request: Request;
 }): Promise<Response> {
-  const { entry, hooks, request } = args,
-    snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
-  const state: { ctx: unknown } = { ctx: undefined };
+  const hooks = args.hooks ?? null;
+  if (hooks === null) {
+    try {
+      return await args.produce(args.request);
+    } catch (error) {
+      return args.errorResponse(error);
+    }
+  }
+  const snapshot = requestSnapshot(args.request),
+    ctx = args.entry.getCtx === undefined ? undefined : await args.entry.getCtx();
+  notifyRequest(hooks, { ctx, snapshot });
   try {
-    if (snapshot !== null) {
-      state.ctx = await entry.getCtx?.();
-    }
-    if (entry.health !== undefined && entry.health !== null) {
-      const health = await healthResponse(entry.health, request, async () => {
-        state.ctx ??= await entry.getCtx?.();
-        return state.ctx;
-      });
-      if (health !== null) {
-        const response = applyQueuedSetCookies(request, applyRequestId(health, snapshot));
-        if (hooks !== null && snapshot !== null) {
-          notifyRequest(hooks, { ctx: state.ctx, snapshot });
-          notifyResponse(hooks, { ctx: state.ctx, response, snapshot });
-        }
-        return response;
-      }
-    }
-    const backendResponse = await entry.executeBackend(request);
-    if (backendResponse !== null) {
-      return applyQueuedSetCookies(request, applyRequestId(backendResponse, snapshot));
-    }
-    if (hooks !== null && snapshot !== null) {
-      notifyRequest(hooks, { ctx: state.ctx, snapshot });
-    }
-    const response = applyQueuedSetCookies(
-      request,
-      applyRequestId(await args.produce(request), snapshot),
-    );
-    if (hooks !== null && snapshot !== null) {
-      notifyResponse(hooks, { ctx: state.ctx, response, snapshot });
-    }
+    const response = applyRequestId(await args.produce(args.request), snapshot);
+    notifyResponse(hooks, { ctx, response, snapshot });
     return response;
   } catch (error) {
-    if (hooks !== null && snapshot !== null) {
-      notifyError(hooks, { ctx: state.ctx, error, snapshot });
-    }
-    return applyQueuedSetCookies(
-      request,
-      applyRequestId(await args.errorResponse(error), snapshot),
-    );
+    notifyError(hooks, { ctx, error, snapshot });
+    return applyRequestId(await args.errorResponse(error), snapshot);
   }
 }

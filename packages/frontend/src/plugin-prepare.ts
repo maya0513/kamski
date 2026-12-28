@@ -1,102 +1,80 @@
-import { errorMessage, isRecord } from "@kamski-js/core/internal";
-import {
-  assertPluginKnownKeys,
-  type PluginOptions,
-  type PluginPrepareContribution,
-} from "./plugin.ts";
+import { errorMessage, isRecord } from "./config-helpers.ts";
 
-function normalizePreparePath(value: string): string {
+export interface PluginPrepareContribution {
+  generate(context: { root: string }): void | Promise<void>;
+  inputs: string[];
+  outputs: string[];
+}
+
+function unknownField(
+  value: Record<string, unknown>,
+  known: readonly string[],
+  where: string,
+): void {
+  for (const key of Object.keys(value)) {
+    if (!known.includes(key)) {
+      throw new Error(
+        `${where} has an unknown field "${key}": known fields are ${known.join(", ")}`,
+      );
+    }
+  }
+}
+
+function normalizeDeclaredPath(value: string): string {
   return value.startsWith("./") ? value.slice(2) : value;
 }
 
-function hasPlainSegments(path: string): boolean {
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
-
-function validatePrepareOutputPath(pluginName: string, value: unknown): string {
-  const example = 'a relative path inside the app root such as "public/style.css"';
-  if (typeof value !== "string") {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" prepare output path must be ${example}`,
-    );
+function validatePrepareOutput(pluginName: string, value: unknown): string {
+  const where = `plugin "${pluginName}" prepare output path`;
+  if (typeof value !== "string" || value === "") {
+    throw new TypeError(`${where} must be a relative path inside the app root`);
   }
-  const path = normalizePreparePath(value);
+  const normalized = normalizeDeclaredPath(value),
+    segments = normalized.split("/");
   if (
-    path.length === 0 ||
-    path.startsWith("/") ||
-    path.includes("\\") ||
-    path.includes("?") ||
-    path.includes("#") ||
-    path.includes("*") ||
-    !hasPlainSegments(path)
+    normalized === "" ||
+    normalized.startsWith("/") ||
+    normalized.includes("\\") ||
+    normalized.includes("?") ||
+    normalized.includes("#") ||
+    normalized.includes("*") ||
+    segments.some((segment) => segment === "" || segment === "." || segment === "..")
   ) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" prepare output path must be ${example}: ${value}`,
-    );
+    throw new Error(`${where} must be a relative path inside the app root: ${value}`);
   }
-  if (path === ".kamski" || path.startsWith(".kamski/")) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" prepare output path must not be inside the ".kamski/" directory, which the framework rewrites: ${value}`,
-    );
+  if (segments[0] === ".kamski") {
+    throw new Error(`${where} must not be inside the ".kamski/" directory: ${value}`);
   }
-  return path;
+  return normalized;
 }
 
-function validatePrepareInputGlob(pluginName: string, value: unknown): string {
-  const example = 'a relative glob inside the app root such as "styles/**/*.css"';
-  if (typeof value !== "string") {
-    throw new TypeError(`kamski plugin: plugin "${pluginName}" prepare input must be ${example}`);
+function validatePrepareInput(pluginName: string, value: unknown): string {
+  const where = `plugin "${pluginName}" prepare input`;
+  if (typeof value !== "string" || value === "") {
+    throw new TypeError(`${where} must be a relative glob inside the app root`);
   }
-  const glob = normalizePreparePath(value);
+  const normalized = normalizeDeclaredPath(value),
+    segments = normalized.split("/");
   if (
-    glob.length === 0 ||
-    glob.startsWith("/") ||
-    glob.includes("\\") ||
-    glob.includes("#") ||
-    glob.includes("[") ||
-    glob.includes("]") ||
-    glob.includes("{") ||
-    glob.includes("}") ||
-    !hasPlainSegments(glob) ||
-    glob.split("/").some((segment) => segment.includes("**") && segment !== "**")
+    normalized === "" ||
+    normalized.startsWith("/") ||
+    normalized.includes("\\") ||
+    normalized.includes("#") ||
+    normalized.includes("[") ||
+    normalized.includes("]") ||
+    normalized.includes("{") ||
+    normalized.includes("}") ||
+    segments.some(
+      (segment) =>
+        segment === "" ||
+        segment === "." ||
+        segment === ".." ||
+        (segment.includes("**") && segment !== "**"),
+    )
   ) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" prepare input must be ${example}, with "**" only as a whole segment and no character classes or brace expansion: ${value}`,
-    );
+    throw new Error(`${where} must be a relative glob inside the app root: ${value}`);
   }
-  return glob;
-}
-
-function validatePreparePaths(args: {
-  pluginName: string;
-  kind: "input" | "output";
-  value: unknown;
-  validate(pluginName: string, entry: unknown): string;
-}): string[] {
-  const { pluginName, kind, value } = args;
-  if (!Array.isArray(value)) {
-    throw new TypeError(
-      kind === "input"
-        ? `kamski plugin: plugin "${pluginName}" prepare contribution must declare its inputs as an array of globs, empty when generation reads no app files`
-        : `kamski plugin: plugin "${pluginName}" prepare contribution must declare at least one output`,
-    );
-  }
-  if (kind === "output" && value.length === 0) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" prepare contribution must declare at least one output`,
-    );
-  }
-  const seen = new Set<string>(),
-    paths = value.map((entry) => args.validate(pluginName, entry));
-  for (const path of paths) {
-    if (seen.has(path)) {
-      throw new Error(
-        `kamski plugin: plugin "${pluginName}" declares prepare ${kind} ${path} twice`,
-      );
-    }
-    seen.add(path);
-  }
-  return paths;
+  return normalized;
 }
 
 function isGenerateFunction(value: unknown): value is PluginPrepareContribution["generate"] {
@@ -107,101 +85,93 @@ export function assertPreparePluginContribution(
   pluginName: string,
   value: unknown,
 ): PluginPrepareContribution {
+  const where = `plugin "${pluginName}" prepare contribution`;
   if (!isRecord(value)) {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" prepare module must export a prepare contribution object or a factory returning one`,
-    );
+    throw new TypeError(`${where} must be a prepare contribution object`);
   }
-  assertPluginKnownKeys(`plugin "${pluginName}" prepare contribution`, value, [
-    "generate",
-    "inputs",
-    "outputs",
-  ]);
-  const inputs = validatePreparePaths({
-      kind: "input",
-      pluginName,
-      validate: validatePrepareInputGlob,
-      value: value.inputs,
-    }),
-    outputs = validatePreparePaths({
-      kind: "output",
-      pluginName,
-      validate: validatePrepareOutputPath,
-      value: value.outputs,
-    });
+  unknownField(value, ["inputs", "outputs", "generate"], where);
+  if (!Array.isArray(value.inputs)) {
+    throw new TypeError(`${where} must declare its inputs as an array of globs`);
+  }
+  if (!Array.isArray(value.outputs) || value.outputs.length === 0) {
+    throw new Error(`${where} must declare at least one output`);
+  }
   if (!isGenerateFunction(value.generate)) {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" prepare contribution generate must be a function that writes the declared outputs`,
-    );
+    throw new TypeError(`${where} generate must be a function`);
   }
-  return { generate: value.generate, inputs, outputs };
-}
-
-type PluginPrepareFactory = (options: PluginOptions | undefined) => unknown;
-
-function isPluginPrepareFactory(value: unknown): value is PluginPrepareFactory {
-  return typeof value === "function";
+  const inputs: string[] = [];
+  for (const input of value.inputs) {
+    const normalized = validatePrepareInput(pluginName, input);
+    if (inputs.includes(normalized)) {
+      throw new Error(`plugin "${pluginName}" declares prepare input ${normalized} twice`);
+    }
+    inputs.push(normalized);
+  }
+  const outputs: string[] = [];
+  for (const output of value.outputs) {
+    const normalized = validatePrepareOutput(pluginName, output);
+    if (outputs.includes(normalized)) {
+      throw new Error(`plugin "${pluginName}" declares prepare output ${normalized} twice`);
+    }
+    outputs.push(normalized);
+  }
+  return {
+    generate: value.generate,
+    inputs,
+    outputs,
+  };
 }
 
 export async function resolvePreparePlugin(
   pluginName: string,
-  value: unknown,
-  options: PluginOptions | undefined,
+  exported: unknown,
+  options: unknown,
 ): Promise<PluginPrepareContribution> {
-  let contribution: unknown = value;
-  if (isPluginPrepareFactory(value)) {
+  let value = exported;
+  if (typeof exported === "function") {
     try {
-      contribution = await value(options);
+      value = await Reflect.apply(exported, undefined, [options]);
     } catch (error) {
-      throw new Error(
-        `kamski plugin: plugin "${pluginName}" prepare module failed: ${errorMessage(error)}`,
-        { cause: error },
-      );
+      const message = errorMessage(error);
+      throw new Error(`plugin "${pluginName}" prepare module failed: ${message}`, { cause: error });
     }
   }
-  return assertPreparePluginContribution(pluginName, contribution);
+  return assertPreparePluginContribution(pluginName, value);
 }
 
-function prepareSegmentMatches(pattern: string, segment: string): boolean {
-  const source = pattern
-    .split("")
-    .map((char) => {
-      if (char === "*") {
-        return "[^/]*";
-      }
-      if (char === "?") {
-        return "[^/]";
-      }
-      return char.replaceAll(/[.+^$()|\\]/gu, String.raw`\$&`);
-    })
-    .join("");
-  return new RegExp(`^${source}$`, "u").test(segment);
+function segmentMatches(pattern: string, segment: string): boolean {
+  let regex = "^";
+  for (const char of pattern) {
+    if (char === "*") {
+      regex += "[^/]*";
+    } else if (char === "?") {
+      regex += "[^/]";
+    } else {
+      regex += char.replaceAll(/[.*+^${}()|[\]\\]/gu, String.raw`\$&`);
+    }
+  }
+  return new RegExp(`${regex}$`, "u").test(segment);
 }
 
-export function matchPrepareInput(glob: string, path: string): boolean {
-  const patterns = glob.split("/"),
-    segments = path.split("/"),
-    memo = new Map<string, boolean>();
-  const match = (patternIndex: number, segmentIndex: number): boolean => {
-    const key = `${patternIndex}:${segmentIndex}`,
-      cached = memo.get(key);
-    if (cached !== undefined) {
-      return cached;
+export function matchPrepareInput(pattern: string, path: string): boolean {
+  const match = (patternSegments: string[], pathSegments: string[]): boolean => {
+    const [segment, ...restPattern] = patternSegments;
+    if (segment === undefined) {
+      return pathSegments.length === 0;
     }
-    const pattern = patterns[patternIndex],
-      segment = segments[segmentIndex];
-    let result = false;
-    if (pattern === undefined) {
-      result = segment === undefined;
-    } else if (pattern === "**") {
-      result =
-        match(patternIndex + 1, segmentIndex) ||
-        (segment !== undefined && match(patternIndex, segmentIndex + 1));
-    } else if (segment !== undefined) {
-      result = prepareSegmentMatches(pattern, segment) && match(patternIndex + 1, segmentIndex + 1);
+    if (segment === "**") {
+      for (let skip = 0; skip <= pathSegments.length; skip += 1) {
+        if (match(restPattern, pathSegments.slice(skip))) {
+          return true;
+        }
+      }
+      return false;
     }
-    memo.set(key, result);
-    return result;
+    const [head, ...restPath] = pathSegments;
+    if (head === undefined) {
+      return false;
+    }
+    return segmentMatches(segment, head) && match(restPattern, restPath);
   };
-  return match(0, 0);
+  return match(pattern.split("/"), path.split("/"));
 }

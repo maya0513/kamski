@@ -1,48 +1,51 @@
-export interface ClientSocket<Send> {
-  send(message: Send): void;
+export interface ApiWebSocket {
+  addEventListener(type: string, listener: (event: { data?: unknown }) => void): void;
   close(): void;
+  send(text: string): void;
 }
+
+export type ApiWebSocketFactory = (url: string) => ApiWebSocket;
 
 export interface SocketHandlers<Receive> {
+  onClose?: (() => void) | undefined;
+  onError?: ((error: unknown) => void) | undefined;
   onMessage(message: Receive): void;
-  onClose?(): void;
-  onError?(error: unknown): void;
 }
 
-interface BrowserSocket {
-  send(text: string): void;
+export interface ApiSocket<Send> {
   close(): void;
-  addEventListener(type: string, listener: (event: { data?: unknown }) => void): void;
+  send(message: Send): void;
 }
 
-export function connectSocket<Send, Receive>(
+function socketUrl(url: string): string {
+  const absolute = /^https?:\/\//u.test(url)
+    ? url
+    : `${globalThis.location.origin}${url.startsWith("/") ? url : `/${url}`}`;
+  return absolute.replace(/^http/u, "ws");
+}
+
+export function connectSocket<Receive, Send>(
   url: string,
   handlers: SocketHandlers<Receive>,
-  factory?: (url: string) => BrowserSocket,
-): ClientSocket<Send> {
-  const socketUrl = url.replace(/^http/u, "ws");
-  const create = factory ?? ((target: string): BrowserSocket => new WebSocket(target));
-  const socket = create(
-    socketUrl.startsWith("ws")
-      ? socketUrl
-      : `${location.origin.replace(/^http/u, "ws")}${socketUrl}`,
-  );
+  factory?: ApiWebSocketFactory,
+): ApiSocket<Send> {
+  const create: ApiWebSocketFactory =
+      factory ?? ((target: string): ApiWebSocket => new globalThis.WebSocket(target)),
+    socket = create(socketUrl(url));
   socket.addEventListener("message", (event) => {
     try {
-      const parsed: unknown = JSON.parse(String(event.data));
-      const deliver: unknown = Reflect.get(handlers, "onMessage");
-      if (typeof deliver === "function") {
-        Reflect.apply(deliver, handlers, [parsed]);
-      }
+      Reflect.apply(Reflect.get(handlers, "onMessage"), handlers, [
+        JSON.parse(String(event.data)) as unknown,
+      ]);
     } catch (error) {
       handlers.onError?.(error);
     }
   });
+  socket.addEventListener("error", (event) => {
+    handlers.onError?.(event.data ?? event);
+  });
   socket.addEventListener("close", () => {
     handlers.onClose?.();
-  });
-  socket.addEventListener("error", (event) => {
-    handlers.onError?.(event);
   });
   return {
     close(): void {

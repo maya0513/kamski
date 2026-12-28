@@ -1,52 +1,64 @@
-import { composeHooks, type DispatchHooks } from "@kamski-js/core";
-import { errorMessage, hasHookCallbacks, isRecord } from "@kamski-js/core/internal";
-import {
-  assertPluginKnownKeys,
-  type PluginBuildContribution,
-  type PluginBuildOutput,
-  type PluginOptions,
-  type PluginServerContribution,
-  type PluginVitePlugin,
-} from "./plugin.ts";
+import type { DispatchHooks } from "@kamski-js/core";
+import { errorMessage, isRecord } from "./config-helpers.ts";
 import { applyMiddleware, type Middleware } from "./routing/middleware.ts";
 
-function validateOutputPath(pluginName: string, value: unknown): string {
-  const fail = (reason: string): Error =>
-    new Error(`kamski plugin: plugin "${pluginName}" build output path ${reason}`);
-  if (typeof value !== "string") {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" build output path must be an absolute path such as "/robots.txt"`,
-    );
-  }
-  if (!value.startsWith("/") || value === "/") {
-    throw fail('must be an absolute path such as "/robots.txt"');
-  }
-  if (
-    value.includes("\\") ||
-    value.includes("?") ||
-    value.includes("#") ||
-    value.endsWith("/") ||
-    value
-      .split("/")
-      .some(
-        (segment, index) => index > 0 && (segment === "" || segment === "." || segment === ".."),
-      )
-  ) {
-    throw fail("must be a plain file path without a query, fragment, or dot segments");
-  }
-  if (value === "/_headers" || value === "/_redirects") {
-    throw fail("is reserved for the framework header and redirect rules");
-  }
-  if (value.startsWith("/assets/") || value.startsWith("/images/")) {
-    throw fail("is inside a framework-owned directory");
-  }
-  if (/\.html?$/iu.test(value)) {
-    throw fail("must not be an HTML file: pages are declared routes");
-  }
-  return value;
+export interface PluginBuildOutput {
+  content: string | (() => string | Promise<string>);
+  path: string;
 }
 
-function isBuildOutputContent(value: unknown): value is PluginBuildOutput["content"] {
+export interface PluginBuildContribution {
+  outputs: PluginBuildOutput[];
+}
+
+export interface PluginServerContribution {
+  hooks?: DispatchHooks | undefined;
+  middleware?: Middleware | undefined;
+}
+
+export type PluginBuildContext = Record<string, unknown>;
+
+function unknownField(
+  value: Record<string, unknown>,
+  known: readonly string[],
+  where: string,
+): void {
+  for (const key of Object.keys(value)) {
+    if (!known.includes(key)) {
+      throw new Error(
+        `${where} has an unknown field "${key}": known fields are ${known.join(", ")}`,
+      );
+    }
+  }
+}
+
+function validateBuildOutputPath(pluginName: string, path: unknown): string {
+  const where = `plugin "${pluginName}" build output`;
+  if (typeof path !== "string" || !path.startsWith("/") || path === "/") {
+    throw new TypeError(`${where} path must be an absolute path such as "/robots.txt"`);
+  }
+  const segments = path.slice(1).split("/");
+  if (
+    path.includes("\\") ||
+    path.includes("?") ||
+    path.includes("#") ||
+    segments.some((segment) => segment === "" || segment === "." || segment === "..")
+  ) {
+    throw new Error(`${where} path must be a plain file path: ${path}`);
+  }
+  if (path === "/_headers" || path === "/_redirects") {
+    throw new Error(`${where} path ${path} is reserved for the framework`);
+  }
+  if (path.startsWith("/assets/") || path.startsWith("/images/")) {
+    throw new Error(`${where} path ${path} is inside a framework-owned directory`);
+  }
+  if (/\.html?$/iu.test(path)) {
+    throw new Error(`${where} path ${path} is a page: pages are declared routes`);
+  }
+  return path;
+}
+
+function isBuildContent(value: unknown): value is PluginBuildOutput["content"] {
   return typeof value === "string" || typeof value === "function";
 }
 
@@ -54,219 +66,214 @@ export function assertBuildPluginContribution(
   pluginName: string,
   value: unknown,
 ): PluginBuildContribution {
+  const where = `plugin "${pluginName}" build contribution`;
   if (!isRecord(value)) {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" build module must export a build contribution object or a factory returning one`,
-    );
+    throw new TypeError(`${where} must be a build contribution object`);
   }
-  assertPluginKnownKeys(`plugin "${pluginName}" build contribution`, value, ["outputs"]);
+  unknownField(value, ["outputs"], where);
   if (!Array.isArray(value.outputs)) {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" build contribution must declare at least one output`,
-    );
+    throw new TypeError(`${where} must declare at least one output`);
   }
   if (value.outputs.length === 0) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" build contribution must declare at least one output`,
-    );
+    throw new Error(`${where} must declare at least one output`);
   }
-  const seen = new Set<string>(),
-    outputs = value.outputs.map((output) => {
-      if (!isRecord(output)) {
-        throw new TypeError(
-          `kamski plugin: plugin "${pluginName}" build outputs must be objects with path and content`,
-        );
-      }
-      assertPluginKnownKeys(`plugin "${pluginName}" build output`, output, ["path", "content"]);
-      const path = validateOutputPath(pluginName, output.path);
-      if (seen.has(path)) {
-        throw new Error(
-          `kamski plugin: plugin "${pluginName}" declares build output ${path} twice`,
-        );
-      }
-      seen.add(path);
-      if (!isBuildOutputContent(output.content)) {
-        throw new TypeError(
-          `kamski plugin: plugin "${pluginName}" build output ${path} content must be a string or a function returning one`,
-        );
-      }
-      return { content: output.content, path };
-    });
-  return { outputs };
-}
-
-type PluginFactory = (options: PluginOptions | undefined) => unknown;
-
-function isPluginFactory(value: unknown): value is PluginFactory {
-  return typeof value === "function";
-}
-
-export async function resolveBuildPlugin(
-  pluginName: string,
-  value: unknown,
-  options: PluginOptions | undefined,
-): Promise<PluginBuildContribution> {
-  let contribution: unknown = value;
-  if (isPluginFactory(value)) {
-    try {
-      contribution = await value(options);
-    } catch (error) {
-      throw new Error(
-        `kamski plugin: plugin "${pluginName}" build module failed: ${errorMessage(error)}`,
-        {
-          cause: error,
-        },
-      );
+  const outputs: PluginBuildOutput[] = [],
+    paths = new Set<string>();
+  for (const output of value.outputs) {
+    if (!isRecord(output)) {
+      throw new TypeError(`${where} outputs must be objects with path and content`);
     }
+    unknownField(output, ["path", "content"], `${where} output`);
+    const path = validateBuildOutputPath(pluginName, output.path);
+    if (!isBuildContent(output.content)) {
+      throw new TypeError(`${where} output ${path} content must be a string or a function`);
+    }
+    if (paths.has(path)) {
+      throw new Error(`plugin "${pluginName}" declares build output ${path} twice`);
+    }
+    paths.add(path);
+    outputs.push({ content: output.content, path });
   }
-  return assertBuildPluginContribution(pluginName, contribution);
+  return { outputs };
 }
 
 function isMiddleware(value: unknown): value is Middleware {
   return typeof value === "function";
 }
 
+const HOOK_NAMES = ["onRequest", "onResponse", "onError"] as const;
+
 export function assertServerPluginContribution(
   pluginName: string,
   value: unknown,
 ): PluginServerContribution {
+  const where = `plugin "${pluginName}" server contribution`;
   if (!isRecord(value)) {
-    throw new TypeError(
-      `kamski plugin: plugin "${pluginName}" server module must export a server contribution object or a factory returning one`,
-    );
+    throw new TypeError(`${where} must be a server contribution object`);
   }
-  assertPluginKnownKeys(`plugin "${pluginName}" server contribution`, value, [
-    "middleware",
-    "hooks",
-  ]);
+  unknownField(value, ["middleware", "hooks"], where);
   const contribution: PluginServerContribution = {};
   if (value.middleware !== undefined) {
     if (!isMiddleware(value.middleware)) {
-      throw new TypeError(
-        `kamski plugin: plugin "${pluginName}" server middleware must be a function`,
-      );
+      throw new TypeError(`${where} middleware must be a function`);
     }
     contribution.middleware = value.middleware;
   }
   if (value.hooks !== undefined) {
     if (!isRecord(value.hooks)) {
-      throw new TypeError(`kamski plugin: plugin "${pluginName}" server hooks must be an object`);
+      throw new TypeError(`${where} hooks must be an object`);
     }
-    assertPluginKnownKeys(`plugin "${pluginName}" server hooks`, value.hooks, [
-      "onRequest",
-      "onResponse",
-      "onError",
-    ]);
-    for (const key of ["onRequest", "onResponse", "onError"] as const) {
-      if (value.hooks[key] !== undefined && typeof value.hooks[key] !== "function") {
-        throw new TypeError(
-          `kamski plugin: plugin "${pluginName}" server hooks.${key} must be a function`,
-        );
+    unknownField(value.hooks, HOOK_NAMES, `${where} hooks`);
+    const hooks: DispatchHooks = {};
+    for (const name of HOOK_NAMES) {
+      const hook = value.hooks[name];
+      if (hook !== undefined) {
+        if (typeof hook !== "function") {
+          throw new TypeError(`${where} hooks.${name} must be a function`);
+        }
+        Object.assign(hooks, { [name]: hook });
+      } else if (Object.hasOwn(value.hooks, name)) {
+        hooks[name] = undefined;
       }
     }
-    contribution.hooks = value.hooks;
+    contribution.hooks = hooks;
   }
-  const hasHooks = contribution.hooks !== undefined && hasHookCallbacks(contribution.hooks);
+  const hasHooks =
+    contribution.hooks !== undefined &&
+    HOOK_NAMES.some((name) => contribution.hooks?.[name] !== undefined);
   if (contribution.middleware === undefined && !hasHooks) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" server contribution must declare middleware, hooks, or both`,
-    );
+    throw new Error(`${where} must declare middleware, hooks, or both`);
   }
   return contribution;
 }
 
-export function resolveServerPlugin(
+export async function resolveBuildPlugin(
   pluginName: string,
-  value: unknown,
-  options: PluginOptions | undefined,
-): PluginServerContribution {
-  let contribution: unknown = value;
-  if (isPluginFactory(value)) {
+  exported: unknown,
+  options: unknown,
+): Promise<PluginBuildContribution> {
+  let value = exported;
+  if (typeof exported === "function") {
     try {
-      contribution = value(options);
+      value = await Reflect.apply(exported, undefined, [options]);
     } catch (error) {
-      throw new Error(
-        `kamski plugin: plugin "${pluginName}" server module failed: ${errorMessage(error)}`,
-        {
-          cause: error,
-        },
-      );
+      throw new Error(`plugin "${pluginName}" build module failed: ${errorMessage(error)}`, {
+        cause: error,
+      });
     }
   }
-  return assertServerPluginContribution(pluginName, contribution);
+  return assertBuildPluginContribution(pluginName, value);
 }
 
-export function composePluginHooks<Ctx>(
-  pluginHooks: readonly (DispatchHooks<Ctx> | undefined)[],
-  appHooks: DispatchHooks<Ctx> | null,
-): DispatchHooks<Ctx> | null {
-  const present = [...pluginHooks, ...(appHooks === null ? [] : [appHooks])].filter(
-    (hooks): hooks is DispatchHooks<Ctx> => hooks !== undefined && hasHookCallbacks(hooks),
-  );
-  return present.length === 0 ? null : composeHooks(...present);
-}
-
-export function composePluginMiddleware(
-  pluginMiddleware: readonly (Middleware | undefined)[],
-  appMiddleware: Middleware | null,
-): Middleware | null {
-  const chain = [...pluginMiddleware, ...(appMiddleware === null ? [] : [appMiddleware])].filter(
-    (middleware): middleware is Middleware => middleware !== undefined,
-  );
-  if (chain.length === 0) {
-    return null;
-  }
-  return async (request, next) => {
-    const run = async (rest: readonly Middleware[]): Promise<Response> => {
-      const [head, ...tail] = rest;
-      if (head === undefined) {
-        return next();
-      }
-      const response = await applyMiddleware(head, request, async () => {
-        const inner = await run(tail);
-        return inner;
+export function resolveServerPlugin(
+  pluginName: string,
+  exported: unknown,
+  options: unknown,
+): PluginServerContribution {
+  let value = exported;
+  if (typeof exported === "function") {
+    try {
+      value = Reflect.apply(exported, undefined, [options]);
+    } catch (error) {
+      throw new Error(`plugin "${pluginName}" server module failed: ${errorMessage(error)}`, {
+        cause: error,
       });
-      return response;
-    };
-    const response = await run(chain);
-    return response;
-  };
+    }
+  }
+  return assertServerPluginContribution(pluginName, value);
 }
 
-function isVitePlugin(value: unknown): value is PluginVitePlugin {
-  return isRecord(value) && typeof value.name === "string" && value.name.length > 0;
+export interface VitePluginLike {
+  name: string;
+  [key: string]: unknown;
+}
+
+function isVitePluginLike(value: unknown): value is VitePluginLike {
+  return isRecord(value) && typeof value.name === "string" && value.name !== "";
 }
 
 export async function resolveVitePlugin(
   pluginName: string,
-  value: unknown,
-  options: PluginOptions | undefined,
-): Promise<PluginVitePlugin[]> {
-  let contribution: unknown = value;
-  if (isPluginFactory(value)) {
+  exported: unknown,
+  options: unknown,
+): Promise<VitePluginLike[]> {
+  let value = exported;
+  if (typeof exported === "function") {
     try {
-      contribution = await value(options);
+      value = await Reflect.apply(exported, undefined, [options]);
     } catch (error) {
-      throw new Error(
-        `kamski plugin: plugin "${pluginName}" vite module failed: ${errorMessage(error)}`,
-        {
-          cause: error,
-        },
-      );
+      throw new Error(`plugin "${pluginName}" vite module failed: ${errorMessage(error)}`, {
+        cause: error,
+      });
     }
   }
-  const plugins = Array.isArray(contribution) ? contribution : [contribution];
+  const plugins = Array.isArray(value) ? value : [value];
   if (plugins.length === 0) {
-    throw new Error(
-      `kamski plugin: plugin "${pluginName}" vite module must provide at least one Vite plugin`,
-    );
+    throw new Error(`plugin "${pluginName}" vite module must export at least one Vite plugin`);
   }
-  return plugins.map((plugin) => {
-    if (!isVitePlugin(plugin)) {
+  for (const plugin of plugins) {
+    if (!isVitePluginLike(plugin)) {
       throw new TypeError(
-        `kamski plugin: plugin "${pluginName}" vite module must export a Vite plugin object with a name, an array of them, or a factory returning one`,
+        `plugin "${pluginName}" vite module must export a Vite plugin object with a name`,
       );
     }
-    return plugin;
-  });
+  }
+  return plugins.filter((plugin) => isVitePluginLike(plugin));
+}
+
+export function composePluginHooks(
+  pluginHooks: readonly (DispatchHooks | undefined)[],
+  appHooks: DispatchHooks | null | undefined,
+): DispatchHooks | null {
+  const layers = [...pluginHooks, appHooks ?? undefined].filter(
+    (hooks): hooks is DispatchHooks =>
+      hooks !== undefined && HOOK_NAMES.some((name) => hooks[name] !== undefined),
+  );
+  if (layers.length === 0) {
+    return null;
+  }
+  const composed: DispatchHooks = {};
+  for (const name of HOOK_NAMES) {
+    const fns = layers
+      .map((hooks) => hooks[name])
+      .filter((hook): hook is NonNullable<typeof hook> => hook !== undefined);
+    if (fns.length > 0) {
+      Object.assign(composed, {
+        [name]: (...args: never[]): void => {
+          for (const fn of fns) {
+            Reflect.apply(fn, undefined, args);
+          }
+        },
+      });
+    }
+  }
+  return composed;
+}
+
+export function composePluginMiddleware(
+  pluginMiddleware: readonly (Middleware | undefined)[],
+  appMiddleware: Middleware | null | undefined,
+): Middleware | null {
+  const layers = [...pluginMiddleware, appMiddleware ?? undefined].filter(
+    (middleware): middleware is Middleware => middleware !== undefined,
+  );
+  if (layers.length === 0) {
+    return null;
+  }
+  return async (request, next) => {
+    const run = async (index: number): Promise<Response> => {
+      const layer = layers[index];
+      if (layer === undefined) {
+        const response = await next();
+        return response;
+      }
+      const response = await applyMiddleware(layer, request, async () => {
+        const downstream = await run(index + 1);
+        return downstream;
+      });
+      return response;
+    };
+    const response = await run(0);
+    return response;
+  };
 }

@@ -1,110 +1,100 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { resolveConfig, type KamskiConfig } from "../config.ts";
-import { errorMessage, isRecord } from "@kamski-js/core/internal";
-import { writeFileWithDirs } from "@kamski-js/core/node";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { errorMessage, isRecord } from "../config-helpers.ts";
+import { resolveConfig, type ResolvedKamskiConfig } from "../config.ts";
 import type { StaticHeaderRule } from "../routing/security-headers.ts";
 
 export interface BuildManifest {
-  config: KamskiConfig;
+  config: ResolvedKamskiConfig;
   feedPaths: string[];
-  pages: string[];
   hasError: boolean;
   hasNotfound: boolean;
+  pages: string[];
   staticHeaderRules: StaticHeaderRule[];
   stylesheets: string[];
+  version: 3;
 }
 
-const BUILD_MANIFEST_VERSION = 3;
+export type BuildManifestInput = Omit<BuildManifest, "version">;
 
 export function buildManifestPath(root: string): string {
   return join(root, ".kamski", "internal", "build-manifest.json");
 }
 
-export async function writeBuildManifest(root: string, manifest: BuildManifest): Promise<void> {
-  const body = { version: BUILD_MANIFEST_VERSION, ...manifest };
-  await writeFileWithDirs(buildManifestPath(root), `${JSON.stringify(body, null, 2)}\n`);
-}
-
-function unusableBuildOutput(root: string, reason: string): Error {
-  return new Error(
-    `kamski: no usable build output in ${join(root, ".kamski")}: run \`kamski build\` first (${reason})`,
-  );
+export async function writeBuildManifest(
+  root: string,
+  manifest: BuildManifestInput,
+): Promise<void> {
+  const path = buildManifestPath(root);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, `${JSON.stringify({ ...manifest, version: 3 }, null, 2)}\n`);
 }
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-function isHeaderPairs(value: unknown): value is [string, string][] {
+function isRule(value: unknown): value is StaticHeaderRule {
   return (
-    Array.isArray(value) &&
-    value.every(
-      (pair) =>
-        Array.isArray(pair) &&
-        pair.length === 2 &&
-        typeof pair[0] === "string" &&
-        typeof pair[1] === "string",
-    )
+    isRecord(value) &&
+    typeof value.pattern === "string" &&
+    Array.isArray(value.headers) &&
+    value.headers.every(
+      (header) =>
+        Array.isArray(header) &&
+        header.length === 2 &&
+        typeof header[0] === "string" &&
+        typeof header[1] === "string",
+    ) &&
+    isStringArray(value.detach)
   );
 }
 
-function isStaticHeaderRules(value: unknown): value is StaticHeaderRule[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (rule) =>
-        isRecord(rule) &&
-        typeof rule.pattern === "string" &&
-        isHeaderPairs(rule.headers) &&
-        isStringArray(rule.detach),
-    )
-  );
-}
-
-async function readManifestJson(root: string): Promise<unknown> {
-  try {
-    return JSON.parse(await readFile(buildManifestPath(root), "utf8")) as unknown;
-  } catch {
-    throw unusableBuildOutput(root, "build-manifest.json is missing or unreadable");
-  }
-}
-
-function parseManifestConfig(root: string, value: Record<string, unknown>): KamskiConfig {
+function resolveManifestConfig(value: Record<string, unknown>): ResolvedKamskiConfig {
   try {
     return resolveConfig(value);
   } catch (error) {
-    throw unusableBuildOutput(
-      root,
-      `build-manifest.json config does not resolve: ${errorMessage(error)}`,
-    );
+    throw new Error(`build-manifest.json config does not resolve: ${errorMessage(error)}`, {
+      cause: error,
+    });
+  }
+}
+
+async function readManifestJson(path: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(path, "utf8")) as unknown;
+  } catch {
+    throw new Error(`build manifest is missing or unreadable at ${path}: run the build first`);
   }
 }
 
 export async function readBuildManifest(root: string): Promise<BuildManifest> {
-  const parsed = await readManifestJson(root);
-  if (!isRecord(parsed) || parsed.version !== BUILD_MANIFEST_VERSION) {
-    throw unusableBuildOutput(root, "build-manifest.json has an unsupported version");
+  const path = buildManifestPath(root);
+  const parsed = await readManifestJson(path);
+  if (!isRecord(parsed) || parsed.version !== 3) {
+    throw new Error(`build manifest has an unsupported version at ${path}: run the build again`);
   }
-  const { feedPaths, hasError, hasNotfound, pages, staticHeaderRules, stylesheets } = parsed;
   if (
     !isRecord(parsed.config) ||
-    !isStringArray(feedPaths) ||
-    !isStringArray(pages) ||
-    typeof hasError !== "boolean" ||
-    typeof hasNotfound !== "boolean" ||
-    !isStringArray(stylesheets) ||
-    !isStaticHeaderRules(staticHeaderRules)
+    !isStringArray(parsed.feedPaths) ||
+    typeof parsed.hasError !== "boolean" ||
+    typeof parsed.hasNotfound !== "boolean" ||
+    !isStringArray(parsed.pages) ||
+    !Array.isArray(parsed.staticHeaderRules) ||
+    !parsed.staticHeaderRules.every(isRule) ||
+    !isStringArray(parsed.stylesheets)
   ) {
-    throw unusableBuildOutput(root, "build-manifest.json is malformed");
+    throw new Error(`build manifest is malformed at ${path}: run the build again`);
   }
+  const config = resolveManifestConfig(parsed.config);
   return {
-    config: parseManifestConfig(root, parsed.config),
-    feedPaths,
-    hasError,
-    hasNotfound,
-    pages,
-    staticHeaderRules,
-    stylesheets,
+    config,
+    feedPaths: parsed.feedPaths,
+    hasError: parsed.hasError,
+    hasNotfound: parsed.hasNotfound,
+    pages: parsed.pages,
+    staticHeaderRules: parsed.staticHeaderRules,
+    stylesheets: parsed.stylesheets,
+    version: 3,
   };
 }

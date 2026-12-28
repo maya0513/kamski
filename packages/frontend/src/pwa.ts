@@ -3,33 +3,47 @@ import type { PwaConfig } from "./config-pwa.ts";
 export type { PwaConfig, PwaIcon } from "./config-pwa.ts";
 
 export function pwaManifestSource(pwa: PwaConfig, lang: string): string {
-  return `${JSON.stringify(
-    {
-      background_color: pwa.backgroundColor,
-      description: pwa.description,
-      display: pwa.display ?? "standalone",
-      icons: pwa.icons,
-      lang,
-      name: pwa.name,
-      scope: "/",
-      short_name: pwa.shortName ?? pwa.name,
-      start_url: pwa.startUrl ?? "/",
-      theme_color: pwa.themeColor,
-    },
-    null,
-    2,
-  )}\n`;
+  const manifest: Record<string, unknown> = {
+    background_color: pwa.backgroundColor,
+    display: pwa.display ?? "standalone",
+    icons: pwa.icons.map((icon) => {
+      const entry: Record<string, unknown> = {};
+      if (icon.purpose !== undefined) {
+        entry.purpose = icon.purpose;
+      }
+      entry.sizes = icon.sizes;
+      entry.src = icon.src;
+      entry.type = icon.type;
+      return entry;
+    }),
+    lang,
+    name: pwa.name,
+    scope: "/",
+    short_name: pwa.shortName ?? pwa.name,
+    start_url: pwa.startUrl ?? "/",
+    theme_color: pwa.themeColor,
+  };
+  if (pwa.description !== undefined) {
+    manifest.description = pwa.description;
+  }
+  const sorted = Object.fromEntries(
+    Object.entries(manifest).toSorted(([a], [b]) => a.localeCompare(b)),
+  );
+  return `${JSON.stringify(sorted, null, 2)}\n`;
 }
 
-export function serviceWorkerSource(args: {
+export interface ServiceWorkerOptions {
   cacheName: string;
-  precache: readonly string[];
   offline?: string | undefined;
-}): string {
+  precache: readonly string[];
+}
+
+export function serviceWorkerSource(options: ServiceWorkerOptions): string {
+  const precache = [...new Set(options.precache)].toSorted();
   return [
-    `const CACHE = ${JSON.stringify(args.cacheName)};`,
-    `const PRECACHE = ${JSON.stringify([...args.precache].toSorted())};`,
-    `const OFFLINE = ${JSON.stringify(args.offline ?? null)};`,
+    `const CACHE = ${JSON.stringify(options.cacheName)};`,
+    `const PRECACHE = ${JSON.stringify(precache)};`,
+    `const OFFLINE = ${options.offline === undefined ? "null" : JSON.stringify(options.offline)};`,
     'self.addEventListener("install", (event) => {',
     "  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));",
     "  self.skipWaiting();",

@@ -1,112 +1,12 @@
-import type { PageMeta } from "../routing/manifest.ts";
-import { escapeAttr } from "../escape.ts";
-
-const WIDE_CHAR =
-  /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
-
-function charWidth(char: string): number {
-  return WIDE_CHAR.test(char) ? 2 : 1;
-}
-
-function textWidth(text: string): number {
-  let width = 0;
-  for (const char of text) {
-    width += charWidth(char);
-  }
-  return width;
-}
-
-function splitLongWord(word: string, width: number): string[] {
-  const parts: string[] = [];
-  let part = "",
-    partWidth = 0;
-  for (const char of word) {
-    const w = charWidth(char);
-    if (part !== "" && partWidth + w > width) {
-      parts.push(part);
-      part = char;
-      partWidth = w;
-    } else {
-      part += char;
-      partWidth += w;
-    }
-  }
-  parts.push(part);
-  return parts;
-}
-
-function wrapText(text: string, width: number, maxLines: number): string[] {
-  const words = text
-    .split(/\s+/u)
-    .filter((word) => word !== "")
-    .flatMap((word) => splitLongWord(word, width));
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    if (line !== "" && textWidth(line) + textWidth(word) + 1 > width) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = line === "" ? word : `${line} ${word}`;
-    }
-    if (lines.length === maxLines) {
-      break;
-    }
-  }
-  if (line !== "" && lines.length < maxLines) {
-    lines.push(line);
-  }
-  return lines.length === 0 ? [text.slice(0, width)] : lines;
-}
-
-export interface OgImageOptions {
-  title: string;
-  description?: string | undefined;
-  site?: string | undefined;
-}
-
-export function renderOgImageSvg(options: OgImageOptions): string {
-  const titleLines = wrapText(options.title, 28, 3);
-  const descriptionLines =
-    options.description === undefined ? [] : wrapText(options.description, 52, 2);
-  const titleText = titleLines
-    .map(
-      (line, index) =>
-        `<text x="80" y="${240 + index * 84}" font-family="sans-serif" font-size="72" font-weight="bold" fill="#111111">${escapeAttr(line)}</text>`,
-    )
-    .join("\n");
-  const descriptionText = descriptionLines
-    .map(
-      (line, index) =>
-        `<text x="80" y="${240 + titleLines.length * 84 + 30 + index * 44}" font-family="sans-serif" font-size="36" fill="#444444">${escapeAttr(line)}</text>`,
-    )
-    .join("\n");
-  const siteText =
-    options.site === undefined
-      ? ""
-      : `<text x="80" y="560" font-family="sans-serif" font-size="32" fill="#666666">${escapeAttr(options.site.replace(/^https?:\/\//u, ""))}</text>`;
-  return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">',
-    '<rect width="1200" height="630" fill="#ffffff"/>',
-    '<rect width="1200" height="16" fill="#111111"/>',
-    titleText,
-    descriptionText,
-    siteText,
-    "</svg>",
-    "",
-  ].join("\n");
-}
+import { escapeXml, firstCodePoint } from "../escape.ts";
+import type { PageMeta } from "../routing/page-meta.ts";
 
 export function ogImagePath(pathname: string): string {
-  const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
-  if (trimmed === "/" || trimmed === "") {
+  const segments = pathname.split("/").filter((segment) => segment !== "");
+  if (segments.length === 0) {
     return "/og.png";
   }
-  const segments = trimmed
-    .split("/")
-    .filter((segment) => segment !== "")
-    .map((segment) => encodeURIComponent(segment));
-  return `/og/${segments.join("/")}.png`;
+  return `/og/${segments.map((segment) => encodeURIComponent(segment)).join("/")}.png`;
 }
 
 export function ogImagePagePath(pathname: string): string | null {
@@ -130,6 +30,12 @@ export function ogImagePagePath(pathname: string): string | null {
   }
 }
 
+export interface OgImageOptions {
+  description?: string | undefined;
+  site?: string | undefined;
+  title: string;
+}
+
 export function resolveOgImageOptions(
   title: string,
   meta: PageMeta | undefined,
@@ -138,10 +44,99 @@ export function resolveOgImageOptions(
   if (meta?.ogImage === undefined || meta.image !== undefined) {
     return undefined;
   }
+  const declared = meta.ogImage === true ? {} : meta.ogImage;
   return {
-    description:
-      meta.ogImage === true ? meta.description : (meta.ogImage.description ?? meta.description),
+    description: declared.description ?? meta.description,
     site,
-    title: meta.ogImage === true ? title : (meta.ogImage.title ?? title),
+    title: declared.title ?? title,
   };
+}
+
+function charWidth(char: string): number {
+  const code = firstCodePoint(char);
+  return code >= 4352 &&
+    (code <= 4447 ||
+      code === 9001 ||
+      code === 9002 ||
+      (code >= 11_904 && code <= 42_191) ||
+      (code >= 44_032 && code <= 55_203) ||
+      (code >= 63_744 && code <= 64_255) ||
+      (code >= 65_072 && code <= 65_135) ||
+      (code >= 65_280 && code <= 65_376) ||
+      (code >= 65_504 && code <= 65_510) ||
+      code >= 127_744)
+    ? 2
+    : 1;
+}
+
+function textWidth(text: string): number {
+  let width = 0;
+  for (const char of text) {
+    width += charWidth(char);
+  }
+  return width;
+}
+
+function wrapText(text: string, maxWidth: number, maxLines: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  const pushWord = (word: string): void => {
+    for (const char of word) {
+      if (line !== "" && textWidth(line) + charWidth(char) > maxWidth) {
+        lines.push(line);
+        line = "";
+      }
+      line += char;
+    }
+  };
+  for (const word of text.split(/\s+/u).filter((part) => part !== "")) {
+    if (line === "") {
+      pushWord(word);
+    } else if (textWidth(line) + 1 + textWidth(word) <= maxWidth) {
+      line += ` ${word}`;
+    } else {
+      lines.push(line);
+      line = "";
+      pushWord(word);
+    }
+  }
+  if (line !== "") {
+    lines.push(line);
+  }
+  return (lines.length === 0 ? [""] : lines).slice(0, maxLines);
+}
+
+export function renderOgImageSvg(options: {
+  description?: string | undefined;
+  site?: string | undefined;
+  title: string;
+}): string {
+  const titleLines = wrapText(options.title, 28, 3),
+    descriptionLines =
+      options.description === undefined ? [] : wrapText(options.description, 52, 2),
+    siteLine =
+      options.site === undefined
+        ? undefined
+        : options.site.replace(/^https?:\/\//u, "").replace(/\/$/u, "");
+  const parts = [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">',
+    '<rect width="1200" height="630" fill="#ffffff"/>',
+  ];
+  for (const [index, line] of titleLines.entries()) {
+    parts.push(
+      `<text x="80" y="${180 + index * 96}" font-family="sans-serif" font-size="72" font-weight="700" fill="#111111">${escapeXml(line)}</text>`,
+    );
+  }
+  for (const [index, line] of descriptionLines.entries()) {
+    parts.push(
+      `<text x="80" y="${180 + titleLines.length * 96 + 40 + index * 48}" font-family="sans-serif" font-size="36" fill="#444_444">${escapeXml(line)}</text>`,
+    );
+  }
+  if (siteLine !== undefined) {
+    parts.push(
+      `<text x="80" y="550" font-family="sans-serif" font-size="32" fill="#666_666">${escapeXml(siteLine)}</text>`,
+    );
+  }
+  parts.push("</svg>");
+  return parts.join("\n");
 }

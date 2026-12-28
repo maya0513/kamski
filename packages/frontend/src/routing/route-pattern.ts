@@ -3,142 +3,158 @@ export type RouteSegment =
   | { kind: "param"; name: string }
   | { kind: "rest"; name: string };
 
-export interface RouteMatch<T> {
-  value: T;
-  pattern: string;
-  params: Record<string, string | string[]>;
-}
-
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+const CONTROL = /[\u0000-\u001F\u007F]/u;
 
 export function parsePattern(pattern: string): RouteSegment[] {
-  if (!pattern.startsWith("/")) {
-    throw new Error(`route pattern must start with "/": ${pattern}`);
+  if (typeof pattern !== "string" || !pattern.startsWith("/")) {
+    throw new Error(`route pattern "${pattern}" must start with "/"`);
   }
-  const rawSegments = pattern.split("/").filter((s) => s.length > 0),
-    segments: RouteSegment[] = [],
-    seen = new Set<string>();
+  const rawSegments = pattern.split("/").filter((segment) => segment !== "");
+  const segments: RouteSegment[] = [],
+    names = new Set<string>();
   for (const [index, raw] of rawSegments.entries()) {
-    if (raw.startsWith("[...") && raw.endsWith("]")) {
-      const name = raw.slice(4, -1);
-      assertParamName(name, pattern);
-      if (index !== rawSegments.length - 1) {
-        throw new Error(`rest segment [...${name}] must be the last segment in pattern ${pattern}`);
-      }
-      assertFresh(seen, name, pattern);
-      segments.push({ kind: "rest", name });
-    } else if (raw.startsWith("[") && raw.endsWith("]")) {
-      const name = raw.slice(1, -1);
-      assertParamName(name, pattern);
-      assertFresh(seen, name, pattern);
-      segments.push({ kind: "param", name });
-    } else if (raw.includes("[") || raw.includes("]")) {
-      throw new Error(
-        `segment ${JSON.stringify(raw)} in pattern ${pattern} is malformed: a param segment is [name] and a rest segment is [...name]`,
-      );
-    } else {
+    if (!raw.includes("[") && !raw.includes("]")) {
       segments.push({ kind: "static", value: raw });
+    } else {
+      const rest = /^\[\.\.\.(?<name>[^\]]*)\]$/u.exec(raw),
+        param = /^\[(?<name>[^\]]*)\]$/u.exec(raw),
+        match = rest ?? param;
+      if (match === null) {
+        throw new Error(`route pattern segment "${raw}" is malformed: write [name] or [...name]`);
+      }
+      const name = raw.slice(rest === null ? 1 : 4, -1);
+      if (!PARAM_NAME.test(name)) {
+        throw new Error(
+          `route pattern param "${name}" must start with a letter or underscore and contain only letters, digits, and underscores`,
+        );
+      }
+      if (names.has(name)) {
+        throw new Error(`route pattern param "${name}" appears more than once in "${pattern}"`);
+      }
+      names.add(name);
+      if (rest === null) {
+        segments.push({ kind: "param", name });
+      } else {
+        if (index !== rawSegments.length - 1) {
+          throw new Error(`rest segment "[...${name}]" must be the last segment of "${pattern}"`);
+        }
+        segments.push({ kind: "rest", name });
+      }
     }
   }
   return segments;
 }
 
-function assertParamName(name: string, pattern: string): void {
-  if (!PARAM_NAME.test(name)) {
-    throw new Error(
-      `param name ${JSON.stringify(name)} in pattern ${pattern} must start with a letter or underscore and contain letters, digits, and underscores`,
-    );
+export function decodePathSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
   }
-}
-
-function assertFresh(seen: Set<string>, name: string, pattern: string): void {
-  if (seen.has(name)) {
-    throw new Error(
-      `param name "${name}" appears more than once in pattern ${pattern}: param names are unique within a pattern`,
-    );
-  }
-  seen.add(name);
 }
 
 export function splitPathname(pathname: string): string[] {
-  const out: string[] = [];
-  let start = 0;
-  for (let i = 0; i <= pathname.length; i += 1) {
-    if (i === pathname.length || pathname[i] === "/") {
-      if (i > start) {
-        out.push(decode(pathname.slice(start, i)));
-      }
-      start = i + 1;
-    }
-  }
-  return out;
+  return pathname
+    .split("/")
+    .filter((segment) => segment !== "")
+    .map((segment) => decodePathSegment(segment));
 }
 
-const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
-
-function decode(part: string): string {
-  if (!part.includes("%")) {
-    return part;
-  }
-  if (INVALID_ESCAPE.test(part)) {
-    return part;
-  }
-  try {
-    return decodeURIComponent(part);
-  } catch {
-    return part;
-  }
-}
-
-function hasControl(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 32 || code === 127) {
-      return true;
-    }
-  }
-  return false;
-}
+export type RouteParams = Record<string, string | string[]>;
 
 export function matchSegments(
-  segments: RouteSegment[],
-  parts: string[],
-): Record<string, string | string[]> | null {
-  let params: Record<string, string | string[]> | null = null;
-  let i = 0;
-  for (const segment of segments) {
+  pattern: readonly RouteSegment[],
+  segments: readonly string[],
+): RouteParams | null {
+  const params: RouteParams = {};
+  for (const [index, segment] of pattern.entries()) {
     if (segment.kind === "rest") {
-      const rest = parts.slice(i);
-      if (rest.some((part) => hasControl(part))) {
+      const rest = segments.slice(index);
+      if (rest.some((part) => CONTROL.test(part))) {
         return null;
       }
-      params ??= Object.create(null) as Record<string, string | string[]>;
-      params[segment.name] = rest;
+      Object.defineProperty(params, segment.name, {
+        configurable: true,
+        enumerable: true,
+        value: [...rest],
+        writable: true,
+      });
       return params;
     }
-    const part = parts[i];
-    if (part === undefined) {
+    const value = segments[index];
+    if (value === undefined) {
       return null;
     }
     if (segment.kind === "static") {
-      if (part !== segment.value) {
+      if (value !== segment.value) {
         return null;
       }
     } else {
-      if (hasControl(part)) {
+      if (CONTROL.test(value)) {
         return null;
       }
-      params ??= Object.create(null) as Record<string, string | string[]>;
-      params[segment.name] = part;
+      Object.defineProperty(params, segment.name, {
+        configurable: true,
+        enumerable: true,
+        value,
+        writable: true,
+      });
     }
-    i += 1;
   }
-  return i === parts.length ? (params ?? {}) : null;
+  return segments.length === pattern.length ? params : null;
 }
 
-export function matchPattern(
-  pattern: string,
-  pathname: string,
-): Record<string, string | string[]> | null {
+export function matchPattern(pattern: string, pathname: string): RouteParams | null {
   return matchSegments(parsePattern(pattern), splitPathname(pathname));
+}
+
+function segmentRank(segment: RouteSegment | undefined): number {
+  if (segment === undefined) {
+    return 2;
+  }
+  if (segment.kind === "static") {
+    return 0;
+  }
+  return segment.kind === "param" ? 1 : 3;
+}
+
+export function comparePatterns(a: string, b: string): number {
+  const aSegments = parsePattern(a),
+    bSegments = parsePattern(b),
+    length = Math.max(aSegments.length, bSegments.length);
+  for (let index = 0; index < length; index += 1) {
+    const rank = segmentRank(aSegments[index]) - segmentRank(bSegments[index]);
+    if (rank !== 0) {
+      return rank;
+    }
+  }
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
+}
+
+export function patternsOverlap(a: string, b: string): boolean {
+  const aSegments = parsePattern(a),
+    bSegments = parsePattern(b);
+  const overlap = (index: number): boolean => {
+    const aSegment = aSegments[index],
+      bSegment = bSegments[index];
+    if (aSegment?.kind === "rest" || bSegment?.kind === "rest") {
+      return true;
+    }
+    if (aSegment === undefined || bSegment === undefined) {
+      return aSegment === bSegment;
+    }
+    if (
+      aSegment.kind === "static" &&
+      bSegment.kind === "static" &&
+      aSegment.value !== bSegment.value
+    ) {
+      return false;
+    }
+    return overlap(index + 1);
+  };
+  return overlap(0);
 }

@@ -1,112 +1,84 @@
-import type {
-  DispatchHooks,
-  HealthDeclaration,
-  AnyJobsDeclaration,
-  Lifecycle,
-} from "@kamski-js/core";
+import type { DispatchHooks, HealthDeclaration, Lifecycle } from "@kamski-js/core";
 import {
   assertHealthDeclaration,
   assertJobsDeclaration,
-  assertKnownKeys,
   assertLifecycle,
-  isRecord,
-  isStoreScope,
 } from "@kamski-js/core/internal";
 import type { PageCacheStoreDeclaration } from "@kamski-js/stores";
+import { assertPageCacheStoreDeclaration } from "@kamski-js/stores/internal";
+import { isRecord } from "./config-helpers.ts";
 
 export interface ServerContext {
   site: string | undefined;
 }
 
-export interface ServerDeclaration<Ctx = Record<string, unknown>> {
-  createCtx(
-    env?: unknown,
-    server?: ServerContext,
-  ): Omit<Ctx, "jobQueue"> | Promise<Omit<Ctx, "jobQueue">>;
-  hooks?: DispatchHooks<Ctx>;
-  pageCacheStore?: PageCacheStoreDeclaration;
-  health?: HealthDeclaration<Ctx>;
-  lifecycle?: Lifecycle;
-  jobs?: AnyJobsDeclaration<Ctx>;
+export interface ServerDeclaration<Ctx = unknown> {
+  createCtx(env: never, server?: ServerContext): Ctx;
+  health?: HealthDeclaration<Ctx> | undefined;
+  hooks?: DispatchHooks<Ctx> | undefined;
+  jobs?: unknown;
+  lifecycle?: Lifecycle | undefined;
+  pageCacheStore?: PageCacheStoreDeclaration | undefined;
 }
+
+const KNOWN_FIELDS = ["createCtx", "hooks", "pageCacheStore", "health", "lifecycle", "jobs"];
+const HOOK_NAMES = ["onRequest", "onResponse", "onError"];
 
 export function defineServer<Ctx>(declaration: ServerDeclaration<Ctx>): ServerDeclaration<Ctx> {
   return declaration;
 }
 
-function isServerDeclaration(
+function isServerDeclaration<Ctx>(
   value: Record<string, unknown>,
-): value is ServerDeclaration & Record<string, unknown> {
+): value is Record<string, unknown> & ServerDeclaration<Ctx> {
   return typeof value.createCtx === "function";
 }
 
-function assertPageCacheStoreDeclaration(declaration: unknown): void {
-  if (typeof declaration === "function") {
-    return;
+export function assertServerDeclaration<Ctx = unknown>(value: unknown): ServerDeclaration<Ctx> {
+  if (value === undefined) {
+    throw new Error("kamski server file must default-export the result of defineServer()");
   }
-  if (
-    isRecord(declaration) &&
-    typeof declaration.get === "function" &&
-    typeof declaration.set === "function" &&
-    typeof declaration.invalidateTags === "function" &&
-    isStoreScope(declaration.scope)
-  ) {
-    return;
+  if (!isRecord(value)) {
+    throw new TypeError("kamski server file must default-export the result of defineServer()");
   }
-  throw new TypeError(
-    'kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags, declaring scope "process", "host", or "shared") or a function returning one',
-  );
-}
-
-function assertHooksDeclaration(hooks: unknown): void {
-  if (!isRecord(hooks)) {
-    throw new TypeError("kamski server declaration hooks must be an object");
-  }
-  for (const key of Object.keys(hooks)) {
-    if (key !== "onRequest" && key !== "onResponse" && key !== "onError") {
+  for (const key of Object.keys(value)) {
+    if (!KNOWN_FIELDS.includes(key)) {
       throw new Error(
-        `kamski server declaration hooks has an unknown field "${key}": known fields are onRequest, onResponse, onError`,
+        `kamski server declaration has an unknown field "${key}": known fields are ${KNOWN_FIELDS.join(", ")}`,
       );
     }
-    if (hooks[key] !== undefined && typeof hooks[key] !== "function") {
-      throw new TypeError(`kamski server declaration hooks.${key} must be a function`);
-    }
   }
-}
-
-function assertHealthLifecycle(value: Record<string, unknown>): void {
-  const health = value.health === undefined ? undefined : assertHealthDeclaration(value.health),
-    lifecycle = value.lifecycle === undefined ? undefined : assertLifecycle(value.lifecycle);
-  if (health !== undefined && lifecycle !== undefined && health.lifecycle !== lifecycle) {
-    throw new Error(
-      "kamski server declaration health and lifecycle must share one lifecycle: pass the same defineLifecycle result to defineHealth and defineServer",
-    );
+  if (!isServerDeclaration<Ctx>(value)) {
+    throw new TypeError("kamski server declaration must declare createCtx as a function");
   }
-}
-
-export function assertServerDeclaration(value: unknown): ServerDeclaration {
-  if (!isRecord(value)) {
-    throw new TypeError(
-      "kamski server file must default-export the result of defineServer({ createCtx, ... })",
-    );
-  }
-  assertKnownKeys({
-    allowed: ["createCtx", "hooks", "pageCacheStore", "health", "lifecycle", "jobs"],
-    value,
-    where: "kamski server declaration",
-  });
   if (value.hooks !== undefined) {
-    assertHooksDeclaration(value.hooks);
+    if (!isRecord(value.hooks)) {
+      throw new TypeError("kamski server declaration hooks must be an object");
+    }
+    for (const key of Object.keys(value.hooks)) {
+      if (!HOOK_NAMES.includes(key)) {
+        throw new Error(
+          `kamski server declaration hooks has an unknown field "${key}": known fields are ${HOOK_NAMES.join(", ")}`,
+        );
+      }
+      if (value.hooks[key] !== undefined && typeof value.hooks[key] !== "function") {
+        throw new TypeError(`kamski server declaration hooks.${key} must be a function`);
+      }
+    }
   }
   if (value.pageCacheStore !== undefined) {
     assertPageCacheStoreDeclaration(value.pageCacheStore);
   }
-  assertHealthLifecycle(value);
-  if (value.jobs !== undefined) {
-    assertJobsDeclaration(value.jobs);
+  const health =
+      value.health === undefined ? undefined : assertHealthDeclaration<Ctx>(value.health),
+    lifecycle = value.lifecycle === undefined ? undefined : assertLifecycle(value.lifecycle);
+  if (health !== undefined && lifecycle !== undefined && health.lifecycle !== lifecycle) {
+    throw new Error(
+      "kamski server declaration health and lifecycle must share one lifecycle: pass the same defineLifecycle() result to both",
+    );
   }
-  if (!isServerDeclaration(value)) {
-    throw new TypeError("kamski server declaration must declare createCtx as a function");
+  if (value.jobs !== undefined) {
+    assertJobsDeclaration(value.jobs, "kamski server declaration jobs");
   }
   return value;
 }

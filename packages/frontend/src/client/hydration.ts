@@ -1,49 +1,46 @@
-import { idleTimeoutMs, type HydrateTrigger } from "../render/island-trigger.ts";
+import type { HydrateTrigger } from "../render/island-trigger.ts";
 
-interface IdleDeadlineHost {
-  requestIdleCallback?(callback: () => void, options: { timeout: number }): number;
-}
-
-export function scheduleHydration(trigger: HydrateTrigger, el: Element, task: () => void): void {
-  if (trigger === "none") {
-    return;
-  }
+export function scheduleHydration(
+  trigger: HydrateTrigger,
+  element: Element,
+  task: () => void,
+): void {
   if (trigger === "load" || trigger === "only") {
     task();
     return;
   }
-  if (typeof trigger === "object" && "media" in trigger) {
-    const mql = globalThis.matchMedia(trigger.media);
-    if (mql.matches) {
-      task();
-      return;
-    }
-    const onChange = (event: MediaQueryListEvent): void => {
-      if (event.matches) {
-        mql.removeEventListener("change", onChange);
-        task();
-      }
-    };
-    mql.addEventListener("change", onChange);
+  if (trigger === "none") {
     return;
   }
-  const timeoutMs = idleTimeoutMs(trigger);
-  if (timeoutMs !== undefined) {
-    const host = globalThis as IdleDeadlineHost;
-    if (host.requestIdleCallback === undefined) {
-      setTimeout(task, Math.min(200, timeoutMs));
+  if (trigger === "idle" || (typeof trigger === "object" && "idle" in trigger)) {
+    const timeout = trigger === "idle" ? 2000 : trigger.idle.timeoutMs;
+    if (typeof globalThis.requestIdleCallback === "function") {
+      globalThis.requestIdleCallback(task, { timeout });
     } else {
-      host.requestIdleCallback(task, { timeout: timeoutMs });
+      setTimeout(task, 200);
     }
     return;
   }
-  const observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
+  if (trigger === "visible") {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
         observer.disconnect();
         task();
       }
+    });
+    observer.observe(element);
+    return;
+  }
+  const query = globalThis.matchMedia(trigger.media);
+  if (query.matches) {
+    task();
+    return;
+  }
+  const onChange = (event: MediaQueryListEvent): void => {
+    if (event.matches) {
+      query.removeEventListener("change", onChange);
+      task();
     }
-  });
-  observer.observe(el);
+  };
+  query.addEventListener("change", onChange);
 }
