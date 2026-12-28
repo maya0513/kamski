@@ -1,5 +1,11 @@
 export {
+  absoluteSiteUrl,
+  bindDeferred,
   createMemoryEndpointIdempotencyStore,
+  createMemoryJobQueue,
+  defineDeferredObjectStore,
+  kvBinding,
+  paginate,
   csv,
   defineDeferred,
   defineDeferredEndpointIdempotencyStore,
