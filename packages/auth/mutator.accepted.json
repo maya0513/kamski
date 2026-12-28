@@ -5,7 +5,7 @@
   },
   "10wsfdqnjz1": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/session-cookies.ts:35:9 `cookie name ${JSON.stringify(name)} must be an RFC 6265 to… -> ``"
+    "where": "src/session-cookies.ts:14:9 `cookie name ${JSON.stringify(name)} must be an RFC 6265 to… -> ``"
   },
   "12p7o9ea59z": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -13,11 +13,11 @@
   },
   "157zazfezq1": {
     "reason": "等価: attestedCredentialId が null のとき publicKeyJwk も null であり、後段の条件でも同じ例外になる",
-    "where": "src/passkey.ts:202:7 authData.attestedCredentialId === null -> false"
+    "where": "src/passkey.ts:198:7 authData.attestedCredentialId === null -> false"
   },
   "17do89793zd": {
     "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
-    "where": "src/password-reset-endpoints.ts:167:11 \"password reset request endpoint requires a site base URL: … -> \"\""
+    "where": "src/password-reset-endpoints.ts:112:11 \"password reset request endpoint requires a site base URL: … -> \"\""
   },
   "18ep6fbyocz": {
     "reason": "等価:署名cacheを毎回clearしても同じ署名を再計算する性能のみの差",
@@ -25,7 +25,7 @@
   },
   "18mf6hjlwm9": {
     "reason": "等価:署名cacheの再計算・clear時期・単一signer短絡はいずれも同じ署名と検証結果を返す性能のみの差",
-    "where": "src/session-cookies.ts:171:31 { return cached; } -> {}"
+    "where": "src/session-cookies.ts:166:31 { return cached; } -> {}"
   },
   "1daudhp65qr": {
     "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
@@ -37,11 +37,11 @@
   },
   "1j4k8g6dqr1": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:254:66 { return null; } -> {}"
+    "where": "src/session.ts:132:66 { return null; } -> {}"
   },
   "1llvlheb7te": {
     "reason": "等価: dot が見つからない場合も id 全体が UUID 形式に一致しなければ null になり、一致する場合は署名検証で落ちるため結果は変わらない",
-    "where": "src/session-cookies.ts:216:17 -1 -> +1"
+    "where": "src/session-cookies.ts:90:17 -1 -> +1"
   },
   "1nfgrir17dy": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
@@ -61,7 +61,7 @@
   },
   "1pzda3f501w": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/passkey.ts:318:5 args.credential.signCount !== 0 -> true"
+    "where": "src/passkey.ts:311:5 args.credential.signCount !== 0 -> true"
   },
   "1qjkqev7rk5": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
@@ -77,7 +77,7 @@
   },
   "1vq6z77gyrv": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/auth-state.ts:14:8 /^[A-Za-z0-9_-]*$/u -> /^[A-Za-z0-9_-]*$/"
+    "where": "src/auth-state.ts:10:8 /^[A-Za-z0-9_-]*$/u -> /^[A-Za-z0-9_-]*$/"
   },
   "20alo96rdxj": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じ payload を再署名して同一の署名を返すため、観測できる結果は変わらない",
@@ -85,7 +85,7 @@
   },
   "2185x0huily": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:288:9 false -> true"
+    "where": "src/passkey.ts:278:9 false -> true"
   },
   "23mdrt0wmwv": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じ payload を再署名して同一の署名を返すため、観測できる結果は変わらない",
@@ -93,7 +93,7 @@
   },
   "269a0jnuhf6": {
     "reason": "等価:importKeyのextractable flagは外部に露出せず署名結果を変えない",
-    "where": "src/session-cookies.ts:165:7 false -> true"
+    "where": "src/session-cookies.ts:119:7 false -> true"
   },
   "269xml5so3s": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -113,7 +113,7 @@
   },
   "2b719i0fdnb": {
     "reason": "等価: パターンは ASCII の数字だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/password-hasher.ts:116:22 /^[0-9]+$/u -> /^[0-9]+$/"
+    "where": "src/password-hasher.ts:50:22 /^[0-9]+$/u -> /^[0-9]+$/"
   },
   "2bu6xj3fxjx": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -125,7 +125,7 @@
   },
   "2fhalcpqbyf": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
-    "where": "src/auth-state.ts:24:25 index < binary.length -> index <= binary.length"
+    "where": "src/auth-state.ts:19:25 index < binary.length -> index <= binary.length"
   },
   "6z1neii8nh": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じ payload を再署名して同一の署名を返すため、観測できる結果は変わらない",
@@ -141,11 +141,11 @@
   },
   "b2blupogpx": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:80:12 true -> false"
+    "where": "src/passkey.ts:102:12 true -> false"
   },
   "e1zdm09vsy": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
-    "where": "src/auth-state.ts:20:13 Math.ceil(text.length / 4) * 4 -> Math.ceil(text.length / 4) / 4"
+    "where": "src/auth-state.ts:16:13 Math.ceil(text.length / 4) * 4 -> Math.ceil(text.length / 4) / 4"
   },
   "gahvz6nwot": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -161,7 +161,7 @@
   },
   "hs2pqmfw3t": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
-    "where": "src/session-cookies.ts:212:21 { return null; } -> {}"
+    "where": "src/session-cookies.ts:154:21 { return null; } -> {}"
   },
   "j0k9osfspq": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -169,7 +169,7 @@
   },
   "kthcdjcs7f": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/cbor.ts:115:7 major === 7 -> true"
+    "where": "src/cbor.ts:61:7 major === 7 -> true"
   },
   "l3youp289": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
@@ -189,7 +189,7 @@
   },
   "qlk4hud18s": {
     "reason": "等価:error schema・catch後の同じok応答・ASCII正規表現flag・外部に露出しない500の文言は観測結果を変えない",
-    "where": "src/password-reset-endpoints.ts:99:37 { error: v.literal(\"invalid_token\") } -> {}"
+    "where": "src/password-reset-endpoints.ts:175:37 { error: v.literal(\"invalid_token\") } -> {}"
   },
   "qsij7idmx3": {
     "reason": "等価:短いDER・範囲外integer・単一byteの0はいずれも後段のmalformed判定か同じpadded結果になり観測できない",
@@ -213,10 +213,10 @@
   },
   "zplrcm9s0i": {
     "reason": "等価:同長比較の範囲外indexは差分を変えず、ASCII正規表現のu flagと上限等値は結果を変えない",
-    "where": "src/password-hasher.ts:116:32 /^[0-9]+$/u -> /^[0-9]+$/"
+    "where": "src/password-hasher.ts:50:32 /^[0-9]+$/u -> /^[0-9]+$/"
   },
   "ztktbnhtj7": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",
-    "where": "src/auth-state.ts:20:45 \"=\" -> \"\""
+    "where": "src/auth-state.ts:16:45 \"=\" -> \"\""
   }
 }
