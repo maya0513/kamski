@@ -1,12 +1,6 @@
-import {
-  json,
-  type Endpoint,
-  type InputSpec,
-  type RateLimitDeclaration,
-  type Requirement,
-} from "@kamski-js/backend";
+import { json, type RateLimitDeclaration, type Requirement } from "@kamski-js/backend";
 import { assertAuthStateStore, type AuthStateStore } from "@kamski-js/stores";
-import { v, type Schema } from "@kamski-js/validation";
+import type { Schema } from "@kamski-js/validation";
 import { assertAuthStateTtl, randomToken } from "./auth-state.ts";
 import {
   assertPasskeyPolicy,
@@ -15,6 +9,18 @@ import {
   type PasskeyCredential,
   type PasskeyPolicy,
 } from "./passkey.ts";
+import {
+  authenticateOptionsInput,
+  authenticateOptionsOutput,
+  authenticateVerifyInput,
+  passkeyFailed,
+  registerOptionsOutput,
+  registerVerifyInput,
+  registerVerifyOutput,
+  type PasskeyAuthenticateVerifyInputSpec,
+  type PasskeyChallenge,
+  type PasskeyEndpoints,
+} from "./passkey-endpoint-declarations.ts";
 import { assertNoSingularRateLimit, defineAuthEndpoint } from "./rate-limit-options.ts";
 import type { SessionManager } from "./session.ts";
 
@@ -29,7 +35,7 @@ export interface PasskeyUser {
 }
 
 export interface PasskeyEndpointsOptions<Ctx, Principal, Data, Output, Auth> {
-  challengeStore: AuthStateStore<string>;
+  challengeStore: AuthStateStore<PasskeyChallenge>;
   challengeTtlSeconds?: number | undefined;
   credentialById(
     id: string,
@@ -59,64 +65,6 @@ export interface PasskeyEndpointsOptions<Ctx, Principal, Data, Output, Auth> {
   user(auth: Auth, ctx: Readonly<Ctx>): Promise<PasskeyUser> | PasskeyUser;
 }
 
-export interface PasskeyAuthenticateVerifyInputSpec extends InputSpec {
-  body: Schema<{
-    challenge: string;
-    id: string;
-    response: {
-      authenticatorData: string;
-      clientDataJSON: string;
-      signature: string;
-      userHandle?: string | null;
-    };
-  }>;
-}
-
-function authenticateVerifyBody(): PasskeyAuthenticateVerifyInputSpec["body"] {
-  return v.object({
-    challenge: v.string({ maxLength: 512, minLength: 1 }),
-    id: v.string({ maxLength: 2048, minLength: 1 }),
-    response: v.object({
-      authenticatorData: v.string({ maxLength: 16_384, minLength: 1 }),
-      clientDataJSON: v.string({ maxLength: 16_384, minLength: 1 }),
-      signature: v.string({ maxLength: 16_384, minLength: 1 }),
-      userHandle: v.optional(v.union([v.string({ maxLength: 2048 }), v.null()])),
-    }),
-  });
-}
-
-const credentialDescriptor = v.object({
-    id: v.string(),
-    type: v.literal("public-key"),
-  }),
-  registerOptionsOutput = v.object({
-    attestation: v.literal("none"),
-    authenticatorSelection: v.object({
-      residentKey: v.literal("preferred"),
-      userVerification: v.union([v.literal("preferred"), v.literal("required")]),
-    }),
-    challenge: v.string(),
-    excludeCredentials: v.array(credentialDescriptor),
-    pubKeyCredParams: v.array(v.object({ alg: v.number(), type: v.literal("public-key") })),
-    rp: v.object({ id: v.string(), name: v.string() }),
-    timeout: v.number(),
-    user: v.object({
-      displayName: v.string(),
-      id: v.string(),
-      name: v.string(),
-    }),
-  }),
-  authenticateOptionsOutput = v.object({
-    allowCredentials: v.array(credentialDescriptor),
-    challenge: v.string(),
-    rpId: v.string(),
-    timeout: v.number(),
-    userVerification: v.union([v.literal("preferred"), v.literal("required")]),
-  }),
-  passkeyFailed = {
-    400: v.object({ error: v.literal("passkey_failed") }),
-  };
-
 async function attempt<T>(run: () => Promise<T>): Promise<T | null> {
   try {
     return await run();
@@ -127,16 +75,19 @@ async function attempt<T>(run: () => Promise<T>): Promise<T | null> {
 
 interface PasskeyContext<Ctx, Principal, Data, Output, Auth> {
   challengeTtlSeconds: number;
-  issueChallenge: (ceremony: string) => Promise<string>;
+  issueChallenge: (challenge: PasskeyChallenge) => Promise<string>;
   options: PasskeyEndpointsOptions<Ctx, Principal, Data, Output, Auth>;
   registerAuth: { requires: readonly Requirement<unknown, Ctx>[] };
   resolvePolicy: (ctx: Readonly<Ctx>) => PasskeyEndpointsPolicy;
-  takeChallenge: (challenge: string, ceremony: string) => Promise<boolean>;
+  takeChallenge: (
+    challenge: string,
+    kind: PasskeyChallenge["kind"],
+  ) => Promise<PasskeyChallenge | null>;
 }
 
 function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
   context: PasskeyContext<Ctx, Principal, Data, Output, Auth>,
-): { registerOptions: Endpoint; registerVerify: Endpoint } {
+): Pick<PasskeyEndpoints<Ctx, Output>, "registerOptions" | "registerVerify"> {
   const {
     challengeTtlSeconds,
     issueChallenge,
@@ -148,15 +99,14 @@ function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
   const registerOptions = defineAuthEndpoint(
     {
       auth: registerAuth,
-      input: { body: v.object({}) },
       method: "POST",
       output: registerOptionsOutput,
       path: "/api/auth/passkey/register/options",
     },
     async (_input: unknown, ctx: Readonly<Ctx>, [auth]: [Auth]) => {
       const policy = resolvePolicy(ctx),
-        challenge = await issueChallenge("register"),
         user = await options.user(auth, ctx),
+        challenge = await issueChallenge({ kind: "register", userId: user.id }),
         excluded =
           options.excludeCredentialsOf === undefined
             ? []
@@ -190,18 +140,9 @@ function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
     {
       auth: registerAuth,
       errors: passkeyFailed,
-      input: {
-        body: v.object({
-          challenge: v.string({ maxLength: 512, minLength: 1 }),
-          id: v.string({ maxLength: 2048, minLength: 1 }),
-          response: v.object({
-            attestationObject: v.string({ maxLength: 65_536, minLength: 1 }),
-            clientDataJSON: v.string({ maxLength: 16_384, minLength: 1 }),
-          }),
-        }),
-      },
+      input: registerVerifyInput,
       method: "POST",
-      output: v.object({ ok: v.boolean() }),
+      output: registerVerifyOutput,
       path: "/api/auth/passkey/register/verify",
     },
     async (
@@ -215,8 +156,10 @@ function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
       ctx: Readonly<Ctx>,
       [auth]: [Auth],
     ) => {
-      const policy = resolvePolicy(ctx);
-      if (!(await takeChallenge(input.body.challenge, "register"))) {
+      const policy = resolvePolicy(ctx),
+        stored = await takeChallenge(input.body.challenge, "register"),
+        user = await options.user(auth, ctx);
+      if (stored === null || stored.userId !== user.id) {
         return json(400, { error: "passkey_failed" });
       }
       const credential = await attempt(async () =>
@@ -234,30 +177,31 @@ function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
         return json(400, { error: "passkey_failed" });
       }
       await options.register(auth, credential, ctx);
-      return { ok: true };
+      return { id: credential.id, ok: true as const };
     },
   );
 
-  return { registerOptions, registerVerify };
+  return {
+    registerOptions: registerOptions as PasskeyEndpoints<Ctx, Output>["registerOptions"],
+    registerVerify: registerVerify as PasskeyEndpoints<Ctx, Output>["registerVerify"],
+  };
 }
 
 function buildAuthenticateEndpoints<Ctx, Principal, Data, Output, Auth>(
   context: PasskeyContext<Ctx, Principal, Data, Output, Auth>,
-): { authenticateOptions: Endpoint; authenticateVerify: Endpoint } {
+): Pick<PasskeyEndpoints<Ctx, Output>, "authenticateOptions" | "authenticateVerify"> {
   const { challengeTtlSeconds, issueChallenge, options, resolvePolicy, takeChallenge } = context;
   const authenticateOptions = defineAuthEndpoint(
     {
       auth: "public",
-      input: {
-        body: v.object({ userId: v.optional(v.string({ maxLength: 512 })) }),
-      },
+      input: authenticateOptionsInput,
       method: "POST",
       output: authenticateOptionsOutput,
       path: "/api/auth/passkey/authenticate/options",
     },
     async (input: { body: { userId?: string } }, ctx: Readonly<Ctx>) => {
       const policy = resolvePolicy(ctx),
-        challenge = await issueChallenge("authenticate"),
+        challenge = await issueChallenge({ kind: "authenticate", userId: null }),
         allowed =
           input.body.userId === undefined
             ? []
@@ -280,7 +224,7 @@ function buildAuthenticateEndpoints<Ctx, Principal, Data, Output, Auth>(
     {
       auth: "public",
       errors: passkeyFailed,
-      input: { body: authenticateVerifyBody() },
+      input: authenticateVerifyInput,
       method: "POST",
       output: options.output,
       path: "/api/auth/passkey/authenticate/verify",
@@ -302,7 +246,7 @@ function buildAuthenticateEndpoints<Ctx, Principal, Data, Output, Auth>(
       ctx: Readonly<Ctx>,
     ) => {
       const policy = resolvePolicy(ctx);
-      if (!(await takeChallenge(input.body.challenge, "authenticate"))) {
+      if ((await takeChallenge(input.body.challenge, "authenticate")) === null) {
         return json(400, { error: "passkey_failed" });
       }
       const found = await options.credentialById(input.body.id, ctx);
@@ -335,19 +279,20 @@ function buildAuthenticateEndpoints<Ctx, Principal, Data, Output, Auth>(
     },
   );
 
-  return { authenticateOptions, authenticateVerify };
+  return {
+    authenticateOptions: authenticateOptions as PasskeyEndpoints<
+      Ctx,
+      Output
+    >["authenticateOptions"],
+    authenticateVerify: authenticateVerify as PasskeyEndpoints<Ctx, Output>["authenticateVerify"],
+  };
 }
 
 export function definePasskeyEndpoints<Ctx, Principal, Data, Output, Auth>(
   options: PasskeyEndpointsOptions<Ctx, Principal, Data, Output, Auth>,
-): {
-  authenticateOptions: Endpoint;
-  authenticateVerify: Endpoint;
-  registerOptions: Endpoint;
-  registerVerify: Endpoint;
-} {
+): PasskeyEndpoints<Ctx, Output> {
   assertNoSingularRateLimit("passkey endpoints", options);
-  const challengeStore = assertAuthStateStore<string>(
+  const challengeStore = assertAuthStateStore<PasskeyChallenge>(
       options.challengeStore,
       "passkey endpoints challengeStore",
     ),
@@ -360,13 +305,18 @@ export function definePasskeyEndpoints<Ctx, Principal, Data, Output, Auth>(
       assertPasskeyPolicy(
         typeof options.policy === "function" ? options.policy(ctx) : options.policy,
       ) as PasskeyEndpointsPolicy,
-    issueChallenge = async (ceremony: string): Promise<string> => {
+    issueChallenge = async (stored: PasskeyChallenge): Promise<string> => {
       const challenge = randomToken();
-      await challengeStore.put(challenge, ceremony, challengeTtlSeconds);
+      await challengeStore.put(challenge, stored, challengeTtlSeconds);
       return challenge;
     },
-    takeChallenge = async (challenge: string, ceremony: string): Promise<boolean> =>
-      (await challengeStore.take(challenge)) === ceremony,
+    takeChallenge = async (
+      challenge: string,
+      kind: PasskeyChallenge["kind"],
+    ): Promise<PasskeyChallenge | null> => {
+      const stored = await challengeStore.take(challenge);
+      return stored?.kind === kind ? stored : null;
+    },
     registerAuth =
       options.csrfRequirement === undefined
         ? { requires: [options.requirement] }

@@ -30,12 +30,18 @@ export {
   type PasskeyPolicy,
   type PasskeyRegistrationResponse,
 } from "./passkey.ts";
-export {
-  definePasskeyEndpoints,
-  type PasskeyAuthenticateVerifyInputSpec,
-  type PasskeyEndpointsOptions,
-  type PasskeyEndpointsPolicy,
-  type PasskeyUser,
+export { definePasskeyEndpoints } from "./passkey-endpoints.ts";
+export type {
+  PasskeyAuthenticateOptionsInputSpec,
+  PasskeyAuthenticateVerifyInputSpec,
+  PasskeyChallenge,
+  PasskeyEndpoints,
+  PasskeyRegisterVerifyInputSpec,
+} from "./passkey-endpoint-declarations.ts";
+export type {
+  PasskeyEndpointsOptions,
+  PasskeyEndpointsPolicy,
+  PasskeyUser,
 } from "./passkey-endpoints.ts";
 export {
   definePasswordChangeEndpoint,
