@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "kamski-validation",
+    "kamski-core",
 ]
 
 [workspace.package]
