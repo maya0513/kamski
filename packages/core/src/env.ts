@@ -13,8 +13,13 @@ export type EnvSource = unknown;
 
 export function lookupEnv(name: string, env: EnvSource): EnvLookup {
   if (env === undefined) {
-    const value = process.env[name];
-    return { production: false, value: value === "" ? undefined : value };
+    const processEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+        .process?.env,
+      value = processEnv?.[name];
+    return {
+      production: processEnv?.NODE_ENV === "production",
+      value: value === "" ? undefined : value,
+    };
   }
   const value: unknown =
     env === null || typeof env !== "object" ? undefined : Reflect.get(env, name);
@@ -68,6 +73,9 @@ export function resolveSecret(spec: SecretSpec, env: EnvSource): string {
   if (lookup.value === undefined) {
     if (lookup.production) {
       throw new Error(`${spec.name} must be set in production`);
+    }
+    if (byteLength(spec.developmentDefault) < 32) {
+      throw new Error(`${spec.name} must be at least 32 bytes`);
     }
     return spec.developmentDefault;
   }
