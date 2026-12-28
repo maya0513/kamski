@@ -7,6 +7,8 @@ export {
   defineSecret,
   extraPageNumbers,
   isSafeReturnPath,
+  kvBinding,
+  paginate,
   lookupEnv,
   multipart,
   mutable,
