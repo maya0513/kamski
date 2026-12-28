@@ -120,14 +120,18 @@ export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
   }
   lines.push("};", "export const layoutDeclarations: Record<string, boolean> = {");
   for (const [index, layout] of layouts.entries()) {
-    lines.push(`  ${JSON.stringify(layout.pattern)}: Reflect.get(Layout${index}, "layout"),`);
+    lines.push(
+      `  ${JSON.stringify(layout.pattern)}: Reflect.get(Layout${index}, "layout") as unknown as boolean,`,
+    );
   }
   lines.push(
     "};",
     "const layoutDeclarationValues: Record<string, { loading?: ComponentType<never> }> = {",
   );
   for (const [index, layout] of layouts.entries()) {
-    lines.push(`  ${JSON.stringify(layout.pattern)}: Reflect.get(Layout${index}, "layout") ?? {},`);
+    lines.push(
+      `  ${JSON.stringify(layout.pattern)}: (Reflect.get(Layout${index}, "layout") ?? {}) as { loading?: ComponentType<never> },`,
+    );
   }
   lines.push(
     "};",
