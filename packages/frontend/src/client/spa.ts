@@ -65,6 +65,9 @@ function drawDeclaredError(args: {
       ctx.state,
       h(component, {
         error,
+        locale: ctx.match.locale,
+        params: ctx.match.params,
+        pathname: ctx.match.pathname,
         retry: () => {
           retryShow(ctx, fresh);
         },
@@ -127,7 +130,14 @@ function drawDeclaredLoading(ctx: ShowContext, mod: PageModule): void {
     return;
   }
   try {
-    draw(ctx.state, h(loading, {}));
+    draw(
+      ctx.state,
+      h(loading, {
+        locale: ctx.match.locale,
+        params: ctx.match.params,
+        pathname: ctx.match.pathname,
+      }),
+    );
   } catch {
     drawLoading(ctx.state, ctx.match.locale);
   }
