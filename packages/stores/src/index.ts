@@ -37,6 +37,7 @@ export {
   type MailOutboxRelayResult,
   type MailOutboxStatus,
   type MailOutboxStore,
+  type MailSender,
 } from "./mail-outbox-store.ts";
 export {
   defineDeferredMailOutboxStore,
@@ -78,6 +79,7 @@ export {
   createPasswordResetToken,
   hashPasswordResetToken,
   type IssuePasswordResetInput,
+  type PasswordCredentialTable,
   type PasswordResetCredentialTable,
   type PasswordResetStore,
   type RedeemPasswordResetInput,

@@ -59,6 +59,8 @@ export interface MailOutboxStore {
   requeue(idempotencyKey: string, now: number): Promise<boolean>;
 }
 
+export type MailSender = (message: MailOutboxMessage) => Promise<void> | void;
+
 export interface MailOutboxPolicy {
   backoffBaseMs: number;
   backoffMaxMs: number;
@@ -295,7 +297,7 @@ export interface MailOutboxRelayResult {
 
 export async function relayMailOutbox(
   store: MailOutboxStore,
-  send: (message: MailOutboxMessage) => Promise<void> | void,
+  send: MailSender,
   policyInput: MailOutboxPolicy,
   options: {
     guard?(entry: MailOutboxEntry): "cancel" | undefined | Promise<"cancel" | undefined>;

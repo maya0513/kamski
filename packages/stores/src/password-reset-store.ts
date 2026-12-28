@@ -14,6 +14,8 @@ export interface PasswordResetCredentialTable {
   userIdColumn: string;
 }
 
+export type PasswordCredentialTable = PasswordResetCredentialTable;
+
 export interface IssuePasswordResetInput {
   expiresAt: number;
   mail: MailOutboxMessage;
