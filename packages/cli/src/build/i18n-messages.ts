@@ -155,9 +155,7 @@ export function i18nModuleSource(args: {
 }): string {
   const { config, dictionaries } = args;
   const defaultDictionary = dictionaries[config.defaultLocale] ?? {};
-  const keys = Object.keys(defaultDictionary).filter(
-    (key) => !key.startsWith("validation.") && !key.startsWith("page."),
-  );
+  const keys = Object.keys(defaultDictionary).filter((key) => !key.startsWith("validation."));
   const localeType = config.locales.map((locale) => JSON.stringify(locale)).join(" | ");
   const keyType = keys.length === 0 ? "never" : keys.map((key) => JSON.stringify(key)).join(" | ");
   return [
