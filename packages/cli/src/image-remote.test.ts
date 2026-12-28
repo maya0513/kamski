@@ -37,7 +37,10 @@ describe("remote images", () => {
       const root = await makeImageApp({});
       const config = {
         ...resolveConfig({ images: { formats: ["webp"] } }),
-        images: { formats: ["webp" as const], remote: { "hero.png": `${url}/hero.png?token=secret` } },
+        images: {
+          formats: ["webp" as const],
+          remote: { "hero.png": `${url}/hero.png?token=secret` },
+        },
       };
       const { files, manifest } = await runGenerate(root, config);
       expect((manifest as Record<string, { width: number }>)["hero.png"]?.width).toBe(8);

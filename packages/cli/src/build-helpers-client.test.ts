@@ -14,9 +14,7 @@ import {
 } from "./build/client-module.ts";
 import { resolveConfig } from "@kamski-js/frontend/internal";
 
-function declaration(
-  overrides: Partial<EndpointDeclarationData> = {},
-): EndpointDeclarationData {
+function declaration(overrides: Partial<EndpointDeclarationData> = {}): EndpointDeclarationData {
   return {
     auth: { kind: "public" },
     body: { description: null, kind: "none" },

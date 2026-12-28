@@ -5,9 +5,7 @@ import { serverEntrySource } from "./build/server-entry.ts";
 import { serverEntryArgs, serverEntryWith } from "./server-entry.test-helpers.ts";
 import type { EndpointDeclarationData } from "@kamski-js/backend";
 
-function declaration(
-  overrides: Partial<EndpointDeclarationData> = {},
-): EndpointDeclarationData {
+function declaration(overrides: Partial<EndpointDeclarationData> = {}): EndpointDeclarationData {
   return {
     auth: { kind: "public" },
     body: { description: null, kind: "none" },

@@ -35,44 +35,50 @@ describe("pwa and og build outputs", () => {
       written,
     };
     await expect(
-      writeOgImage(args, { meta: undefined, path: "/", title: "Home" } as never),
+      writeOgImage(args, { meta: undefined, path: "/", title: "Home" }),
     ).resolves.toBeUndefined();
     await expect(
       writeOgImage(args, {
         meta: { image: "/cover.png", ogImage: true },
         path: "/",
         title: "Home",
-      } as never),
+      }),
     ).resolves.toBeUndefined();
     await expect(
       writeOgImage(args, {
         meta: { description: "Desc", ogImage: true },
         path: "/",
         title: "Home",
-      } as never),
+      }),
     ).resolves.toBe("/og.png");
     await expect(
       writeOgImage(args, {
         meta: { ogImage: { title: "Custom" } },
         path: "/posts/hello",
         title: "Hello",
-      } as never),
+      }),
     ).resolves.toBe("/og/posts/hello.png");
     expect(written).toContain("dist/og.png");
     expect(written).toContain("dist/og/posts/hello.png");
     await expect(
-      writeOgImage({ ...args, publicFiles: ["og.png"] }, {
-        meta: { ogImage: true },
-        path: "/",
-        title: "Home",
-      } as never),
+      writeOgImage(
+        { ...args, publicFiles: ["og.png"] },
+        {
+          meta: { ogImage: true },
+          path: "/",
+          title: "Home",
+        },
+      ),
     ).rejects.toThrow("public file og.png is served at /og.png");
     await expect(
-      writeOgImage({ ...args, renderer: undefined }, {
-        meta: { ogImage: true },
-        path: "/",
-        title: "Home",
-      } as never),
+      writeOgImage(
+        { ...args, renderer: undefined },
+        {
+          meta: { ogImage: true },
+          path: "/",
+          title: "Home",
+        },
+      ),
     ).rejects.toThrow("must declare ogImage.fonts");
   });
 });
@@ -333,7 +339,7 @@ describe("stage 6 branch edges", () => {
         meta: { ogImage: { description: "Only" } },
         path: "/x",
         title: "X",
-      } as never,
+      },
     );
     await mkdir(join(root, "dist"), { recursive: true });
     await writeFile(join(root, "dist", "icon.svg"), "<svg />");

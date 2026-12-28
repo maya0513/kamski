@@ -94,7 +94,7 @@ describe("notFoundResponse and notfound outcomes", () => {
     const state = fakeState({ hasNotfound: false });
     const response = await outcomeToResponse({
       loaderSrc: "/assets/client.js",
-      outcome: { notfound: true } as never,
+      outcome: { notfound: true },
       state,
     });
     expect(response).toBeInstanceOf(Response);

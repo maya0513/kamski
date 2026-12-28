@@ -34,13 +34,9 @@ describe("loadBuiltApp", () => {
     await writeFile(manifestFile, "not json");
     await expect(loadBuiltApp(app)).rejects.toThrow("build manifest is missing or unreadable");
     await writeFile(manifestFile, JSON.stringify({ version: 2 }));
-    await expect(loadBuiltApp(app)).rejects.toThrow(
-      "build manifest has an unsupported version",
-    );
+    await expect(loadBuiltApp(app)).rejects.toThrow("build manifest has an unsupported version");
     await writeFile(manifestFile, JSON.stringify(null));
-    await expect(loadBuiltApp(app)).rejects.toThrow(
-      "build manifest has an unsupported version",
-    );
+    await expect(loadBuiltApp(app)).rejects.toThrow("build manifest has an unsupported version");
     await writeFile(manifestFile, original);
     await expect(loadBuiltApp(app)).resolves.toBeDefined();
   }, 60_000);

@@ -11,11 +11,10 @@ import {
   islandFileHasDefaultExport,
   partitionRendered,
 } from "./build/build-helpers.ts";
-import { writeClientModule } from "./build/client-module.ts";
+import { writeClientModule, type DiscoveryEndpoint } from "./build/client-module.ts";
 import { backendSource, discoveryEntrySource } from "./build/generated-sources.ts";
 import { navigationSpread } from "@kamski-js/frontend/internal";
 import type { EndpointDeclarationData } from "@kamski-js/backend";
-import type { DiscoveryEndpoint } from "./build/client-module.ts";
 
 function discovery(
   file: string,
