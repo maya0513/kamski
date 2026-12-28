@@ -45,3 +45,22 @@ export { assertServerEntryModule, type ServerEntryModule } from "./server/server
 export { createStaticResolver } from "./server/static-files.ts";
 export type { Middleware } from "./routing/middleware.ts";
 export type { ImageManifest, ImageManifestEntry } from "./render/image.ts";
+export {
+  resolveSite,
+  type DispatchHooks,
+  type HealthDeclaration,
+  type Lifecycle,
+} from "@kamski-js/core";
+export {
+  assertHealthDeclaration,
+  assertJobsDeclaration,
+  assertLifecycle,
+  attachJobQueue,
+  deepFreezePlain,
+} from "@kamski-js/core/internal";
+export {
+  assertPageCacheStoreDeclaration,
+  createPrefixedPageCacheStore,
+  resolvePageCacheStore,
+} from "@kamski-js/stores/internal";
+export type { PageCacheStore } from "@kamski-js/stores";
