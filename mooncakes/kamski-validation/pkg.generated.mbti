@@ -1,12 +1,155 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "maya0513/kamski-validation"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
-pub fn placeholder() -> Unit
+pub fn array_schema(Schema, min_items? : Int32, max_items? : Int32) -> Result[Schema, DeclarationError]
+
+pub fn boolean_schema() -> Schema
+
+pub fn clone_json(@json.Json) -> @json.Json
+
+pub fn coerce_boolean_schema() -> Schema
+
+pub fn coerce_number_schema(min? : Double, max? : Double, int? : Bool) -> Result[Schema, DeclarationError]
+
+pub fn custom_schema((@json.Json) -> Result[@json.Json, Array[Issue]]) -> Schema
+
+pub fn date_schema() -> Schema
+
+pub fn email_schema() -> Schema
+
+pub fn file_schema(max_size? : Int64, types? : Array[String]) -> Result[Schema, DeclarationError]
+
+pub fn is_valid_date(String) -> Bool
+
+pub fn is_valid_email(String) -> Bool
+
+pub fn issue_codes() -> Array[String]
+
+pub fn json_field(@json.Json, String) -> @json.Json?
+
+pub fn json_object(Array[(String, @json.Json)]) -> @json.Json
+
+pub fn literal_schema(@json.Json) -> Schema
+
+pub fn message_template(String) -> String?
+
+pub fn null_schema() -> Schema
+
+pub fn number_schema(min? : Double, max? : Double, int? : Bool) -> Result[Schema, DeclarationError]
+
+pub fn object_schema(Array[(String, Schema)]) -> Result[Schema, DeclarationError]
+
+pub fn optional_schema(Schema) -> Schema
+
+pub fn reference_schema(String) -> Result[Schema, DeclarationError]
+
+pub fn scalar_length(String) -> Int32
+
+pub fn string_schema(min_length? : Int32, max_length? : Int32, pattern? : String) -> Result[Schema, DeclarationError]
+
+pub fn undescribed_schema(Schema) -> Schema
+
+pub fn union_schema(Array[Schema]) -> Result[Schema, DeclarationError]
+
+pub fn validation_message(String, Array[(String, @json.Json)]) -> String?
 
 // Errors
 
 // Types and methods
+pub struct ArrayConstraints {
+  min_items : Int32?
+  max_items : Int32?
+}
+
+#derive(Default)
+pub(all) struct Constraints {
+  min : Double?
+  max : Double?
+  int : Bool
+  min_length : Int32?
+  max_length : Int32?
+  pattern : String?
+  min_items : Int32?
+  max_items : Int32?
+  max_size : Int64?
+  types : Array[String]?
+}
+
+#derive(Eq)
+pub(all) struct DeclarationError {
+  kind : String
+  location : String
+  cause : String
+  fix : String
+}
+pub fn DeclarationError::message(Self) -> String
+pub fn DeclarationError::new(kind~ : String, location~ : String, cause~ : String, fix~ : String) -> Self
+pub impl Show for DeclarationError
+
+pub struct FileConstraints {
+  max_size : Int64?
+  types : Array[String]
+}
+
+pub(all) struct Issue {
+  path : Array[PathSegment]
+  code : String
+  message : String
+  params : Array[(String, @json.Json)]
+}
+pub fn Issue::to_json(Self) -> @json.Json
+
+pub struct NumberConstraints {
+  min : Double?
+  max : Double?
+  int : Bool
+}
+
+#derive(Eq)
+pub(all) enum PathSegment {
+  Field(String)
+  Index(Int32)
+}
+pub fn PathSegment::to_json(Self) -> @json.Json
+
+pub enum Schema {
+  String(StringConstraints)
+  Number(NumberConstraints)
+  Boolean
+  Null
+  Literal(@json.Json)
+  Array(Schema, ArrayConstraints)
+  Object(Array[(String, Schema)])
+  Optional(Schema)
+  Union(Array[Schema])
+  CoerceNumber(NumberConstraints)
+  CoerceBoolean
+  Email
+  Date
+  File(FileConstraints)
+  Reference(String)
+  Undescribed(Schema)
+  Custom((@json.Json) -> Result[@json.Json, Array[Issue]])
+}
+pub fn Schema::collects_repeated(Self) -> Bool
+pub fn Schema::constrain(Self, Constraints) -> Result[Self, DeclarationError]
+pub fn Schema::description(Self) -> @json.Json?
+pub fn Schema::field_collects_repeated(Self, String) -> Bool
+pub fn Schema::is_optional(Self) -> Bool
+pub fn Schema::json_schema(Self) -> @json.Json?
+pub fn Schema::kind_name(Self) -> String
+pub fn Schema::validate(Self, @json.Json) -> Result[@json.Json, Array[Issue]]
+
+pub struct StringConstraints {
+  min_length : Int32?
+  max_length : Int32?
+  pattern : String?
+}
 
 // Type aliases
 
