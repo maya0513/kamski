@@ -242,7 +242,7 @@ describe("runtime server browser-rendered pages", () => {
     expect(listHtml).toContain("layout loading");
     expect(listHtml).toContain('aria-busy="true"');
     expect(listHtml).toContain("app shell");
-    expect(listHtml).toContain("<title>Items</title>");
+    expect(listHtml).toContain("<title>mini-spa</title>");
     expect(listHtml).toContain("/assets/client.js");
     expect(list.headers.get("content-security-policy")).toContain("script-src 'self' 'nonce-");
     const detail = await fetch(`${base}/app/items/lamp`);

@@ -80,7 +80,7 @@ describe("serverEntrySource runtime wiring", () => {
       ...openapiArgs,
     });
     expect(source).toContain(
-      'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketTransport } from "@kamski-js/backend";',
+      'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketDispatchResult, type SocketTransport } from "@kamski-js/backend";',
     );
     expect(source).toContain(
       'generateOpenApi(backendRoutes, {"title":"My API","version":"1.0.0"});',
@@ -109,7 +109,7 @@ describe("serverEntrySource runtime wiring", () => {
       "export async function invalidatePageCache(tags: string[]): Promise<void> {",
     );
     expect(source).toContain(
-      "if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration)) {",
+      "if (cacheEntry !== undefined && mod.streaming !== true && requestMayUseCache(request, cacheEntry.declaration)) {",
     );
     expect(source).toContain(
       "const declaredTags = expandCacheTags(pattern, cacheEntry.declaration.tags, params);",
@@ -170,7 +170,7 @@ describe("serverEntrySource backend wiring", () => {
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );
     expect(source).toContain(
-      'import { dispatchRequest, dispatchSocket, type SocketTransport } from "@kamski-js/backend";',
+      'import { dispatchRequest, dispatchSocket, type SocketDispatchResult, type SocketTransport } from "@kamski-js/backend";',
     );
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');

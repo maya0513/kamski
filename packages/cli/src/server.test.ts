@@ -117,12 +117,12 @@ describe("runtime server", () => {
     expect(await stringRes.text()).toBe("internal error");
   });
 
-  it("binds port 3000 by default and with empty options", async () => {
+  it("binds port 8080 by default and with empty options", async () => {
     const plain = await startServer(app);
-    expect(plain.port).toBe(3000);
+    expect(plain.port).toBe(8080);
     await plain.close();
     const emptyOptions = await startServer(app, {});
-    expect(emptyOptions.port).toBe(3000);
+    expect(emptyOptions.port).toBe(8080);
     await emptyOptions.close();
   }, 60_000);
 
