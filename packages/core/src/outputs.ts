@@ -1,185 +1,171 @@
 import type { Infer, Schema } from "@kamski-js/validation";
 
-export interface MultipartBody<S extends Schema<unknown>> {
-  readonly kamskiMultipart: true;
-  readonly schema: S;
+export const DECLARED_ERROR_HEADER = "x-kamski-declared-error";
+
+const BRAND = Symbol.for("kamski.output");
+
+interface Brand<Kind extends string> {
+  readonly [BRAND]: Kind;
 }
 
-export function multipart<S extends Schema<unknown>>(schema: S): MultipartBody<S> {
+function asBranded<Kind extends string, Value extends object>(
+  value: Value,
+  kind: Kind,
+): Value & Brand<Kind>;
+function asBranded(value: object): object {
+  return value;
+}
+
+function branded<Kind extends string, Value extends object>(
+  kind: Kind,
+  value: Value,
+): Value & Brand<Kind> {
+  Object.defineProperty(value, BRAND, { value: kind });
+  return asBranded(value, kind);
+}
+
+function asOutput<Value>(value: object, witness: { value?: Value }): Value;
+function asOutput(value: object): object {
+  return value;
+}
+
+function hasBrand(value: unknown, kind: string): boolean {
+  return typeof value === "object" && value !== null && Reflect.get(value, BRAND) === kind;
+}
+
+export interface MultipartBody<BodySchema extends Schema<unknown> = Schema<unknown>> {
+  readonly kamskiMultipart: true;
+  readonly schema: BodySchema;
+}
+
+export function multipart<BodySchema extends Schema<unknown>>(
+  schema: BodySchema,
+): MultipartBody<BodySchema> {
+  const candidate: unknown = schema;
+  if (
+    typeof candidate !== "object" ||
+    candidate === null ||
+    typeof Reflect.get(candidate, "run") !== "function"
+  ) {
+    throw new TypeError("multipart body must declare a schema");
+  }
   return Object.freeze({ kamskiMultipart: true as const, schema });
 }
 
-export function isMultipartBody(value: unknown): value is MultipartBody<Schema<unknown>> {
+export function isMultipartBody(value: unknown): value is MultipartBody {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { kamskiMultipart?: unknown }).kamskiMultipart === true
+    typeof value === "object" && value !== null && Reflect.get(value, "kamskiMultipart") === true
   );
 }
 
-const rawOutputBrand: unique symbol = Symbol("kamski.core.rawOutput");
-
-export interface RawOutput {
-  readonly [rawOutputBrand]: true;
+export type RawOutput = Brand<"raw"> & {
   readonly contentType: string;
   readonly contentTypes: readonly string[];
-}
+};
 
-const RAW_CONTENT_TYPE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:\s*;.*)?$/u;
+const MEDIA_TYPE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:\s*;.*)?$/u;
 
 export function raw(contentType: string | readonly string[]): RawOutput {
-  const contentTypes = typeof contentType === "string" ? [contentType] : [...contentType];
-  if (contentTypes.length === 0) {
-    throw new Error("raw content types must declare at least one content type");
+  const declared = typeof contentType === "string" ? [contentType] : contentType;
+  if (!Array.isArray(declared)) {
+    throw new TypeError('raw content type must be a media type such as "text/plain"');
   }
-  const essences = new Set<string>();
-  let firstType = "";
-  for (const declared of contentTypes) {
-    if (typeof declared !== "string") {
-      throw new TypeError(
-        `raw content type must be a media type such as "text/html" or "image/png; charset=utf-8": received ${JSON.stringify(declared)}`,
-      );
-    }
-    if (!RAW_CONTENT_TYPE.test(declared)) {
-      throw new Error(
-        `raw content type must be a media type such as "text/html" or "image/png; charset=utf-8": received ${JSON.stringify(declared)}`,
-      );
-    }
-    if (firstType === "") {
-      firstType = declared;
-    }
-    const semi = declared.indexOf(";"),
-      essence = (semi === -1 ? declared : declared.slice(0, semi)).trim().toLowerCase();
-    if (essences.has(essence)) {
-      throw new Error(`raw content types repeat the media type: ${essence}`);
-    }
-    essences.add(essence);
+  if (declared.length === 0) {
+    throw new Error("raw output must declare at least one content type");
   }
-  return Object.freeze({
-    [rawOutputBrand]: true as const,
-    contentType: firstType,
-    contentTypes: Object.freeze(contentTypes),
-  });
+  const seen = new Set<string>();
+  let firstDeclared = "";
+  for (const entry of declared) {
+    if (typeof entry !== "string" || !MEDIA_TYPE.test(entry.trim())) {
+      throw new TypeError('raw content type must be a media type such as "text/plain"');
+    }
+    const semicolon = entry.indexOf(";");
+    const essence = (semicolon === -1 ? entry : entry.slice(0, semicolon)).trim().toLowerCase();
+    if (seen.size === 0) {
+      firstDeclared = entry;
+    }
+    if (seen.has(essence)) {
+      throw new Error(`raw output must not repeat the media type: ${essence}`);
+    }
+    seen.add(essence);
+  }
+  return Object.freeze(
+    branded("raw", {
+      contentType: firstDeclared,
+      contentTypes: Object.freeze([...declared]),
+    }),
+  );
 }
 
 export function isRawOutput(value: unknown): value is RawOutput {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { [rawOutputBrand]?: unknown })[rawOutputBrand] === true
-  );
+  return hasBrand(value, "raw");
 }
 
-const sseOutputBrand: unique symbol = Symbol("kamski.core.sseOutput");
+export type NoContentOutput = Brand<"no-content"> & Schema<undefined>;
+
+const NO_CONTENT: NoContentOutput = asOutput(Object.freeze(branded("no-content", {})), {});
+
+export function noContent(): NoContentOutput {
+  return NO_CONTENT;
+}
+
+export function isNoContentOutput(value: unknown): value is NoContentOutput {
+  return hasBrand(value, "no-content");
+}
+
+export type SseEventOf<Events> = {
+  [Name in keyof Events]: { data: Infer<Events[Name]>; event: Name; id?: string; retry?: number };
+}[keyof Events];
 
 export interface SseErrorData {
   code: string;
   message: string;
 }
 
-export interface SseOptions<Err extends Schema<SseErrorData> = Schema<SseErrorData>> {
-  error?: Err;
-}
-
-export interface SseOutput<
-  E extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
-  Err extends Schema<SseErrorData> | undefined = Schema<SseErrorData> | undefined,
+export interface SseOptions<
+  ErrorSchema extends Schema<unknown> | undefined = Schema<SseErrorData>,
 > {
-  readonly [sseOutputBrand]: true;
-  readonly contentType: "text/event-stream";
-  readonly events: E;
-  readonly error: Err;
+  error?: ErrorSchema;
 }
 
-export function sse<E extends Record<string, Schema<unknown>>>(events: E): SseOutput<E, undefined>;
+export type SseOutput<
+  Events extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
+  ErrorSchema extends Schema<unknown> | undefined = Schema<SseErrorData> | undefined,
+> = Brand<"sse"> & {
+  readonly contentType: "text/event-stream";
+  readonly error: ErrorSchema;
+  readonly events: Events;
+};
+
 export function sse<
-  E extends Record<string, Schema<unknown>>,
-  const Err extends Schema<SseErrorData>,
->(events: E, options: SseOptions<Err>): SseOutput<E, Err>;
-export function sse(events: Record<string, Schema<unknown>>, options?: SseOptions): SseOutput {
-  return Object.freeze({
-    [sseOutputBrand]: true as const,
-    contentType: "text/event-stream" as const,
-    error: options?.error,
-    events: Object.freeze({ ...events }),
-  });
+  Events extends Record<string, Schema<unknown>>,
+  ErrorSchema extends Schema<unknown> | undefined = Schema<SseErrorData>,
+>(events: Events, options?: SseOptions<ErrorSchema>): SseOutput<Events, ErrorSchema> {
+  const candidate: unknown = events;
+  if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+    throw new TypeError("sse output must declare its events");
+  }
+  return asOutput(
+    Object.freeze(
+      branded("sse", {
+        contentType: "text/event-stream" as const,
+        error: options?.error,
+        events,
+      }),
+    ),
+    {},
+  );
 }
 
 export function isSseOutput(value: unknown): value is SseOutput {
+  return hasBrand(value, "sse");
+}
+
+function hasRun(value: unknown): boolean {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { [sseOutputBrand]?: unknown })[sseOutputBrand] === true
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "run") === "function"
   );
 }
-
-export type SseEventOf<E extends Record<string, Schema<unknown>>> = {
-  [K in keyof E & string]: {
-    data: Infer<E[K]>;
-    event: K;
-    id?: string;
-    retry?: number;
-  };
-}[keyof E & string];
-
-const withResponseBrand: unique symbol = Symbol("kamski.core.withResponse");
-
-export const DECLARED_ERROR_HEADER = "x-kamski-declared-error";
-
-export interface ResponseExtras<H extends string = string> {
-  headers?: Partial<Record<H, string | undefined>>;
-  setCookie?: string | readonly string[];
-}
-
-export interface WithResponse<O, H extends string = string> {
-  readonly [withResponseBrand]: true;
-  readonly value: O;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly setCookies: readonly string[];
-  readonly __headerNames?: H;
-}
-
-export function withResponse<O, const H extends string>(
-  value: O,
-  extras: ResponseExtras<H> & { headers: Partial<Record<H, string | undefined>> },
-): WithResponse<O, H>;
-export function withResponse<O>(
-  value: O,
-  extras?: { headers?: never; setCookie?: string | readonly string[] },
-): WithResponse<O, never>;
-export function withResponse<O, const H extends string = never>(
-  value: O,
-  extras: ResponseExtras<H> = {},
-): WithResponse<O, H> {
-  const setCookies: string[] = [];
-  if (typeof extras.setCookie === "string") {
-    setCookies.push(extras.setCookie);
-  } else if (extras.setCookie !== undefined) {
-    setCookies.push(...extras.setCookie);
-  }
-  const headers: Record<string, string> = {};
-  for (const [name, headerValue] of Object.entries<string | undefined>(extras.headers ?? {})) {
-    if (headerValue !== undefined) {
-      headers[name] = headerValue;
-    }
-  }
-  return {
-    [withResponseBrand]: true,
-    headers,
-    setCookies,
-    value,
-  };
-}
-
-export function isWithResponse(value: unknown): value is WithResponse<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { [withResponseBrand]?: unknown })[withResponseBrand] === true
-  );
-}
-
-const socketOutputBrand: unique symbol = Symbol("kamski.core.socketOutput");
 
 export interface SocketMessages<
   Receive extends Schema<unknown> = Schema<unknown>,
@@ -189,66 +175,83 @@ export interface SocketMessages<
   send: Send;
 }
 
-export interface SocketOutput<
+export type SocketOutput<
   Receive extends Schema<unknown> = Schema<unknown>,
   Send extends Schema<unknown> = Schema<unknown>,
-> {
-  readonly [socketOutputBrand]: true;
+> = Brand<"socket"> & {
   readonly messages: SocketMessages<Receive, Send>;
-}
+  readonly receive: Receive;
+  readonly send: Send;
+};
 
 export function socket<Receive extends Schema<unknown>, Send extends Schema<unknown>>(
   messages: SocketMessages<Receive, Send>,
 ): SocketOutput<Receive, Send> {
-  return Object.freeze({
-    [socketOutputBrand]: true as const,
-    messages: Object.freeze({ ...messages }),
-  });
+  const candidate: unknown = messages;
+  if (
+    typeof candidate !== "object" ||
+    candidate === null ||
+    !hasRun(Reflect.get(candidate, "receive")) ||
+    !hasRun(Reflect.get(candidate, "send"))
+  ) {
+    throw new TypeError("socket output must declare receive and send message schemas");
+  }
+  return Object.freeze(
+    branded("socket", { messages, receive: messages.receive, send: messages.send }),
+  );
 }
 
 export function isSocketOutput(value: unknown): value is SocketOutput {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { [socketOutputBrand]?: unknown })[socketOutputBrand] === true
-  );
+  return hasBrand(value, "socket");
 }
 
-export interface SocketTransport {
-  send(text: string): void;
-  close(code?: number, reason?: string): void;
-  onMessage(listener: (text: string) => void): void;
-  onClose(listener: () => void): void;
+export interface ResponseExtras<HeaderNames extends string = string> {
+  headers?: Partial<Record<HeaderNames, string | undefined>>;
+  setCookie?: string | readonly string[];
 }
 
-export interface SocketUpgradeHeaders {
-  headers: Readonly<Record<string, string>>;
-  setCookies: readonly string[];
+export type WithResponse<
+  Value = unknown,
+  HeaderNames extends string = never,
+> = Brand<"with-response"> & {
+  readonly __headerNames?: HeaderNames;
+  readonly headers: Record<string, string>;
+  readonly setCookies: readonly string[];
+  readonly value: Value;
+};
+
+function setCookiesOf(setCookie: string | readonly string[] | undefined): string[] {
+  if (setCookie === undefined) {
+    return [];
+  }
+  return typeof setCookie === "string" ? [setCookie] : [...setCookie];
 }
 
-export type SocketUpgradeResult =
-  | ({ accepted: true } & SocketUpgradeHeaders)
-  | { response: Response }
-  | null;
-
-const noContentOutputBrand: unique symbol = Symbol("kamski.core.noContentOutput");
-
-export interface NoContentOutput {
-  readonly [noContentOutputBrand]: true;
+export function withResponse<Value>(
+  value: Value,
+  extras?: { setCookie?: string | readonly string[] },
+): WithResponse<Value>;
+export function withResponse<Value, Headers extends Record<string, string | undefined>>(
+  value: Value,
+  extras: { headers: Headers; setCookie?: string | readonly string[] },
+): WithResponse<Value, keyof Headers & string>;
+export function withResponse(
+  value: unknown,
+  extras?: {
+    headers?: Record<string, string | undefined>;
+    setCookie?: string | readonly string[];
+  },
+): WithResponse {
+  const headers: Record<string, string> = {};
+  for (const [name, headerValue] of Object.entries(extras?.headers ?? {})) {
+    if (headerValue !== undefined) {
+      headers[name] = headerValue;
+    }
+  }
+  const setCookies = setCookiesOf(extras?.setCookie);
+  return Object.freeze(branded("with-response", { headers, setCookies, value }));
 }
 
-const NO_CONTENT_OUTPUT: NoContentOutput = Object.freeze({
-  [noContentOutputBrand]: true as const,
-});
-
-export function noContent(): NoContentOutput {
-  return NO_CONTENT_OUTPUT;
-}
-
-export function isNoContentOutput(value: unknown): value is NoContentOutput {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { [noContentOutputBrand]?: unknown })[noContentOutputBrand] === true
-  );
+export function isWithResponse(value: unknown): value is WithResponse {
+  return hasBrand(value, "with-response");
 }

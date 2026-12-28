@@ -1,84 +1,88 @@
 export interface CronSchedule {
-  minutes: ReadonlySet<number>;
-  hours: ReadonlySet<number>;
-  daysOfMonth: ReadonlySet<number>;
-  months: ReadonlySet<number>;
-  daysOfWeek: ReadonlySet<number>;
+  minutes: Set<number>;
+  hours: Set<number>;
+  daysOfMonth: Set<number>;
+  months: Set<number>;
+  daysOfWeek: Set<number>;
   dayOfMonthRestricted: boolean;
   dayOfWeekRestricted: boolean;
+  fields: string[];
 }
 
-interface CronField {
-  max: number;
-  min: number;
-  name: string;
+const FIELD_DEFS = [
+  { name: "minute", min: 0, max: 59 },
+  { name: "hour", min: 0, max: 23 },
+  { name: "day of month", min: 1, max: 31 },
+  { name: "month", min: 1, max: 12 },
+  { name: "day of week", min: 0, max: 7 },
+] as const;
+
+type FieldDef = (typeof FIELD_DEFS)[number];
+
+function parseBase(base: string, def: FieldDef): [number, number] {
+  if (base === "*") {
+    return [def.min, def.max];
+  }
+  if (base.includes("-")) {
+    const range = base.split("-");
+    if (
+      range.length !== 2 ||
+      !/^\d+$/u.test(range[0] as string) ||
+      !/^\d+$/u.test(range[1] as string)
+    ) {
+      throw new Error(`invalid ${def.name} range "${base}" in cron expression`);
+    }
+    const low = Number(range[0]);
+    const high = Number(range[1]);
+    if (low > high) {
+      throw new Error(`reversed ${def.name} range "${base}" in cron expression`);
+    }
+    return [low, high];
+  }
+  if (!/^\d+$/u.test(base)) {
+    throw new Error(`invalid ${def.name} value "${base}" in cron expression`);
+  }
+  const value = Number(base);
+  return [value, value];
 }
 
-const FIELDS: readonly [CronField, CronField, CronField, CronField, CronField] = [
-  { max: 59, min: 0, name: "minute" },
-  { max: 23, min: 0, name: "hour" },
-  { max: 31, min: 1, name: "day of month" },
-  { max: 12, min: 1, name: "month" },
-  { max: 7, min: 0, name: "day of week" },
-];
-
-function parseValue(text: string, field: CronField, expression: string): number {
-  if (!/^\d+$/u.test(text)) {
+function parseStep(part: string, base: string, def: FieldDef): number {
+  const slash = part.split("/");
+  if (slash.length > 2) {
+    throw new Error(`invalid ${def.name} field "${part}" in cron expression`);
+  }
+  if (slash.length === 1) {
+    return 1;
+  }
+  const stepText = slash[1] as string;
+  if (!/^\d+$/u.test(stepText) || Number(stepText) < 1) {
+    throw new Error(`invalid ${def.name} step "${stepText}" in cron expression`);
+  }
+  const step = Number(stepText);
+  if (base !== "*" && !base.includes("-")) {
     throw new Error(
-      `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} value ${JSON.stringify(text)}`,
+      `${def.name} step without a range "${part}": write "*/${step}" for every ${step} from ${def.min}, or "${base}-${def.max}/${step}" for every ${step} from ${base}`,
     );
   }
-  const value = Number(text);
-  if (value < field.min || value > field.max) {
-    throw new Error(
-      `cron expression ${JSON.stringify(expression)} has a ${field.name} value outside ${field.min}-${field.max}: ${value}`,
-    );
-  }
-  return value;
+  return step;
 }
 
-function parseField(text: string, field: CronField, expression: string): Set<number> {
+function parseField(field: string, def: FieldDef): Set<number> {
   const values = new Set<number>();
-  for (const part of text.split(",")) {
-    const [range, stepText, ...extra] = part.split("/");
-    if (range === undefined || range === "" || extra.length > 0) {
+  for (const part of field.split(",")) {
+    if (part === "") {
+      throw new Error(`invalid ${def.name} field "${field}" in cron expression`);
+    }
+    const base = part.split("/")[0] as string;
+    const step = parseStep(part, base, def);
+    const [low, high] = parseBase(base, def);
+    if (low < def.min || high > def.max) {
       throw new Error(
-        `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} field ${JSON.stringify(text)}`,
+        `${def.name} value "${base}" is outside ${def.min}-${def.max} in cron expression`,
       );
     }
-    let step = 1;
-    if (stepText !== undefined) {
-      if (!/^\d+$/u.test(stepText) || Number(stepText) < 1) {
-        throw new Error(
-          `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} step ${JSON.stringify(stepText)}`,
-        );
-      }
-      step = Number(stepText);
-      if (range !== "*" && !range.includes("-")) {
-        throw new Error(
-          `cron expression ${JSON.stringify(expression)} has a ${field.name} step without a range ${JSON.stringify(part)}: write "*/${stepText}" for every ${stepText} from ${field.min}, or "${range}-${field.max}/${stepText}" for every ${stepText} from ${range}`,
-        );
-      }
-    }
-    let low = field.min,
-      high = field.max;
-    if (range !== "*") {
-      const [lowText, highText, ...rangeExtra] = range.split("-");
-      if (lowText === undefined || rangeExtra.length > 0) {
-        throw new Error(
-          `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} range ${JSON.stringify(range)}`,
-        );
-      }
-      low = parseValue(lowText, field, expression);
-      high = highText === undefined ? low : parseValue(highText, field, expression);
-      if (high < low) {
-        throw new Error(
-          `cron expression ${JSON.stringify(expression)} has a reversed ${field.name} range ${JSON.stringify(range)}`,
-        );
-      }
-    }
     for (let value = low; value <= high; value += step) {
-      values.add(field.name === "day of week" && value === 7 ? 0 : value);
+      values.add(def.name === "day of week" && value === 7 ? 0 : value);
     }
   }
   return values;
@@ -88,143 +92,138 @@ export function parseCron(expression: string): CronSchedule {
   if (typeof expression !== "string") {
     throw new TypeError("cron expression must be a string");
   }
-  const fields = expression.trim().split(/\s+/u);
+  const fields = expression
+    .trim()
+    .split(/\s+/u)
+    .filter((field) => field !== "");
   if (fields.length !== 5) {
     throw new Error(
-      `cron expression ${JSON.stringify(expression)} must have five fields: minute hour day-of-month month day-of-week`,
+      `cron expression "${expression}" must have five fields: minute hour day-of-month month day-of-week`,
     );
   }
-  const [minute, hour, dayOfMonth, month, dayOfWeek] = fields as [
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
-  const daysOfMonth = parseField(dayOfMonth, FIELDS[2], expression),
-    daysOfWeek = parseField(dayOfWeek, FIELDS[4], expression);
+  const parsed = FIELD_DEFS.map((def, index) => parseField(fields[index] as string, def));
+  const daysOfMonth = parsed[2] as Set<number>;
+  const daysOfWeek = parsed[4] as Set<number>;
   return {
+    minutes: parsed[0] as Set<number>,
+    hours: parsed[1] as Set<number>,
+    daysOfMonth,
+    months: parsed[3] as Set<number>,
+    daysOfWeek,
     dayOfMonthRestricted: daysOfMonth.size < 31,
     dayOfWeekRestricted: daysOfWeek.size < 7,
-    daysOfMonth,
-    daysOfWeek,
-    hours: parseField(hour, FIELDS[1], expression),
-    minutes: parseField(minute, FIELDS[0], expression),
-    months: parseField(month, FIELDS[3], expression),
+    fields,
   };
 }
 
 export function assertCronExpression(expression: string): string {
-  parseCron(expression);
-  return expression.trim().replaceAll(/\s+/gu, " ");
-}
-
-export function cloudflareCronExpressions(expression: string): string[] {
-  const schedule = parseCron(expression),
-    fields = assertCronExpression(expression).split(" ");
-  if (!schedule.dayOfWeekRestricted) {
-    return [[...fields.slice(0, 4), "*"].join(" ")];
-  }
-  const days = [...schedule.daysOfWeek].toSorted((a, b) => a - b).map((day) => day + 1),
-    byDayOfWeek = [...fields.slice(0, 2), "*", fields[3] as string, days.join(",")].join(" ");
-  if (!schedule.dayOfMonthRestricted) {
-    return [byDayOfWeek];
-  }
-  const byDayOfMonth = [...fields.slice(0, 4), "*"].join(" "),
-    byDayOfWeekOnly = [...fields.slice(0, 2), "*", fields[3] as string, days.join(",")].join(" ");
-  return [byDayOfMonth, byDayOfWeekOnly];
-}
-
-export function cronTriggerFires(expression: string, trigger: string, scheduledAt: Date): boolean {
-  const expressions = cloudflareCronExpressions(expression);
-  if (!expressions.includes(trigger)) {
-    return false;
-  }
-  if (expressions.length < 2 || trigger !== expressions[1]) {
-    return true;
-  }
-  return !parseCron(expression).daysOfMonth.has(scheduledAt.getUTCDate());
+  return parseCron(expression).fields.join(" ");
 }
 
 function dayMatches(schedule: CronSchedule, date: Date): boolean {
-  const dayOfMonth = schedule.daysOfMonth.has(date.getUTCDate()),
-    dayOfWeek = schedule.daysOfWeek.has(date.getUTCDay());
+  const dom = schedule.daysOfMonth.has(date.getUTCDate());
+  const dow = schedule.daysOfWeek.has(date.getUTCDay());
   if (schedule.dayOfMonthRestricted && schedule.dayOfWeekRestricted) {
-    return dayOfMonth || dayOfWeek;
+    return dom || dow;
   }
-  return dayOfMonth && dayOfWeek;
+  return dom && dow;
 }
 
-function timeMatches(schedule: CronSchedule, date: Date): boolean {
-  return schedule.hours.has(date.getUTCHours()) && schedule.minutes.has(date.getUTCMinutes());
+const SEARCH_DAYS = 366 * 5;
+
+function sorted(set: Set<number>): number[] {
+  return [...set].toSorted((a, b) => a - b);
 }
 
-function advanceTime(schedule: CronSchedule, candidate: Date): void {
-  if (schedule.hours.has(candidate.getUTCHours())) {
-    candidate.setUTCMinutes(candidate.getUTCMinutes() + 1);
-  } else {
-    candidate.setUTCMinutes(0, 0, 0);
-    candidate.setUTCHours(candidate.getUTCHours() + 1);
+function candidateInDay(
+  day: Date,
+  hours: readonly number[],
+  minutes: readonly number[],
+  threshold: number,
+  direction: 1 | -1,
+): number | undefined {
+  for (const hour of hours) {
+    for (const minute of minutes) {
+      const candidate = day.getTime() + (hour * 60 + minute) * 60_000;
+      if (direction === 1 ? candidate >= threshold : candidate <= threshold) {
+        return candidate;
+      }
+    }
   }
+  return undefined;
 }
 
 export function nextCronTime(expression: string, from: Date): Date {
-  const schedule = parseCron(expression),
-    candidate = new Date(from);
-  candidate.setUTCSeconds(0, 0);
-  candidate.setUTCMinutes(candidate.getUTCMinutes() + 1);
-  for (let guard = 0; guard < 600_000; guard += 1) {
-    if (schedule.months.has(candidate.getUTCMonth() + 1)) {
-      if (dayMatches(schedule, candidate)) {
-        if (timeMatches(schedule, candidate)) {
-          return candidate;
-        }
-        advanceTime(schedule, candidate);
-      } else {
-        candidate.setUTCHours(0, 0, 0, 0);
-        candidate.setUTCDate(candidate.getUTCDate() + 1);
+  const schedule = parseCron(expression);
+  const threshold = Math.floor(from.getTime() / 60_000) * 60_000 + 60_000;
+  const firstDay = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
+  for (let offset = 0; offset < SEARCH_DAYS; offset += 1) {
+    const day = new Date(firstDay + offset * 86_400_000);
+    if (schedule.months.has(day.getUTCMonth() + 1) && dayMatches(schedule, day)) {
+      const found = candidateInDay(
+        day,
+        sorted(schedule.hours),
+        sorted(schedule.minutes),
+        threshold,
+        1,
+      );
+      if (found !== undefined) {
+        return new Date(found);
       }
-    } else {
-      candidate.setUTCDate(1);
-      candidate.setUTCHours(0, 0, 0, 0);
-      candidate.setUTCMonth(candidate.getUTCMonth() + 1);
     }
   }
-  throw new Error(
-    `cron expression ${JSON.stringify(expression)} never matches a date: check the day-of-month and month fields`,
-  );
-}
-
-function retreatTime(schedule: CronSchedule, candidate: Date): void {
-  if (schedule.hours.has(candidate.getUTCHours())) {
-    candidate.setUTCMinutes(candidate.getUTCMinutes() - 1);
-  } else {
-    candidate.setUTCMinutes(59, 0, 0);
-    candidate.setUTCHours(candidate.getUTCHours() - 1);
-  }
+  throw new Error(`cron expression "${expression}" never matches a date`);
 }
 
 export function prevCronTime(expression: string, from: Date): Date {
-  const schedule = parseCron(expression),
-    candidate = new Date(from);
-  candidate.setUTCSeconds(0, 0);
-  for (let guard = 0; guard < 600_000; guard += 1) {
-    if (schedule.months.has(candidate.getUTCMonth() + 1)) {
-      if (dayMatches(schedule, candidate)) {
-        if (timeMatches(schedule, candidate)) {
-          return candidate;
-        }
-        retreatTime(schedule, candidate);
-      } else {
-        candidate.setUTCHours(23, 59, 0, 0);
-        candidate.setUTCDate(candidate.getUTCDate() - 1);
+  const schedule = parseCron(expression);
+  const threshold = Math.floor(from.getTime() / 60_000) * 60_000;
+  const firstDay = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
+  const hours = sorted(schedule.hours).toReversed();
+  const minutes = sorted(schedule.minutes).toReversed();
+  for (let offset = 0; offset < SEARCH_DAYS; offset += 1) {
+    const day = new Date(firstDay - offset * 86_400_000);
+    if (schedule.months.has(day.getUTCMonth() + 1) && dayMatches(schedule, day)) {
+      const found = candidateInDay(day, hours, minutes, threshold, -1);
+      if (found !== undefined) {
+        return new Date(found);
       }
-    } else {
-      candidate.setUTCDate(0);
-      candidate.setUTCHours(23, 59, 0, 0);
     }
   }
-  throw new Error(
-    `cron expression ${JSON.stringify(expression)} never matches a date: check the day-of-month and month fields`,
+  throw new Error(`cron expression "${expression}" never matches a date`);
+}
+
+export function cloudflareCronExpressions(expression: string): string[] {
+  const schedule = parseCron(expression);
+  const [minute, hour, dom, month] = schedule.fields as [string, string, string, string];
+  const cloudflareDow = [...schedule.daysOfWeek]
+    .map((day) => day + 1)
+    .toSorted((a, b) => a - b)
+    .join(",");
+  if (schedule.dayOfMonthRestricted && schedule.dayOfWeekRestricted) {
+    return [`${minute} ${hour} ${dom} ${month} *`, `${minute} ${hour} * ${month} ${cloudflareDow}`];
+  }
+  if (schedule.dayOfWeekRestricted) {
+    return [`${minute} ${hour} * ${month} ${cloudflareDow}`];
+  }
+  if (schedule.dayOfMonthRestricted) {
+    return [`${minute} ${hour} ${dom} ${month} *`];
+  }
+  return [`${minute} ${hour} ${dom} ${month} *`];
+}
+
+export function cronTriggerFires(expression: string, trigger: string, scheduledAt: Date): boolean {
+  const schedule = parseCron(expression);
+  if (!cloudflareCronExpressions(expression).includes(trigger)) {
+    return false;
+  }
+  const bothRestricted = schedule.dayOfMonthRestricted && schedule.dayOfWeekRestricted;
+  const domTrigger = cloudflareCronExpressions(expression)[0] as string;
+  const domMatches = schedule.daysOfMonth.has(scheduledAt.getUTCDate());
+  return (
+    !bothRestricted ||
+    (trigger === domTrigger
+      ? domMatches
+      : !domMatches && schedule.daysOfWeek.has(scheduledAt.getUTCDay()))
   );
 }

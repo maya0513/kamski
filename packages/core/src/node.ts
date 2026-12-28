@@ -7,6 +7,16 @@ export {
   type ServerHandle,
   type ToFetchRequestOptions,
 } from "./server/node.ts";
+export {
+  acceptWebSocket,
+  prepareWebSocket,
+  settleWebSocketUpgrade,
+  type PendingWebSocket,
+  type SocketTransport,
+  type SocketUpgradeHeaders,
+  type SocketUpgradeResult,
+  type UpgradeSocket,
+} from "./server/websocket.ts";
 export { setClientIp } from "./client-ip.ts";
 export {
   copyFileWithDirs,
@@ -14,10 +24,3 @@ export {
   writeFileWithDirs,
   writeTrackedFile,
 } from "./write-file.ts";
-export {
-  acceptWebSocket,
-  prepareWebSocket,
-  settleWebSocketUpgrade,
-  type PendingWebSocket,
-  type WebSocketTransport,
-} from "./server/websocket.ts";

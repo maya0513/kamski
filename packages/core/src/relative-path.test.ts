@@ -29,3 +29,11 @@ describe("normalizeRelativePath", () => {
     expect(normalizeRelativePath("dir", "src", { reservedFirstSegment: false })).toBe("src");
   });
 });
+
+describe("relative path edges", () => {
+  it("rejects a non-string value", () => {
+    expect(() => normalizeRelativePath("dir", 42 as never)).toThrow(
+      "dir must be a relative path string",
+    );
+  });
+});

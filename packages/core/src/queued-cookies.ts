@@ -1,25 +1,25 @@
 import { requestRegistry } from "./request-registry.ts";
+const REGISTRY_KEY = Symbol.for("kamski.queuedSetCookies");
 
-const queuedSetCookies = requestRegistry<string[]>("kamski.queuedSetCookies");
+function registry(): WeakMap<Request, string[]> {
+  return requestRegistry<string[]>(REGISTRY_KEY);
+}
 
-export function queueResponseSetCookie(request: Request, setCookie: string): void {
-  const queued = queuedSetCookies.get(request);
-  if (queued === undefined) {
-    queuedSetCookies.set(request, [setCookie]);
+registry();
+
+export function queueResponseSetCookie(request: Request, cookie: string): void {
+  const existing = registry().get(request);
+  if (existing === undefined) {
+    registry().set(request, [cookie]);
   } else {
-    queued.push(setCookie);
+    existing.push(cookie);
   }
 }
 
-const NO_QUEUED: readonly string[] = Object.freeze([]);
-
-export function takeQueuedSetCookies(request: Request): readonly string[] {
-  const queued = queuedSetCookies.get(request);
-  if (queued === undefined) {
-    return NO_QUEUED;
-  }
-  queuedSetCookies.delete(request);
-  return queued;
+export function takeQueuedSetCookies(request: Request): string[] {
+  const cookies = registry().get(request) ?? [];
+  registry().delete(request);
+  return cookies;
 }
 
 export function withMutatedHeaders(
@@ -30,13 +30,14 @@ export function withMutatedHeaders(
     mutate(response.headers);
     return response;
   } catch {
-    const headers = new Headers(response.headers);
-    const existing = response.headers.getSetCookie();
-    if (existing.length > 0) {
-      headers.delete("set-cookie");
-      for (const setCookie of existing) {
-        headers.append("set-cookie", setCookie);
+    const headers = new Headers();
+    for (const [name, value] of response.headers) {
+      if (name !== "set-cookie") {
+        headers.append(name, value);
       }
+    }
+    for (const cookie of response.headers.getSetCookie()) {
+      headers.append("set-cookie", cookie);
     }
     mutate(headers);
     return new Response(response.body, {
@@ -48,13 +49,13 @@ export function withMutatedHeaders(
 }
 
 export function applyQueuedSetCookies(request: Request, response: Response): Response {
-  const queued = takeQueuedSetCookies(request);
-  if (queued.length === 0) {
+  const cookies = takeQueuedSetCookies(request);
+  if (cookies.length === 0) {
     return response;
   }
   return withMutatedHeaders(response, (headers) => {
-    for (const setCookie of queued) {
-      headers.append("set-cookie", setCookie);
+    for (const cookie of cookies) {
+      headers.append("set-cookie", cookie);
     }
   });
 }

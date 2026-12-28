@@ -132,3 +132,19 @@ describe("cron expressions", () => {
     );
   });
 });
+
+describe("cron trigger edges", () => {
+  it("fires for its own trigger without re-checking the scheduled time", () => {
+    expect(cronTriggerFires("0 9 * * *", "0 9 * * *", new Date("2026-12-15T10:00:00Z"))).toBe(true);
+  });
+
+  it("converts a full week day-of-week range to the cloudflare numbering", () => {
+    expect(cloudflareCronExpressions("0 9 * * 0-6")).toEqual(["0 9 * * *"]);
+  });
+
+  it("walks back past a matching day whose time is still ahead", () => {
+    expect(prevCronTime("0 9 * * *", new Date("2026-12-15T08:00:00Z")).toISOString()).toBe(
+      "2026-12-14T09:00:00.000Z",
+    );
+  });
+});

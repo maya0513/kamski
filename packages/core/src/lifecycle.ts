@@ -1,301 +1,350 @@
-import { assertPositiveInteger } from "./assert.ts";
-import { isRecord } from "./record.ts";
-import { requestUrlParts } from "./routing/match.ts";
+const LIFECYCLE_BRAND = Symbol.for("kamski.lifecycle");
+const HEALTH_BRAND = Symbol.for("kamski.health");
 
 export type ShutdownSignal = "SIGINT" | "SIGTERM";
 
 export interface LifecycleOptions {
-  onShutdown?: (() => Promise<void> | void) | undefined;
-  drainTimeoutMs?: number | undefined;
-  signals?: readonly ShutdownSignal[] | false | undefined;
+  drainTimeoutMs?: number;
+  onShutdown?(): void | Promise<void>;
+  signals?: ShutdownSignal[] | false;
 }
 
 export interface Lifecycle {
-  readonly shuttingDown: boolean;
+  readonly [LIFECYCLE_BRAND]: true;
   readonly drainTimeoutMs: number;
-  readonly signals: readonly ShutdownSignal[] | false;
   readonly healthPaths: Set<string>;
+  readonly shuttingDown: boolean;
+  readonly signals: ShutdownSignal[] | false;
   beginShutdown(): void;
   runShutdownHooks(): Promise<void>;
 }
 
-const DEFAULT_DRAIN_TIMEOUT_MS = 10_000;
-const DEFAULT_HEALTH_TIMEOUT_MS = 5000;
+function resolveSignals(declared: ShutdownSignal[] | false | undefined): ShutdownSignal[] | false {
+  if (declared === undefined) {
+    return ["SIGTERM", "SIGINT"];
+  }
+  if (declared === false) {
+    return false;
+  }
+  const candidate: unknown = declared;
+  if (!Array.isArray(candidate)) {
+    throw new TypeError("lifecycle signals must be an array or false");
+  }
+  for (const signal of candidate) {
+    if (signal !== "SIGTERM" && signal !== "SIGINT") {
+      throw new Error("lifecycle signals must name SIGTERM or SIGINT");
+    }
+  }
+  if (new Set(candidate).size !== candidate.length) {
+    throw new Error("lifecycle signals must not repeat a signal");
+  }
+  return [...declared];
+}
 
 export function defineLifecycle(options: LifecycleOptions = {}): Lifecycle {
-  const drainTimeoutMs = options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
-  assertPositiveInteger("lifecycle drainTimeoutMs", drainTimeoutMs);
+  const drainTimeoutMs = options.drainTimeoutMs ?? 10_000;
+  if (!Number.isInteger(drainTimeoutMs) || drainTimeoutMs < 1) {
+    throw new Error("lifecycle drainTimeoutMs must be a positive integer");
+  }
   if (options.onShutdown !== undefined && typeof options.onShutdown !== "function") {
     throw new TypeError("lifecycle onShutdown must be a function");
   }
-  const signals = options.signals ?? ["SIGTERM", "SIGINT"];
-  if (signals !== false) {
-    if (!Array.isArray(signals)) {
-      throw new TypeError("lifecycle signals must be an array or false");
-    }
-    const declared: readonly unknown[] = signals;
-    for (const signal of declared) {
-      if (signal !== "SIGTERM" && signal !== "SIGINT") {
-        throw new Error(`lifecycle signals must name SIGTERM or SIGINT: ${String(signal)}`);
-      }
-    }
-    if (new Set(signals).size !== signals.length) {
-      throw new Error("lifecycle signals must not repeat a signal");
-    }
-  }
-  const state = { hooks: null as Promise<void> | null, shuttingDown: false },
-    healthPaths = new Set<string>();
-  function runShutdownHooks(): Promise<void> {
-    state.shuttingDown = true;
-    state.hooks ??= Promise.resolve().then(async () => {
-      await options.onShutdown?.();
-    });
-    return state.hooks;
-  }
-  return {
-    beginShutdown(): void {
-      state.shuttingDown = true;
-    },
+  const signals = resolveSignals(options.signals);
+  let shuttingDown = false;
+  const hooks: { promise: Promise<void> | null } = { promise: null };
+  const lifecycle: Lifecycle = {
+    [LIFECYCLE_BRAND]: true,
     drainTimeoutMs,
-    healthPaths,
-    runShutdownHooks,
+    healthPaths: new Set<string>(),
+    signals,
     get shuttingDown(): boolean {
-      return state.shuttingDown;
+      return shuttingDown;
     },
-    signals: signals === false ? false : Object.freeze([...signals]),
+    beginShutdown(): void {
+      shuttingDown = true;
+    },
+    runShutdownHooks(): Promise<void> {
+      shuttingDown = true;
+      hooks.promise ??= Promise.resolve().then(() => options.onShutdown?.());
+      return hooks.promise;
+    },
   };
+  return lifecycle;
 }
 
 function isLifecycle(value: unknown): value is Lifecycle {
   return (
-    isRecord(value) &&
-    typeof value.beginShutdown === "function" &&
-    typeof value.runShutdownHooks === "function" &&
-    typeof value.shuttingDown === "boolean" &&
-    typeof value.drainTimeoutMs === "number" &&
-    value.healthPaths instanceof Set
+    typeof value === "object" && value !== null && Reflect.get(value, LIFECYCLE_BRAND) === true
   );
 }
 
 export function assertLifecycle(value: unknown): Lifecycle {
   if (!isLifecycle(value)) {
-    throw new TypeError("lifecycle must be the result of defineLifecycle(...)");
+    throw new TypeError("lifecycle must be declared with defineLifecycle()");
   }
   return value;
 }
 
-export type HealthCheckResult = boolean | { ok: boolean; detail?: string };
+export interface HealthCheckResult {
+  detail?: string;
+  ok: boolean;
+}
+
+export type HealthCheckOutcome = HealthCheckResult;
 
 export type HealthCheck<Ctx = unknown> = (
-  ctx: Readonly<Ctx>,
-) => HealthCheckResult | Promise<HealthCheckResult>;
+  ctx: Ctx,
+) => boolean | HealthCheckResult | Promise<boolean | HealthCheckResult>;
 
 export interface HealthOptions<Ctx = unknown> {
-  livenessPath?: string | undefined;
-  readinessPath?: string | undefined;
-  checks?: Readonly<Record<string, HealthCheck<Ctx>>> | undefined;
-  timeoutMs?: number | undefined;
-  lifecycle?: Lifecycle | undefined;
+  checks?: Record<string, HealthCheck<Ctx>>;
+  lifecycle?: Lifecycle;
+  livenessPath?: string;
+  readinessPath?: string;
+  timeoutMs?: number;
 }
 
 export interface HealthDeclaration<Ctx = unknown> {
+  readonly [HEALTH_BRAND]: true;
+  readonly checks: Record<string, HealthCheck<Ctx>>;
+  readonly lifecycle: Lifecycle | undefined;
   readonly livenessPath: string;
   readonly readinessPath: string;
-  readonly checks: Readonly<Record<string, HealthCheck<Ctx>>>;
   readonly timeoutMs: number;
-  readonly lifecycle: Lifecycle;
 }
 
-function assertHealthPath(label: string, path: string): string {
+export interface HealthOutcome {
+  body: {
+    checks: Record<string, HealthCheckResult>;
+    status: "error" | "ok";
+  };
+  status: number;
+}
+
+function hasControlChar(value: string): boolean {
+  for (const char of value) {
+    if (char <= "\u001F" || char === "\u007F") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function healthPath(value: string | undefined, fallback: string, name: string): string {
+  const path = value ?? fallback;
   if (typeof path !== "string") {
-    throw new TypeError(
-      `health ${label} must be an absolute path other than "/" without a query or fragment: ${JSON.stringify(path)}`,
-    );
+    throw new TypeError(`health ${name} must be an absolute path such as "/healthz"`);
   }
+  const normalized = path.length > 1 ? path.replace(/\/+$/u, "") : path;
   if (
-    !path.startsWith("/") ||
-    path === "/" ||
-    path.includes("?") ||
-    path.includes("#") ||
-    path.includes("//")
+    !normalized.startsWith("/") ||
+    normalized.startsWith("//") ||
+    normalized === "/" ||
+    normalized === "" ||
+    /[?#\\\s]/u.test(normalized) ||
+    hasControlChar(normalized)
   ) {
-    throw new Error(
-      `health ${label} must be an absolute path other than "/" without a query or fragment: ${JSON.stringify(path)}`,
-    );
+    throw new Error(`health ${name} must be an absolute path such as "/healthz"`);
   }
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  return normalized;
 }
 
 export function defineHealth<Ctx = unknown>(
   options: HealthOptions<Ctx> = {},
 ): HealthDeclaration<Ctx> {
-  const livenessPath = assertHealthPath("livenessPath", options.livenessPath ?? "/healthz"),
-    readinessPath = assertHealthPath("readinessPath", options.readinessPath ?? "/readyz"),
-    timeoutMs = options.timeoutMs ?? DEFAULT_HEALTH_TIMEOUT_MS,
-    lifecycle =
-      options.lifecycle === undefined ? defineLifecycle() : assertLifecycle(options.lifecycle),
-    checks = options.checks ?? {};
+  const livenessPath = healthPath(options.livenessPath, "/healthz", "livenessPath");
+  const readinessPath = healthPath(options.readinessPath, "/readyz", "readinessPath");
   if (livenessPath === readinessPath) {
     throw new Error("health livenessPath and readinessPath must differ");
   }
-  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) {
+  const timeoutMs = options.timeoutMs ?? 5000;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
     throw new Error("health timeoutMs must be an integer from 1 to 60000");
   }
-  if (!isRecord(checks)) {
-    throw new TypeError("health checks must be an object");
+  const checks = options.checks ?? {};
+  const checksCandidate: unknown = checks;
+  if (
+    typeof checksCandidate !== "object" ||
+    checksCandidate === null ||
+    Array.isArray(checksCandidate)
+  ) {
+    throw new TypeError("health checks must be an object of check functions");
   }
   for (const [name, check] of Object.entries(checks)) {
     if (name === "shutdown") {
-      throw new Error('health check name "shutdown" is reserved for the lifecycle state');
+      throw new Error('health check name "shutdown" is reserved');
     }
-    if (typeof check !== "function") {
-      throw new TypeError(`health check ${JSON.stringify(name)} must be a function`);
-    }
-    if (name.length === 0) {
-      throw new Error(`health check ${JSON.stringify(name)} must be a function`);
+    if (name === "" || typeof check !== "function") {
+      throw new TypeError(`health check "${name}" must be a function`);
     }
   }
-  lifecycle.healthPaths.add(livenessPath);
-  lifecycle.healthPaths.add(readinessPath);
-  return Object.freeze({
+  const lifecycle =
+    options.lifecycle === undefined ? undefined : assertLifecycle(options.lifecycle);
+  const health: HealthDeclaration<Ctx> = Object.freeze({
+    [HEALTH_BRAND]: true as const,
     checks: Object.freeze({ ...checks }),
     lifecycle,
     livenessPath,
     readinessPath,
     timeoutMs,
   });
+  lifecycle?.healthPaths.add(livenessPath);
+  lifecycle?.healthPaths.add(readinessPath);
+  return health;
 }
 
-function isHealthDeclaration(value: unknown): value is HealthDeclaration<never> {
-  return (
-    isRecord(value) &&
-    typeof value.livenessPath === "string" &&
-    typeof value.readinessPath === "string" &&
-    typeof value.timeoutMs === "number" &&
-    isRecord(value.checks) &&
-    isLifecycle(value.lifecycle)
-  );
+function isHealthDeclaration<Ctx>(value: unknown): value is HealthDeclaration<Ctx> {
+  return typeof value === "object" && value !== null && Reflect.get(value, HEALTH_BRAND) === true;
 }
 
-export function assertHealthDeclaration(value: unknown): HealthDeclaration<never> {
-  if (!isHealthDeclaration(value)) {
-    throw new TypeError("health must be the result of defineHealth(...)");
+export function assertHealthDeclaration<Ctx = unknown>(value: unknown): HealthDeclaration<Ctx> {
+  if (!isHealthDeclaration<Ctx>(value)) {
+    throw new TypeError("health must be declared with defineHealth()");
   }
   return value;
 }
 
-export interface HealthCheckOutcome {
-  ok: boolean;
-  detail?: string;
-}
-
-export interface HealthOutcome {
-  status: 200 | 503;
-  body: { status: "ok" | "error"; checks: Record<string, HealthCheckOutcome> };
-}
-
-async function runCheck(
-  check: HealthCheck<never>,
-  ctx: unknown,
+async function runCheck<Ctx>(
+  check: HealthCheck<Ctx>,
+  ctx: Ctx,
   timeoutMs: number,
-): Promise<HealthCheckOutcome> {
-  const timerState: { timer: ReturnType<typeof setTimeout> | undefined } = { timer: undefined };
+): Promise<HealthCheckResult> {
+  const state: { timer: ReturnType<typeof setTimeout> | null } = { timer: null };
   try {
     const result = await Promise.race([
-      Promise.resolve().then(async () => {
-        const checked = await check(ctx as never);
-        return checked;
-      }),
-      new Promise<"timeout">((resolvePromise) => {
-        timerState.timer = setTimeout(() => {
-          resolvePromise("timeout");
+      Promise.resolve().then(() => check(ctx)),
+      new Promise<"timed-out">((resolvePromise) => {
+        state.timer = setTimeout(() => {
+          resolvePromise("timed-out");
         }, timeoutMs);
       }),
     ]);
-    if (result === "timeout") {
+    if (result === "timed-out") {
       return { detail: "timed out", ok: false };
     }
     if (typeof result === "boolean") {
       return { ok: result };
     }
-    if (isRecord(result) && typeof result.ok === "boolean") {
-      return typeof result.detail === "string"
-        ? { detail: result.detail, ok: result.ok }
-        : { ok: result.ok };
+    const candidate: unknown = result;
+    if (
+      typeof candidate === "object" &&
+      candidate !== null &&
+      typeof Reflect.get(candidate, "ok") === "boolean" &&
+      (Reflect.get(candidate, "detail") === undefined ||
+        typeof Reflect.get(candidate, "detail") === "string")
+    ) {
+      return result.detail === undefined
+        ? { ok: result.ok }
+        : { detail: result.detail, ok: result.ok };
     }
     return { detail: "check returned an invalid result", ok: false };
   } catch (error) {
-    return { detail: error instanceof Error ? error.name : "check failed", ok: false };
+    return {
+      detail: error instanceof Error ? error.name : "check failed",
+      ok: false,
+    };
   } finally {
-    clearTimeout(timerState.timer);
+    clearTimeout(state.timer as ReturnType<typeof setTimeout>);
   }
 }
 
 export async function runHealth<Ctx>(
-  declaration: HealthDeclaration<Ctx>,
+  health: HealthDeclaration<Ctx>,
   kind: "liveness" | "readiness",
   ctx: Ctx,
-): Promise<HealthOutcome> {
-  const outcome = await runHealthUnchecked(declaration, kind, ctx);
-  return outcome;
-}
-
-async function runHealthUnchecked(
-  declaration: HealthDeclaration<never>,
-  kind: "liveness" | "readiness",
-  ctx: unknown,
 ): Promise<HealthOutcome> {
   if (kind === "liveness") {
     return { body: { checks: {}, status: "ok" }, status: 200 };
   }
-  const entries = Object.entries(declaration.checks),
-    outcomes = await Promise.all(
-      entries.map(async ([name, check]): Promise<[string, HealthCheckOutcome]> => [
-        name,
-        await runCheck(check, ctx, declaration.timeoutMs),
-      ]),
+  const entries = Object.entries(health.checks).toSorted(([a], [b]) => a.localeCompare(b));
+  const results = await Promise.all(
+    entries.map(
+      async ([name, check]) => [name, await runCheck(check, ctx, health.timeoutMs)] as const,
     ),
-    checks: Record<string, HealthCheckOutcome> = {};
-  for (const [name, outcome] of outcomes) {
-    checks[name] = outcome;
+  );
+  const checks: Record<string, HealthCheckResult> = {};
+  for (const [name, result] of results) {
+    checks[name] = result;
   }
-  if (declaration.lifecycle.shuttingDown) {
+  if (health.lifecycle?.shuttingDown === true) {
     checks.shutdown = { detail: "shutting down", ok: false };
   }
-  const ok = Object.values(checks).every((outcome) => outcome.ok);
-  return { body: { checks, status: ok ? "ok" : "error" }, status: ok ? 200 : 503 };
+  const ok = Object.values(checks).every((check) => check.ok);
+  return {
+    body: { checks, status: ok ? "ok" : "error" },
+    status: ok ? 200 : 503,
+  };
 }
 
-export async function healthResponse(
-  declaration: HealthDeclaration<never>,
-  request: Request,
-  ctx: () => unknown,
-): Promise<Response | null> {
-  const { pathname } = requestUrlParts(request.url);
-  let kind: "liveness" | "readiness" | null = null;
-  if (pathname === declaration.livenessPath) {
-    kind = "liveness";
-  } else if (pathname === declaration.readinessPath) {
-    kind = "readiness";
+function requestPathname(request: Request): string | null {
+  try {
+    return new URL(request.url).pathname;
+  } catch {
+    return null;
   }
-  if (kind === null) {
+}
+
+function healthKind<Ctx>(
+  health: HealthDeclaration<Ctx>,
+  pathname: string,
+): "liveness" | "readiness" | undefined {
+  if (pathname === health.livenessPath) {
+    return "liveness";
+  }
+  return pathname === health.readinessPath ? "readiness" : undefined;
+}
+
+function asCtx<Ctx>(value: unknown, health: HealthDeclaration<Ctx>): Ctx;
+function asCtx(value: unknown): unknown {
+  return value;
+}
+
+function isCtxFactory<Ctx>(value: unknown): value is () => Ctx | Promise<Ctx> {
+  return typeof value === "function";
+}
+
+function resolveHealthCtx<Ctx>(
+  health: HealthDeclaration<Ctx>,
+  kind: "liveness" | "readiness",
+  ctx: unknown,
+): Promise<Ctx> {
+  return kind === "readiness" && isCtxFactory<Ctx>(ctx)
+    ? Promise.resolve(ctx())
+    : Promise.resolve(asCtx(ctx, health));
+}
+
+export async function healthResponse<Ctx>(
+  health: HealthDeclaration<Ctx>,
+  request: Request,
+  ctx: unknown,
+): Promise<Response | null> {
+  const pathname = requestPathname(request);
+  if (pathname === null) {
+    return null;
+  }
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
+  const kind = healthKind(health, normalized);
+  if (kind === undefined) {
     return null;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
     return Response.json(
       { error: "method_not_allowed" },
-      { headers: { allow: "GET, HEAD" }, status: 405 },
+      {
+        headers: { allow: "GET, HEAD", "cache-control": "no-store" },
+        status: 405,
+      },
     );
   }
-  const outcome = await runHealthUnchecked(declaration, kind, await ctx());
-  if (request.method === "HEAD") {
-    return new Response(null, {
-      headers: { "cache-control": "no-store" },
-      status: outcome.status,
-    });
-  }
-  return Response.json(outcome.body, {
-    headers: { "cache-control": "no-store" },
+  const resolvedCtx = await resolveHealthCtx(health, kind, ctx);
+  const outcome = await runHealth(health, kind, resolvedCtx);
+  const body = JSON.stringify(outcome.body);
+  return new Response(request.method === "HEAD" ? null : body, {
+    headers: {
+      "cache-control": "no-store",
+      "content-length": String(new TextEncoder().encode(body).length),
+      "content-type": "application/json",
+    },
     status: outcome.status,
   });
 }

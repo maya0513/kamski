@@ -225,3 +225,10 @@ describe("return paths", () => {
     );
   });
 });
+
+describe("routing edges", () => {
+  it("rejects a non-string path and empty segments", () => {
+    expect(() => parsePath(42 as never)).toThrow("path must be a string");
+    expect(() => parsePath("/a//b")).toThrow("must not be empty");
+  });
+});

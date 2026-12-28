@@ -367,3 +367,32 @@ describe("bindDeferred", () => {
     }).toThrow("bindDeferred failed binding the deferred value at index 0: missing binding");
   });
 });
+
+describe("env declaration edges", () => {
+  it("treats an empty process env value as unset", () => {
+    process.env.KAMSKI_TEST_EMPTY = "";
+    try {
+      expect(lookupEnv("KAMSKI_TEST_EMPTY", undefined)).toEqual({
+        production: false,
+        value: undefined,
+      });
+    } finally {
+      delete process.env.KAMSKI_TEST_EMPTY;
+    }
+  });
+
+  it("rejects defaults that do not satisfy the declared constraints", () => {
+    expect(() => envVar.number({ default: 5, max: 3 })).toThrow(
+      "env var number default does not satisfy",
+    );
+    expect(() => envVar.boolean({ default: "yes" as never })).toThrow(
+      "env var boolean default must be a boolean",
+    );
+    expect(() => envVar.url({ default: "ftp://example.com" })).toThrow(
+      "env var url default does not satisfy",
+    );
+    expect(() => envVar.enum(["a"], { default: "b" })).toThrow(
+      "env var enum default does not satisfy",
+    );
+  });
+});

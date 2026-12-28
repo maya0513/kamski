@@ -73,7 +73,9 @@ const policy: JobIdempotencyPolicy = {
 
 describe("job claim settlement", () => {
   it("names every idempotent job in the missing store message", () => {
-    expect(() => assertDedupeStoreDeclared(stubJobs(null, policy), "the queue transport")).toThrow(
+    expect(() => {
+      assertDedupeStoreDeclared(stubJobs(null, policy), "the queue transport");
+    }).toThrow(
       'the queue transport cannot deduplicate job "alpha", job "beta" without a dedupe store: declare dedupeStore in defineJobs, because this transport has no idempotency primitive and the key must not be silently ignored',
     );
   });

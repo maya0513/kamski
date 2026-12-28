@@ -1,106 +1,25 @@
 import { withMutatedHeaders } from "./queued-cookies.ts";
 
+export const REQUEST_ID_HEADER = "x-request-id";
+
 export interface RequestSnapshot {
-  readonly method: string;
-  readonly url: string;
   readonly headers: Headers;
+  readonly method: string;
   readonly requestId: string;
+  readonly url: string;
 }
 
 export interface ResponseSnapshot {
-  readonly status: number;
-  readonly headers: Headers;
   readonly durationMs: number;
+  readonly headers: Headers;
+  readonly requestId?: string | undefined;
+  readonly status: number;
 }
-
-export const REQUEST_ID_HEADER = "x-request-id";
 
 export interface DispatchHooks<Ctx = unknown> {
-  onRequest?(request: RequestSnapshot, ctx: Ctx): void;
-  onResponse?(response: ResponseSnapshot, request: RequestSnapshot, ctx: Ctx): void;
-  onError?(error: unknown, request: RequestSnapshot, ctx: Ctx): void;
-}
-
-export function hasHookCallbacks(hooks: DispatchHooks): boolean {
-  return (
-    hooks.onRequest !== undefined || hooks.onResponse !== undefined || hooks.onError !== undefined
-  );
-}
-
-const SENSITIVE_HEADERS = new Set([
-  "authorization",
-  "cookie",
-  "proxy-authorization",
-  "set-cookie",
-  "x-api-key",
-  "x-csrf-token",
-]);
-
-function maskedHeaders(source: Headers): Headers {
-  const headers = new Headers();
-  for (const [name, value] of source) {
-    headers.set(name, SENSITIVE_HEADERS.has(name) ? "[redacted]" : value);
-  }
-  return headers;
-}
-
-const SENSITIVE_QUERY_KEY = /token|secret|password|key|auth|session/iu;
-
-function maskedUrl(raw: string, parsed: URL | undefined): string {
-  let url = parsed;
-  if (url === undefined) {
-    try {
-      url = new URL(raw);
-    } catch {
-      return raw;
-    }
-  }
-  const hasUserInfo = url.username !== "" || url.password !== "";
-  let hasSensitiveKey = false;
-  if (url.search !== "") {
-    for (const key of url.searchParams.keys()) {
-      if (SENSITIVE_QUERY_KEY.test(key)) {
-        hasSensitiveKey = true;
-        break;
-      }
-    }
-  }
-  if (!hasUserInfo && !hasSensitiveKey) {
-    return raw;
-  }
-  const masked = new URL(raw);
-  masked.username = "";
-  masked.password = "";
-  for (const key of masked.searchParams.keys()) {
-    if (SENSITIVE_QUERY_KEY.test(key)) {
-      masked.searchParams.set(key, "[redacted]");
-    }
-  }
-  return masked.toString();
-}
-
-const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
-const snapshots = new WeakMap<Request, RequestSnapshot>();
-const startedAt = new WeakMap<RequestSnapshot, number>();
-
-export function requestSnapshot(request: Request, parsedUrl?: URL): RequestSnapshot {
-  const existing = snapshots.get(request);
-  if (existing !== undefined) {
-    return existing;
-  }
-  const incoming = request.headers.get(REQUEST_ID_HEADER),
-    requestId = incoming !== null && REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID(),
-    headers = maskedHeaders(request.headers);
-  headers.set(REQUEST_ID_HEADER, requestId);
-  const snapshot = Object.freeze({
-    headers,
-    method: request.method,
-    requestId,
-    url: maskedUrl(request.url, parsedUrl),
-  });
-  snapshots.set(request, snapshot);
-  startedAt.set(snapshot, performance.now());
-  return snapshot;
+  onError?(error: unknown, snapshot: RequestSnapshot, ctx: Ctx): void;
+  onRequest?(snapshot: RequestSnapshot, ctx: Ctx): void;
+  onResponse?(response: ResponseSnapshot, snapshot: RequestSnapshot, ctx: Ctx): void;
 }
 
 export interface SnapshotState {
@@ -109,22 +28,95 @@ export interface SnapshotState {
   url?: URL;
 }
 
+const SENSITIVE_HEADER =
+  /^(?:authorization|cookie|proxy-authorization|set-cookie|x-api-key|x-csrf-token|api-key)$/u;
+const SENSITIVE_QUERY = /(?:token|secret|password|api[-_]?key|session|authorization|credential)/iu;
+const REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/u;
+
+const snapshots = new WeakMap<Request, RequestSnapshot>();
+const startedAt = new WeakMap<RequestSnapshot, number>();
+
+function maskedHeaders(headers: Headers): Headers {
+  const masked = new Headers();
+  for (const [name, value] of headers) {
+    if (name !== "set-cookie") {
+      masked.append(name, SENSITIVE_HEADER.test(name) ? "[redacted]" : value);
+    }
+  }
+  if (headers.get("set-cookie") !== null) {
+    masked.append("set-cookie", "[redacted]");
+  }
+  return masked;
+}
+
+function parseMaskedUrl(request: Request, parsed: URL | undefined): URL | null {
+  try {
+    return parsed === undefined ? new URL(request.url) : new URL(parsed.href);
+  } catch {
+    return null;
+  }
+}
+
+function maskedUrl(request: Request, parsed: URL | undefined): string {
+  const url = parseMaskedUrl(request, parsed);
+  if (url === null) {
+    return request.url;
+  }
+  const sensitiveKeys = [...url.searchParams.keys()].filter((key) => SENSITIVE_QUERY.test(key));
+  if (url.username === "" && url.password === "" && sensitiveKeys.length === 0) {
+    return parsed === undefined ? request.url : url.href;
+  }
+  url.username = "";
+  url.password = "";
+  for (const key of sensitiveKeys) {
+    url.searchParams.set(key, "[redacted]");
+  }
+  return url.href;
+}
+
+export function requestSnapshot(request: Request, parsed?: URL): RequestSnapshot {
+  const existing = snapshots.get(request);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const incoming = request.headers.get(REQUEST_ID_HEADER);
+  const requestId = incoming !== null && REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID();
+  const headers = maskedHeaders(request.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  const snapshot: RequestSnapshot = Object.freeze({
+    headers,
+    method: request.method,
+    requestId,
+    url: maskedUrl(request, parsed),
+  });
+  snapshots.set(request, snapshot);
+  startedAt.set(snapshot, performance.now());
+  return snapshot;
+}
+
 export function snapshotOf(state: SnapshotState): RequestSnapshot {
   state.snapshot ??= requestSnapshot(state.request, state.url);
   return state.snapshot;
 }
 
-export function responseSnapshot(response: Response, request?: RequestSnapshot): ResponseSnapshot {
-  const start = request === undefined ? undefined : startedAt.get(request);
+export function responseSnapshot(response: Response, snapshot?: RequestSnapshot): ResponseSnapshot {
+  const start = snapshot === undefined ? undefined : startedAt.get(snapshot);
   return Object.freeze({
     durationMs: start === undefined ? 0 : Math.max(0, performance.now() - start),
     headers: maskedHeaders(response.headers),
+    requestId: snapshot?.requestId,
     status: response.status,
   });
 }
 
-export function applyRequestId(response: Response, snapshot: RequestSnapshot | null): Response {
-  if (snapshot === null || response.headers.get(REQUEST_ID_HEADER) === snapshot.requestId) {
+export function applyRequestId(
+  response: Response,
+  snapshot: RequestSnapshot | null | undefined,
+): Response {
+  if (snapshot === null || snapshot === undefined) {
+    return response;
+  }
+  if (response.headers.get(REQUEST_ID_HEADER) === snapshot.requestId) {
     return response;
   }
   return withMutatedHeaders(response, (headers) => {
@@ -132,55 +124,57 @@ export function applyRequestId(response: Response, snapshot: RequestSnapshot | n
   });
 }
 
-export interface RequestNotice {
-  snapshot: RequestSnapshot;
-  ctx: unknown;
+export function hasHookCallbacks(hooks: DispatchHooks<never>): boolean {
+  return (
+    hooks.onRequest !== undefined || hooks.onResponse !== undefined || hooks.onError !== undefined
+  );
 }
 
-export interface ResponseNotice extends RequestNotice {
-  response: Response;
-}
-
-export interface ErrorNotice extends RequestNotice {
-  error: unknown;
-}
-
-export function safely(call: () => void): boolean {
+function safely(run: () => void): boolean {
   try {
-    call();
+    run();
     return true;
   } catch {
     return false;
   }
 }
 
-export function notifyRequest(hooks: DispatchHooks, notice: RequestNotice): void {
-  if (hooks.onRequest === undefined) {
-    return;
+function contain(result: void | Promise<void>): void {
+  const candidate: unknown = result;
+  if (candidate instanceof Promise) {
+    candidate.catch(() => null);
   }
+}
+
+export function notifyRequest<Ctx>(
+  hooks: DispatchHooks<Ctx>,
+  notice: { ctx: Ctx; snapshot: RequestSnapshot },
+): void {
   safely(() => {
-    hooks.onRequest?.(notice.snapshot, notice.ctx);
+    contain(hooks.onRequest?.(notice.snapshot, notice.ctx));
   });
 }
 
-export function notifyResponse(hooks: DispatchHooks, notice: ResponseNotice): void {
-  if (hooks.onResponse === undefined) {
-    return;
-  }
+export function notifyResponse<Ctx>(
+  hooks: DispatchHooks<Ctx>,
+  notice: { ctx: Ctx; response: Response; snapshot: RequestSnapshot },
+): void {
   safely(() => {
-    hooks.onResponse?.(
-      responseSnapshot(notice.response, notice.snapshot),
-      notice.snapshot,
-      notice.ctx,
+    contain(
+      hooks.onResponse?.(
+        responseSnapshot(notice.response, notice.snapshot),
+        notice.snapshot,
+        notice.ctx,
+      ),
     );
   });
 }
 
-export function notifyError(hooks: DispatchHooks, notice: ErrorNotice): void {
-  if (hooks.onError === undefined) {
-    return;
-  }
+export function notifyError<Ctx>(
+  hooks: DispatchHooks<Ctx>,
+  notice: { ctx: Ctx; error: unknown; snapshot: RequestSnapshot },
+): void {
   safely(() => {
-    hooks.onError?.(notice.error, notice.snapshot, notice.ctx);
+    contain(hooks.onError?.(notice.error, notice.snapshot, notice.ctx));
   });
 }

@@ -1,6 +1,4 @@
-import { assertPositiveInteger } from "./assert.ts";
-import { defineDeferred } from "./env.ts";
-import { isRecord } from "./record.ts";
+import { defineDeferred, type BindableDeferred } from "./env.ts";
 import {
   assertResolvedStoreScope,
   declaredStoreScope,
@@ -29,7 +27,7 @@ export interface EndpointIdempotencyStore {
   readonly scope: StoreScope;
   claim(
     key: string,
-    record: Omit<EndpointIdempotencyRecord, "response">,
+    record: { expiresAt: number; fingerprint: string; id: string },
     now: number,
   ): Promise<EndpointIdempotencyClaim>;
   complete(
@@ -43,69 +41,70 @@ export interface EndpointIdempotencyStore {
   release(key: string, id: string): Promise<void>;
 }
 
-export interface DeferredEndpointIdempotencyStore {
-  bind(env: unknown): void;
-  store: EndpointIdempotencyStore;
-}
-
-export function isEndpointIdempotencyStore(value: unknown): value is EndpointIdempotencyStore {
-  return (
-    isRecord(value) &&
-    typeof value.claim === "function" &&
-    typeof value.complete === "function" &&
-    typeof value.peek === "function" &&
-    typeof value.release === "function" &&
-    isStoreScope(value.scope)
-  );
-}
-
 export function assertEndpointIdempotencyStoreArgs(
   key: string,
   id: string,
   fingerprint: string,
 ): void {
   if (typeof key !== "string" || key === "" || key.length > 1024) {
-    throw new Error(
+    throw new TypeError(
       "endpoint idempotency store key must be a non-empty string of at most 1024 characters",
     );
   }
   if (typeof id !== "string" || id === "") {
-    throw new Error("endpoint idempotency store id must be a non-empty string");
+    throw new TypeError("endpoint idempotency store id must be a non-empty string");
   }
   if (typeof fingerprint !== "string" || fingerprint === "") {
-    throw new Error("endpoint idempotency store fingerprint must be a non-empty string");
+    throw new TypeError("endpoint idempotency store fingerprint must be a non-empty string");
   }
 }
 
 export function assertStoredEndpointResponse(response: StoredEndpointResponse): void {
+  const candidate: unknown = response;
+  const status: unknown =
+    typeof candidate === "object" && candidate !== null
+      ? Reflect.get(candidate, "status")
+      : undefined;
   if (
-    !isRecord(response) ||
-    !Number.isInteger(response.status) ||
-    response.status < 100 ||
-    response.status > 599 ||
-    typeof response.body !== "string" ||
-    !Array.isArray(response.headers) ||
-    !(response.headers as readonly unknown[]).every(
+    typeof candidate !== "object" ||
+    candidate === null ||
+    typeof status !== "number" ||
+    !Number.isInteger(status) ||
+    status < 100 ||
+    status > 599
+  ) {
+    throw new TypeError("stored endpoint response must declare an integer status from 100 to 599");
+  }
+  if (typeof Reflect.get(candidate, "body") !== "string") {
+    throw new TypeError("stored endpoint response must declare a string body");
+  }
+  const headers: unknown = Reflect.get(candidate, "headers");
+  if (
+    !Array.isArray(headers) ||
+    headers.some(
       (header) =>
-        Array.isArray(header) &&
-        header.length === 2 &&
-        typeof header[0] === "string" &&
-        header[0] !== "" &&
-        typeof header[1] === "string",
+        !Array.isArray(header) ||
+        header.length !== 2 ||
+        typeof header[0] !== "string" ||
+        header[0] === "" ||
+        typeof header[1] !== "string",
     )
   ) {
-    throw new Error(
-      "endpoint idempotency store response must declare an integer status from 100 to 599, a string body, and headers as [name, value] pairs",
-    );
+    throw new TypeError("stored endpoint response headers must be [name, value] pairs");
   }
 }
 
-function copyResponse(response: StoredEndpointResponse): StoredEndpointResponse {
-  return {
-    body: response.body,
-    headers: response.headers.map((header): readonly [string, string] => [header[0], header[1]]),
-    status: response.status,
-  };
+export function isEndpointIdempotencyStore(value: unknown): value is EndpointIdempotencyStore {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    isStoreScope(Reflect.get(value, "scope")) &&
+    typeof Reflect.get(value, "claim") === "function" &&
+    typeof Reflect.get(value, "complete") === "function" &&
+    typeof Reflect.get(value, "peek") === "function" &&
+    typeof Reflect.get(value, "release") === "function"
+  );
 }
 
 function copyRecord(record: EndpointIdempotencyRecord): EndpointIdempotencyRecord {
@@ -113,104 +112,128 @@ function copyRecord(record: EndpointIdempotencyRecord): EndpointIdempotencyRecor
     expiresAt: record.expiresAt,
     fingerprint: record.fingerprint,
     id: record.id,
-    response: record.response === null ? null : copyResponse(record.response),
+    response:
+      record.response === null
+        ? null
+        : {
+            body: record.response.body,
+            headers: record.response.headers.map(([name, value]) => [name, value] as const),
+            status: record.response.status,
+          },
   };
 }
 
-export function createMemoryEndpointIdempotencyStore(
-  options: { maxEntries?: number } = {},
-): EndpointIdempotencyStore {
-  const maxEntries = options.maxEntries ?? 100_000;
-  assertPositiveInteger("memory endpoint idempotency store maxEntries", maxEntries);
+export function createMemoryEndpointIdempotencyStore(options?: {
+  maxEntries?: number;
+}): EndpointIdempotencyStore {
+  const maxEntries = options?.maxEntries ?? 10_000;
+  if (!Number.isInteger(maxEntries) || maxEntries < 1) {
+    throw new Error("memory endpoint idempotency store maxEntries must be a positive integer");
+  }
   const records = new Map<string, EndpointIdempotencyRecord>();
-  const live = (key: string, now: number): EndpointIdempotencyRecord | null => {
-    const record = records.get(key);
-    if (record === undefined) {
-      return null;
+  const makeRoom = (now: number): void => {
+    if (records.size < maxEntries) {
+      return;
     }
-    if (record.expiresAt <= now) {
+    for (const [key, record] of records) {
+      if (record.expiresAt <= now) {
+        records.delete(key);
+      }
+    }
+    const excess = records.size - maxEntries + 1;
+    const earliest = [...records.entries()]
+      .toSorted((a, b) => a[1].expiresAt - b[1].expiresAt)
+      .slice(0, Math.max(0, excess));
+    for (const [key] of earliest) {
       records.delete(key);
-      return null;
     }
-    return record;
   };
   return {
     scope: "process",
-    claim: async (key, record, now): Promise<EndpointIdempotencyClaim> => {
+    async claim(
+      key: string,
+      record: { expiresAt: number; fingerprint: string; id: string },
+      now: number,
+    ): Promise<EndpointIdempotencyClaim> {
       assertEndpointIdempotencyStoreArgs(key, record.id, record.fingerprint);
-      const existing = live(key, now);
-      if (existing !== null) {
+      const existing = records.get(key);
+      if (existing !== undefined && existing.expiresAt > now) {
         return { kind: "duplicate", record: copyRecord(existing) };
       }
-      if (records.size >= maxEntries) {
-        for (const [candidate, entry] of records) {
-          if (entry.expiresAt <= now) {
-            records.delete(candidate);
-          }
-        }
+      if (existing === undefined) {
+        makeRoom(now);
       }
-      while (records.size >= maxEntries) {
-        records.delete(String(records.keys().next().value));
-      }
-      records.set(key, {
-        expiresAt: record.expiresAt,
-        fingerprint: record.fingerprint,
-        id: record.id,
-        response: null,
-      });
+      records.set(key, { ...record, response: null });
       return { kind: "claimed" };
     },
-    complete: async (key, id, response, retainUntil, now): Promise<void> => {
+    async complete(
+      key: string,
+      id: string,
+      response: StoredEndpointResponse,
+      retainUntil: number,
+      now: number,
+    ): Promise<void> {
       assertStoredEndpointResponse(response);
-      const record = records.get(key);
-      if (record === undefined || record.id !== id) {
+      const existing = records.get(key);
+      if (existing === undefined || existing.id !== id) {
         return;
       }
       if (retainUntil <= now) {
         records.delete(key);
-      } else {
-        records.set(key, { ...record, expiresAt: retainUntil, response: copyResponse(response) });
+        return;
       }
+      existing.expiresAt = retainUntil;
+      existing.response = {
+        body: response.body,
+        headers: response.headers.map(([name, value]) => [name, value] as const),
+        status: response.status,
+      };
     },
-    peek: async (key, now): Promise<EndpointIdempotencyRecord | null> => {
-      const record = live(key, now);
-      return record === null ? null : copyRecord(record);
+    async peek(key: string, now: number): Promise<EndpointIdempotencyRecord | null> {
+      const existing = records.get(key);
+      if (existing === undefined) {
+        return null;
+      }
+      if (existing.expiresAt <= now) {
+        records.delete(key);
+        return null;
+      }
+      return copyRecord(existing);
     },
-    release: async (key, id): Promise<void> => {
-      const record = records.get(key);
-      if (record?.id === id) {
+    async release(key: string, id: string): Promise<void> {
+      if (records.get(key)?.id === id) {
         records.delete(key);
       }
     },
   };
 }
 
-export function defineDeferredEndpointIdempotencyStore(
-  init: (env: unknown) => EndpointIdempotencyStore,
+export interface DeferredEndpointIdempotencyStore<Env = unknown> extends BindableDeferred<Env> {
+  readonly store: EndpointIdempotencyStore;
+}
+
+export function defineDeferredEndpointIdempotencyStore<Env = unknown>(
+  init: (env: Env | undefined) => EndpointIdempotencyStore,
   options: { scope: StoreScope },
-): DeferredEndpointIdempotencyStore {
+): DeferredEndpointIdempotencyStore<Env> {
   const scope = declaredStoreScope(options, "defineDeferredEndpointIdempotencyStore");
-  const deferred = defineDeferred((env) => {
-    const resolved = init(env);
-    assertResolvedStoreScope("defineDeferredEndpointIdempotencyStore", scope, resolved);
-    return resolved;
+  const deferred = defineDeferred<EndpointIdempotencyStore, Env>((env) => {
+    const store = init(env);
+    assertResolvedStoreScope("defineDeferredEndpointIdempotencyStore", scope, store);
+    return store;
   });
+  const store: EndpointIdempotencyStore = {
+    scope,
+    claim: async (key, record, now) => deferred.get().claim(key, record, now),
+    complete: async (key, id, response, retainUntil, now) =>
+      deferred.get().complete(key, id, response, retainUntil, now),
+    peek: async (key, now) => deferred.get().peek(key, now),
+    release: async (key, id) => deferred.get().release(key, id),
+  };
   return {
-    bind: (env: unknown): void => {
+    bind(env: Env): void {
       deferred.bind(env);
     },
-    store: {
-      scope,
-      claim: async (key, record, now): Promise<EndpointIdempotencyClaim> =>
-        deferred.get().claim(key, record, now),
-      complete: async (key, id, response, retainUntil, now): Promise<void> => {
-        await deferred.get().complete(key, id, response, retainUntil, now);
-      },
-      peek: async (key, now): Promise<EndpointIdempotencyRecord | null> =>
-        deferred.get().peek(key, now),
-      release: async (key, id): Promise<void> => {
-        await deferred.get().release(key, id);
-      },
-    },
+    store,
   };
 }

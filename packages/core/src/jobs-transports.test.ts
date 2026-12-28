@@ -49,8 +49,8 @@ describe("cloudflare queue seam", () => {
       body: { id: expect.any(String), name: "tick", payload: null },
       options: undefined,
     });
-    await expect(producer.enqueue("nope" as never, null as never)).rejects.toThrow("unknown job");
-    await expect(producer.enqueue("greet", { name: 42 } as never)).rejects.toThrow(
+    await expect(producer.enqueue("nope" as never, null)).rejects.toThrow("unknown job");
+    await expect(producer.enqueue("greet", { name: 42 })).rejects.toThrow(
       "does not match its declared schema",
     );
     await expect(producer.enqueue("tick", null, { delayMs: 43_200_001 })).rejects.toThrow(

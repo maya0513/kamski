@@ -5,119 +5,142 @@ export type Segment =
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
-function assertParamName(name: string, path: string, names: Set<string>): void {
+export function parsePath(path: string): Segment[] {
+  if (typeof path !== "string") {
+    throw new TypeError('path must be a string starting with "/"');
+  }
+  if (!path.startsWith("/")) {
+    throw new Error('path must start with "/"');
+  }
+  if (path === "/") {
+    return [];
+  }
+  const rawSegments = path.slice(1).split("/");
+  const segments: Segment[] = [];
+  const names = new Set<string>();
+  for (const [index, raw] of rawSegments.entries()) {
+    if (raw === "") {
+      throw new Error(`path segment in "${path}" must not be empty`);
+    }
+    if (!raw.includes("[") && !raw.includes("]")) {
+      segments.push({ kind: "static", value: raw });
+    } else {
+      segments.push(parseParamSegment({ count: rawSegments.length, index, names, path, raw }));
+    }
+  }
+  return segments;
+}
+
+function parseParamSegment(args: {
+  count: number;
+  index: number;
+  names: Set<string>;
+  path: string;
+  raw: string;
+}): Segment {
+  const { count, index, names, path, raw } = args;
+  const rest = /^\[\.\.\.(?<name>[^\]]*)\]$/u.exec(raw);
+  const param = /^\[(?<name>[^\]]*)\]$/u.exec(raw);
+  const match = rest ?? param;
+  if (match === null) {
+    throw new Error(`path segment "${raw}" is malformed: write [name] or [...name]`);
+  }
+  const name = raw.slice(rest === null ? 1 : 4, -1);
   if (!PARAM_NAME.test(name)) {
     throw new Error(
-      `param name ${JSON.stringify(name)} in path ${path} must start with a letter or underscore and contain letters, digits, and underscores`,
+      `path param "${name}" must start with a letter or underscore and contain only letters, digits, and underscores`,
     );
   }
   if (names.has(name)) {
-    throw new Error(
-      `param name "${name}" appears more than once in path ${path}: param names are unique within a path`,
-    );
+    throw new Error(`path param "${name}" appears more than once in "${path}"`);
   }
   names.add(name);
-}
-
-function parseSegment(raw: string, path: string, names: Set<string>): Segment {
-  if (raw.startsWith("[...") && raw.endsWith("]")) {
-    const name = raw.slice(4, -1);
-    assertParamName(name, path, names);
-    return { kind: "rest", name };
-  }
-  if (raw.startsWith("[") && raw.endsWith("]")) {
-    const name = raw.slice(1, -1);
-    assertParamName(name, path, names);
+  if (rest === null) {
     return { kind: "param", name };
   }
-  if (raw.includes("[") || raw.includes("]")) {
-    throw new Error(
-      `segment ${JSON.stringify(raw)} in path ${path} is malformed: a param segment is [name] and a rest segment is [...name]`,
-    );
+  if (index !== count - 1) {
+    throw new Error(`rest segment "[...${name}]" must be the last segment of "${path}"`);
   }
-  return { kind: "static", value: raw };
+  return { kind: "rest", name };
+}
+
+function hasControlChar(value: string): boolean {
+  for (const char of value) {
+    if (char <= "\u001F" || char === "\u007F") {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isSafeReturnPath(value: unknown): value is string {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
-    return false;
-  }
-  for (const ch of value) {
-    const code = Number(ch.codePointAt(0));
-    if (code <= 32 || code === 127 || ch === "\\") {
-      return false;
-    }
-  }
-  return true;
+  return (
+    typeof value === "string" &&
+    value.startsWith("/") &&
+    !value.startsWith("//") &&
+    !value.includes("\\") &&
+    !value.includes(" ") &&
+    !hasControlChar(value)
+  );
 }
 
-export function safeReturnPath(value: string | null | undefined, fallback: string): string {
+export function safeReturnPath(value: unknown, fallback: string): string {
   if (typeof fallback !== "string") {
-    throw new TypeError(
-      `return path fallback must be a same-origin path: ${JSON.stringify(fallback)}`,
-    );
+    throw new TypeError("return path fallback must be a same-origin path string");
   }
   if (!isSafeReturnPath(fallback)) {
-    throw new Error(`return path fallback must be a same-origin path: ${JSON.stringify(fallback)}`);
+    throw new Error("return path fallback must be a same-origin path");
   }
   return isSafeReturnPath(value) ? value : fallback;
 }
 
-export function withReturnPath(path: string, returnPath: string): string {
+export function optionalReturnPath(value: unknown): string | undefined {
+  return isSafeReturnPath(value) ? value : undefined;
+}
+
+export function withReturnPath(path: string, returnPath: unknown): string {
   if (typeof path !== "string") {
-    throw new TypeError(`path must be a same-origin path: ${JSON.stringify(path)}`);
+    throw new TypeError("path must be a same-origin path string");
   }
   if (!isSafeReturnPath(path)) {
-    throw new Error(`path must be a same-origin path: ${JSON.stringify(path)}`);
+    throw new Error("path must be a same-origin path");
   }
   if (!isSafeReturnPath(returnPath)) {
     return path;
   }
-  const url = new URL(path, "http://kamski.invalid");
-  if (url.pathname === new URL(returnPath, "http://kamski.invalid").pathname) {
+  const hashIndex = path.indexOf("#");
+  const base = hashIndex === -1 ? path : path.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : path.slice(hashIndex);
+  const queryIndex = base.indexOf("?");
+  const pathname = queryIndex === -1 ? base : base.slice(0, queryIndex);
+  const query = queryIndex === -1 ? "" : base.slice(queryIndex + 1);
+  const returnEnd = returnPath.search(/[?#]/u);
+  const returnPathname = returnEnd === -1 ? returnPath : returnPath.slice(0, returnEnd);
+  if (returnPathname === pathname) {
     return path;
   }
-  if (!url.searchParams.has("next")) {
-    url.searchParams.set("next", returnPath);
+  const params = new URLSearchParams(query);
+  if (params.has("next")) {
+    return path;
   }
-  return `${url.pathname}${url.search}${url.hash}`;
-}
-
-export function optionalReturnPath(value: string | null | undefined): string | undefined {
-  return isSafeReturnPath(value) ? value : undefined;
+  params.set("next", returnPath);
+  return `${pathname}?${params.toString()}${hash}`;
 }
 
 export function signInPath(
-  path: string,
-  returnPath: string,
-  searchParams?: URLSearchParams | string,
+  signIn: string,
+  currentPath: string,
+  search?: string | URLSearchParams,
 ): string {
-  let search = "";
-  if (typeof searchParams === "string") {
-    search = searchParams.replace(/^\?/u, "");
-  } else if (searchParams !== undefined) {
-    search = searchParams.toString();
+  let query = "";
+  if (search instanceof URLSearchParams) {
+    query = search.toString();
+  } else if (typeof search === "string") {
+    query = search.startsWith("?") ? search.slice(1) : search;
   }
-  if (search === "") {
-    return withReturnPath(path, returnPath);
+  let target = currentPath;
+  if (query !== "") {
+    target += `${target.includes("?") ? "&" : "?"}${query}`;
   }
-  const separator = returnPath.includes("?") ? "&" : "?";
-  return withReturnPath(path, `${returnPath}${separator}${search}`);
-}
-
-export function parsePath(path: string): Segment[] {
-  if (!path.startsWith("/")) {
-    throw new Error(`path must start with "/": ${path}`);
-  }
-  const raws = path.split("/").filter((raw) => raw.length > 0),
-    segments: Segment[] = [],
-    names = new Set<string>();
-  for (const [index, raw] of raws.entries()) {
-    const segment = parseSegment(raw, path, names);
-    if (segment.kind === "rest" && index !== raws.length - 1) {
-      throw new Error(`rest segment [...${segment.name}] must be the last segment in path ${path}`);
-    }
-    segments.push(segment);
-  }
-  return segments;
+  return withReturnPath(signIn, target);
 }

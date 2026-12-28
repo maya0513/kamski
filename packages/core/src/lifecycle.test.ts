@@ -204,3 +204,26 @@ describe("healthResponse", () => {
     expect(posted?.headers.get("allow")).toBe("GET, HEAD");
   });
 });
+
+describe("health edges", () => {
+  it("rejects control characters in health paths", () => {
+    expect(() => defineHealth({ livenessPath: "/health\u0001z" })).toThrow(
+      "health livenessPath must be an absolute path",
+    );
+  });
+
+  it("returns null for a request whose url does not parse", async () => {
+    const health = defineHealth();
+    const request = { method: "GET", url: "not a url" } as Request;
+    await expect(healthResponse(health, request, null)).resolves.toBeNull();
+  });
+});
+
+describe("health root path", () => {
+  it("returns null for the root path", async () => {
+    const health = defineHealth();
+    await expect(
+      healthResponse(health, new Request("http://localhost/"), null),
+    ).resolves.toBeNull();
+  });
+});

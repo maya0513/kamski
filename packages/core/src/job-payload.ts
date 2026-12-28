@@ -1,241 +1,228 @@
 import type { Issue, Schema } from "@kamski-js/validation";
-import { isRecord } from "./record.ts";
+import { errorMessage } from "./error.ts";
 
 export const MAX_JOB_MESSAGE_BYTES = 131_072;
 
-const MAX_PAYLOAD_DEPTH = 128;
-const payloadErrorBrand = Symbol("kamski.jobPayloadError");
-const encoder = new TextEncoder();
+const PAYLOAD_ERROR_BRAND = Symbol.for("kamski.jobPayloadError");
 
 export interface JobPayloadError extends Error {
-  readonly issues: readonly Issue[];
+  readonly [PAYLOAD_ERROR_BRAND]: true;
+  readonly issues?: readonly Issue[];
 }
 
-function jobPayloadError(
-  name: string,
-  detail: string,
-  issues: readonly Issue[] = [],
-): JobPayloadError {
-  const error = new Error(`job "${name}" payload ${detail}`) as JobPayloadError;
+function payloadError(message: string, issues?: readonly Issue[]): JobPayloadError {
+  const error = new Error(message) as JobPayloadError;
   error.name = "JobPayloadError";
-  Object.defineProperty(error, "issues", { value: Object.freeze([...issues]) });
-  Object.defineProperty(error, payloadErrorBrand, { value: true });
+  Object.defineProperty(error, PAYLOAD_ERROR_BRAND, { value: true });
+  if (issues !== undefined) {
+    Object.defineProperty(error, "issues", {
+      value: Object.freeze(issues.map((issue) => Object.freeze({ ...issue }))),
+    });
+  }
   return error;
 }
 
 export function isJobPayloadError(value: unknown): value is JobPayloadError {
-  return value instanceof Error && Reflect.get(value, payloadErrorBrand) === true;
+  return value instanceof Error && Reflect.get(value, PAYLOAD_ERROR_BRAND) === true;
+}
+
+export function assertPayloadSchema(name: string, schema: unknown): Schema<unknown> {
+  if (
+    typeof schema !== "object" ||
+    schema === null ||
+    typeof (schema as Schema<unknown>).run !== "function"
+  ) {
+    throw new TypeError(
+      `job "${name}" must declare a payload schema: { payload: v.null(), handler } for a job without a payload, or { payload: v.object({ ... }), handler }`,
+    );
+  }
+  return schema as Schema<unknown>;
 }
 
 function hasLoneSurrogate(text: string): boolean {
-  for (let index = 0; index < text.length; index += 1) {
-    const code = text.codePointAt(index) as number;
-    if (code >= 55_296 && code <= 57_343) {
+  for (const char of text) {
+    if (char.length === 1 && char >= "\uD800" && char <= "\uDFFF") {
       return true;
-    }
-    if (code > 65_535) {
-      index += 1;
     }
   }
   return false;
 }
 
-function canonicalString(name: string, value: string, path: string): string {
-  if (hasLoneSurrogate(value)) {
-    throw jobPayloadError(
-      name,
-      `at ${path} is not a JSON string: lone surrogates do not cross a queue`,
-    );
-  }
-  return JSON.stringify(value);
-}
-
-function canonicalValue(
-  name: string,
-  value: unknown,
-  path: string,
-  depth: number,
-  seen: Set<object>,
-): string {
-  if (depth > MAX_PAYLOAD_DEPTH) {
-    throw jobPayloadError(name, `at ${path} nests deeper than ${MAX_PAYLOAD_DEPTH} levels`);
-  }
-  if (value === null) {
-    return "null";
-  }
-  if (typeof value === "boolean") {
-    return value ? "true" : "false";
-  }
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) {
-      throw jobPayloadError(name, `at ${path} is not a finite JSON number`);
+function canonicalize(name: string, value: unknown): string {
+  const ancestors = new Set<object>();
+  const visitScalar = (current: unknown, path: string): string | null => {
+    if (current === null) {
+      return "null";
     }
-    return JSON.stringify(value === 0 ? 0 : value);
-  }
-  if (typeof value === "string") {
-    return canonicalString(name, value, path);
-  }
-  if (typeof value !== "object") {
-    throw jobPayloadError(
-      name,
-      `at ${path} is not JSON data: payloads cross a queue as JSON, so declare a schema whose output is null, a boolean, a finite number, a string, an array, or a plain object`,
-    );
-  }
-  if (seen.has(value)) {
-    throw jobPayloadError(name, `at ${path} is circular and cannot cross a queue`);
-  }
-  seen.add(value);
-  try {
-    if (Array.isArray(value)) {
-      return canonicalArray(name, value, path, depth, seen);
+    if (typeof current === "boolean") {
+      return current ? "true" : "false";
     }
-    return canonicalObject(name, value, path, depth, seen);
-  } finally {
-    seen.delete(value);
-  }
-}
-
-function canonicalArray(
-  name: string,
-  value: unknown[],
-  path: string,
-  depth: number,
-  seen: Set<object>,
-): string {
-  if (Object.getPrototypeOf(value) !== Array.prototype) {
-    throw jobPayloadError(name, `at ${path} is not a plain JSON array`);
-  }
-  if (Object.getOwnPropertySymbols(value).length > 0) {
-    throw jobPayloadError(name, `at ${path} has a symbol field that JSON would drop`);
-  }
-  for (const key of Object.keys(value)) {
-    const index = Number(key);
-    if (!Number.isInteger(index) || index < 0 || index >= value.length || String(index) !== key) {
-      throw jobPayloadError(name, `at ${path} has a non-index field "${key}" that JSON would drop`);
+    if (typeof current === "number") {
+      if (!Number.isFinite(current)) {
+        throw payloadError(`job "${name}" payload at ${path} is not a finite JSON number`);
+      }
+      return JSON.stringify(current);
     }
-  }
-  const parts: string[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!Object.hasOwn(value, index)) {
-      throw jobPayloadError(
-        name,
-        `at ${path}[${index}] is missing: sparse arrays do not cross a queue`,
+    if (typeof current === "string") {
+      if (hasLoneSurrogate(current)) {
+        throw payloadError(
+          `job "${name}" payload at ${path} contains lone surrogates and is not JSON data`,
+        );
+      }
+      return JSON.stringify(current);
+    }
+    if (typeof current !== "object") {
+      throw payloadError(`job "${name}" payload at ${path} is not JSON data`);
+    }
+    return null;
+  };
+  const visitArray = (current: unknown[], path: string, depth: number): string => {
+    if (Object.getPrototypeOf(current) !== Array.prototype) {
+      throw payloadError(`job "${name}" payload at ${path} is not a plain JSON array`);
+    }
+    for (const key of Object.keys(current)) {
+      const index = Number(key);
+      if (!Number.isInteger(index) || index < 0 || String(index) !== key) {
+        throw payloadError(
+          `job "${name}" payload at ${path} has a non-index field "${key}" that JSON would drop`,
+        );
+      }
+    }
+    const items: string[] = [];
+    for (let index = 0; index < current.length; index += 1) {
+      if (!Object.hasOwn(current, index)) {
+        throw payloadError(
+          `job "${name}" payload at ${path}[${index}] is missing: sparse arrays do not cross a queue`,
+        );
+      }
+      items.push(visit(current[index], `${path}[${index}]`, depth + 1));
+    }
+    return `[${items.join(",")}]`;
+  };
+  const visitObject = (current: object, path: string, depth: number): string => {
+    const proto: unknown = Object.getPrototypeOf(current);
+    if (proto !== Object.prototype && proto !== null) {
+      throw payloadError(`job "${name}" payload at ${path} is not a plain JSON object`);
+    }
+    const parts: string[] = [];
+    for (const key of Object.keys(current).toSorted()) {
+      if (hasLoneSurrogate(key)) {
+        throw payloadError(
+          `job "${name}" payload at ${path} contains lone surrogates and is not JSON data`,
+        );
+      }
+      const child: unknown = Reflect.get(current, key);
+      parts.push(`${JSON.stringify(key)}:${visit(child, `${path}.${key}`, depth + 1)}`);
+    }
+    return `{${parts.join(",")}}`;
+  };
+  const visit = (current: unknown, path: string, depth: number): string => {
+    const scalar = visitScalar(current, path);
+    if (scalar !== null) {
+      return scalar;
+    }
+    const object = current as object;
+    if (depth > 128) {
+      throw payloadError(`job "${name}" payload at ${path} nests deeper than 128 levels`);
+    }
+    if (ancestors.has(object)) {
+      throw payloadError(`job "${name}" payload at ${path} is circular`);
+    }
+    if (Object.getOwnPropertySymbols(object).length > 0) {
+      throw payloadError(
+        `job "${name}" payload at ${path} has a symbol field that JSON would drop`,
       );
     }
-    parts.push(canonicalValue(name, value[index], `${path}[${index}]`, depth + 1, seen));
-  }
-  return `[${parts.join(",")}]`;
+    ancestors.add(object);
+    try {
+      return Array.isArray(object)
+        ? visitArray(object, path, depth)
+        : visitObject(object, path, depth);
+    } finally {
+      ancestors.delete(object);
+    }
+  };
+  return visit(value, "$", 1);
 }
 
-function canonicalObject(
-  name: string,
-  value: object,
-  path: string,
-  depth: number,
-  seen: Set<object>,
-): string {
-  const prototype: unknown = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw jobPayloadError(
-      name,
-      `at ${path} is not a plain JSON object: class instances, Date, Map, Set, and file values do not cross a queue`,
-    );
-  }
-  if (Object.getOwnPropertySymbols(value).length > 0) {
-    throw jobPayloadError(name, `at ${path} has a symbol field that JSON would drop`);
-  }
-  const record = value as Record<string, unknown>,
-    parts: string[] = [];
-  for (const key of Object.keys(record).toSorted()) {
-    parts.push(
-      `${canonicalString(name, key, path)}:${canonicalValue(name, record[key], `${path}.${key}`, depth + 1, seen)}`,
-    );
-  }
-  return `{${parts.join(",")}}`;
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
 }
 
-export interface PreparedJobPayload {
+export function assertJobMessageSize(name: string, envelope: unknown): void {
+  const canonical = canonicalize(name, envelope);
+  if (byteLength(canonical) > MAX_JOB_MESSAGE_BYTES) {
+    throw payloadError(
+      `job "${name}" message is over the ${MAX_JOB_MESSAGE_BYTES} byte job message limit`,
+    );
+  }
+}
+
+export interface ValidatedJobPayload<Value> {
   canonical: string;
-  payload: unknown;
+  value: Value;
 }
 
-function canonicalJobPayload(name: string, value: unknown): PreparedJobPayload {
-  const canonical = canonicalValue(name, value, "$", 0, new Set());
-  if (encoder.encode(canonical).length > MAX_JOB_MESSAGE_BYTES) {
-    throw jobPayloadError(
-      name,
-      `is over the ${MAX_JOB_MESSAGE_BYTES} byte job message limit: pass an identifier and load the data in the handler instead`,
-    );
-  }
-  return { canonical, payload: JSON.parse(canonical) as unknown };
-}
-
-function runSchema(
+function runPayloadSchema<Value>(
   name: string,
-  schema: Schema<unknown>,
-  value: unknown,
-  threwDetail: string,
-): ReturnType<Schema<unknown>["run"]> {
+  schema: Schema<Value>,
+  wire: unknown,
+): ReturnType<Schema<Value>["run"]> {
   try {
-    return schema.run(value);
+    return schema.run(wire);
   } catch (error) {
-    throw jobPayloadError(
-      name,
-      `${threwDetail}: ${error instanceof Error ? error.message : "unknown error"}`,
+    throw payloadError(
+      `job "${name}" payload schema threw instead of validating: ${
+        error instanceof Error ? errorMessage(error) : "unknown error"
+      }`,
     );
   }
 }
 
-const TRANSFORM_DETAIL =
-  "schema output does not match the schema itself: a payload schema describes the wire payload, so transforms such as v.coerce are not supported";
+function secondCanonicalOf<Value>(name: string, schema: Schema<Value>, snapshot: Value): string {
+  try {
+    const second = schema.run(snapshot);
+    if (!second.ok) {
+      throw new Error("mismatch");
+    }
+    return canonicalize(name, second.value);
+  } catch {
+    throw payloadError(
+      `job "${name}" payload schema output does not match the schema itself: declare the wire payload schema without transforms`,
+    );
+  }
+}
 
-export function validateJobPayload(
+export function validateJobPayload<Value>(
   name: string,
-  schema: Schema<unknown>,
-  value: unknown,
-): PreparedJobPayload {
-  const result = runSchema(
-    name,
-    schema,
-    value === undefined ? null : value,
-    "schema threw instead of validating",
-  );
+  schema: Schema<Value>,
+  input: unknown,
+): ValidatedJobPayload<Value> {
+  const wire = input === undefined ? null : input;
+  const result = runPayloadSchema(name, schema, wire);
   if (!result.ok) {
     const detail = result.issues
       .map((issue) =>
         issue.path.length === 0 ? issue.message : `${issue.path.join(".")}: ${issue.message}`,
       )
       .join("; ");
-    throw jobPayloadError(name, `does not match its declared schema: ${detail}`, result.issues);
-  }
-  const prepared = canonicalJobPayload(name, result.value),
-    again = runSchema(name, schema, prepared.payload, TRANSFORM_DETAIL);
-  if (!again.ok || canonicalJobPayload(name, again.value).canonical !== prepared.canonical) {
-    throw jobPayloadError(name, TRANSFORM_DETAIL);
-  }
-  return prepared;
-}
-
-export function assertJobMessageSize(name: string, envelope: Record<string, unknown>): void {
-  const canonical = canonicalValue(name, envelope, "$", 0, new Set());
-  if (encoder.encode(canonical).length > MAX_JOB_MESSAGE_BYTES) {
-    throw jobPayloadError(
-      name,
-      `message is over the ${MAX_JOB_MESSAGE_BYTES} byte job message limit: pass an identifier and load the data in the handler instead`,
+    throw payloadError(
+      `job "${name}" payload does not match its declared schema: ${detail}`,
+      result.issues,
     );
   }
-}
-
-export function assertPayloadSchema(name: string, value: unknown): Schema<unknown> {
-  if (!isRecord(value) || typeof value.run !== "function") {
-    throw new TypeError(
-      `job "${name}" must declare a payload schema: { payload: v.null(), handler } for a job without a payload, or { payload: v.object({ ... }), handler }`,
+  const canonical = canonicalize(name, result.value);
+  if (byteLength(canonical) > MAX_JOB_MESSAGE_BYTES) {
+    throw payloadError(
+      `job "${name}" payload is over the ${MAX_JOB_MESSAGE_BYTES} byte job message limit`,
     );
   }
-  if (value.isOptional === true) {
-    throw new Error(
-      `job "${name}" payload schema must not be v.optional(...): undefined does not cross a queue, so declare v.null() or a union with v.null()`,
+  const snapshot = JSON.parse(canonical) as Value;
+  const secondCanonical = secondCanonicalOf(name, schema, snapshot);
+  if (secondCanonical !== canonical) {
+    throw payloadError(
+      `job "${name}" payload schema output does not match the schema itself: declare the wire payload schema without transforms`,
     );
   }
-  return value as unknown as Schema<unknown>;
+  return { canonical, value: snapshot };
 }

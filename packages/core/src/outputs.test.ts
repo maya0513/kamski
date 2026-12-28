@@ -106,3 +106,14 @@ describe("socket", () => {
     expect(isSocketOutput({})).toBe(false);
   });
 });
+
+describe("output declaration edges", () => {
+  it("rejects malformed output declarations", () => {
+    expect(() => multipart(null as never)).toThrow("multipart body must declare a schema");
+    expect(() => raw(42 as never)).toThrow("raw content type must be a media type");
+    expect(() => sse(null as never)).toThrow("sse output must declare its events");
+    expect(() => socket({} as never)).toThrow(
+      "socket output must declare receive and send message schemas",
+    );
+  });
+});

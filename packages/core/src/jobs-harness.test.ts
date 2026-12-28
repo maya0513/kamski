@@ -108,7 +108,7 @@ describe("jobs harness", () => {
     expect(() => createJobsHarness({ ctx: { done: [], jobQueue: {} }, jobs })).toThrow(
       "already declares jobQueue",
     );
-    expect(() => createJobsHarness({ ctx: null as never, jobs })).toThrow(
+    expect(() => createJobsHarness({ ctx: null, jobs })).toThrow(
       "createCtx must return an object ctx",
     );
     await Promise.resolve();

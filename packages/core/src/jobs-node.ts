@@ -1,74 +1,83 @@
 import { nextCronTime, prevCronTime } from "./cron.ts";
 import { fireScheduledOccurrence } from "./job-occurrence.ts";
-import type { AnyJobsDeclaration } from "./jobs.ts";
-import type { AnyResolvedJobSchedule } from "./job-schedule.ts";
+import type { ResolvedJobSchedule } from "./job-schedule.ts";
+import { assertJobsDeclaration, type AnyJobsDeclaration } from "./jobs.ts";
 
 export interface JobScheduleRunner {
   nextRuns(): { cron: string; id: string; job: string; next: Date }[];
   stop(): void;
 }
 
-export function startJobSchedules<Ctx>(options: {
-  ctx(): Ctx | Promise<Ctx>;
-  jobs: AnyJobsDeclaration<Ctx>;
-  onError?(error: unknown, schedule: { cron: string; id: string; job: string }): void;
+export function startJobSchedules<Ctx>(args: {
+  ctx: Ctx | (() => Promise<Ctx> | Ctx);
+  jobs: AnyJobsDeclaration;
+  onError?(error: unknown, schedule: ResolvedJobSchedule): void;
 }): JobScheduleRunner {
-  const timers = new Set<ReturnType<typeof setTimeout>>(),
-    entries: { cron: string; id: string; job: string; next: Date }[] = [];
-
-  const fire = async (schedule: AnyResolvedJobSchedule, at: Date): Promise<void> => {
-    try {
-      await fireScheduledOccurrence({
-        ctx: await options.ctx(),
-        jobs: options.jobs,
-        schedule,
-        scheduledAt: at,
-      });
-    } catch (error) {
-      if (options.onError === undefined) {
-        console.error(`scheduled job "${schedule.job}" failed`, error);
-      } else {
-        options.onError(error, schedule);
+  const jobs = assertJobsDeclaration(args.jobs, "startJobSchedules jobs");
+  let stopped = false;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const nextBySchedule = new Map<string, Date>();
+  const report = (error: unknown, schedule: ResolvedJobSchedule): void => {
+    if (args.onError !== undefined) {
+      try {
+        args.onError(error, schedule);
+      } catch {
+        return;
       }
+      return;
+    }
+    console.error(error);
+  };
+  const fire = async (schedule: ResolvedJobSchedule, scheduledAt: Date): Promise<void> => {
+    try {
+      const ctx =
+        typeof args.ctx === "function" ? await (args.ctx as () => Promise<unknown>)() : args.ctx;
+      await fireScheduledOccurrence({ ctx, jobs, schedule, scheduledAt });
+    } catch (error) {
+      report(error, schedule);
     }
   };
-
-  const scheduleOne = (schedule: AnyResolvedJobSchedule, from: Date): void => {
-    const at = nextCronTime(schedule.cron, from),
-      entry = entries.find((candidate) => candidate.id === schedule.id);
-    if (entry === undefined) {
-      entries.push({ cron: schedule.cron, id: schedule.id, job: schedule.job, next: at });
-    } else {
-      entry.next = at;
+  const arm = (schedule: ResolvedJobSchedule, from: Date): void => {
+    if (stopped) {
+      return;
     }
-    const timer = setTimeout(
-      () => {
-        timers.delete(timer);
-        scheduleOne(schedule, at);
-        void fire(schedule, at);
-      },
-      Math.max(0, at.getTime() - Date.now()),
-    );
-    (timer as { unref?(): void }).unref?.();
+    const next = nextCronTime(schedule.cron, from);
+    nextBySchedule.set(schedule.id, next);
+    const delay = Math.min(Math.max(0, next.getTime() - Date.now()), 2_147_483_647);
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      void fire(schedule, next).then(() => {
+        arm(schedule, next);
+      });
+    }, delay);
+    timer.unref();
     timers.add(timer);
   };
-
-  for (const schedule of options.jobs.schedules) {
-    scheduleOne(schedule, new Date());
+  const armCatchUp = (schedule: ResolvedJobSchedule, previous: Date): void => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      void fire(schedule, previous);
+    }, 0);
+    timer.unref();
+    timers.add(timer);
+  };
+  const now = new Date();
+  for (const schedule of jobs.schedules) {
+    arm(schedule, now);
     if (schedule.catchUp === "latest") {
-      void fire(schedule, prevCronTime(schedule.cron, new Date()));
+      armCatchUp(schedule, prevCronTime(schedule.cron, now));
     }
   }
-
   return {
     nextRuns: (): { cron: string; id: string; job: string; next: Date }[] =>
-      entries.map((entry) => ({
-        cron: entry.cron,
-        id: entry.id,
-        job: entry.job,
-        next: entry.next,
+      jobs.schedules.map((schedule) => ({
+        cron: schedule.cron,
+        id: schedule.id,
+        job: schedule.job,
+        next: nextBySchedule.get(schedule.id) as Date,
       })),
     stop: (): void => {
+      stopped = true;
       for (const timer of timers) {
         clearTimeout(timer);
       }

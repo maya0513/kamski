@@ -1,21 +1,31 @@
-export type D1Value = string | number | null | ArrayBuffer;
+export type D1Value = string | number | boolean | null | ArrayBuffer | ArrayBufferView;
 
-export interface D1AllResult<T> {
-  results: T[];
+export interface D1Result<Row = Record<string, unknown>> {
+  meta?: Record<string, unknown>;
+  results?: Row[];
+  success?: boolean;
 }
+
+export interface D1AllResult<Row = Record<string, unknown>> {
+  meta?: Record<string, unknown>;
+  results: Row[];
+  success?: boolean;
+}
+
+export type D1BatchResult<Row = Record<string, unknown>> = D1AllResult<Row>[];
 
 export interface D1PreparedStatementLike {
+  all<Row = Record<string, unknown>>(): Promise<D1AllResult<Row>>;
   bind(...values: D1Value[]): D1PreparedStatementLike;
-  first<T>(): Promise<T | null>;
-  all<T = Record<string, unknown>>(): Promise<D1AllResult<T>>;
-  run(): Promise<unknown>;
-}
-
-export interface D1BatchResult {
-  results: Record<string, unknown>[];
+  first<Row = Record<string, unknown>>(column?: string): Promise<Row | null>;
+  raw?<Row = unknown[]>(): Promise<Row[]>;
+  run(): Promise<D1Result>;
 }
 
 export interface D1DatabaseLike {
-  prepare(sql: string): D1PreparedStatementLike;
-  batch(statements: D1PreparedStatementLike[]): Promise<D1BatchResult[]>;
+  batch<Row = Record<string, unknown>>(
+    statements: D1PreparedStatementLike[],
+  ): Promise<D1BatchResult<Row>>;
+  exec?(query: string): Promise<{ count: number; duration: number }>;
+  prepare(query: string): D1PreparedStatementLike;
 }

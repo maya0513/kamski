@@ -293,3 +293,27 @@ describe("memory and json sinks", () => {
     expect(tracer.spans).toEqual([]);
   });
 });
+
+describe("observability edges", () => {
+  it("contains rejected promises from composed async hooks", async () => {
+    const declared = {
+      onRequest: async (): Promise<void> => {
+        throw new Error("async composed hook failed");
+      },
+    };
+    const hooks = composeHooks({ ...declared });
+    const snapshot = requestSnapshot(new Request("http://localhost/items"));
+    hooks.onRequest?.(snapshot, null);
+    await new Promise((resolvePromise) => {
+      setTimeout(resolvePromise, 0);
+    });
+  });
+
+  it("rejects a metrics sink without increment", () => {
+    expect(() =>
+      defineObservability({
+        metrics: { observe: () => {} } as never,
+      }),
+    ).toThrow("observability metrics must implement increment()");
+  });
+});

@@ -1,88 +1,55 @@
 import type { Schema } from "@kamski-js/validation";
 import { assertKnownKeys } from "./assert.ts";
 import {
+  assertJobDedupeStore,
+  type JobDedupeStore,
+  type JobIdempotencyPolicy,
+} from "./job-dedupe.ts";
+import { validateJobPayload } from "./job-payload.ts";
+import { resolveJob, resolveSchedules, type ResolvedJob } from "./jobs-resolve.ts";
+import {
   isResolvedJobSchedule,
-  resolveJobSchedules,
   type JobSchedule,
-  type AnyResolvedJobSchedule,
   type ResolvedJobSchedule,
 } from "./job-schedule.ts";
 import {
   resolveJobQueueDeclaration,
   type JobQueueDeclaration,
-  type AnyResolvedJobQueueDeclaration,
   type ResolvedJobQueueDeclaration,
 } from "./job-transport.ts";
-import {
-  assertJobDedupeStore,
-  assertJobIdempotencyPolicy,
-  type JobDedupeStore,
-  type JobIdempotencyPolicy,
-} from "./job-dedupe.ts";
-import { assertPayloadSchema, validateJobPayload, type PreparedJobPayload } from "./job-payload.ts";
+import type { JobQueue } from "./job-queue.ts";
 import { isRecord } from "./record.ts";
-import type { JobQueueCtx } from "./job-queue.ts";
 
-export {
-  CLOUDFLARE_JOB_DELAY_POLICY,
-  MEMORY_JOB_DELAY_POLICY,
-  wrapJobProducer,
-  type EnqueueOptions,
-  type EnqueueResult,
-  type JobDelayPolicy,
-  type JobProducer,
-  type JobProducerOverrides,
-  type JobQueue,
-  type JobQueueCtx,
-  type OccurrenceEnqueueRequest,
-  type OccurrenceEnqueueResult,
+export type {
+  EnqueueOptions,
+  EnqueueResult,
+  JobDelayPolicy,
+  JobProducer,
+  JobQueue,
+  JobQueueCtx,
 } from "./job-queue.ts";
+export type { JobSchedule, ResolvedJobSchedule } from "./job-schedule.ts";
 
-export {
-  jobFailureTransition,
-  jobQueueAccepts,
-  nextRunnableJobIndex,
-  type DeadLetter,
-  type JobFailureTransition,
-  type PendingJob,
-} from "./job-transitions.ts";
-export { isJobPayloadError, MAX_JOB_MESSAGE_BYTES, type JobPayloadError } from "./job-payload.ts";
-export {
-  createMemoryJobDedupeStore,
-  defineDeferredJobDedupeStore,
-  type DeferredJobDedupeStore,
-  type JobDedupeClaim,
-  type JobDedupeRecord,
-  type JobDedupeStore,
-  type JobIdempotencyPolicy,
-} from "./job-dedupe.ts";
-export { createMemoryJobQueue, type MemoryJobQueue } from "./jobs-memory.ts";
-
-export interface JobContext {
+export interface JobRunMeta {
   attempt: number;
   id: string;
   idempotencyKey: string | null;
-  name: string;
   scheduleId: string | null;
   scheduledAt: Date | null;
-}
-
-export interface JobRunMeta {
-  attempt?: number;
-  id?: string;
-  idempotencyKey?: string | null;
-  scheduleId?: string | null;
-  scheduledAt?: Date | null;
 }
 
 export type JobHandler<Ctx, Payload> = (
   ctx: Ctx,
   payload: Payload,
-  job: JobContext,
+  job: JobRunMeta,
 ) => Promise<void> | void;
 
-export interface JobDefinition<Ctx, Payload> {
-  handler: JobHandler<Ctx, Payload>;
+export interface JobDefinition<
+  Ctx,
+  Payload,
+  Payloads extends Record<string, unknown> = Record<string, unknown>,
+> {
+  handler: JobHandler<Ctx & { jobQueue: JobQueue<Payloads> }, Payload>;
   idempotency?: JobIdempotencyPolicy;
   maxAttempts?: number;
   payload: Schema<Payload>;
@@ -90,128 +57,49 @@ export interface JobDefinition<Ctx, Payload> {
 }
 
 export type JobDefinitions<Ctx, Payloads extends Record<string, unknown>> = {
-  [Name in keyof Payloads]: JobDefinition<JobQueueCtx<Ctx, Payloads>, Payloads[Name]>;
+  [Name in keyof Payloads]: JobDefinition<Ctx, Payloads[Name], Payloads>;
 };
 
-export type {
-  AnyResolvedJobSchedule,
-  JobSchedule,
-  JobScheduleCatchUp,
-  JobScheduleDelivery,
-  JobScheduleOverlap,
-  ResolvedJobSchedule,
-  ScheduledOccurrence,
-} from "./job-schedule.ts";
-export { scheduledOccurrenceId } from "./job-schedule.ts";
-export { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-occurrence.ts";
-export type {
-  JobProducerFactory,
-  JobProducerFactoryArgs,
-  JobQueueConsumerDeclaration,
-  JobQueueDeclaration,
-  JobQueueTransportDeclaration,
-  AnyResolvedJobQueueDeclaration,
-  AnyResolvedJobQueueTransport,
-  ResolvedJobQueueConsumer,
-  ResolvedJobQueueDeclaration,
-  ResolvedJobQueueTransport,
-} from "./job-transport.ts";
-
 export interface JobsOptions<Ctx, Payloads extends Record<string, unknown>> {
-  dedupeStore?: JobDedupeStore;
+  dedupeStore?: JobDedupeStore | null;
   jobs: JobDefinitions<Ctx, Payloads>;
+  onError?(error: unknown, job: { name: string }): void;
   queue?: JobQueueDeclaration<Ctx, Payloads>;
-  schedules?: readonly JobSchedule<Payloads>[];
-}
-
-interface ResolvedJob<Ctx> {
-  explicitMaxAttempts: boolean;
-  explicitRetryDelayMs: boolean;
-  handler: JobHandler<Ctx, never>;
-  idempotency: JobIdempotencyPolicy | null;
-  maxAttempts: number;
-  payload: Schema<unknown>;
-  retryDelayMs: number;
+  schedules?: JobSchedule[];
 }
 
 export interface JobsDeclaration<
-  Ctx,
+  Ctx = unknown,
   Payloads extends Record<string, unknown> = Record<string, unknown>,
 > {
-  dedupeStore: JobDedupeStore | null;
+  readonly dedupeStore: JobDedupeStore | null;
+  readonly __payloads?: Payloads;
   has(name: string): boolean;
   idempotency(name: string): JobIdempotencyPolicy | null;
   maxAttempts(name: string): number;
-  names: readonly string[];
-  preparePayload(name: string, payload: unknown): PreparedJobPayload;
-  queue: ResolvedJobQueueDeclaration<Ctx, Payloads>;
+  readonly names: string[];
+  readonly onError: ((error: unknown, job: { name: string }) => void) | null;
+  preparePayload(name: string, payload: unknown): { canonical: string; payload: unknown };
+  readonly queue: ResolvedJobQueueDeclaration;
   retryDelayMs(name: string): number;
-  run<Name extends keyof Payloads>(
-    ctx: Ctx,
-    name: Name,
-    payload: Payloads[Name],
-    meta?: JobRunMeta,
-  ): Promise<void>;
-  schedules: readonly ResolvedJobSchedule<Payloads>[];
+  run(ctx: Ctx, name: string, payload: unknown, meta?: Partial<JobRunMeta>): Promise<void>;
+  readonly schedules: ResolvedJobSchedule[];
 }
 
-export interface AnyJobsDeclaration<Ctx> {
-  dedupeStore: JobDedupeStore | null;
-  has(name: string): boolean;
-  idempotency(name: string): JobIdempotencyPolicy | null;
-  maxAttempts(name: string): number;
-  names: readonly string[];
-  preparePayload(name: string, payload: unknown): PreparedJobPayload;
-  queue: AnyResolvedJobQueueDeclaration;
-  retryDelayMs(name: string): number;
-  run(ctx: Ctx, name: string, payload: unknown, meta?: JobRunMeta): Promise<void>;
-  schedules: readonly AnyResolvedJobSchedule[];
-}
+export type AnyJobsDeclaration<
+  Ctx = never,
+  Payloads extends Record<string, unknown> = Record<string, unknown>,
+> = JobsDeclaration<Ctx, Payloads>;
 
-const JOB_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u;
-
-function resolveJob<Ctx>(name: string, definition: unknown): ResolvedJob<Ctx> {
-  if (!isRecord(definition)) {
-    throw new TypeError(
-      `job "${name}" must declare { payload, handler }: a bare handler has no payload schema to validate against`,
-    );
-  }
-  assertKnownKeys({
-    allowed: ["handler", "idempotency", "maxAttempts", "payload", "retryDelayMs"],
-    value: definition,
-    where: `job "${name}"`,
-  });
-  const payload = assertPayloadSchema(name, definition.payload);
-  if (typeof definition.handler !== "function") {
-    throw new TypeError(`job "${name}" handler must be a function`);
-  }
-  const maxAttempts = (definition.maxAttempts ?? 3) as number,
-    retryDelayMs = (definition.retryDelayMs ?? 1000) as number;
-  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) {
-    throw new Error(`job "${name}" maxAttempts must be an integer from 1 to 100`);
-  }
-  if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 3_600_000) {
-    throw new Error(`job "${name}" retryDelayMs must be an integer from 0 to 3600000`);
-  }
-  return {
-    explicitMaxAttempts: definition.maxAttempts !== undefined,
-    explicitRetryDelayMs: definition.retryDelayMs !== undefined,
-    handler: definition.handler as JobHandler<Ctx, never>,
-    idempotency: assertJobIdempotencyPolicy(name, definition.idempotency),
-    maxAttempts,
-    payload,
-    retryDelayMs,
-  };
-}
-
+const JOBS_BRAND = Symbol.for("kamski.jobsDeclaration");
 export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
   options: JobsOptions<Ctx, Payloads>,
 ): JobsDeclaration<Ctx, Payloads> {
   if (!isRecord(options)) {
-    throw new TypeError("defineJobs options must be an object");
+    throw new TypeError("defineJobs options must be an object declaring jobs");
   }
   assertKnownKeys({
-    allowed: ["dedupeStore", "jobs", "queue", "schedules"],
+    allowed: ["dedupeStore", "jobs", "onError", "queue", "schedules"],
     value: options,
     where: "defineJobs options",
   });
@@ -221,76 +109,131 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
   if (Object.keys(options.jobs).length === 0) {
     throw new Error("defineJobs jobs must declare at least one job");
   }
-  const resolved = new Map<string, ResolvedJob<Ctx>>();
+  if (options.onError !== undefined && typeof options.onError !== "function") {
+    throw new TypeError("defineJobs onError must be a function");
+  }
+  const resolved = new Map<string, ResolvedJob>();
   for (const [name, definition] of Object.entries(options.jobs)) {
-    if (!JOB_NAME.test(name)) {
-      throw new Error(
-        `job name ${JSON.stringify(name)} must start with a letter and contain only letters, digits, "-" and "_"`,
-      );
-    }
     resolved.set(name, resolveJob(name, definition));
   }
-  const jobOf = (name: string): ResolvedJob<Ctx> => {
+  const prepare = (name: string, payload: unknown): { canonical: string; payload: unknown } => {
     const job = resolved.get(name);
     if (job === undefined) {
       throw new Error(
-        `unknown job ${JSON.stringify(name)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
+        `unknown job "${name}": declared jobs are ${[...resolved.keys()].join(", ")}`,
+      );
+    }
+    const validated = validateJobPayload(name, job.payload, payload);
+    return { canonical: validated.canonical, payload: validated.value };
+  };
+  const schedules = resolveSchedules(options.schedules, resolved, prepare);
+  const dedupeStore = assertJobDedupeStore(options.dedupeStore);
+  const lookup = (name: string): ResolvedJob => {
+    const job = resolved.get(name);
+    if (job === undefined) {
+      throw new Error(
+        `unknown job "${name}": declared jobs are ${[...resolved.keys()].join(", ")}`,
       );
     }
     return job;
   };
-  const schedules = resolveJobSchedules<Payloads>({
-    jobInfo: (name) => resolved.get(name),
-    jobNames: [...resolved.keys()],
-    schedules: options.schedules,
-  });
   const declaration: JobsDeclaration<Ctx, Payloads> = {
-    dedupeStore: assertJobDedupeStore(options.dedupeStore),
-    has: (name: string): boolean => resolved.has(name),
-    idempotency: (name: string): JobIdempotencyPolicy | null => jobOf(name).idempotency,
-    maxAttempts: (name: string): number => jobOf(name).maxAttempts,
-    names: Object.freeze([...resolved.keys()]),
-    preparePayload: (name: string, payload: unknown): PreparedJobPayload =>
-      validateJobPayload(name, jobOf(name).payload, payload),
-    queue: resolveJobQueueDeclaration(options.queue),
-    retryDelayMs: (name: string): number => jobOf(name).retryDelayMs,
-    async run(ctx, name, payload, meta = {}): Promise<void> {
-      const jobName = name as string,
-        job = jobOf(jobName),
-        prepared = validateJobPayload(jobName, job.payload, payload);
-      await job.handler(ctx, prepared.payload as never, {
+    dedupeStore,
+    has: (name) => resolved.has(name),
+    idempotency: (name) => lookup(name).idempotency,
+    maxAttempts: (name) => lookup(name).maxAttempts,
+    names: [...resolved.keys()],
+    onError:
+      options.onError === undefined
+        ? null
+        : (error: unknown, job: { name: string }): void => {
+            options.onError?.(error, job);
+          },
+    preparePayload: prepare,
+    queue: resolveJobQueueDeclaration(options.queue) as ResolvedJobQueueDeclaration,
+    retryDelayMs: (name) => lookup(name).retryDelayMs,
+    run: async (ctx, name, payload, meta = {}) => {
+      const job = lookup(name);
+      const prepared = prepare(name, payload);
+      await job.handler(ctx as never, prepared.payload as never, {
         attempt: meta.attempt ?? 1,
         id: meta.id ?? crypto.randomUUID(),
         idempotencyKey: meta.idempotencyKey ?? null,
-        name: jobName,
         scheduleId: meta.scheduleId ?? null,
         scheduledAt: meta.scheduledAt ?? null,
       });
     },
     schedules,
   };
+  Object.defineProperty(declaration, JOBS_BRAND, { value: true });
   return Object.freeze(declaration);
 }
 
-export function assertJobsDeclaration(value: unknown): JobsDeclaration<never> {
-  if (
-    !isRecord(value) ||
-    !Array.isArray(value.names) ||
-    !Array.isArray(value.schedules) ||
-    !value.schedules.every((schedule) => isResolvedJobSchedule(schedule)) ||
-    !isRecord(value.queue) ||
-    !isRecord(value.queue.node) ||
-    !isRecord(value.queue.workers) ||
-    typeof value.run !== "function" ||
-    typeof value.has !== "function" ||
-    typeof value.preparePayload !== "function" ||
-    typeof value.idempotency !== "function" ||
-    typeof value.maxAttempts !== "function" ||
-    typeof value.retryDelayMs !== "function"
-  ) {
-    throw new TypeError(
-      "kamski server declaration jobs must be the result of defineJobs({ jobs, schedules })",
-    );
-  }
-  return value as unknown as JobsDeclaration<never>;
+function dedupeStoreShapeOk(value: object): boolean {
+  const dedupeStore: unknown = Reflect.get(value, "dedupeStore");
+  return dedupeStore === null || dedupeStore === undefined || typeof dedupeStore === "object";
 }
+
+export function isJobsDeclaration(value: unknown): value is AnyJobsDeclaration {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  if (Reflect.get(value, JOBS_BRAND) === true) {
+    return true;
+  }
+  const candidate = value as Partial<AnyJobsDeclaration>;
+  return (
+    Array.isArray(candidate.names) &&
+    candidate.names.every((name) => typeof name === "string") &&
+    typeof candidate.has === "function" &&
+    typeof candidate.maxAttempts === "function" &&
+    typeof candidate.retryDelayMs === "function" &&
+    typeof candidate.idempotency === "function" &&
+    typeof candidate.preparePayload === "function" &&
+    typeof candidate.run === "function" &&
+    Array.isArray(candidate.schedules) &&
+    candidate.schedules.every((schedule) => isResolvedJobSchedule(schedule)) &&
+    typeof Reflect.get(value, "queue") === "object" &&
+    Reflect.get(value, "queue") !== null &&
+    dedupeStoreShapeOk(value)
+  );
+}
+
+export function assertJobsDeclaration(value: unknown, where = "jobs"): AnyJobsDeclaration {
+  if (!isJobsDeclaration(value)) {
+    throw new TypeError(`${where} must be the result of defineJobs`);
+  }
+  return value;
+}
+export { createMemoryJobDedupeStore, defineDeferredJobDedupeStore } from "./job-dedupe.ts";
+export {
+  createMemoryJobQueue,
+  type MemoryJobQueue,
+  type MemoryJobQueueOptions,
+} from "./jobs-memory.ts";
+export {
+  fireScheduledOccurrence,
+  handleScheduled,
+  type ScheduledOccurrence,
+  type ScheduledOccurrenceResult,
+} from "./job-occurrence.ts";
+export {
+  wrapJobProducer,
+  CLOUDFLARE_JOB_DELAY_POLICY,
+  MEMORY_JOB_DELAY_POLICY,
+} from "./job-queue.ts";
+export {
+  jobFailureTransition,
+  jobQueueAccepts,
+  nextRunnableJobIndex,
+  type DeadLetter,
+  type PendingJob,
+} from "./job-transitions.ts";
+export { scheduledOccurrenceId } from "./job-schedule.ts";
+export { createQueueProducer, handleQueueBatch } from "./jobs-cloudflare.ts";
+export { startJobSchedules } from "./jobs-node.ts";
+export { isJobPayloadError, MAX_JOB_MESSAGE_BYTES, type JobPayloadError } from "./job-payload.ts";
+export type { JobDedupeStore, JobIdempotencyPolicy } from "./job-dedupe.ts";
+export type JobContext<Ctx, Payloads extends Record<string, unknown>> = Ctx & {
+  jobQueue: JobQueue<Payloads>;
+};

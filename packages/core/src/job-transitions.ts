@@ -26,29 +26,34 @@ export type JobFailureTransition =
   | { job: PendingJob; kind: "retry" }
   | { kind: "dead"; letter: DeadLetter };
 
-export function deadLetterOf(job: PendingJob, errorName: string, now: number): DeadLetter {
-  return {
-    attempts: job.attempt,
-    deadAt: new Date(now).toISOString(),
-    errorName,
-    id: job.id,
-    idempotencyKey: job.idempotencyKey,
-    name: job.name,
-    payload: job.payload,
-    scheduleId: job.scheduleId,
-    scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime).toISOString(),
-  };
-}
-
 export function jobFailureTransition(
   job: PendingJob,
   outcome: { errorName: string; maxAttempts: number; now: number; retryDelayMs: number },
 ): JobFailureTransition {
   if (job.attempt < outcome.maxAttempts) {
-    const delay = Math.min(outcome.retryDelayMs * 2 ** (job.attempt - 1), 2_147_483_647);
-    return { job: { ...job, attempt: job.attempt + 1, runAt: outcome.now + delay }, kind: "retry" };
+    return {
+      job: {
+        ...job,
+        attempt: job.attempt + 1,
+        runAt: outcome.now + outcome.retryDelayMs * 2 ** (job.attempt - 1),
+      },
+      kind: "retry",
+    };
   }
-  return { kind: "dead", letter: deadLetterOf(job, outcome.errorName, outcome.now) };
+  return {
+    kind: "dead",
+    letter: {
+      attempts: job.attempt,
+      deadAt: new Date(outcome.now).toISOString(),
+      errorName: outcome.errorName,
+      id: job.id,
+      idempotencyKey: job.idempotencyKey,
+      name: job.name,
+      payload: job.payload,
+      scheduleId: job.scheduleId,
+      scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime).toISOString(),
+    },
+  };
 }
 
 export function nextRunnableJobIndex(pending: readonly PendingJob[], now: number): number {

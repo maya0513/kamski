@@ -135,3 +135,19 @@ describe("notify functions", () => {
     }).not.toThrow();
   });
 });
+
+describe("hook containment edges", () => {
+  it("contains rejected promises from async hooks", async () => {
+    const snapshot = requestSnapshot(new Request("http://localhost/items"));
+    const declared = {
+      onRequest: async (): Promise<void> => {
+        throw new Error("async hook failed");
+      },
+    };
+    const hooks = { ...declared };
+    notifyRequest(hooks, { ctx: null, snapshot });
+    await new Promise((resolvePromise) => {
+      setTimeout(resolvePromise, 0);
+    });
+  });
+});

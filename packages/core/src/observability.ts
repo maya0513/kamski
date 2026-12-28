@@ -1,64 +1,161 @@
-import {
-  safely,
-  type DispatchHooks,
-  type RequestSnapshot,
-  type ResponseSnapshot,
-} from "./hooks.ts";
-import { errorMessage as messageOf } from "./error.ts";
-import { isRecord } from "./record.ts";
+import { errorMessage } from "./error.ts";
+import type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 export interface LogRecord {
-  readonly level: LogLevel;
-  readonly event: string;
-  readonly requestId?: string;
-  readonly method?: string;
-  readonly path?: string;
-  readonly status?: number;
-  readonly durationMs?: number;
-  readonly errorName?: string;
-  readonly errorMessage?: string;
+  durationMs?: number;
+  errorMessage?: string;
+  errorName?: string;
+  event: string;
+  level: LogLevel;
+  method?: string;
+  path?: string;
+  requestId?: string;
+  status?: number;
+  [key: string]: unknown;
 }
 
 export interface Logger {
   log(record: LogRecord): void;
 }
 
-export type MetricLabels = Readonly<Record<string, string>>;
+export interface MemoryLogger extends Logger {
+  readonly records: LogRecord[];
+  clear(): void;
+}
+
+export type MetricLabels = Record<string, string>;
+
+export interface MetricSample {
+  labels: MetricLabels;
+  name: string;
+  value: number;
+}
 
 export interface Metrics {
   increment(name: string, labels?: MetricLabels): void;
   observe(name: string, value: number, labels?: MetricLabels): void;
 }
 
-export type SpanAttributes = Readonly<Record<string, string | number | boolean>>;
+export interface MemoryMetrics extends Metrics {
+  clear(): void;
+  snapshot(): { counters: MetricSample[]; observations: MetricSample[] };
+}
+
+export type SpanAttributes = Record<string, string | number | boolean>;
 
 export interface Span {
   end(attributes?: SpanAttributes): void;
+}
+
+export interface FinishedSpan {
+  attributes: SpanAttributes;
+  name: string;
 }
 
 export interface Tracer {
   startSpan(name: string, attributes?: SpanAttributes): Span;
 }
 
-export type SinkSource<Ctx, Sink extends object> = Sink | ((ctx: Readonly<Ctx>) => Sink);
-
-export interface ObservabilityOptions<Ctx = unknown> {
-  logger?: SinkSource<Ctx, Logger> | undefined;
-  metrics?: SinkSource<Ctx, Metrics> | undefined;
-  tracer?: SinkSource<Ctx, Tracer> | undefined;
+export interface MemoryTracer extends Tracer {
+  readonly spans: FinishedSpan[];
+  clear(): void;
 }
 
-function resolveSink<Ctx, Sink extends object>(
-  source: SinkSource<Ctx, Sink> | undefined,
-  ctx: Ctx,
-): Sink | undefined {
-  if (typeof source === "function") {
-    const resolve: (ctx: Readonly<Ctx>) => Sink = source;
-    return resolve(ctx);
-  }
-  return source;
+export type ObservabilitySink<Ctx, Sink> = Sink | ((ctx: Ctx) => Sink);
+
+export interface ObservabilityOptions<Ctx = unknown> {
+  logger?: ObservabilitySink<Ctx, Logger>;
+  metrics?: ObservabilitySink<Ctx, Metrics>;
+  tracer?: ObservabilitySink<Ctx, Tracer>;
+}
+
+export function createMemoryLogger(): MemoryLogger {
+  const records: LogRecord[] = [];
+  return {
+    records,
+    clear(): void {
+      records.length = 0;
+    },
+    log(record: LogRecord): void {
+      records.push({ ...record });
+    },
+  };
+}
+
+export function createJsonLogger(write: (line: string) => void): Logger {
+  return {
+    log(record: LogRecord): void {
+      write(JSON.stringify(record));
+    },
+  };
+}
+
+function metricKey(name: string, labels: MetricLabels): string {
+  return `${name}\0${Object.entries(labels)
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\0")}`;
+}
+
+export function createMemoryMetrics(): MemoryMetrics {
+  const counters = new Map<string, MetricSample>();
+  const observations: MetricSample[] = [];
+  return {
+    clear(): void {
+      counters.clear();
+      observations.length = 0;
+    },
+    increment(name: string, labels: MetricLabels = {}): void {
+      const key = metricKey(name, labels);
+      const existing = counters.get(key);
+      if (existing === undefined) {
+        counters.set(key, { labels: { ...labels }, name, value: 1 });
+      } else {
+        existing.value += 1;
+      }
+    },
+    observe(name: string, value: number, labels: MetricLabels = {}): void {
+      observations.push({ labels: { ...labels }, name, value });
+    },
+    snapshot(): { counters: MetricSample[]; observations: MetricSample[] } {
+      return {
+        counters: [...counters.values()].map((sample) => ({
+          labels: { ...sample.labels },
+          name: sample.name,
+          value: sample.value,
+        })),
+        observations: observations.map((sample) => ({
+          labels: { ...sample.labels },
+          name: sample.name,
+          value: sample.value,
+        })),
+      };
+    },
+  };
+}
+
+export function createMemoryTracer(): MemoryTracer {
+  const spans: FinishedSpan[] = [];
+  return {
+    spans,
+    clear(): void {
+      spans.length = 0;
+    },
+    startSpan(name: string, attributes: SpanAttributes = {}): Span {
+      let ended = false;
+      return {
+        end(endAttributes: SpanAttributes = {}): void {
+          if (ended) {
+            return;
+          }
+          ended = true;
+          spans.push({ attributes: { ...attributes, ...endAttributes }, name });
+        },
+      };
+    },
+  };
 }
 
 function pathOf(snapshot: RequestSnapshot): string {
@@ -69,14 +166,33 @@ function pathOf(snapshot: RequestSnapshot): string {
   }
 }
 
-function assertSink(name: string, source: unknown, methods: readonly string[]): void {
-  if (source === undefined || typeof source === "function") {
-    return;
+function isSinkResolver<Ctx, Sink>(sink: ObservabilitySink<Ctx, Sink>): sink is (ctx: Ctx) => Sink {
+  return typeof sink === "function";
+}
+
+function resolveSink<Ctx, Sink>(
+  sink: ObservabilitySink<Ctx, Sink> | undefined,
+  ctx: Ctx,
+): Sink | undefined {
+  if (sink === undefined) {
+    return undefined;
   }
-  for (const method of methods) {
-    if (!isRecord(source) || typeof source[method] !== "function") {
-      throw new TypeError(`observability ${name} must implement ${method}()`);
-    }
+  return isSinkResolver(sink) ? sink(ctx) : sink;
+}
+
+function safely(run: () => void): boolean {
+  try {
+    run();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function contain(result: void | Promise<void>): void {
+  const candidate: unknown = result;
+  if (candidate instanceof Promise) {
+    candidate.catch(() => null);
   }
 }
 
@@ -88,28 +204,40 @@ export function defineObservability<Ctx = unknown>(
     options.metrics === undefined &&
     options.tracer === undefined
   ) {
-    throw new Error("defineObservability requires at least one of logger, metrics, or tracer");
+    throw new Error("observability must declare at least one of logger, metrics, or tracer");
   }
-  assertSink("logger", options.logger, ["log"]);
-  assertSink("metrics", options.metrics, ["increment", "observe"]);
-  assertSink("tracer", options.tracer, ["startSpan"]);
-  const spans = new WeakMap<RequestSnapshot, Span>();
-  const endSpan = (snapshot: RequestSnapshot, attributes: SpanAttributes): void => {
-    const span = spans.get(snapshot);
-    if (span !== undefined) {
-      spans.delete(snapshot);
-      safely(() => {
-        span.end(attributes);
-      });
+  if (
+    options.logger !== undefined &&
+    typeof options.logger !== "function" &&
+    typeof options.logger.log !== "function"
+  ) {
+    throw new TypeError("observability logger must implement log()");
+  }
+  if (options.metrics !== undefined && typeof options.metrics !== "function") {
+    if (typeof options.metrics.increment !== "function") {
+      throw new TypeError("observability metrics must implement increment()");
     }
-  };
+    if (typeof options.metrics.observe !== "function") {
+      throw new TypeError("observability metrics must implement observe()");
+    }
+  }
+  if (
+    options.tracer !== undefined &&
+    typeof options.tracer !== "function" &&
+    typeof options.tracer.startSpan !== "function"
+  ) {
+    throw new TypeError("observability tracer must implement startSpan()");
+  }
+  const states = new WeakMap<RequestSnapshot, { errorName?: string; span?: Span }>();
   return {
-    onError: (error, snapshot, ctx): void => {
-      const errorName = error instanceof Error ? error.name : "NonError",
-        errorMessage = messageOf(error);
+    onError(error: unknown, snapshot: RequestSnapshot, ctx: Ctx): void {
+      const errorName = error instanceof Error ? error.name : "NonError";
+      const state = states.get(snapshot) ?? {};
+      state.errorName = errorName;
+      states.set(snapshot, state);
       safely(() => {
         resolveSink(options.logger, ctx)?.log({
-          errorMessage,
+          errorMessage: errorMessage(error),
           errorName,
           event: "http.request.failed",
           level: "error",
@@ -123,183 +251,90 @@ export function defineObservability<Ctx = unknown>(
           method: snapshot.method,
         });
       });
-      endSpan(snapshot, { errorName });
     },
-    onRequest: (snapshot, ctx): void => {
+    onRequest(snapshot: RequestSnapshot, ctx: Ctx): void {
       safely(() => {
-        const tracer = resolveSink(options.tracer, ctx);
-        if (tracer !== undefined) {
-          spans.set(
-            snapshot,
-            tracer.startSpan("http.request", {
-              method: snapshot.method,
-              path: pathOf(snapshot),
-              requestId: snapshot.requestId,
-            }),
-          );
+        const span = resolveSink(options.tracer, ctx)?.startSpan("http.request", {
+          method: snapshot.method,
+          path: pathOf(snapshot),
+          requestId: snapshot.requestId,
+        });
+        if (span !== undefined) {
+          const state = states.get(snapshot) ?? {};
+          state.span = span;
+          states.set(snapshot, state);
         }
       });
     },
-    onResponse: (response: ResponseSnapshot, snapshot, ctx): void => {
-      const labels = { method: snapshot.method, status: String(response.status) };
+    onResponse(response: ResponseSnapshot, snapshot: RequestSnapshot, ctx: Ctx): void {
+      const path = pathOf(snapshot);
       safely(() => {
         resolveSink(options.logger, ctx)?.log({
           durationMs: response.durationMs,
           event: "http.request.completed",
           level: response.status >= 500 ? "warn" : "info",
           method: snapshot.method,
-          path: pathOf(snapshot),
+          path,
           requestId: snapshot.requestId,
           status: response.status,
         });
       });
       safely(() => {
         const metrics = resolveSink(options.metrics, ctx);
-        metrics?.increment("http_requests_total", labels);
-        metrics?.observe("http_request_duration_ms", response.durationMs, labels);
+        metrics?.increment("http_requests_total", {
+          method: snapshot.method,
+          status: String(response.status),
+        });
+        metrics?.observe("http_request_duration_ms", response.durationMs, {
+          method: snapshot.method,
+          status: String(response.status),
+        });
       });
-      endSpan(snapshot, { durationMs: response.durationMs, status: response.status });
+      safely(() => {
+        const state = states.get(snapshot);
+        const span =
+          state?.span ??
+          resolveSink(options.tracer, ctx)?.startSpan("http.request", {
+            method: snapshot.method,
+            path,
+            requestId: snapshot.requestId,
+          });
+        span?.end({
+          durationMs: response.durationMs,
+          status: response.status,
+          ...(state?.errorName === undefined ? {} : { errorName: state.errorName }),
+        });
+        states.delete(snapshot);
+      });
     },
   };
 }
 
-export function composeHooks<Ctx>(
-  ...hooksList: readonly (DispatchHooks<Ctx> | undefined)[]
+export function composeHooks<Ctx = unknown>(
+  ...hooks: readonly (DispatchHooks<Ctx> | undefined)[]
 ): DispatchHooks<Ctx> {
-  const present = hooksList.filter((hooks): hooks is DispatchHooks<Ctx> => hooks !== undefined);
+  const present = hooks.filter((hook) => hook !== undefined);
   return {
-    onError: (error, snapshot, ctx): void => {
-      for (const hooks of present) {
+    onError(error: unknown, snapshot: RequestSnapshot, ctx: Ctx): void {
+      for (const hook of present) {
         safely(() => {
-          hooks.onError?.(error, snapshot, ctx);
+          contain(hook.onError?.(error, snapshot, ctx));
         });
       }
     },
-    onRequest: (snapshot, ctx): void => {
-      for (const hooks of present) {
+    onRequest(snapshot: RequestSnapshot, ctx: Ctx): void {
+      for (const hook of present) {
         safely(() => {
-          hooks.onRequest?.(snapshot, ctx);
+          contain(hook.onRequest?.(snapshot, ctx));
         });
       }
     },
-    onResponse: (response, snapshot, ctx): void => {
-      for (const hooks of present) {
+    onResponse(response: ResponseSnapshot, snapshot: RequestSnapshot, ctx: Ctx): void {
+      for (const hook of present) {
         safely(() => {
-          hooks.onResponse?.(response, snapshot, ctx);
+          contain(hook.onResponse?.(response, snapshot, ctx));
         });
       }
-    },
-  };
-}
-
-export function createJsonLogger(write: (line: string) => void): Logger {
-  return {
-    log: (record): void => {
-      write(JSON.stringify(record));
-    },
-  };
-}
-
-export interface MemoryLogger extends Logger {
-  readonly records: LogRecord[];
-  clear(): void;
-}
-
-export function createMemoryLogger(): MemoryLogger {
-  const records: LogRecord[] = [];
-  return {
-    clear: (): void => {
-      records.length = 0;
-    },
-    log: (record): void => {
-      records.push(Object.freeze({ ...record }));
-    },
-    records,
-  };
-}
-
-export interface MetricSample {
-  readonly name: string;
-  readonly labels: Record<string, string>;
-  readonly value: number;
-}
-
-export interface MemoryMetrics extends Metrics {
-  snapshot(): { counters: MetricSample[]; observations: MetricSample[] };
-  clear(): void;
-}
-
-function metricKey(name: string, labels: MetricLabels): string {
-  return `${name}\n${Object.entries(labels)
-    .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n")}`;
-}
-
-export function createMemoryMetrics(): MemoryMetrics {
-  const counters = new Map<string, MetricSample>(),
-    observations: MetricSample[] = [];
-  return {
-    clear: (): void => {
-      counters.clear();
-      observations.length = 0;
-    },
-    increment: (name, labels = {}): void => {
-      const key = metricKey(name, labels),
-        existing = counters.get(key);
-      counters.set(key, {
-        labels: { ...labels },
-        name,
-        value: (existing?.value ?? 0) + 1,
-      });
-    },
-    observe: (name, value, labels = {}): void => {
-      observations.push({ labels: { ...labels }, name, value });
-    },
-    snapshot: () => ({
-      counters: [...counters.values()].map((sample) => ({
-        labels: { ...sample.labels },
-        name: sample.name,
-        value: sample.value,
-      })),
-      observations: observations.map((sample) => ({
-        labels: { ...sample.labels },
-        name: sample.name,
-        value: sample.value,
-      })),
-    }),
-  };
-}
-
-export interface FinishedSpan {
-  readonly name: string;
-  readonly attributes: Record<string, string | number | boolean>;
-}
-
-export interface MemoryTracer extends Tracer {
-  readonly spans: FinishedSpan[];
-  clear(): void;
-}
-
-export function createMemoryTracer(): MemoryTracer {
-  const spans: FinishedSpan[] = [];
-  return {
-    clear: (): void => {
-      spans.length = 0;
-    },
-    spans,
-    startSpan: (name, attributes = {}): Span => {
-      const collected: Record<string, string | number | boolean> = { ...attributes };
-      let ended = false;
-      return {
-        end: (endAttributes = {}): void => {
-          if (ended) {
-            return;
-          }
-          ended = true;
-          spans.push({ attributes: { ...collected, ...endAttributes }, name });
-        },
-      };
     },
   };
 }

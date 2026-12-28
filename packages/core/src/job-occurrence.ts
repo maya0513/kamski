@@ -1,87 +1,147 @@
+import { cloudflareCronExpressions, cronTriggerFires } from "./cron.ts";
 import {
   claimScheduledOccurrence,
   releaseScheduledClaims,
   settleScheduledOccurrence,
 } from "./job-claim.ts";
-import {
-  ENQUEUE_OCCURRENCE,
-  occurrenceEnqueueOf,
-  type JobProducer,
-  type JobQueue,
-  type OccurrenceEnqueueRequest,
-} from "./job-queue.ts";
-import { scheduledOccurrenceId, type AnyResolvedJobSchedule } from "./job-schedule.ts";
-import type { AnyJobsDeclaration } from "./jobs.ts";
-import { isRecord } from "./record.ts";
+import { occurrenceEnqueueOf, type JobQueue } from "./job-queue.ts";
+import { scheduledOccurrenceId, type ResolvedJobSchedule } from "./job-schedule.ts";
+import { assertJobsDeclaration, type AnyJobsDeclaration } from "./jobs.ts";
 
-export type ScheduledOccurrenceResult =
-  | { kind: "duplicate"; occurrenceId: string; scheduleId: string; scheduledAt: Date }
-  | { kind: "enqueued"; occurrenceId: string; scheduleId: string; scheduledAt: Date }
-  | { kind: "ran"; occurrenceId: string; scheduleId: string; scheduledAt: Date }
-  | { kind: "skipped-overlap"; occurrenceId: string; scheduleId: string; scheduledAt: Date };
-
-interface DirectState {
-  completed: string[];
-  completedSet: Set<string>;
-  runningOccurrences: Set<string>;
-  runningSchedules: Set<string>;
-}
-
-const directStates = new WeakMap<object, DirectState>();
-const MAX_COMPLETED_OCCURRENCES = 4096;
-
-function directStateOf(jobs: object): DirectState {
-  let state = directStates.get(jobs);
-  if (state === undefined) {
-    state = {
-      completed: [],
-      completedSet: new Set(),
-      runningOccurrences: new Set(),
-      runningSchedules: new Set(),
-    };
-    directStates.set(jobs, state);
-  }
-  return state;
-}
-
-function queueOf<Payloads extends Record<string, unknown>>(
-  ctx: unknown,
-  declared: JobProducer<Payloads> | JobQueue<Payloads> | null | undefined,
-): JobProducer<Payloads> | JobQueue<Payloads> | null {
-  if (declared !== undefined && declared !== null) {
-    return declared;
-  }
-  if (isRecord(ctx)) {
-    const queue: unknown = ctx.jobQueue;
-    if (isRecord(queue) && typeof queue.enqueue === "function") {
-      return queue as unknown as JobProducer<Payloads> | JobQueue<Payloads>;
-    }
-  }
-  return null;
-}
-
-export async function fireScheduledOccurrence<Ctx, Payloads extends Record<string, unknown>>(args: {
-  ctx: Ctx;
-  jobs: AnyJobsDeclaration<Ctx>;
-  queue?: JobProducer<Payloads> | JobQueue<Payloads> | null;
-  schedule: AnyResolvedJobSchedule;
+export interface ScheduledOccurrence {
+  occurrenceId: string;
+  schedule: ResolvedJobSchedule;
   scheduledAt: Date;
-}): Promise<ScheduledOccurrenceResult> {
-  const { jobs, schedule } = args,
-    scheduledTime = args.scheduledAt.getTime(),
-    occurrenceId = scheduledOccurrenceId(schedule.id, scheduledTime),
-    base = { occurrenceId, scheduleId: schedule.id, scheduledAt: args.scheduledAt },
-    idempotent = jobs.idempotency(schedule.job) !== null,
-    idempotencyKey = idempotent ? occurrenceId : null;
-  if (schedule.delivery === "direct") {
-    const state = directStateOf(jobs);
-    if (state.completedSet.has(occurrenceId) || state.runningOccurrences.has(occurrenceId)) {
-      return { ...base, kind: "duplicate" };
+}
+
+export interface ScheduledOccurrenceResult {
+  kind: "duplicate" | "enqueued" | "ran" | "skipped-overlap";
+  occurrenceId: string;
+  scheduleId: string;
+  scheduledAt: Date;
+}
+
+const COMPLETED_OCCURRENCE_LIMIT = 4096;
+
+interface OccurrenceRegistry {
+  active: Map<string, string>;
+  occurrences: Map<string, "claimed" | "completed">;
+}
+
+const registries = new WeakMap<object, OccurrenceRegistry>();
+
+function registryOf(owner: object): OccurrenceRegistry {
+  let registry = registries.get(owner);
+  if (registry === undefined) {
+    registry = { active: new Map(), occurrences: new Map() };
+    registries.set(owner, registry);
+  }
+  return registry;
+}
+
+export function claimInProcessOccurrence(
+  owner: object,
+  schedule: ResolvedJobSchedule,
+  occurrenceId: string,
+): "claimed" | "duplicate" | "skipped-overlap" {
+  const registry = registryOf(owner);
+  if (registry.occurrences.has(occurrenceId)) {
+    return "duplicate";
+  }
+  if (schedule.overlap === "skip" && registry.active.has(schedule.id)) {
+    return "skipped-overlap";
+  }
+  registry.occurrences.set(occurrenceId, "claimed");
+  if (schedule.overlap === "skip") {
+    registry.active.set(schedule.id, occurrenceId);
+  }
+  return "claimed";
+}
+
+export function settleInProcessOccurrence(
+  owner: object,
+  scheduleId: string,
+  occurrenceId: string,
+  outcome: "completed" | "dead",
+): void {
+  const registry = registryOf(owner);
+  if (registry.active.get(scheduleId) === occurrenceId) {
+    registry.active.delete(scheduleId);
+  }
+  if (outcome === "dead") {
+    registry.occurrences.delete(occurrenceId);
+    return;
+  }
+  registry.occurrences.delete(occurrenceId);
+  registry.occurrences.set(occurrenceId, "completed");
+  let completed = 0;
+  for (const state of registry.occurrences.values()) {
+    if (state === "completed") {
+      completed += 1;
     }
-    if (schedule.overlap === "skip" && state.runningSchedules.has(schedule.id)) {
-      return { ...base, kind: "skipped-overlap" };
+  }
+  for (const [id, state] of registry.occurrences) {
+    if (completed <= COMPLETED_OCCURRENCE_LIMIT) {
+      break;
     }
-    const claimed = await claimScheduledOccurrence({
+    if (state === "completed") {
+      registry.occurrences.delete(id);
+      completed -= 1;
+    }
+  }
+}
+
+export function releaseInProcessActive(
+  owner: object,
+  scheduleId: string,
+  occurrenceId: string,
+): void {
+  const registry = registryOf(owner);
+  if (registry.active.get(scheduleId) === occurrenceId) {
+    registry.active.delete(scheduleId);
+  }
+}
+
+export function releaseInProcessOccurrence(
+  owner: object,
+  scheduleId: string,
+  occurrenceId: string,
+): void {
+  settleInProcessOccurrence(owner, scheduleId, occurrenceId, "dead");
+}
+
+async function releaseQuietly(action: () => Promise<void>): Promise<boolean> {
+  try {
+    await action();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface FireContext {
+  ctx: unknown;
+  jobs: AnyJobsDeclaration;
+  occurrenceId: string;
+  policy: ReturnType<AnyJobsDeclaration["idempotency"]>;
+  result(kind: ScheduledOccurrenceResult["kind"]): ScheduledOccurrenceResult;
+  schedule: ResolvedJobSchedule;
+  scheduledAt: Date;
+}
+
+async function runDirect(fire: FireContext): Promise<void> {
+  await fire.jobs.run(fire.ctx as never, fire.schedule.job, fire.schedule.payload, {
+    id: fire.occurrenceId,
+    idempotencyKey: fire.policy === null ? null : fire.occurrenceId,
+    scheduleId: fire.schedule.id,
+    scheduledAt: fire.scheduledAt,
+  });
+}
+
+async function fireDirect(fire: FireContext): Promise<ScheduledOccurrenceResult> {
+  const { jobs, occurrenceId, schedule } = fire;
+  if (jobs.dedupeStore !== null) {
+    const claim = await claimScheduledOccurrence({
       dedupeOccurrence: true,
       jobName: schedule.job,
       jobs,
@@ -89,36 +149,14 @@ export async function fireScheduledOccurrence<Ctx, Payloads extends Record<strin
       overlap: schedule.overlap,
       scheduleId: schedule.id,
     });
-    if (claimed.kind !== "claimed") {
-      return { ...base, kind: claimed.kind };
+    if (claim.kind !== "claimed") {
+      return fire.result(claim.kind);
     }
-    state.runningOccurrences.add(occurrenceId);
-    state.runningSchedules.add(schedule.id);
     try {
-      await jobs.run(args.ctx, schedule.job, schedule.payload, {
-        id: occurrenceId,
-        idempotencyKey,
-        scheduleId: schedule.id,
-        scheduledAt: args.scheduledAt,
-      });
+      await runDirect(fire);
     } catch (error) {
-      await settleScheduledOccurrence({
-        jobName: schedule.job,
-        jobs,
-        occurrenceId,
-        outcome: "dead",
-        scheduleId: schedule.id,
-      }).catch(() => {});
+      await releaseQuietly(() => releaseScheduledClaims(jobs, { ...claim, occurrenceId }));
       throw error;
-    } finally {
-      state.runningOccurrences.delete(occurrenceId);
-      state.runningSchedules.delete(schedule.id);
-    }
-    state.completed.push(occurrenceId);
-    state.completedSet.add(occurrenceId);
-    if (state.completed.length > MAX_COMPLETED_OCCURRENCES) {
-      const evicted = state.completed.shift() as string;
-      state.completedSet.delete(evicted);
     }
     await settleScheduledOccurrence({
       jobName: schedule.job,
@@ -127,68 +165,175 @@ export async function fireScheduledOccurrence<Ctx, Payloads extends Record<strin
       outcome: "completed",
       scheduleId: schedule.id,
     });
-    return { ...base, kind: "ran" };
+    return fire.result("ran");
   }
-  const queue = queueOf(args.ctx, args.queue);
-  if (queue === null) {
-    throw new Error(
-      `scheduled job "${schedule.job}" declares delivery "enqueue" but the ctx has no jobQueue: the framework fills ctx.jobQueue from the defineJobs queue declaration in the generated entry, so declare jobs in defineServer({ jobs }) or pass the queue to fireScheduledOccurrence`,
-    );
-  }
-  const claimed = await claimScheduledOccurrence({
-    dedupeOccurrence: !idempotent,
-    jobName: schedule.job,
-    jobs,
-    occurrenceId,
-    overlap: schedule.overlap,
-    scheduleId: schedule.id,
-  });
-  if (claimed.kind !== "claimed") {
-    return { ...base, kind: claimed.kind };
+  const claimed = claimInProcessOccurrence(jobs, schedule, occurrenceId);
+  if (claimed !== "claimed") {
+    return fire.result(claimed);
   }
   try {
-    const request: OccurrenceEnqueueRequest = {
-        idempotencyKey,
-        name: schedule.job,
-        occurrenceId,
-        overlap: schedule.overlap,
-        payload: schedule.payload,
-        scheduleId: schedule.id,
-        scheduledTime,
-      },
-      named: unknown = (queue as { enqueueOccurrence?: unknown }).enqueueOccurrence,
-      plainEnqueue = async (): Promise<"duplicate" | "enqueued"> => {
-        const result = await queue.enqueue(schedule.job as never, schedule.payload as never, {
-          id: occurrenceId,
-          ...(idempotencyKey === null ? {} : { idempotencyKey }),
-        });
-        return result.kind;
-      };
-    const kind = await (async (): Promise<"duplicate" | "enqueued" | "skipped-overlap"> => {
-      if (typeof named === "function") {
-        const result = await (named as JobProducer["enqueueOccurrence"] & object).call(
-          queue,
-          request,
-        );
-        return result.kind;
-      }
-      if (named === null) {
-        return plainEnqueue();
-      }
-      const occurrenceQueue = occurrenceEnqueueOf(queue);
-      if (occurrenceQueue === null) {
-        return plainEnqueue();
-      }
-      const result = await occurrenceQueue[ENQUEUE_OCCURRENCE](request);
-      return result.kind;
-    })();
-    if (kind !== "enqueued") {
-      await releaseScheduledClaims(jobs, claimed.claims);
-      return { ...base, kind };
-    }
-    return { ...base, kind: "enqueued" };
+    await runDirect(fire);
   } catch (error) {
-    await releaseScheduledClaims(jobs as AnyJobsDeclaration<never>, claimed.claims).catch(() => {});
+    releaseInProcessOccurrence(jobs, schedule.id, occurrenceId);
     throw error;
   }
+  settleInProcessOccurrence(jobs, schedule.id, occurrenceId, "completed");
+  return fire.result("ran");
+}
+
+async function plainEnqueue(
+  fire: FireContext,
+  queue: JobQueue,
+): Promise<ScheduledOccurrenceResult> {
+  const { jobs, occurrenceId, policy, schedule } = fire;
+  const enqueue = async (): Promise<"duplicate" | "enqueued"> => {
+    const enqueued = await queue.enqueue(schedule.job, schedule.payload, {
+      id: occurrenceId,
+      ...(policy === null ? {} : { idempotencyKey: occurrenceId }),
+    });
+    return enqueued.kind;
+  };
+  if (jobs.dedupeStore !== null) {
+    const claim = await claimScheduledOccurrence({
+      dedupeOccurrence: true,
+      jobName: schedule.job,
+      jobs,
+      occurrenceId,
+      overlap: schedule.overlap,
+      scheduleId: schedule.id,
+    });
+    if (claim.kind !== "claimed") {
+      return fire.result(claim.kind);
+    }
+    try {
+      if ((await enqueue()) === "duplicate") {
+        await releaseQuietly(() =>
+          releaseScheduledClaims(jobs, {
+            activeKey: claim.activeKey,
+            occurrenceId,
+            occurrenceKey: null,
+          }),
+        );
+        return fire.result("duplicate");
+      }
+    } catch (error) {
+      await releaseQuietly(() => releaseScheduledClaims(jobs, { ...claim, occurrenceId }));
+      throw error;
+    }
+    return fire.result("enqueued");
+  }
+  const claimed = claimInProcessOccurrence(jobs, schedule, occurrenceId);
+  if (claimed !== "claimed") {
+    return fire.result(claimed);
+  }
+  try {
+    if ((await enqueue()) === "duplicate") {
+      settleInProcessOccurrence(jobs, schedule.id, occurrenceId, "completed");
+      return fire.result("duplicate");
+    }
+  } catch (error) {
+    releaseInProcessOccurrence(jobs, schedule.id, occurrenceId);
+    throw error;
+  }
+  releaseInProcessActive(jobs, schedule.id, occurrenceId);
+  return fire.result("enqueued");
+}
+
+async function fireEnqueue(
+  fire: FireContext,
+  queueArg: JobQueue | undefined,
+): Promise<ScheduledOccurrenceResult> {
+  const { occurrenceId, policy, schedule, scheduledAt } = fire;
+  const ctxQueue =
+    typeof fire.ctx === "object" && fire.ctx !== null
+      ? (fire.ctx as { jobQueue?: unknown }).jobQueue
+      : undefined;
+  const queue = queueArg ?? ctxQueue;
+  if (
+    typeof queue !== "object" ||
+    queue === null ||
+    typeof (queue as JobQueue).enqueue !== "function"
+  ) {
+    throw new Error(
+      "ctx has no jobQueue: enqueue delivery needs the ctx.jobQueue contract field, attached by the job queue runtime",
+    );
+  }
+  const hook = occurrenceEnqueueOf(queue);
+  if (hook !== null) {
+    const fired = await hook({
+      idempotencyKey: policy === null ? null : occurrenceId,
+      job: schedule.job,
+      occurrenceId,
+      payload: schedule.payload,
+      schedule,
+      scheduledAt,
+    });
+    return fire.result(fired.kind);
+  }
+  return plainEnqueue(fire, queue as JobQueue);
+}
+
+export async function fireScheduledOccurrence(args: {
+  ctx: unknown;
+  jobs: AnyJobsDeclaration;
+  queue?: JobQueue;
+  schedule: ResolvedJobSchedule;
+  scheduledAt: Date;
+}): Promise<ScheduledOccurrenceResult> {
+  const jobs = assertJobsDeclaration(args.jobs, "fireScheduledOccurrence jobs");
+  const { schedule, scheduledAt } = args;
+  const occurrenceId = scheduledOccurrenceId(schedule.id, scheduledAt);
+  const fire: FireContext = {
+    ctx: args.ctx,
+    jobs,
+    occurrenceId,
+    policy: jobs.idempotency(schedule.job),
+    result: (kind) => ({ kind, occurrenceId, scheduleId: schedule.id, scheduledAt }),
+    schedule,
+    scheduledAt,
+  };
+  return schedule.delivery === "direct" ? fireDirect(fire) : fireEnqueue(fire, args.queue);
+}
+
+async function fireSequentially(args: {
+  ctx: unknown;
+  jobs: AnyJobsDeclaration;
+  scheduledAt: Date;
+  schedules: readonly ResolvedJobSchedule[];
+}): Promise<ScheduledOccurrenceResult[]> {
+  const [schedule, ...rest] = args.schedules;
+  if (schedule === undefined) {
+    return [];
+  }
+  const first = await fireScheduledOccurrence({
+    ctx: args.ctx,
+    jobs: args.jobs,
+    schedule,
+    scheduledAt: args.scheduledAt,
+  });
+  return [first, ...(await fireSequentially({ ...args, schedules: rest }))];
+}
+
+export async function handleScheduled(args: {
+  cron: string;
+  ctx: unknown;
+  jobs: AnyJobsDeclaration;
+  scheduledAt?: Date;
+}): Promise<ScheduledOccurrenceResult[]> {
+  const jobs = assertJobsDeclaration(args.jobs, "handleScheduled jobs");
+  const scheduledAt = args.scheduledAt ?? new Date();
+  const matching = jobs.schedules.filter((schedule) =>
+    cloudflareCronExpressions(schedule.cron).includes(args.cron),
+  );
+  if (matching.length === 0) {
+    throw new Error(
+      `no declared schedule matches the cron trigger "${args.cron}": declared schedules are ${jobs.schedules.map((schedule) => schedule.cron).join(", ")}`,
+    );
+  }
+  const ctx =
+    typeof args.ctx === "function" ? await (args.ctx as () => Promise<unknown>)() : args.ctx;
+  const firing = matching.filter((schedule) =>
+    cronTriggerFires(schedule.cron, args.cron, scheduledAt),
+  );
+  return fireSequentially({ ctx, jobs, scheduledAt, schedules: firing });
 }

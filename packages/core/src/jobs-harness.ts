@@ -1,16 +1,27 @@
 import { assertKnownKeys } from "./assert.ts";
-import { assertCronExpression, cloudflareCronExpressions, cronTriggerFires } from "./cron.ts";
+import { cloudflareCronExpressions } from "./cron.ts";
+import { createJobQueueRuntime, type JobQueueRuntime } from "./job-runtime.ts";
 import { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-occurrence.ts";
-import type { JobQueue, JobQueueCtx } from "./job-queue.ts";
-import { attachJobQueueProducer, createJobQueueRuntime, narrowJobQueue } from "./job-runtime.ts";
-import type { DeadLetter } from "./job-transitions.ts";
 import { createMemoryJobQueue } from "./jobs-memory.ts";
-import type { JobsDeclaration } from "./jobs.ts";
-import { isRecord } from "./record.ts";
+import { attachOccurrenceEnqueue, type JobQueue } from "./job-queue.ts";
+import type { DeadLetter } from "./job-transitions.ts";
+import { assertJobsDeclaration, type JobsDeclaration } from "./jobs.ts";
+
+export interface JobsHarnessOptions<Ctx, Payloads extends Record<string, unknown>> {
+  concurrency?: number;
+  createCtx?(): Ctx;
+  ctx?: Ctx;
+  env?: unknown;
+  jobs: JobsDeclaration<Ctx, Payloads>;
+  maxPending?: number;
+  payloads?: Payloads;
+  queue?: "declared" | "memory";
+  runtime?: "node" | "workers";
+}
 
 export interface JobsHarness<Ctx, Payloads extends Record<string, unknown>> {
-  ctx: JobQueueCtx<Ctx, Payloads>;
-  deadLetters(): readonly DeadLetter[];
+  ctx: Ctx & { jobQueue: JobQueue<Payloads> };
+  deadLetters(): DeadLetter[];
   drain(): Promise<void>;
   fireCron(cron: string, scheduledAt?: Date): Promise<ScheduledOccurrenceResult[]>;
   fireSchedule(id: string, scheduledAt?: Date): Promise<ScheduledOccurrenceResult>;
@@ -18,190 +29,188 @@ export interface JobsHarness<Ctx, Payloads extends Record<string, unknown>> {
   queue: JobQueue<Payloads>;
 }
 
-export type JobsHarnessOptions<BaseCtx, JobsCtx, Payloads extends Record<string, unknown>> = {
-  jobs: JobsDeclaration<JobsCtx, Payloads>;
-} & ({ createCtx(): BaseCtx } | { ctx: BaseCtx }) &
-  (
-    | { concurrency?: number; maxPending?: number; queue?: "memory" }
-    | { env?: unknown; queue: "declared"; runtime?: "node" | "workers" }
-  );
-
-type HarnessQueueChoice =
-  | { concurrency: number | undefined; kind: "memory"; maxPending: number | undefined }
-  | { env: unknown; kind: "declared"; runtime: "node" | "workers" };
-
-function resolveQueueChoice(options: unknown, nodeTransport: string): HarnessQueueChoice {
-  if (!isRecord(options)) {
-    throw new TypeError(
-      "createJobsHarness options must be an object declaring jobs and createCtx or ctx",
-    );
-  }
+function validateHarnessOptions<Ctx, Payloads extends Record<string, unknown>>(
+  options: JobsHarnessOptions<Ctx, Payloads>,
+  jobs: ReturnType<typeof assertJobsDeclaration>,
+): void {
   assertKnownKeys({
     allowed: ["concurrency", "createCtx", "ctx", "env", "jobs", "maxPending", "queue", "runtime"],
     value: options,
     where: "createJobsHarness options",
   });
-  if (options.queue !== undefined && options.queue !== "memory" && options.queue !== "declared") {
-    throw new TypeError(
-      'createJobsHarness queue must be "memory" for an isolated memory queue or "declared" for the declared producer',
-    );
+  const queueChoice: unknown = options.queue;
+  if (queueChoice !== undefined && queueChoice !== "memory" && queueChoice !== "declared") {
+    throw new Error('createJobsHarness queue must be "memory" or "declared"');
+  }
+  const runtimeChoice: unknown = options.runtime;
+  if (runtimeChoice !== undefined && runtimeChoice !== "node" && runtimeChoice !== "workers") {
+    throw new Error('createJobsHarness runtime must be "node" or "workers"');
   }
   if (options.queue === "declared") {
-    for (const field of ["concurrency", "maxPending"]) {
-      if (field in options) {
-        throw new Error(
-          `createJobsHarness ${field} conflicts with queue: "declared": ${field} bounds the isolated memory queue, so declare it with queue: "memory" instead; the declared producer keeps its declared bounds`,
-        );
-      }
-    }
-    if (
-      options.runtime !== undefined &&
-      options.runtime !== "node" &&
-      options.runtime !== "workers"
-    ) {
-      throw new TypeError(
-        'createJobsHarness runtime must be "node" or "workers": it selects which declared transport queue: "declared" runs',
-      );
-    }
-    return { env: options.env, kind: "declared", runtime: options.runtime ?? "node" };
-  }
-  for (const field of ["env", "runtime"]) {
-    if (field in options) {
+    if (options.concurrency !== undefined) {
       throw new Error(
-        `createJobsHarness ${field} conflicts with the memory queue choice: ${field} selects the declared producer, so declare it with queue: "declared" instead`,
+        'createJobsHarness concurrency conflicts with queue: "declared": the declared transport owns its bounds',
+      );
+    }
+    if (options.maxPending !== undefined) {
+      throw new Error(
+        'createJobsHarness maxPending conflicts with queue: "declared": the declared transport owns its bounds',
       );
     }
   }
-  if (options.queue === undefined && nodeTransport !== "memory") {
+  if (options.queue === "memory") {
+    if (options.env !== undefined) {
+      throw new Error(
+        "createJobsHarness env conflicts with the memory queue choice: env only feeds the declared producer",
+      );
+    }
+    if (options.runtime !== undefined) {
+      throw new Error(
+        "createJobsHarness runtime conflicts with the memory queue choice: runtime only selects the declared producer",
+      );
+    }
+  }
+  if (options.queue === undefined && options.runtime !== undefined) {
     throw new Error(
-      `createJobsHarness queue choice is required: the declared node transport is "${nodeTransport}", so pass queue: "memory" to run handlers through an isolated memory queue instead of the declared producer, or queue: "declared" to run the declared producer with its side effects`,
+      'createJobsHarness runtime selects the declared producer: declare it with queue: "declared" instead',
     );
   }
-  return {
-    concurrency: options.concurrency as number | undefined,
-    kind: "memory",
-    maxPending: options.maxPending as number | undefined,
-  };
-}
-
-function harnessHook<Result>(hook: (() => Result) | null, name: string): () => Result {
-  return (): Result => {
-    if (hook === null) {
-      throw new Error(
-        `harness ${name}() is unavailable: the declared producer declares ${name}: null, so the harness cannot report it; assert on the producer's own effects instead, or use queue: "memory" for an isolated memory queue`,
-      );
-    }
-    return hook();
-  };
-}
-
-interface HarnessQueue<Payloads extends Record<string, unknown>> {
-  deadLetters: (() => readonly DeadLetter[]) | null;
-  drain: (() => Promise<void>) | null;
-  pendingCount: (() => number) | null;
-  queue: JobQueue<Payloads>;
-}
-
-function buildHarnessQueue<BaseCtx, JobsCtx, Payloads extends Record<string, unknown>>(
-  options: JobsHarnessOptions<BaseCtx, JobsCtx, Payloads>,
-  choice: HarnessQueueChoice,
-  deferred: PromiseWithResolvers<JobsCtx>,
-): HarnessQueue<Payloads> {
-  if (choice.kind === "declared") {
-    const runtime = createJobQueueRuntime<JobsCtx, Payloads>({
-      ctx: async () => deferred.promise,
-      env: choice.env,
-      jobs: options.jobs,
-      runtime: choice.runtime,
-    });
-    return { ...runtime };
+  if (options.queue === undefined && jobs.queue.node.transport !== "memory") {
+    throw new Error(
+      'createJobsHarness: the declared node transport is not memory, so pass queue: "memory" to run handlers through an isolated memory queue instead of the declared producer, or queue: "declared" to run the declared producer with its side effects',
+    );
   }
-  const nodeTransport = options.jobs.queue.node,
-    defaults =
-      nodeTransport.transport === "memory" ? nodeTransport : { concurrency: 1, maxPending: 10_000 },
-    memory = createMemoryJobQueue({
-      concurrency: choice.concurrency ?? defaults.concurrency,
-      ctx: async () => deferred.promise,
-      ...(nodeTransport.transport === "memory"
-        ? { deadLetterRetainMs: nodeTransport.deadLetterRetainMs }
-        : {}),
-      jobs: options.jobs,
-      maxPending: choice.maxPending ?? defaults.maxPending,
+}
+
+function createHarnessRuntime<Ctx, Payloads extends Record<string, unknown>>(
+  options: JobsHarnessOptions<Ctx, Payloads>,
+  jobs: ReturnType<typeof assertJobsDeclaration>,
+  ctx: Ctx & { jobQueue: JobQueue<Payloads> },
+): JobQueueRuntime<Payloads> {
+  if (options.queue === "declared") {
+    return createJobQueueRuntime({
+      ctx: () => ctx,
+      env: options.env,
+      jobs,
+      runtime: options.runtime ?? "node",
     });
+  }
+  const nodeMemory = jobs.queue.node.transport === "memory" ? jobs.queue.node : null;
+  const memory = createMemoryJobQueue({
+    concurrency: options.concurrency ?? nodeMemory?.concurrency,
+    ctx: () => ctx,
+    deadLetterRetainMs: nodeMemory?.deadLetterRetainMs,
+    jobs,
+    maxPending: options.maxPending ?? nodeMemory?.maxPending,
+  });
+  const queue: JobQueue<Payloads> = {
+    delayPolicy: memory.delayPolicy,
+    enqueue: (name, payload, enqueueOptions) => memory.enqueue(name, payload, enqueueOptions),
+  };
+  attachOccurrenceEnqueue(queue, memory.enqueueOccurrence);
   return {
-    deadLetters: (): readonly DeadLetter[] => memory.deadLetters(),
-    drain: async (): Promise<void> => memory.drain(),
-    pendingCount: (): number => memory.pendingCount(),
-    queue: narrowJobQueue(memory),
+    deadLetters: memory.deadLetters,
+    drain: memory.drain,
+    pendingCount: memory.pendingCount,
+    queue,
   };
 }
 
-export function createJobsHarness<
-  BaseCtx extends Omit<JobsCtx, "jobQueue">,
-  JobsCtx,
-  Payloads extends Record<string, unknown>,
->(options: JobsHarnessOptions<BaseCtx, JobsCtx, Payloads>): JobsHarness<BaseCtx, Payloads> {
-  const choice = resolveQueueChoice(
-      options,
-      isRecord(options) ? options.jobs.queue.node.transport : "memory",
-    ),
-    baseCtx = "createCtx" in options ? options.createCtx() : options.ctx,
-    deferred = Promise.withResolvers<JobsCtx>();
-  void deferred.promise.catch(() => {});
-  const hooks = buildHarnessQueue(options, choice, deferred),
-    { queue } = hooks,
-    ctx = ((): JobQueueCtx<BaseCtx, Payloads> => {
-      try {
-        const attached = attachJobQueueProducer(baseCtx, queue);
-        deferred.resolve(attached as unknown as JobsCtx);
-        return attached;
-      } catch (error) {
-        deferred.reject(error);
-        throw error;
-      }
-    })();
+function unavailable(hook: string): Error {
+  return new Error(
+    `harness ${hook}() is unavailable: the declared producer declares ${hook}: null`,
+  );
+}
+
+async function fireMatching(
+  schedules: readonly ReturnType<typeof assertJobsDeclaration>["schedules"][number][],
+  fire: (
+    schedule: ReturnType<typeof assertJobsDeclaration>["schedules"][number],
+  ) => Promise<ScheduledOccurrenceResult>,
+): Promise<ScheduledOccurrenceResult[]> {
+  const [schedule, ...rest] = schedules;
+  if (schedule === undefined) {
+    return [];
+  }
+  const first = await fire(schedule);
+  return [first, ...(await fireMatching(rest, fire))];
+}
+
+export function createJobsHarness<Ctx, Payloads extends Record<string, unknown>>(
+  options: JobsHarnessOptions<Ctx, Payloads>,
+): JobsHarness<Ctx, Payloads> {
+  const optionsCandidate: unknown = options;
+  if (typeof optionsCandidate !== "object" || optionsCandidate === null) {
+    throw new TypeError("createJobsHarness options must be an object");
+  }
+  const jobs = assertJobsDeclaration(options.jobs, "createJobsHarness jobs");
+  validateHarnessOptions(options, jobs);
+  const baseCtx = options.createCtx === undefined ? options.ctx : options.createCtx();
+  if (typeof baseCtx !== "object" || baseCtx === null) {
+    throw new TypeError("createJobsHarness createCtx must return an object ctx");
+  }
+  if ("jobQueue" in baseCtx) {
+    throw new Error(
+      "createJobsHarness ctx already declares jobQueue: remove it so the harness can attach its queue",
+    );
+  }
+  const ctx = baseCtx as Ctx & { jobQueue: JobQueue<Payloads> };
+  const runtime = createHarnessRuntime(options, jobs, ctx);
+  Object.defineProperty(ctx, "jobQueue", {
+    configurable: true,
+    enumerable: true,
+    value: runtime.queue,
+    writable: true,
+  });
   return {
     ctx,
-    deadLetters: harnessHook(hooks.deadLetters, "deadLetters"),
-    drain: harnessHook(hooks.drain, "drain"),
+    deadLetters: (): DeadLetter[] => {
+      if (runtime.deadLetters === null) {
+        throw unavailable("deadLetters");
+      }
+      return runtime.deadLetters();
+    },
+    drain: (): Promise<void> => {
+      if (runtime.drain === null) {
+        throw unavailable("drain");
+      }
+      return runtime.drain();
+    },
     fireCron: async (
       cron: string,
       scheduledAt: Date = new Date(),
     ): Promise<ScheduledOccurrenceResult[]> => {
-      const normalized = assertCronExpression(cron),
-        matching = options.jobs.schedules.filter(
-          (schedule) =>
-            schedule.cron === normalized ||
-            cloudflareCronExpressions(schedule.cron).includes(normalized),
-        );
+      const matching = jobs.schedules.filter(
+        (schedule) =>
+          schedule.cron === cron || cloudflareCronExpressions(schedule.cron).includes(cron),
+      );
       if (matching.length === 0) {
         throw new Error(
-          `cron trigger ${JSON.stringify(normalized)} has no declared schedule: declared schedules are ${options.jobs.schedules.map((schedule) => `${schedule.id} (${schedule.cron})`).join(", ")}`,
+          `no declared schedule matches the cron "${cron}": declared schedules are ${jobs.schedules.map((schedule) => schedule.cron).join(", ")}`,
         );
       }
-      const firing = matching.filter(
-        (schedule) =>
-          schedule.cron === normalized || cronTriggerFires(schedule.cron, normalized, scheduledAt),
-      );
-      return Promise.all(
-        firing.map(async (schedule) =>
-          fireScheduledOccurrence({ ctx, jobs: options.jobs as never, schedule, scheduledAt }),
-        ),
+      return fireMatching(matching, (schedule) =>
+        fireScheduledOccurrence({ ctx, jobs, schedule, scheduledAt }),
       );
     },
     fireSchedule: async (
       id: string,
       scheduledAt: Date = new Date(),
     ): Promise<ScheduledOccurrenceResult> => {
-      const schedule = options.jobs.schedules.find((candidate) => candidate.id === id);
+      const schedule = jobs.schedules.find((declared) => declared.id === id);
       if (schedule === undefined) {
         throw new Error(
-          `unknown schedule id ${JSON.stringify(id)}: declared schedules are ${options.jobs.schedules.map((candidate) => candidate.id).join(", ")}`,
+          `unknown schedule id "${id}": declared schedules are ${jobs.schedules.map((declared) => declared.id).join(", ")}`,
         );
       }
-      return fireScheduledOccurrence({ ctx, jobs: options.jobs as never, schedule, scheduledAt });
+      return fireScheduledOccurrence({ ctx, jobs, schedule, scheduledAt });
     },
-    pendingCount: harnessHook(hooks.pendingCount, "pendingCount"),
-    queue,
+    pendingCount: (): number => {
+      if (runtime.pendingCount === null) {
+        throw unavailable("pendingCount");
+      }
+      return runtime.pendingCount();
+    },
+    queue: runtime.queue,
   };
 }

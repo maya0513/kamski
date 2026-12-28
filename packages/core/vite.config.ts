@@ -23,6 +23,7 @@ export default defineConfig({
       files: ["src/lifecycle.ts", "src/env-declaration.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
         "typescript/promise-function-async": "off",
       },
     },
@@ -51,6 +52,10 @@ export default defineConfig({
         "src/job-occurrence.ts",
         "src/job-runtime.ts",
         "src/jobs-harness.ts",
+        "src/jobs-resolve.ts",
+        "src/jobs-consumer.ts",
+        "src/jobs-memory-state.ts",
+        "src/jobs-memory-enqueue.ts",
         "src/job-schedule.ts",
         "src/job-transport.ts",
         "src/cron.ts",

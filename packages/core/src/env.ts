@@ -1,9 +1,7 @@
-const encoder = new TextEncoder();
-
 export interface SecretSpec {
-  developmentDefault: string;
-  name: string;
-  previousName?: string;
+  readonly developmentDefault: string;
+  readonly name: string;
+  readonly previousName?: string;
 }
 
 export interface EnvLookup {
@@ -11,143 +9,153 @@ export interface EnvLookup {
   value: string | undefined;
 }
 
-export interface Deferred<T> {
-  bind(env: unknown): void;
-  get(): T;
+export type EnvSource = unknown;
+
+export function lookupEnv(name: string, env: EnvSource): EnvLookup {
+  if (env === undefined) {
+    const value = process.env[name];
+    return { production: false, value: value === "" ? undefined : value };
+  }
+  const value: unknown =
+    env === null || typeof env !== "object" ? undefined : Reflect.get(env, name);
+  return {
+    production: true,
+    value: typeof value === "string" && value !== "" ? value : undefined,
+  };
 }
 
-export function byteLength(value: string): number {
-  return encoder.encode(value).length;
+function byteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
 }
 
-export function defineSecret(spec: SecretSpec): SecretSpec {
-  if (typeof spec.name !== "string") {
+export function defineSecret(options: {
+  developmentDefault: string;
+  name: string;
+  previousName?: string;
+}): SecretSpec {
+  if (typeof options.name !== "string") {
     throw new TypeError("secret name must be a non-empty string");
   }
-  if (spec.name.length === 0) {
+  if (options.name === "") {
     throw new Error("secret name must be a non-empty string");
   }
-  if (typeof spec.developmentDefault !== "string") {
-    throw new TypeError(`${spec.name} development default must be at least 32 bytes`);
+  if (typeof options.developmentDefault !== "string") {
+    throw new TypeError(`${options.name} development default must be at least 32 bytes`);
   }
-  if (byteLength(spec.developmentDefault) < 32) {
-    throw new Error(`${spec.name} development default must be at least 32 bytes`);
+  if (byteLength(options.developmentDefault) < 32) {
+    throw new Error(`${options.name} development default must be at least 32 bytes`);
   }
-  if (spec.previousName !== undefined) {
-    if (typeof spec.previousName !== "string") {
+  if (options.previousName !== undefined) {
+    if (typeof options.previousName !== "string") {
       throw new TypeError("previous secret name must be a non-empty string");
     }
-    if (spec.previousName.length === 0) {
+    if (options.previousName === "") {
       throw new Error("previous secret name must be a non-empty string");
     }
-    if (spec.previousName === spec.name) {
+    if (options.previousName === options.name) {
       throw new Error("previous secret name must differ from the secret name");
     }
   }
-  return Object.freeze({ ...spec });
+  return Object.freeze({
+    developmentDefault: options.developmentDefault,
+    name: options.name,
+    ...(options.previousName === undefined ? {} : { previousName: options.previousName }),
+  });
 }
 
-function processEnv(): Record<string, string | undefined> | undefined {
-  return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
-}
-
-function envValue(env: unknown, name: string): string | undefined {
-  if (typeof env !== "object" || env === null) {
-    return undefined;
+export function resolveSecret(spec: SecretSpec, env: EnvSource): string {
+  const lookup = lookupEnv(spec.name, env);
+  if (lookup.value === undefined) {
+    if (lookup.production) {
+      throw new Error(`${spec.name} must be set in production`);
+    }
+    return spec.developmentDefault;
   }
-  const value: unknown = Reflect.get(env, name);
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-export function lookupEnv(name: string, env: unknown): EnvLookup {
-  if (env !== undefined) {
-    return { production: true, value: envValue(env, name) };
-  }
-  const source = processEnv();
-  return { production: source?.NODE_ENV === "production", value: envValue(source, name) };
-}
-
-export function resolveSecret(spec: SecretSpec, env: unknown): string {
-  const { production, value } = lookupEnv(spec.name, env);
-  if (value === undefined && production) {
-    throw new Error(`${spec.name} must be set in production`);
-  }
-  const secret = value ?? spec.developmentDefault;
-  if (byteLength(secret) < 32) {
+  if (byteLength(lookup.value) < 32) {
     throw new Error(`${spec.name} must be at least 32 bytes`);
   }
-  return secret;
+  return lookup.value;
 }
 
-export function resolvePreviousSecrets(spec: SecretSpec, env: unknown): string[] {
+export function resolvePreviousSecrets(spec: SecretSpec, env: EnvSource): string[] {
   if (spec.previousName === undefined) {
     return [];
   }
-  const { value } = lookupEnv(spec.previousName, env);
-  if (value === undefined) {
+  const lookup = lookupEnv(spec.previousName, env);
+  if (lookup.value === undefined) {
     return [];
   }
-  if (byteLength(value) < 32) {
+  if (byteLength(lookup.value) < 32) {
     throw new Error(`${spec.previousName} must be at least 32 bytes`);
   }
-  return [value];
+  return [lookup.value];
 }
 
-export function defineDeferred<T>(init: (env: unknown) => T): Deferred<T> {
-  let state: { env: unknown; value: T } | null = null;
-  const initialize = (env?: unknown): T => {
-    state ??= { env, value: init(env) };
-    return state.value;
+export interface BindableDeferred<Env = unknown> {
+  bind(env: Env): void;
+}
+
+export interface Deferred<Value, Env = unknown> extends BindableDeferred<Env> {
+  get(): Value;
+}
+
+export function defineDeferred<Value, Env = unknown>(
+  init: (env: Env | undefined) => Value,
+): Deferred<Value, Env> {
+  type State = { boundEnv: Env | undefined; kind: "ready"; value: Value } | { kind: "empty" };
+  let state: State = { kind: "empty" };
+  const initialize = (env?: Env): Value => {
+    const value = init(env);
+    state = { boundEnv: env, kind: "ready", value };
+    return value;
   };
   return {
-    bind: (env: unknown): void => {
+    bind(env: Env): void {
       if (env === undefined) {
         return;
       }
-      if (state !== null && !Object.is(state.env, env)) {
+      if (state.kind === "empty") {
+        initialize(env);
+        return;
+      }
+      if (state.boundEnv === undefined) {
         throw new Error(
-          state.env === undefined
-            ? "defineDeferred bind(env) arrived after get() had already initialized the value without an environment, so the bound environment would be ignored and its secrets and bindings would silently fall back to development defaults; call bind(env) before the first get(), for example from bindEnv, and do not read the deferred value during module initialization"
-            : "defineDeferred bind(env) received a different environment object than the one the value was initialized with, so the new environment would be ignored and its secrets and bindings would silently not take effect; pass the same env object to every bind call for one deferred value",
+          "bind(env) arrived after get() had already initialized the value without an environment: call bind(env) before the first get()",
         );
       }
-      initialize(env);
+      if (state.boundEnv !== env) {
+        throw new Error(
+          "bind(env) received a different environment object than the one the value was initialized with: pass the same env object to every bind call",
+        );
+      }
     },
-    get: (): T => initialize(),
+    get(): Value {
+      return state.kind === "ready" ? state.value : initialize();
+    },
   };
 }
 
-export interface BindableDeferred {
-  bind(env: unknown): void;
-}
-
-export function bindDeferred(env: unknown, deferred: readonly BindableDeferred[]): void {
+export function bindDeferred<Env>(env: Env, deferred: readonly BindableDeferred<Env>[]): void {
   if (!Array.isArray(deferred)) {
     throw new TypeError(
-      "bindDeferred(env, deferred) takes an array enumerating every deferred value to bind, as in bindDeferred(env, [deferredStore, deferredSessions]); there is no registry to bind from, so each deferred value must be listed explicitly",
+      "bindDeferred(env, deferred) takes an array enumerating every deferred value to bind",
     );
   }
   if (deferred.length === 0) {
-    throw new Error(
-      "bindDeferred(env, []) binds nothing; enumerate the deferred values this entry point owns, or remove the call",
-    );
+    throw new Error("bindDeferred(env, []) binds nothing: enumerate every deferred value to bind");
   }
-  const seen = new Set<BindableDeferred>();
+  const seen = new Set<unknown>();
   for (const [index, entry] of deferred.entries()) {
     const candidate: unknown = entry;
     if (
-      candidate === null ||
       typeof candidate !== "object" ||
+      candidate === null ||
       typeof Reflect.get(candidate, "bind") !== "function"
     ) {
-      throw new TypeError(
-        `bindDeferred entry at index ${index} has no bind(env) method; enumerate deferred values from defineDeferred or a deferred store or session wrapper, each of which provides bind(env)`,
-      );
+      throw new TypeError(`bindDeferred entry at index ${index} has no bind(env) method`);
     }
     if (seen.has(entry)) {
-      throw new Error(
-        `bindDeferred entry at index ${index} is enumerated twice; list each deferred value once, so a repeated entry cannot hide a different deferred value that was left out`,
-      );
+      throw new Error(`bindDeferred entry at index ${index} is enumerated twice`);
     }
     seen.add(entry);
   }
@@ -155,8 +163,9 @@ export function bindDeferred(env: unknown, deferred: readonly BindableDeferred[]
     try {
       entry.bind(env);
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `bindDeferred failed binding the deferred value at index ${index}: ${error instanceof Error ? error.message : String(error)}; entries before it stay bound, so fix that deferred value's environment and bind again`,
+        `bindDeferred failed binding the deferred value at index ${index}: ${message}`,
         { cause: error },
       );
     }

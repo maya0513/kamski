@@ -1,7 +1,9 @@
+const CSV_BRAND = Symbol.for("kamski.csvOutput");
+
 export type CsvValue = string | number | bigint | boolean | Date | null | undefined;
 
 export interface CsvColumn<Row> {
-  readonly name: string;
+  name: string;
   value(row: Row): CsvValue;
 }
 
@@ -9,140 +11,127 @@ export interface CsvOptions {
   filename?: string;
 }
 
-const csvOutputBrand: unique symbol = Symbol("kamski.core.csvOutput");
-
 export interface CsvOutput<Row = unknown> {
-  readonly [csvOutputBrand]: true;
+  readonly [CSV_BRAND]: true;
   readonly columns: readonly CsvColumn<Row>[];
   readonly contentType: "text/csv; charset=utf-8";
-  readonly filename: string | undefined;
+  readonly filename?: string;
 }
 
-export function csv<Row>(
-  columns: readonly CsvColumn<Row>[],
-  options: CsvOptions = {},
-): CsvOutput<Row> {
+function isExtractor(value: unknown): value is (row: never) => CsvValue {
+  return typeof value === "function";
+}
+
+export function csv<Row>(columns: readonly CsvColumn<Row>[], options?: CsvOptions): CsvOutput<Row> {
   if (!Array.isArray(columns)) {
     throw new TypeError("csv columns must declare the column names and value extractors");
   }
   if (columns.length === 0) {
-    throw new Error("csv columns must declare at least one column");
+    throw new Error("csv must declare at least one column");
   }
-  const names = new Set<string>();
-  for (const declared of columns) {
-    const column: unknown = declared;
-    if (typeof column !== "object" || column === null) {
-      throw new TypeError("csv columns must declare a name and a value extractor for each column");
+  const seen = new Set<string>();
+  const declared = columns.map((column) => {
+    const candidate: unknown = column;
+    if (typeof candidate !== "object" || candidate === null) {
+      throw new Error("csv columns must declare a name and a value extractor for each column");
     }
-    if (typeof declared.name !== "string") {
+    const name: unknown = Reflect.get(candidate, "name");
+    if (typeof name !== "string" || name === "") {
       throw new TypeError("csv column name must be a non-empty string");
     }
-    if (declared.name === "") {
-      throw new Error("csv column name must be a non-empty string");
+    if (seen.has(name)) {
+      throw new Error(`csv columns must not repeat the column name: ${name}`);
     }
-    if (names.has(declared.name)) {
-      throw new Error(`csv columns repeat the column name: ${declared.name}`);
+    seen.add(name);
+    const value: unknown = Reflect.get(candidate, "value");
+    if (!isExtractor(value)) {
+      throw new TypeError(`csv column "${name}" must declare a value extractor function`);
     }
-    names.add(declared.name);
-    if (typeof declared.value !== "function") {
-      throw new TypeError(
-        `csv column "${declared.name}" must declare a value extractor function of the row`,
-      );
-    }
-  }
-  const { filename } = options;
+    return Object.freeze({ name, value });
+  });
+  const filename = options?.filename;
   if (filename !== undefined) {
     if (typeof filename !== "string") {
       throw new TypeError("csv filename must be a non-empty file name");
     }
-    if (filename === "" || /["\r\n/\\]/u.test(filename)) {
-      throw new Error(
-        `csv filename must be a plain file name without quotes, slashes, or line breaks: ${JSON.stringify(filename)}`,
-      );
+    if (filename === "" || filename.includes("/") || filename.includes("\\")) {
+      throw new Error("csv filename must be a plain file name");
     }
   }
   return Object.freeze({
-    [csvOutputBrand]: true as const,
-    columns: Object.freeze(
-      columns.map((column) =>
-        Object.freeze({ name: column.name, value: (row: Row) => column.value(row) }),
-      ),
-    ),
+    [CSV_BRAND]: true as const,
+    columns: Object.freeze(declared),
     contentType: "text/csv; charset=utf-8" as const,
-    filename,
+    ...(filename === undefined ? {} : { filename }),
   });
 }
 
 export function isCsvOutput(value: unknown): value is CsvOutput {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as { [csvOutputBrand]?: unknown })[csvOutputBrand] === true
-  );
+  return typeof value === "object" && value !== null && Reflect.get(value, CSV_BRAND) === true;
 }
 
-function csvCell(value: CsvValue): string {
+function cellText(value: CsvValue): string {
   if (value === null || value === undefined) {
     return "";
   }
+  if (typeof value === "string") {
+    return /^[\s\t\r]*[=+\-@]/u.test(value) ? `'${value}` : value;
+  }
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
-      throw new TypeError(`csv value must be a finite number: ${value}`);
+      throw new TypeError("csv number value must be a finite number");
     }
     return String(value);
   }
-  if (typeof value === "bigint") {
+  if (typeof value === "bigint" || typeof value === "boolean") {
     return String(value);
   }
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
-      throw new TypeError("csv value must be a valid date");
+      throw new TypeError("csv date value must be a valid date");
     }
     return value.toISOString();
   }
-  if (typeof value === "boolean") {
-    return value ? "true" : "false";
-  }
-  if (typeof value !== "string") {
-    throw new TypeError(
-      "csv value must be a string, number, bigint, boolean, date, null, or undefined",
-    );
-  }
-  const neutralized = /^\s*[=+\-@\t\r]/u.test(value) ? `'${value}` : value;
-  return /[",\n\r]/u.test(neutralized) ? `"${neutralized.replaceAll('"', '""')}"` : neutralized;
+  throw new TypeError(
+    "csv value must be a string, number, bigint, boolean, date, null, or undefined",
+  );
 }
 
-function csvHeader<Row>(output: CsvOutput<Row>): string {
-  return output.columns.map((column) => csvCell(column.name)).join(",");
+function escapeCell(text: string): string {
+  return /[",\r\n]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-function csvRow<Row>(output: CsvOutput<Row>, row: Row): string {
-  return output.columns.map((column) => csvCell(column.value(row))).join(",");
+function headerLine<Row>(output: CsvOutput<Row>): string {
+  return `${output.columns.map((column) => escapeCell(column.name)).join(",")}\n`;
+}
+
+function rowLine<Row>(output: CsvOutput<Row>, row: Row): string {
+  return `${output.columns.map((column) => escapeCell(cellText(column.value(row)))).join(",")}\n`;
 }
 
 export function serializeCsv<Row>(output: CsvOutput<Row>, rows: Iterable<Row>): string {
-  const lines = [csvHeader(output)];
+  let text = headerLine(output);
   for (const row of rows) {
-    lines.push(csvRow(output, row));
+    text += rowLine(output, row);
   }
-  return `${lines.join("\n")}\n`;
+  return text;
 }
 
 export async function* serializeCsvChunks<Row>(
   output: CsvOutput<Row>,
   rows: AsyncIterable<Row>,
-): AsyncIterable<string> {
-  yield `${csvHeader(output)}\n`;
+): AsyncGenerator<string, void, void> {
+  yield headerLine(output);
   for await (const row of rows) {
-    yield `${csvRow(output, row)}\n`;
+    yield rowLine(output, row);
   }
 }
 
 export function csvContentDisposition(filename: string): string {
-  if (/^[\u0020-\u007E]+$/u.test(filename)) {
+  if (/^[\u0020-\u007E]*$/u.test(filename) && !filename.includes('"')) {
     return `attachment; filename="${filename}"`;
   }
-  const fallback = filename.replaceAll(/[^\u0020-\u007E]/gu, "_");
+  const fallback = filename.replaceAll(/[^\u0020-\u007E"]/gu, "_").replaceAll('"', "_");
   const encoded = encodeURIComponent(filename)
     .replaceAll("'", "%27")
     .replaceAll("(", "%28")

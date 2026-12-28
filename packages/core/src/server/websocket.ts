@@ -1,345 +1,218 @@
 import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import {
+  drainBuffer,
+  notifyClose,
+  onData,
+  peerGone,
+  writeFrame,
+  type WsState,
+} from "./websocket-dispatch.ts";
+
 export interface UpgradeSocket {
-  write(data: string | Buffer): boolean;
-  end(): void;
   destroy(): void;
-  on(event: "data", listener: (chunk: Buffer) => void): void;
-  on(event: "close" | "error", listener: () => void): void;
+  end(): void;
+  on(event: string, listener: (chunk: Buffer) => void): void;
+  write(data: string | Buffer): boolean;
 }
 
-import { isHttpToken } from "../http-token.ts";
-import {
-  createFrameReader,
-  encodeFrame,
-  MAX_MESSAGE_BYTES,
-  type Frame,
-  type FrameReader,
-} from "./websocket-frame.ts";
-import type { SocketTransport, SocketUpgradeHeaders, SocketUpgradeResult } from "../outputs.ts";
+export interface SocketTransport {
+  close(code?: number, reason?: string): void;
+  onClose(listener: () => void): void;
+  onMessage(listener: (text: string) => void): void;
+  send(text: string): void;
+}
 
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
+export interface SocketUpgradeHeaders {
+  headers: Record<string, string>;
+  setCookies: string[];
+}
 
-export type WebSocketTransport = SocketTransport;
-
-const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+export type SocketUpgradeResult =
+  | null
+  | { accepted: true; headers: Record<string, string>; setCookies: string[] }
+  | { response: Response };
 
 export interface PendingWebSocket {
-  transport: WebSocketTransport;
   accept(headers?: SocketUpgradeHeaders): void;
   reject(response: Response): Promise<void>;
+  transport: SocketTransport;
 }
 
-const UPGRADE_OWNED_HEADERS: ReadonlySet<string> = new Set([
+const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+const RESERVED_HEADERS = new Set([
   "connection",
   "sec-websocket-accept",
+  "sec-websocket-extensions",
   "sec-websocket-protocol",
   "upgrade",
 ]);
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 
-const UNSAFE_HEADER_VALUE = /[\r\n\0]/u;
+function acceptKey(key: string): string {
+  return createHash("sha1")
+    .update(key + GUID)
+    .digest("base64");
+}
 
-function upgradeHeaderLines(headers: SocketUpgradeHeaders | undefined): string[] {
-  const lines: string[] = [];
-  for (const [name, value] of Object.entries(headers?.headers ?? {})) {
+function assertUpgradeHeaders(declared: SocketUpgradeHeaders): void {
+  for (const [name, value] of Object.entries(declared.headers)) {
     if (
-      !isHttpToken(name) ||
-      UPGRADE_OWNED_HEADERS.has(name.toLowerCase()) ||
-      UNSAFE_HEADER_VALUE.test(value)
+      !HEADER_NAME.test(name) ||
+      RESERVED_HEADERS.has(name.toLowerCase()) ||
+      /[\r\n]/u.test(value)
     ) {
-      throw new Error(
-        `websocket upgrade header "${name}" is owned by the upgrade or carries an unsafe value`,
-      );
+      throw new Error(`websocket upgrade header "${name}" is not a safe response header`);
     }
-    lines.push(`${name}: ${value}`);
   }
-  for (const setCookie of headers?.setCookies ?? []) {
-    if (UNSAFE_HEADER_VALUE.test(setCookie)) {
-      throw new Error("websocket upgrade set-cookie carries an unsafe value");
-    }
-    lines.push(`Set-Cookie: ${setCookie}`);
-  }
-  return lines;
-}
-
-interface PendingState {
-  acceptKey: string;
-  reader: FrameReader;
-  closed: boolean;
-  closeListeners: (() => void)[];
-  fragmentBytes: number;
-  fragments: Buffer[];
-  inFragment: boolean;
-  messageListeners: ((text: string) => void)[];
-  open: boolean;
-  peerClosed: boolean;
-  queued: Buffer[];
-  settled: boolean;
-  socket: UpgradeSocket;
-}
-
-function finishPending(state: PendingState): void {
-  if (!state.closed) {
-    state.closed = true;
-    for (const listener of state.closeListeners) {
-      listener();
+  for (const cookie of declared.setCookies) {
+    if (/[\r\n]/u.test(cookie)) {
+      throw new Error("websocket upgrade set-cookie header is not safe");
     }
   }
 }
 
-function pendingTransport(state: PendingState): WebSocketTransport {
+function transportOf(ws: WsState): SocketTransport {
   return {
-    close(code = 1000, reason = ""): void {
-      if (state.closed) {
+    close: (code = 1000, reason = ""): void => {
+      if (ws.state === "closed" || ws.state === "rejected") {
         return;
       }
-      const reasonBytes = Buffer.from(reason.slice(0, 60), "utf8");
+      const reasonBytes = Buffer.from(reason, "utf8");
       const payload = Buffer.alloc(2 + reasonBytes.length);
       payload.writeUInt16BE(code, 0);
       reasonBytes.copy(payload, 2);
-      if (state.open) {
-        state.socket.write(encodeFrame(8, payload));
-        state.socket.end();
+      writeFrame(ws, 8, payload);
+      if (ws.state === "open") {
+        ws.state = "closed";
+        ws.socket.end();
+        notifyClose(ws);
       } else {
-        state.queued.push(encodeFrame(8, payload));
+        ws.pendingClosed = true;
       }
-      finishPending(state);
     },
-    onClose(listener): void {
-      state.closeListeners.push(listener);
+    onClose: (listener): void => {
+      ws.closeListeners.push(listener);
     },
-    onMessage(listener): void {
-      state.messageListeners.push(listener);
+    onMessage: (listener): void => {
+      ws.messageListeners.push(listener);
     },
-    send(text): void {
-      if (state.closed) {
+    send: (text): void => {
+      if (ws.state === "closed" || ws.state === "rejected" || ws.pendingClosed) {
         return;
       }
-      if (state.open) {
-        state.socket.write(encodeFrame(1, Buffer.from(text, "utf8")));
-      } else {
-        state.queued.push(encodeFrame(1, Buffer.from(text, "utf8")));
-      }
+      writeFrame(ws, 1, Buffer.from(text, "utf8"));
     },
   };
 }
 
-function deliverMessage(state: PendingState, transport: WebSocketTransport): void {
-  const bytes = Buffer.concat(state.fragments);
-  state.fragments = [];
-  state.fragmentBytes = 0;
-  state.inFragment = false;
-  const decoded = ((): string | null => {
-    try {
-      return utf8Decoder.decode(bytes);
-    } catch {
-      return null;
-    }
-  })();
-  if (decoded === null) {
-    transport.close(1007, "message is not valid UTF-8");
+function acceptWs(ws: WsState, declared?: SocketUpgradeHeaders): void {
+  if (ws.state !== "pending") {
     return;
   }
-  const text = decoded;
-  for (const listener of state.messageListeners) {
-    listener(text);
-  }
-}
-
-function handlePendingFrame(
-  state: PendingState,
-  transport: WebSocketTransport,
-  frame: Frame,
-): void {
-  if (frame.opcode === 9) {
-    state.socket.write(encodeFrame(10, frame.payload));
-    return;
-  }
-  if (frame.opcode === 10) {
-    return;
-  }
-  if (frame.opcode === 8) {
-    if (frame.payload.length === 1) {
-      transport.close(1002, "protocol error");
-      return;
-    }
-    transport.close(1000);
-    return;
-  }
-  if (frame.opcode === 2) {
-    transport.close(
-      state.inFragment ? 1002 : 1003,
-      state.inFragment ? "protocol error" : "text messages only",
-    );
-    return;
-  }
-  if (frame.opcode === 1 && state.inFragment) {
-    transport.close(1002, "protocol error");
-    return;
-  }
-  if (frame.opcode === 0 && !state.inFragment) {
-    transport.close(1002, "protocol error");
-    return;
-  }
-  state.fragments.push(frame.payload);
-  state.fragmentBytes += frame.payload.length;
-  if (state.fragmentBytes > MAX_MESSAGE_BYTES) {
-    transport.close(1009, "message too large");
-    return;
-  }
-  if (frame.fin) {
-    deliverMessage(state, transport);
-  } else {
-    state.inFragment = true;
-  }
-}
-
-function drainPending(state: PendingState, transport: WebSocketTransport): void {
-  for (;;) {
-    const read = state.reader.read();
-    if (read.kind === "incomplete") {
-      return;
-    }
-    if (read.kind === "invalid") {
-      transport.close(read.code, read.reason);
-      return;
-    }
-    handlePendingFrame(state, transport, read.frame);
-    if (state.closed) {
-      return;
-    }
-  }
-}
-
-function acceptPending(
-  state: PendingState,
-  transport: WebSocketTransport,
-  headers?: SocketUpgradeHeaders,
-): void {
-  if (state.settled) {
-    return;
-  }
-  const lines = upgradeHeaderLines(headers);
-  state.settled = true;
-  if (state.peerClosed) {
-    state.queued.length = 0;
-    return;
-  }
-  state.socket.write(
-    [
-      "HTTP/1.1 101 Switching Protocols",
-      "Upgrade: websocket",
-      "Connection: Upgrade",
-      `Sec-WebSocket-Accept: ${state.acceptKey}`,
-      ...lines,
-      "",
-      "",
-    ].join("\r\n"),
-  );
-  state.open = true;
-  for (const frame of state.queued.splice(0)) {
-    state.socket.write(frame);
-  }
-  if (state.closed) {
-    state.socket.end();
-    return;
-  }
-  if (state.reader.buffered > 0) {
-    drainPending(state, transport);
-  }
-}
-
-async function rejectPending(state: PendingState, response: Response): Promise<void> {
-  if (state.settled) {
-    return;
-  }
-  state.settled = true;
-  state.queued.length = 0;
-  if (state.peerClosed) {
-    return;
-  }
-  const body = await response.text();
+  const headers = declared ?? { headers: {}, setCookies: [] };
+  assertUpgradeHeaders(headers);
   const lines = [
-    `HTTP/1.1 ${response.status} ${response.statusText.replaceAll(/[\r\n]/gu, "")}`.trimEnd(),
+    "HTTP/1.1 101 Switching Protocols",
+    "Upgrade: websocket",
+    "Connection: Upgrade",
+    `Sec-WebSocket-Accept: ${acceptKey(ws.key)}`,
+  ];
+  for (const [name, value] of Object.entries(headers.headers)) {
+    lines.push(`${name}: ${value}`);
+  }
+  for (const cookie of headers.setCookies) {
+    lines.push(`Set-Cookie: ${cookie}`);
+  }
+  ws.state = "open";
+  ws.socket.write(`${lines.join("\r\n")}\r\n\r\n`);
+  for (const frame of ws.outbound.splice(0)) {
+    ws.socket.write(frame);
+  }
+  if (ws.pendingClosed) {
+    ws.state = "closed";
+    ws.socket.end();
+    notifyClose(ws);
+    return;
+  }
+  ws.buffer = Buffer.concat(ws.inbound.splice(0));
+  drainBuffer(ws);
+}
+
+async function rejectWs(ws: WsState, response: Response): Promise<void> {
+  if (ws.state !== "pending") {
+    return;
+  }
+  ws.state = "rejected";
+  const body = Buffer.from(await response.arrayBuffer());
+  const lines = [
+    `HTTP/1.1 ${response.status}${response.statusText === "" ? "" : ` ${response.statusText}`}`,
   ];
   for (const [name, value] of response.headers) {
     if (!["connection", "content-length", "set-cookie", "transfer-encoding"].includes(name)) {
       lines.push(`${name}: ${value}`);
     }
   }
-  for (const setCookie of response.headers.getSetCookie()) {
-    lines.push(`Set-Cookie: ${setCookie}`);
+  for (const cookie of response.headers.getSetCookie()) {
+    lines.push(`Set-Cookie: ${cookie}`);
   }
-  lines.push(`Content-Length: ${Buffer.byteLength(body)}`, "Connection: close", "", body);
-  state.socket.write(lines.join("\r\n"));
-  state.socket.end();
-  finishPending(state);
+  lines.push("Connection: close", `Content-Length: ${body.length}`);
+  const head = Buffer.from(`${lines.join("\r\n")}\r\n\r\n`);
+  ws.socket.write(Buffer.concat([head, body]));
+  ws.socket.end();
+  notifyClose(ws);
 }
 
 export function prepareWebSocket(
-  req: IncomingMessage,
+  request: IncomingMessage,
   socket: UpgradeSocket,
   head: Buffer,
 ): PendingWebSocket | null {
-  const key = req.headers["sec-websocket-key"];
+  const key = request.headers["sec-websocket-key"];
   if (typeof key !== "string" || key === "") {
-    socket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
     socket.destroy();
     return null;
   }
-  const reader = createFrameReader();
-  reader.push(head);
-  const state: PendingState = {
-    acceptKey: createHash("sha1").update(`${key}${GUID}`).digest("base64"),
-    reader,
-    closed: false,
+  const ws: WsState = {
+    buffer: Buffer.alloc(0),
+    bufferedBytes: 0,
     closeListeners: [],
     fragmentBytes: 0,
-    fragments: [],
-    inFragment: false,
+    fragments: null,
+    inbound: head.length > 0 ? [head] : [],
+    key,
     messageListeners: [],
-    open: false,
-    peerClosed: false,
-    queued: [],
-    settled: false,
+    outbound: [],
+    pendingClosed: false,
     socket,
+    state: "pending",
   };
-  const transport = pendingTransport(state);
   socket.on("data", (chunk: Buffer) => {
-    if (state.closed || state.peerClosed) {
-      return;
-    }
-    state.reader.push(chunk);
-    if (state.open) {
-      drainPending(state, transport);
-    } else if (state.reader.buffered > MAX_MESSAGE_BYTES + 14) {
-      state.socket.destroy();
-      finishPending(state);
-    }
+    onData(ws, chunk);
   });
-  const peerFinish = (): void => {
-    state.peerClosed = true;
-    finishPending(state);
-  };
-  socket.on("close", peerFinish);
-  socket.on("error", peerFinish);
+  socket.on("close", () => {
+    peerGone(ws);
+  });
+  socket.on("error", () => {
+    peerGone(ws);
+  });
   return {
-    accept: (headers?: SocketUpgradeHeaders): void => {
-      acceptPending(state, transport, headers);
+    accept: (declared?: SocketUpgradeHeaders): void => {
+      acceptWs(ws, declared);
     },
     reject: async (response: Response): Promise<void> => {
-      await rejectPending(state, response);
+      await rejectWs(ws, response);
     },
-    transport,
+    transport: transportOf(ws),
   };
 }
 
 export function acceptWebSocket(
-  req: IncomingMessage,
+  request: IncomingMessage,
   socket: UpgradeSocket,
   head: Buffer,
-): WebSocketTransport | null {
-  const pending = prepareWebSocket(req, socket, head);
+): SocketTransport | null {
+  const pending = prepareWebSocket(request, socket, head);
   if (pending === null) {
     return null;
   }
@@ -356,11 +229,16 @@ export async function settleWebSocketUpgrade(
     return;
   }
   if (result === false || result === null) {
-    await pending.reject(Response.json({ error: "upgrade_required" }, { status: 426 }));
+    await pending.reject(
+      new Response("upgrade required", {
+        headers: { "content-type": "text/plain" },
+        status: 426,
+      }),
+    );
     return;
   }
   if ("accepted" in result) {
-    pending.accept(result);
+    pending.accept({ headers: result.headers, setCookies: result.setCookies });
     return;
   }
   await pending.reject(result.response);

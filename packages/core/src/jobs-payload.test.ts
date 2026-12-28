@@ -39,9 +39,9 @@ describe("job payload canonical form", () => {
         },
         jobs,
       );
-    await queue.enqueue("tick", undefined as never);
+    await queue.enqueue("tick", undefined);
     await queue.drain();
-    await producer.enqueue("tick", undefined as never);
+    await producer.enqueue("tick", undefined);
     await handleQueueBatch({
       batch: {
         messages: [
@@ -172,7 +172,7 @@ describe("job payload validation", () => {
         jobs: { work: { handler: () => {}, payload: v.coerce.number() } },
       }),
       queue = createMemoryJobQueue({ ctx: () => null, jobs: coerced });
-    await expect(queue.enqueue("work", "42" as never)).rejects.toThrow(
+    await expect(queue.enqueue("work", "42")).rejects.toThrow(
       "schema output does not match the schema itself",
     );
     const doubling = makeSchema<number>((value) =>

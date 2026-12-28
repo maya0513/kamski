@@ -315,13 +315,13 @@ describe("job producer occurrence fallback", () => {
     expect(runtime.pendingCount).toBeNull();
     expect(Object.keys(runtime.queue).toSorted()).toEqual(["delayPolicy", "enqueue"]);
     const first = await fireScheduledOccurrence({
-        ctx: { ...gatedCtx().ctx, jobQueue: runtime.queue } as Ctx,
+        ctx: { ...gatedCtx().ctx, jobQueue: runtime.queue },
         jobs,
         schedule: jobs.schedules[0] as never,
         scheduledAt: new Date("2026-12-15T11:00:00Z"),
       }),
       overlapped = await fireScheduledOccurrence({
-        ctx: { ...gatedCtx().ctx, jobQueue: runtime.queue } as Ctx,
+        ctx: { ...gatedCtx().ctx, jobQueue: runtime.queue },
         jobs,
         schedule: jobs.schedules[0] as never,
         scheduledAt: new Date("2026-12-15T12:00:00Z"),

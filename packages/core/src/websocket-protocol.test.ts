@@ -110,3 +110,86 @@ describe("websocket protocol validation", () => {
     expect(fake.destroyed()).toBe(true);
   });
 });
+
+describe("websocket lifecycle edges", () => {
+  it("closes from the server side and notifies once", () => {
+    const fake = fakeSocket();
+    const transport = acceptWebSocket(request("key"), fake.socket, Buffer.alloc(0));
+    const closes: string[] = [];
+    transport?.onClose(() => {
+      closes.push("closed");
+    });
+    transport?.close(1001, "going away");
+    expect(fake.ended()).toBe(true);
+    fake.emit("close");
+    fake.emit("close");
+    expect(closes).toEqual(["closed"]);
+  });
+
+  it("reassembles a message across fragmented continuations", () => {
+    const session = opened();
+    session.emit("data", clientFrame(1, Buffer.from("hel"), false));
+    session.emit("data", clientFrame(0, Buffer.from("l"), false));
+    session.emit("data", clientFrame(0, Buffer.from("o"), true));
+    expect(session.messages).toEqual(["hello"]);
+  });
+
+  it("rejects a frame announcing an oversized 64-bit length", () => {
+    const session = opened();
+    const header = Buffer.alloc(10);
+    header[0] = 129;
+    header[1] = 255;
+    header.writeBigUInt64BE(2_000_000n, 2);
+    session.emit("data", header);
+    expect(session.ended()).toBe(true);
+  });
+});
+
+describe("websocket guard edges", () => {
+  it("ignores sends and invalid frames after close", () => {
+    const fake = fakeSocket();
+    const transport = acceptWebSocket(request("key"), fake.socket, Buffer.alloc(0));
+    transport?.close(1000, "done");
+    const writtenAfterClose = fake.written.length;
+    transport?.send("late");
+    fake.emit("data", clientFrame(2, Buffer.from("x")));
+    expect(fake.written.length).toBe(writtenAfterClose);
+  });
+
+  it("fails an accepted upgrade on a buffered invalid frame", () => {
+    const fake = fakeSocket();
+    const pending = prepareWebSocket(request("key"), fake.socket, Buffer.alloc(0));
+    const closes: string[] = [];
+    pending?.transport.onClose(() => {
+      closes.push("closed");
+    });
+    fake.emit("data", clientFrame(2, Buffer.from("x")));
+    expect(closes).toEqual([]);
+    pending?.accept();
+    expect(closes).toEqual(["closed"]);
+    expect(fake.ended()).toBe(true);
+  });
+
+  it("rejects a non-minimal 64-bit length form", () => {
+    const session = opened();
+    const header = Buffer.alloc(10);
+    header[0] = 129;
+    header[1] = 255;
+    header.writeBigUInt64BE(100n, 2);
+    session.emit("data", header);
+    expect(session.ended()).toBe(true);
+  });
+});
+
+describe("websocket rejection edges", () => {
+  it("writes a rejection without a status text", async () => {
+    const fake = fakeSocket();
+    const pending = prepareWebSocket(request("key"), fake.socket, Buffer.alloc(0));
+    await pending?.reject(new Response("no", { status: 403, statusText: "" }));
+    expect(String(fake.written[0])).toContain("HTTP/1.1 403\r\n");
+    const named = fakeSocket();
+    const namedPending = prepareWebSocket(request("key"), named.socket, Buffer.alloc(0));
+    await namedPending?.reject(new Response("no", { status: 403, statusText: "Forbidden" }));
+    expect(String(named.written[0])).toContain("HTTP/1.1 403 Forbidden\r\n");
+  });
+});

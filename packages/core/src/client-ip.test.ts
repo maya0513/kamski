@@ -95,3 +95,11 @@ describe("setClientIp", () => {
     }
   });
 });
+
+describe("client ip edges", () => {
+  it("rejects an empty zone and accepts an embedded ipv4 tail", () => {
+    expect(normalizeClientIp("fe80::1%")).toBeUndefined();
+    expect(normalizeClientIp("1:2:3:4:5:6:1.2.3.4")).toBe("1:2:3:4:5:6:102:304");
+    expect(clientIpRateLimitKey("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2::/64");
+  });
+});

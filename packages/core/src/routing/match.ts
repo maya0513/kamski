@@ -1,25 +1,9 @@
+import type { Schema, SchemaDescription } from "@kamski-js/validation";
 import type { Segment } from "./path.ts";
-import type { Schema } from "@kamski-js/validation";
 
-const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
-
-function hasControl(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 32 || code === 127) {
-      return true;
-    }
-  }
-  return false;
-}
+export type { Segment } from "./path.ts";
 
 function decodeSegment(segment: string): string {
-  if (!segment.includes("%")) {
-    return segment;
-  }
-  if (INVALID_ESCAPE.test(segment)) {
-    return segment;
-  }
   try {
     return decodeURIComponent(segment);
   } catch {
@@ -28,135 +12,130 @@ function decodeSegment(segment: string): string {
 }
 
 export function splitPath(pathname: string): string[] {
-  const out: string[] = [];
-  let start = 0;
-  for (let i = 0; i <= pathname.length; i += 1) {
-    if (i === pathname.length || pathname[i] === "/") {
-      if (i > start) {
-        out.push(decodeSegment(pathname.slice(start, i)));
-      }
-      start = i + 1;
+  return pathname
+    .split("/")
+    .filter((segment) => segment !== "")
+    .map((segment) => decodeSegment(segment));
+}
+
+function hasControlChar(value: string): boolean {
+  for (const char of value) {
+    if (char <= "\u001F" || char === "\u007F") {
+      return true;
     }
   }
-  return out;
+  return false;
 }
 
 export function matchSegments(
   pattern: readonly Segment[],
-  path: readonly string[],
+  segments: readonly string[],
 ): Record<string, string | string[]> | null {
-  let params: Record<string, string | string[]> | null = null;
-  let i = 0;
-  for (const segment of pattern) {
+  const params: Record<string, string | string[]> = {};
+  for (const [index, segment] of pattern.entries()) {
     if (segment.kind === "rest") {
-      const rest = path.slice(i);
-      if (rest.some((part) => hasControl(part))) {
+      const rest = segments.slice(index);
+      if (rest.some((part) => hasControlChar(part))) {
         return null;
       }
-      params ??= Object.create(null) as Record<string, string | string[]>;
-      params[segment.name] = rest;
+      params[segment.name] = [...rest];
       return params;
     }
-    const actual = path[i];
-    if (actual === undefined) {
+    const value = segments[index];
+    if (value === undefined) {
       return null;
     }
     if (segment.kind === "static") {
-      if (segment.value !== actual) {
+      if (value !== segment.value) {
         return null;
       }
     } else {
-      if (hasControl(actual)) {
+      if (hasControlChar(value)) {
         return null;
       }
-      params ??= Object.create(null) as Record<string, string | string[]>;
-      params[segment.name] = actual;
+      params[segment.name] = value;
     }
-    i += 1;
   }
-  return i === path.length ? (params ?? {}) : null;
+  return segments.length === pattern.length ? params : null;
 }
 
-const NO_ARRAY_KEYS: ReadonlySet<string> = new Set();
+function descriptionIsArray(description: SchemaDescription): boolean {
+  if (description.kind === "array") {
+    return true;
+  }
+  if (description.kind === "optional") {
+    return descriptionIsArray(description.inner);
+  }
+  if (description.kind === "union") {
+    return description.options.some((option) => descriptionIsArray(option));
+  }
+  return false;
+}
 
-export function arrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
+export function arrayFieldKeys(schema: Schema<unknown>): Set<string> {
+  const keys = new Set<string>();
   const { description } = schema;
   if (description?.kind !== "object") {
-    return NO_ARRAY_KEYS;
+    return keys;
   }
-  const keys = new Set<string>();
-  for (const [key, field] of Object.entries(description.shape)) {
-    const inner = field.kind === "optional" ? field.inner : field;
-    if (
-      inner.kind === "array" ||
-      (inner.kind === "union" && inner.options.some((option) => option.kind === "array"))
-    ) {
-      keys.add(key);
+  for (const [name, field] of Object.entries(description.shape)) {
+    if (descriptionIsArray(field)) {
+      keys.add(name);
     }
   }
-  return keys.size === 0 ? NO_ARRAY_KEYS : keys;
+  return keys;
 }
 
 export function queryRecord(
   search: string,
-  arrayKeys: ReadonlySet<string> = NO_ARRAY_KEYS,
+  arrayKeys: ReadonlySet<string> = new Set(),
 ): Record<string, string | string[]> {
-  const out: Record<string, string | string[]> = Object.create(null) as Record<
-    string,
-    string | string[]
-  >;
-  for (const [key, value] of new URLSearchParams(search)) {
+  const record: Record<string, string | string[]> = {};
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  for (const [key, value] of params) {
     if (arrayKeys.has(key)) {
-      const existing = out[key];
+      const existing = record[key];
       if (Array.isArray(existing)) {
         existing.push(value);
       } else {
-        out[key] = [value];
+        record[key] = [value];
       }
-    } else if (!Object.hasOwn(out, key)) {
-      out[key] = value;
+    } else if (!Object.hasOwn(record, key)) {
+      Object.defineProperty(record, key, {
+        configurable: true,
+        enumerable: true,
+        value,
+        writable: true,
+      });
     }
   }
-  return out;
+  return record;
 }
 
-export interface RequestUrlParts {
-  pathname: string;
-  search: string;
-}
-
-const SPECIAL_SCHEME_PREFIXES: readonly (readonly [string, number])[] = [
-  ["http://", 7],
-  ["https://", 8],
-  ["ws://", 5],
-  ["wss://", 6],
-];
-
-export function requestUrlParts(rawUrl: string): RequestUrlParts {
-  const matched = SPECIAL_SCHEME_PREFIXES.find(([prefix]) => rawUrl.startsWith(prefix));
-  if (matched !== undefined) {
-    const [, authorityStart] = matched,
-      slash = rawUrl.indexOf("/", authorityStart);
-    let authorityClean = slash > authorityStart;
-    for (let i = authorityStart; authorityClean && i < slash; i += 1) {
-      const ch = rawUrl[i];
-      authorityClean = ch !== "?" && ch !== "#" && ch !== "\\";
-    }
-    if (authorityClean) {
-      const question = rawUrl.indexOf("?", slash),
-        hash = rawUrl.indexOf("#", slash);
-      if (hash !== -1 && (question === -1 || hash < question)) {
-        return { pathname: rawUrl.slice(slash, hash), search: "" };
-      }
-      if (question === -1) {
-        return { pathname: rawUrl.slice(slash), search: "" };
-      }
-      return {
-        pathname: rawUrl.slice(slash, question),
-        search: rawUrl.slice(question, hash === -1 ? rawUrl.length : hash),
-      };
-    }
+export function requestUrlParts(raw: string): { pathname: string; search: string } {
+  const schemeEnd = raw.indexOf("://");
+  const scheme = raw.slice(0, Math.max(0, schemeEnd));
+  const afterScheme = raw.slice(schemeEnd + 3);
+  const pathStart = afterScheme.indexOf("/");
+  const authority = pathStart === -1 ? afterScheme : afterScheme.slice(0, pathStart);
+  const valid =
+    (scheme === "http" || scheme === "https" || scheme === "ws" || scheme === "wss") &&
+    pathStart !== -1 &&
+    authority !== "" &&
+    !/[?#\\]/u.test(authority);
+  if (!valid) {
+    const url = new URL(raw);
+    return { pathname: url.pathname, search: url.search };
   }
-  const url = new URL(rawUrl);
-  return { pathname: url.pathname, search: url.search };
+  const rest = afterScheme.slice(pathStart);
+  const hashIndex = rest.indexOf("#");
+  const withoutHash = hashIndex === -1 ? rest : rest.slice(0, hashIndex);
+  const queryIndex = withoutHash.indexOf("?");
+  if (queryIndex === -1) {
+    return { pathname: withoutHash, search: "" };
+  }
+  return {
+    pathname: withoutHash.slice(0, queryIndex),
+    search: withoutHash.slice(queryIndex),
+  };
 }

@@ -1,27 +1,30 @@
-const RESERVED_FIRST_SEGMENTS: ReadonlySet<string> = new Set([".git", ".kamski", "node_modules"]);
+const RESERVED = new Set([".git", ".kamski", "node_modules"]);
 
 export function normalizeRelativePath(
-  subject: string,
+  name: string,
   value: string,
   options?: { reservedFirstSegment?: boolean },
 ): string {
+  if (typeof value !== "string") {
+    throw new TypeError(`${name} must be a relative path string`);
+  }
   if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
-    throw new Error(`${subject} must be a relative path: ${value}`);
+    throw new Error(`${name} must be a relative path: ${value}`);
   }
-  const segments = value.split("/");
+  const segments = value.split("/").filter((segment) => segment !== "" && segment !== ".");
   if (segments.includes("..")) {
-    throw new Error(`${subject} must not contain ".." segments: ${value}`);
+    throw new Error(`${name} must not contain a .. segment: ${value}`);
   }
-  const kept = segments.filter((segment) => segment !== "" && segment !== "."),
-    normalized = kept.join("/");
-  if (normalized.length === 0) {
+  if (segments.length === 0) {
     throw new Error(
-      value === "" ? `${subject} must not be empty` : `${subject} must not be empty: ${value}`,
+      value === "" ? `${name} must not be empty` : `${name} must not be empty: ${value}`,
     );
   }
-  const first = String(kept[0]);
-  if (options?.reservedFirstSegment === true && RESERVED_FIRST_SEGMENTS.has(first)) {
-    throw new Error(`${subject} must not be inside ${first}: ${value}`);
+  if (
+    options?.reservedFirstSegment === true &&
+    segments.some((segment, index) => index === 0 && RESERVED.has(segment))
+  ) {
+    throw new Error(`${name} must not be inside ${segments[0]}: ${value}`);
   }
-  return normalized;
+  return segments.join("/");
 }

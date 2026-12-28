@@ -1,21 +1,21 @@
-export function assertPositiveInteger(subject: string, value: number): void {
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`${subject} must be a positive integer`);
+import { unknownKeyOf } from "./error.ts";
+
+export function assertPositiveInteger(name: string, value: unknown): asserts value is number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new Error(`${name} must be a positive integer`);
   }
 }
 
-export function assertKnownKeys(args: {
+export function assertKnownKeys(options: {
   allowed: readonly string[];
   noun?: string;
   value: object;
   where: string;
 }): void {
-  const noun = args.noun ?? "field";
-  for (const key of Object.keys(args.value)) {
-    if (!args.allowed.includes(key)) {
-      throw new Error(
-        `${args.where} has an unknown ${noun} "${key}": known ${noun}s are ${args.allowed.join(", ")}`,
-      );
-    }
+  const unknown = unknownKeyOf(options.value, options.allowed);
+  if (unknown !== undefined) {
+    throw new Error(
+      `${options.where} has an unknown ${options.noun ?? "field"} "${unknown}": known fields are ${options.allowed.join(", ")}`,
+    );
   }
 }

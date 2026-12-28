@@ -168,3 +168,90 @@ describe("shutdown signals and timeout", () => {
     ).rejects.toThrow("defineLifecycle");
   });
 });
+
+describe("shutdown listener cleanup", () => {
+  it("removes signal listeners on close", async () => {
+    const before = process.listenerCount("SIGTERM");
+    const lifecycle = defineLifecycle({ signals: ["SIGTERM"] });
+    const server = await listen(async () => new Response("ok"), { lifecycle, port: 0 });
+    expect(process.listenerCount("SIGTERM")).toBe(before + 1);
+    await server.close();
+    expect(process.listenerCount("SIGTERM")).toBe(before);
+  });
+});
+
+describe("shutdown pipelined requests", () => {
+  it("answers 503 without a lifecycle and waits for a slow health request", async () => {
+    const { connect } = await import("node:net");
+    const gate = deferred();
+    const plain = await listen(
+      async () => {
+        await gate.promise;
+        return new Response("done");
+      },
+      { port: 0 },
+    );
+    const socket = connect(plain.port, "127.0.0.1");
+    await new Promise<void>((resolvePromise) => {
+      socket.once("connect", resolvePromise);
+    });
+    let received = "";
+    socket.on("error", () => {});
+    socket.on("data", (chunk: Buffer) => {
+      received += chunk.toString();
+    });
+    socket.write("GET /work HTTP/1.1\r\nhost: localhost\r\nconnection: keep-alive\r\n\r\n");
+    await new Promise((resolvePromise) => {
+      setTimeout(resolvePromise, 30);
+    });
+    const shuttingDown = plain.shutdown();
+    socket.write("GET /other HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n");
+    gate.resolve();
+    await new Promise<void>((resolvePromise) => {
+      socket.once("close", resolvePromise);
+    });
+    expect(received).toContain("503");
+    await shuttingDown;
+
+    const lifecycle = defineLifecycle({ signals: false });
+    defineHealth({ lifecycle });
+    const healthGate = deferred();
+    const workGate = deferred();
+    const server = await listen(
+      async (request) => {
+        const { pathname } = new URL(request.url);
+        if (pathname === "/readyz") {
+          await healthGate.promise;
+          return new Response("ready");
+        }
+        await workGate.promise;
+        return new Response("done");
+      },
+      { lifecycle, port: 0 },
+    );
+    const second = connect(server.port, "127.0.0.1");
+    await new Promise<void>((resolvePromise) => {
+      second.once("connect", resolvePromise);
+    });
+    let secondReceived = "";
+    second.on("error", () => {});
+    second.on("data", (chunk: Buffer) => {
+      secondReceived += chunk.toString();
+    });
+    second.write("GET /work HTTP/1.1\r\nhost: localhost\r\nconnection: keep-alive\r\n\r\n");
+    await new Promise((resolvePromise) => {
+      setTimeout(resolvePromise, 30);
+    });
+    const draining = server.shutdown();
+    second.write("GET /readyz HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n");
+    workGate.resolve();
+    setTimeout(() => {
+      healthGate.resolve();
+    }, 50);
+    await new Promise<void>((resolvePromise) => {
+      second.once("close", resolvePromise);
+    });
+    expect(secondReceived).toContain("ready");
+    await draining;
+  });
+});

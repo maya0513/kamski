@@ -44,8 +44,8 @@ describe("defineJobs", () => {
     await jobs.run(ctx, "greet", { name: "maya" }, { id: "job-1" });
     await jobs.run(ctx, "slow", null);
     expect(ctx.done).toEqual(["maya:1:job-1"]);
-    await expect(jobs.run(ctx, "nope" as never, null as never)).rejects.toThrow("unknown job");
-    await expect(jobs.run(ctx, "greet", { name: 42 } as never)).rejects.toThrow(
+    await expect(jobs.run(ctx, "nope", null)).rejects.toThrow("unknown job");
+    await expect(jobs.run(ctx, "greet", { name: 42 })).rejects.toThrow(
       "does not match its declared schema",
     );
     expect(() => jobs.maxAttempts("nope")).toThrow("unknown job");
@@ -129,9 +129,7 @@ describe("defineJobs", () => {
         jobs: {
           a: { handler: () => {}, payload: v.object({ name: v.string() }) },
         },
-        schedules: [
-          { cron: "0 * * * *", job: "a", payload: { name: 42 } as never, timeZone: "UTC" },
-        ],
+        schedules: [{ cron: "0 * * * *", job: "a", payload: { name: 42 }, timeZone: "UTC" }],
       }),
     ).toThrow("does not match its declared schema");
   });
@@ -290,13 +288,13 @@ describe("memory job queue", () => {
       scheduledAt: null,
     });
     expect(queue.deadLetters().map((letter) => letter.errorName)).toContain("UnknownError");
-    await expect(queue.enqueue("nope" as never, null as never)).rejects.toThrow("unknown job");
+    await expect(queue.enqueue("nope" as never, null)).rejects.toThrow("unknown job");
     await expect(queue.enqueue("greet", { name: "x" }, { delayMs: -1 })).rejects.toThrow("delayMs");
     await expect(queue.enqueue("greet", { name: "x" }, { delayMs: 2_147_483_648 })).rejects.toThrow(
       "must not exceed 2147483647",
     );
     await expect(queue.enqueue("greet", { name: "x" }, { id: "" })).rejects.toThrow("id must be");
-    await expect(queue.enqueue("greet", { name: 42 } as never)).rejects.toThrow(
+    await expect(queue.enqueue("greet", { name: 42 })).rejects.toThrow(
       "does not match its declared schema",
     );
   });

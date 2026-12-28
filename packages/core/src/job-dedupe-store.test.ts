@@ -72,3 +72,15 @@ describe("memory job dedupe store", () => {
     await expect(deferred.store.peek("k", 0)).resolves.toBeNull();
   });
 });
+
+describe("memory job dedupe store eviction edges", () => {
+  it("reclaims an expired record at capacity without evicting live records", async () => {
+    const store = createMemoryJobDedupeStore({ maxEntries: 2 });
+    await store.claim("a", recordOf("a", 100), 0);
+    await store.claim("b", recordOf("b", 10_000), 0);
+    await expect(store.claim("a", recordOf("a2", 10_000), 1000)).resolves.toEqual({
+      kind: "claimed",
+    });
+    await expect(store.peek("b", 1000)).resolves.toMatchObject({ id: "b" });
+  });
+});

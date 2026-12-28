@@ -19,23 +19,24 @@ export function recordOrder(
   entries: ReadonlyMap<string, { order: number }>,
   entry: { key: string; order: number },
 ): void {
+  if (log.head >= 1024 && log.head * 2 >= log.keys.length) {
+    log.keys = log.keys.slice(log.head);
+    log.seqs = log.seqs.slice(log.head);
+    log.head = 0;
+  }
   log.keys.push(entry.key);
   log.seqs.push(entry.order);
   if (log.keys.length > 8192) {
-    const live = [...entries].toSorted((a, b) => a[1].order - b[1].order);
-    log.keys = live.map(([liveKey]) => liveKey);
-    log.seqs = live.map(([, liveEntry]) => liveEntry.order);
-    log.head = 0;
-  } else if (log.head >= 1024 && log.head * 2 >= log.keys.length) {
-    log.keys = log.keys.slice(log.head);
-    log.seqs = log.seqs.slice(log.head);
+    const live = [...entries.entries()].toSorted((a, b) => a[1].order - b[1].order);
+    log.keys = live.map(([key]) => key);
+    log.seqs = live.map(([, value]) => value.order);
     log.head = 0;
   }
 }
 
 export function shiftOrderLog(log: OrderLog): { key: string; order: number } {
-  const key = log.keys[log.head] as string,
-    order = log.seqs[log.head] as number;
+  const key = log.keys[log.head] as string;
+  const order = log.seqs[log.head] as number;
   log.head += 1;
   return { key, order };
 }
