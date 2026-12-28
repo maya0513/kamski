@@ -224,7 +224,7 @@ describe("v.file and multipart declarations", () => {
       issues: [
         {
           code: "file_too_large",
-          message: "value must be at most 3 bytes",
+          message: "value must be a file of at most 3 bytes",
           params: { field: "value", maxSize: 3 },
           path: [],
         },

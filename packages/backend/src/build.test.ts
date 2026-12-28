@@ -21,10 +21,10 @@ const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);
 
 describe("parsePath", () => {
-  it("parses root, static and param segments and ignores trailing slashes", () => {
+  it("parses root, static and param segments and rejects trailing slashes", () => {
     expect(parsePath("/")).toEqual([]);
     expect(parsePath("/users")).toEqual([{ kind: "static", value: "users" }]);
-    expect(parsePath("/users/")).toEqual([{ kind: "static", value: "users" }]);
+    expect(() => parsePath("/users/")).toThrow("must not be empty");
     expect(parsePath("/users/[id]/posts")).toEqual([
       { kind: "static", value: "users" },
       { kind: "param", name: "id" },
