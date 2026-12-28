@@ -19,7 +19,11 @@ export function assertKnownKeys(
 
 const RESERVED_FIRST_SEGMENTS = new Set([".git", ".kamski", "node_modules"]);
 
-export function normalizeRelativePath(name: string, value: unknown): string {
+export function normalizeRelativePath(
+  name: string,
+  value: unknown,
+  allowNodeModules = false,
+): string {
   if (typeof value !== "string") {
     throw new TypeError(`${name} must be a string`);
   }
@@ -34,7 +38,7 @@ export function normalizeRelativePath(name: string, value: unknown): string {
     throw new Error(`${name} must not be empty`);
   }
   const first = firstPathSegment(segments.join("/"));
-  if (RESERVED_FIRST_SEGMENTS.has(first)) {
+  if (RESERVED_FIRST_SEGMENTS.has(first) && !(allowNodeModules && first === "node_modules")) {
     throw new Error(`${name} must not be inside ${first}: ${value}`);
   }
   return segments.join("/");

@@ -16,7 +16,7 @@ export function validateOgImageConfig(value: unknown): OgImageConfig {
   }
   const fonts: string[] = [];
   for (const font of value.fonts) {
-    const normalized = normalizeRelativePath("ogImage.fonts", font);
+    const normalized = normalizeRelativePath("ogImage.fonts", font, true);
     if (!FONT_EXTENSION.test(normalized)) {
       throw new Error(
         `ogImage.fonts entries must name .ttf, .otf, .ttc, or .woff2 font files: ${normalized}`,
