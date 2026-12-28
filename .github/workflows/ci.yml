@@ -235,3 +235,17 @@ jobs:
           mise exec -- cargo fmt --manifest-path crates/Cargo.toml --check
           mise exec -- cargo clippy --manifest-path crates/Cargo.toml --workspace --all-targets -- -D warnings
           mise exec -- cargo test --manifest-path crates/Cargo.toml --workspace
+
+  # MoonBit 版（mooncakes/）も設計検証のための試作。JS ターゲットで確認する。
+  moonbit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: moonbit
+      - name: Check, build and test the mooncakes
+        run: |
+          for dir in mooncakes/*/; do
+            (cd "$dir" && mise exec -- moon check --target js && mise exec -- moon build --target js && mise exec -- moon test --target js)
+          done
