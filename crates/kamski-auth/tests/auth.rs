@@ -40,7 +40,9 @@ fn short_secret_is_a_declaration_error() {
 #[test]
 fn created_session_round_trips_through_the_cookie() {
     let manager = manager();
-    let created = manager.create_session(json!({ "userId": "u1", "name": "Mina" }));
+    let created = manager
+        .create_session(json!({ "userId": "u1", "name": "Mina" }))
+        .unwrap();
     assert!(created.set_cookie.contains("kamski_session="));
     assert!(created.set_cookie.contains("Path=/"));
     assert!(created.set_cookie.contains("HttpOnly"));
@@ -51,7 +53,7 @@ fn created_session_round_trips_through_the_cookie() {
     assert!(!created.csrf_set_cookie.contains("HttpOnly"));
 
     let req = request(vec![cookie_header(&created.set_cookie)]);
-    let session = manager.read_session(&req).unwrap();
+    let session = manager.read_session(&req).unwrap().unwrap();
     assert_eq!(session.id, created.session.id);
     assert_eq!(session.data["userId"], json!("u1"));
     let csrf_value = created
@@ -74,7 +76,7 @@ fn ttl_adds_max_age_and_same_site_and_secure_are_configurable() {
     config.secure = false;
     config.same_site = SameSite::Strict;
     let manager = SessionManager::new(config).unwrap();
-    let created = manager.create_session(json!({}));
+    let created = manager.create_session(json!({})).unwrap();
     assert!(created.set_cookie.starts_with("community_halls_session="));
     assert!(created.set_cookie.contains("Max-Age=3600"));
     assert!(created.set_cookie.contains("SameSite=Strict"));
@@ -84,7 +86,7 @@ fn ttl_adds_max_age_and_same_site_and_secure_are_configurable() {
 #[test]
 fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
     let manager = manager();
-    let created = manager.create_session(json!({ "userId": "u1" }));
+    let created = manager.create_session(json!({ "userId": "u1" })).unwrap();
     let pair = created.set_cookie.split(';').next().unwrap().to_string();
 
     let mut tampered = pair.clone();
@@ -92,6 +94,7 @@ fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
     assert!(
         manager
             .read_session(&request(vec![("cookie".into(), tampered)]))
+            .unwrap()
             .is_none()
     );
 
@@ -99,6 +102,7 @@ fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
     assert!(
         manager
             .read_session(&request(vec![("cookie".into(), shortened.to_string())]))
+            .unwrap()
             .is_none()
     );
 
@@ -106,13 +110,15 @@ fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
     assert!(
         manager
             .read_session(&request(vec![("cookie".into(), duplicate)]))
+            .unwrap()
             .is_none()
     );
 
-    assert!(manager.read_session(&request(vec![])).is_none());
+    assert!(manager.read_session(&request(vec![])).unwrap().is_none());
     assert!(
         manager
             .read_session(&request(vec![("cookie".into(), "other=1".into())]))
+            .unwrap()
             .is_none()
     );
     assert!(
@@ -121,6 +127,7 @@ fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
                 "cookie".into(),
                 "kamski_session=not-a-uuid.signature".into()
             )]))
+            .unwrap()
             .is_none()
     );
 }
@@ -128,31 +135,33 @@ fn tampered_or_duplicate_or_unknown_cookies_read_as_no_session() {
 #[test]
 fn update_and_destroy_are_visible_on_the_next_read() {
     let manager = manager();
-    let created = manager.create_session(json!({ "userId": "u1" }));
+    let created = manager.create_session(json!({ "userId": "u1" })).unwrap();
     let req = request(vec![cookie_header(&created.set_cookie)]);
 
-    manager.update_session(&created.session.id, json!({ "userId": "u2" }));
+    manager
+        .update_session(&created.session.id, json!({ "userId": "u2" }))
+        .unwrap();
     assert_eq!(
-        manager.read_session(&req).unwrap().data["userId"],
+        manager.read_session(&req).unwrap().unwrap().data["userId"],
         json!("u2")
     );
 
-    let clearing = manager.destroy_session(&req);
+    let clearing = manager.destroy_session(&req).unwrap();
     assert_eq!(clearing.len(), 2);
     assert!(clearing.iter().all(|c| c.contains("Max-Age=0")));
     assert!(clearing[0].starts_with("kamski_session=;"));
     assert!(clearing[1].starts_with("kamski_csrf=;"));
-    assert!(manager.read_session(&req).is_none());
+    assert!(manager.read_session(&req).unwrap().is_none());
 
     // Destroying again is idempotent and still returns clearing cookies.
-    assert_eq!(manager.destroy_session(&req).len(), 2);
-    assert_eq!(manager.destroy_session_by_id("missing").len(), 2);
+    assert_eq!(manager.destroy_session(&req).unwrap().len(), 2);
+    assert_eq!(manager.destroy_session_by_id("missing").unwrap().len(), 2);
 }
 
 #[test]
 fn requirements_resolve_session_then_csrf() {
     let manager = manager();
-    let created = manager.create_session(json!({ "userId": "u1" }));
+    let created = manager.create_session(json!({ "userId": "u1" })).unwrap();
     let session_req = session_requirement(manager.clone());
     let csrf_req = csrf_requirement(manager.clone());
     assert_eq!(session_req.name(), "session");
@@ -196,9 +205,22 @@ fn requirements_resolve_session_then_csrf() {
     assert_eq!(response.status, 403);
 
     let token = manager.csrf_token(&created.session.id);
+    // A valid token without an Origin header is rejected: the origin
+    // check is required by default and fails closed.
+    let req = request(vec![
+        cookie_header(&created.set_cookie),
+        ("x-csrf-token".into(), token.clone()),
+    ]);
+    let Err(response) = csrf_req.resolve(&req, &prior.prior()) else {
+        panic!("CSRF without an Origin header must be rejected");
+    };
+    assert_eq!(response.status, 403);
+
     let req = request(vec![
         cookie_header(&created.set_cookie),
         ("x-csrf-token".into(), token),
+        ("origin".into(), "https://halls.example".into()),
+        ("host".into(), "halls.example".into()),
     ]);
     assert_eq!(csrf_req.resolve(&req, &prior.prior()).unwrap(), json!(true));
 

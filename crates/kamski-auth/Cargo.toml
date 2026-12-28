@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 kamski-core = { path = "../kamski-core" }
+kamski-backend = { path = "../kamski-backend" }
 kamski-stores = { path = "../kamski-stores" }
 serde_json = "1"
 hmac = "0.12"
