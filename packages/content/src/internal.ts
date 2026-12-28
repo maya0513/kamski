@@ -4,3 +4,4 @@ export {
   type AnyCollectionDefinition,
   type CollectionsDefinition,
 } from "./declare.ts";
+export { searchEntries } from "./search.ts";

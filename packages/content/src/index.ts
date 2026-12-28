@@ -1,17 +1,20 @@
+export type {
+  CollectionEntry,
+  CollectionNameOf,
+  ContentAccess,
+  ContentAccessOptions,
+} from "./access.ts";
 export {
   defineCollection,
   defineCollections,
   reference,
   type AnyCollectionDefinition,
   type CollectionDefinition,
-  type CollectionEntry,
-  type CollectionNameOf,
+  type CollectionDefinitionInput,
   type CollectionRuntime,
   type CollectionType,
   type CollectionsDefinition,
-  type ContentAccess,
-  type ContentEntry,
-  type DataEntry,
-  type Reference,
-  type SchemaOutput,
+  type ReferenceValue,
+  type SchemaLike,
 } from "./declare.ts";
+export type { SearchResult } from "./search.ts";

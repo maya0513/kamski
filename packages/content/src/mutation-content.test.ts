@@ -177,7 +177,7 @@ describe("mutation anchors", () => {
       }),
     ).not.toHaveProperty("search");
     expect(() => {
-      assertCollectionName(3 as never, "collection name");
+      assertCollectionName(3, "collection name");
     }).toThrow(
       'kamski content: collection name must be a collection name (letters, digits, "_" and "-", starting with a letter): 3',
     );

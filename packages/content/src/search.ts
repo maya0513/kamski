@@ -1,113 +1,108 @@
-export interface SearchResult<Entry> {
-  readonly entry: Entry;
-  readonly score: number;
-}
-
-interface SearchableEntry {
+export interface SearchableEntry {
   readonly id: string;
   readonly locale?: string;
   readonly data: Record<string, unknown>;
   readonly body?: string;
 }
 
-interface RankedResult<Entry> {
-  readonly entry: Entry;
+export interface SearchResult<E extends SearchableEntry> {
+  readonly entry: E;
   readonly score: number;
-  readonly matchedTerms: number;
-  readonly phraseMatch: boolean;
 }
 
-function normalizeText(text: string): string {
-  return text.normalize("NFKC").toLowerCase();
-}
-
-const normalizedFieldCache = new WeakMap<SearchableEntry, Map<string, string>>();
-
-function normalizedFieldText(entry: SearchableEntry, field: string): string {
-  let byField = normalizedFieldCache.get(entry);
-  if (byField === undefined) {
-    byField = new Map();
-    normalizedFieldCache.set(entry, byField);
-  }
-  let text = byField.get(field);
-  if (text === undefined) {
-    text = normalizeText(fieldText(entry, field));
-    byField.set(field, text);
-  }
-  return text;
+interface Ranked<E extends SearchableEntry> extends SearchResult<E> {
+  readonly matched: number;
+  readonly phrase: boolean;
 }
 
 function fieldText(entry: SearchableEntry, field: string): string {
-  if (field === "body") {
-    return entry.body ?? "";
-  }
-  const value = entry.data[field];
+  const value = field === "body" ? entry.body : entry.data[field];
   if (typeof value === "string") {
-    return value;
+    return value.toLowerCase();
   }
   if (Array.isArray(value)) {
-    return value.filter((item) => typeof item === "string").join(" ");
+    return value
+      .filter((item): item is string => typeof item === "string")
+      .join(" ")
+      .toLowerCase();
   }
   return "";
 }
 
-export function searchEntries<Entry extends SearchableEntry>(
-  entries: readonly Entry[],
+function occurrences(text: string, term: string): number {
+  let count = 0;
+  let index = text.indexOf(term);
+  while (index !== -1) {
+    count += 1;
+    index = text.indexOf(term, index + term.length);
+  }
+  return count;
+}
+
+function compareRanked<E extends SearchableEntry>(left: Ranked<E>, right: Ranked<E>): number {
+  if (left.matched !== right.matched) {
+    return right.matched - left.matched;
+  }
+  if (left.phrase !== right.phrase) {
+    return left.phrase ? -1 : 1;
+  }
+  if (left.score !== right.score) {
+    return right.score - left.score;
+  }
+  if (left.entry.id !== right.entry.id) {
+    return left.entry.id < right.entry.id ? -1 : 1;
+  }
+  const leftLocale = left.entry.locale;
+  const rightLocale = right.entry.locale;
+  if (leftLocale === rightLocale) {
+    return 0;
+  }
+  if (leftLocale === undefined) {
+    return 1;
+  }
+  if (rightLocale === undefined) {
+    return -1;
+  }
+  return leftLocale.localeCompare(rightLocale);
+}
+
+export function searchEntries<E extends SearchableEntry>(
+  entries: readonly E[],
   query: string,
   fields: readonly string[],
-): SearchResult<Entry>[] {
-  const terms = normalizeText(query)
+): SearchResult<E>[] {
+  const terms = query
+    .toLowerCase()
     .split(/\s+/u)
     .filter((term) => term !== "");
   if (terms.length === 0 || fields.length === 0) {
     return [];
   }
-  const single = terms.length === 1;
-  const phrase = single ? "" : terms.join(" ");
-  const results: RankedResult<Entry>[] = [];
+  const uniqueTerms = [...new Set(terms)];
+  const phrase = terms.join(" ");
+  const ranked: Ranked<E>[] = [];
   for (const entry of entries) {
+    const texts = fields.map((field) => fieldText(entry, field));
     let score = 0;
-    let phraseMatch = single;
-    const matched = single ? null : new Set<string>();
-    for (const [index, field] of fields.entries()) {
-      const weight = fields.length - index;
-      const text = normalizedFieldText(entry, field);
-      if (!single && text.includes(phrase)) {
-        phraseMatch = true;
+    let matched = 0;
+    for (const term of uniqueTerms) {
+      let termScore = 0;
+      for (const [index, text] of texts.entries()) {
+        termScore += occurrences(text, term) * (fields.length - index);
       }
-      for (const term of terms) {
-        let at = text.indexOf(term);
-        if (at !== -1) {
-          matched?.add(term);
-        }
-        while (at !== -1) {
-          score += weight;
-          at = text.indexOf(term, at + term.length);
-        }
+      if (termScore > 0) {
+        matched += 1;
+        score += termScore;
       }
     }
-    if (score > 0) {
-      results.push({
+    if (matched > 0) {
+      ranked.push({
         entry,
-        matchedTerms: matched === null ? 1 : matched.size,
-        phraseMatch,
+        matched,
+        phrase: texts.some((text) => text.includes(phrase)),
         score,
       });
     }
   }
-  return results
-    .toSorted((a, b) => {
-      if (a.matchedTerms !== b.matchedTerms) {
-        return b.matchedTerms - a.matchedTerms;
-      }
-      if (a.phraseMatch !== b.phraseMatch) {
-        return a.phraseMatch ? -1 : 1;
-      }
-      if (a.score !== b.score) {
-        return b.score - a.score;
-      }
-      const byId = a.entry.id.localeCompare(b.entry.id);
-      return byId === 0 ? String(a.entry.locale).localeCompare(String(b.entry.locale)) : byId;
-    })
-    .map(({ entry, score }) => ({ entry, score }));
+  return ranked.toSorted(compareRanked).map(({ entry, score }) => ({ entry, score }));
 }
