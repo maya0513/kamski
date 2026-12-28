@@ -30,6 +30,7 @@ export default defineConfig({
     "src/page-cache-declaration.ts",
     "src/page-cache-store-d1.ts",
     "src/page-cache-store-kv.ts",
+    "src/page-cache-store-kv-prune.ts",
     "src/page-cache-store-sqlite.ts",
     "src/page-cache-store.ts",
     "src/password-change-sql.ts",

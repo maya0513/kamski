@@ -9,7 +9,7 @@
   },
   "10c9wbu1ib4": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/page-cache-store-d1.ts:183:15 due -> true"
+    "where": "src/page-cache-store-d1.ts:171:15 due -> true"
   },
   "10e9ttpex8v": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
@@ -21,7 +21,7 @@
   },
   "10vxwfautyv": {
     "reason": "観測不能:readEnvelopeは非公開で全呼出箇所がcodec.encryptedかcontext.encryptedを明示的に渡すため、encryptedの既定値は到達不能",
-    "where": "src/page-cache-store-kv.ts:79:15 false -> true"
+    "where": "src/page-cache-store-kv.ts:76:15 false -> true"
   },
   "10wgpd4ywnj": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
@@ -45,15 +45,15 @@
   },
   "12tn3948odo": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/rate-limit-store-d1.ts:93:20 options.now + options.windowMs -> options.now - options.windowMs"
+    "where": "src/rate-limit-store-d1.ts:65:20 options.now + options.windowMs -> options.now - options.windowMs"
   },
   "146rctj3ywb": {
     "reason": "等価:同じ呼出内で再訪しないtagの局所count更新、掃除時期のみのcommit経路、保持のみのindex/order-log掃除は観測結果を変えない",
-    "where": "src/page-cache-store-d1.ts:92:23 current + 1 -> current - 1"
+    "where": "src/page-cache-store-d1.ts:77:23 current + 1 -> current - 1"
   },
   "14scydncq99": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-d1.ts:55:11 tracker.isDue(now) -> false"
+    "where": "src/endpoint-idempotency-store-d1.ts:43:11 tracker.isDue(now) -> false"
   },
   "14t2kwnszp1": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
@@ -61,11 +61,11 @@
   },
   "15oj55jt07o": {
     "reason": "等価:ASCII正規表現のu flag・末尾=のみに効くanchor、範囲外byte走査、catchの暗黙undefined、非公開のextractable、余分なprevious候補の復号失敗は結果を変えない",
-    "where": "src/store-encryption.ts:69:70 false -> true"
+    "where": "src/store-encryption.ts:82:70 false -> true"
   },
   "15sdyspw98i": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:197:25 false -> true"
+    "where": "src/page-cache-store-kv.ts:230:25 false -> true"
   },
   "15v71tlypz2": {
     "reason": "等価:sameTags/bytes高速経路を弱めても通常経路が同じ格納・索引・退避・会計結果を出す",
@@ -77,7 +77,7 @@
   },
   "167rhyglval": {
     "reason": "等価:epoch 0境界と長さ1以下のtag重複除去短絡は、通常経路でも同じ状態になる",
-    "where": "src/tag-generations.ts:6:66 value >= 0 -> value > 0"
+    "where": "src/tag-generations.ts:73:66 value >= 0 -> value > 0"
   },
   "16d6qqniybv": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
@@ -85,7 +85,7 @@
   },
   "16gqmzjp0hc": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-d1.ts:39:11 tracker.isDue(now) -> false"
+    "where": "src/job-dedupe-store-d1.ts:29:11 tracker.isDue(now) -> false"
   },
   "178d5zinff1": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
@@ -93,7 +93,7 @@
   },
   "17k4ddniqba": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-d1.ts:64:9 tracker.observe(retainUntil); -> ;"
+    "where": "src/job-dedupe-store-d1.ts:76:9 tracker.observe(retainUntil); -> ;"
   },
   "17uxcbwznu5": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -109,11 +109,11 @@
   },
   "19glpjy7gxi": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-d1.ts:45:9 tracker.reset(earliestFromD1Batch(results)); -> ;"
+    "where": "src/job-dedupe-store-d1.ts:49:9 tracker.reset(earliestFromD1Batch(results)); -> ;"
   },
   "1a2uzzr2rij": {
     "reason": "等価:既定decision文字列はcancel比較のみ、一致するlease tokenはpending時にしか存在せず、空keyは空segment検査でも拒否される",
-    "where": "src/mail-outbox-store.ts:317:11 entry.status === \"pending\" -> true"
+    "where": "src/mail-outbox-store.ts:185:11 entry.status === \"pending\" -> true"
   },
   "1asqk7zt2mn": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
@@ -137,7 +137,7 @@
   },
   "1blo46side0": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-d1.ts:55:11 tracker.isDue(now) -> true"
+    "where": "src/endpoint-idempotency-store-d1.ts:43:11 tracker.isDue(now) -> true"
   },
   "1c33y68ub60": {
     "reason": "等価:sameTags/bytes高速経路を弱めても通常経路が同じ格納・索引・退避・会計結果を出す",
@@ -237,7 +237,7 @@
   },
   "1ljtbdta1hw": {
     "reason": "等価:ASCII正規表現のu flag・末尾=のみに効くanchor、範囲外byte走査、catchの暗黙undefined、非公開のextractable、余分なprevious候補の復号失敗は結果を変えない",
-    "where": "src/store-encryption.ts:44:8 /^[A-Za-z0-9_-]+$/u -> /^[A-Za-z0-9_-]+$/"
+    "where": "src/store-encryption.ts:68:8 /^[A-Za-z0-9_-]+$/u -> /^[A-Za-z0-9_-]+$/"
   },
   "1lzowscb7lk": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
@@ -245,7 +245,7 @@
   },
   "1m6e0jn2vni": {
     "reason": "等価: 到達不能な分岐、または追加のstat・空セグメント検査で同じ結果になるため観測結果は変わらない",
-    "where": "src/object-store-file.ts:86:14 [] -> [\"Stryker was here!\"]"
+    "where": "src/object-store-file.ts:72:14 [] -> [\"Stryker was here!\"]"
   },
   "1n6fkx6v9s0": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
@@ -253,7 +253,7 @@
   },
   "1o048y8x38b": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/rate-limit-store.ts:88:30 { return; } -> {}"
+    "where": "src/rate-limit-store.ts:31:30 { return; } -> {}"
   },
   "1o9nc6v9s7z": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
@@ -277,7 +277,7 @@
   },
   "1pf2pfdgfz4": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-d1.ts:98:9 tracker.observe(retainUntil); -> ;"
+    "where": "src/endpoint-idempotency-store-d1.ts:109:9 tracker.observe(retainUntil); -> ;"
   },
   "1pi5ujimqvl": {
     "reason": "等価:配列prototype判定の重複、__proto__のdefineProperty化、clone失敗時の同一結果、undefined格納の削除no-op、期限なしentryの判定は観測結果を変えない",
@@ -301,7 +301,7 @@
   },
   "1so5ov8gst1": {
     "reason": "等価:ASCII正規表現のu flag・末尾=のみに効くanchor、範囲外byte走査、catchの暗黙undefined、非公開のextractable、余分なprevious候補の復号失敗は結果を変えない",
-    "where": "src/page-cache-store.ts:334:11 { return undefined; } -> {}"
+    "where": "src/page-cache-store.ts:259:11 { return undefined; } -> {}"
   },
   "1t2vyggt2od": {
     "reason": "等価:plain判定を弱めてもstructuredClone fallbackが同じ複製結果を返す",
@@ -309,7 +309,7 @@
   },
   "1t8o5yas92": {
     "reason": "等価:atobの寛容なpadding解釈、IV長とAES-GCM認証による拒否、等値observeの無変化により結果は変わらない",
-    "where": "src/store-encryption.ts:44:8 /^[A-Za-z0-9_-]+$/u -> /[A-Za-z0-9_-]+$/u"
+    "where": "src/store-encryption.ts:68:8 /^[A-Za-z0-9_-]+$/u -> /[A-Za-z0-9_-]+$/u"
   },
   "1tb5mcdolfc": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
@@ -345,11 +345,11 @@
   },
   "1y6r0b43jkx": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:293:74 false -> true"
+    "where": "src/page-cache-store-kv.ts:239:74 false -> true"
   },
   "1z5gtvut2am": {
     "reason": "等価:ASCII正規表現のu flag・末尾=のみに効くanchor、範囲外byte走査、catchの暗黙undefined、非公開のextractable、余分なprevious候補の復号失敗は結果を変えない",
-    "where": "src/store-encryption.ts:59:11 { return undefined; } -> {}"
+    "where": "src/store-encryption.ts:68:11 { return undefined; } -> {}"
   },
   "1z7hdxe2n7k": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -377,7 +377,7 @@
   },
   "23uxsplcvg1": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-sqlite.ts:71:9 tracker.observe(retainUntil); -> ;"
+    "where": "src/job-dedupe-store-sqlite.ts:63:9 tracker.observe(retainUntil); -> ;"
   },
   "24lonn19jg6": {
     "reason": "等価:sameTags/bytes高速経路を弱めても通常経路が同じ格納・索引・退避・会計結果を出す",
@@ -413,11 +413,11 @@
   },
   "2cf2zvpsik2": {
     "reason": "等価: 到達不能な分岐、または追加のstat・空セグメント検査で同じ結果になるため観測結果は変わらない",
-    "where": "src/object-store.ts:21:9 startsWith -> endsWith"
+    "where": "src/object-store.ts:133:9 startsWith -> endsWith"
   },
   "2dh6bp4uj3s": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-d1.ts:39:11 tracker.isDue(now) -> true"
+    "where": "src/job-dedupe-store-d1.ts:29:11 tracker.isDue(now) -> true"
   },
   "2dk3lsf77zb": {
     "reason": "等価:sameTags/bytes高速経路を弱めても通常経路が同じ格納・索引・退避・会計結果を出す",
@@ -429,19 +429,19 @@
   },
   "2fpzza1gysq": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:48:21 { return 0; } -> {}"
+    "where": "src/page-cache-store-kv.ts:121:21 { return 0; } -> {}"
   },
   "2fvkppyjibi": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-sqlite.ts:102:9 tracker.observe(retainUntil); -> ;"
+    "where": "src/endpoint-idempotency-store-sqlite.ts:107:9 tracker.observe(retainUntil); -> ;"
   },
   "2gcsbuvf5fx": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-sqlite.ts:55:9 tracker.observe(record.expiresAt); -> ;"
+    "where": "src/job-dedupe-store-sqlite.ts:46:9 tracker.observe(record.expiresAt); -> ;"
   },
   "2geuro16qqj": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-d1.ts:62:9 tracker.reset(earliestFromD1Batch(results)); -> ;"
+    "where": "src/endpoint-idempotency-store-d1.ts:72:9 tracker.reset(earliestFromD1Batch(results)); -> ;"
   },
   "2wfj8m9nx8": {
     "reason": "等価:sameTags/bytes高速経路を弱めても通常経路が同じ格納・索引・退避・会計結果を出す",
@@ -453,7 +453,7 @@
   },
   "3rr8wm3uf2": {
     "reason": "等価:listの余分収集/切詰済みpageのslice、legacy flagの非永続、接頭辞検査を空にしてもdecode失敗で削除される点は同じ",
-    "where": "src/page-cache-store-kv.ts:219:21 false -> true"
+    "where": "src/page-cache-store-kv.ts:230:21 false -> true"
   },
   "3vrieu3wx4": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
@@ -461,7 +461,7 @@
   },
   "402x6kgro3": {
     "reason": "等価:既定decision文字列はcancel比較のみ、一致するlease tokenはpending時にしか存在せず、空keyは空segment検査でも拒否される",
-    "where": "src/object-store.ts:21:5 key.length === 0 -> false"
+    "where": "src/object-store.ts:32:5 key.length === 0 -> false"
   },
   "4achrz7mtx": {
     "reason": "等価:sameTags/bytes高速経路を弱めても通常経路が同じ格納・索引・退避・会計結果を出す",
@@ -521,11 +521,11 @@
   },
   "7ln156uvy1": {
     "reason": "等価:atobの寛容なpadding解釈、IV長とAES-GCM認証による拒否、等値observeの無変化により結果は変わらない",
-    "where": "src/store-encryption.ts:52:49 \"=\" -> \"\""
+    "where": "src/store-encryption.ts:64:49 \"=\" -> \"\""
   },
   "8galxhs61u": {
     "reason": "等価:配列prototype判定の重複、__proto__のdefineProperty化、clone失敗時の同一結果、undefined格納の削除no-op、期限なしentryの判定は観測結果を変えない",
-    "where": "src/session-store.ts:179:5 entry.expiresAt !== undefined -> true"
+    "where": "src/session-store.ts:84:5 entry.expiresAt !== undefined -> true"
   },
   "8k3tmw4o1b": {
     "reason": "等価:配列prototype判定の重複、__proto__のdefineProperty化、clone失敗時の同一結果、undefined格納の削除no-op、期限なしentryの判定は観測結果を変えない",
@@ -545,11 +545,11 @@
   },
   "bflp7ferr": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-sqlite.ts:75:9 tracker.observe(record.expiresAt); -> ;"
+    "where": "src/endpoint-idempotency-store-sqlite.ts:78:9 tracker.observe(record.expiresAt); -> ;"
   },
   "bwquhzimsk": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:61:7 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:35:7 raw === null -> false"
   },
   "fmd33zrqc2": {
     "reason": "等価:listの余分収集/切詰済みpageのslice、legacy flagの非永続、接頭辞検査を空にしてもdecode失敗で削除される点は同じ",
@@ -557,7 +557,7 @@
   },
   "foopoml5tv": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/rate-limit-store-d1.ts:60:20 options.now + options.windowMs -> options.now - options.windowMs"
+    "where": "src/rate-limit-store-d1.ts:65:20 options.now + options.windowMs -> options.now - options.windowMs"
   },
   "gb3ujpgnht": {
     "reason": "等価: 到達不能な分岐、または追加のstat・空セグメント検査で同じ結果になるため観測結果は変わらない",
@@ -581,7 +581,7 @@
   },
   "jlp9wj2dl5": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:48:7 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:35:7 raw === null -> false"
   },
   "kgmmyhpheg": {
     "reason": "等価:同じ呼出内で再訪しないtagの局所count更新、掃除時期のみのcommit経路、保持のみのindex/order-log掃除は観測結果を変えない",
@@ -601,7 +601,7 @@
   },
   "nk992a8svr": {
     "reason": "等価:期限tracker/sweepと移行失敗時closeは掃除時期・保持のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/sqlite-schema.ts:41:5 driver.close(); -> ;"
+    "where": "src/sqlite-schema.ts:50:5 driver.close(); -> ;"
   },
   "o5a0agxg4": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
@@ -625,7 +625,7 @@
   },
   "ovps2auyek": {
     "reason": "等価:ASCII正規表現のu flag・末尾=のみに効くanchor、範囲外byte走査、catchの暗黙undefined、非公開のextractable、余分なprevious候補の復号失敗は結果を変えない",
-    "where": "src/store-encryption.ts:112:62 [] -> [\"Stryker was here!\"]"
+    "where": "src/store-encryption.ts:105:62 [] -> [\"Stryker was here!\"]"
   },
   "plkmevsmn7": {
     "reason": "等価:配列prototype判定の重複、__proto__のdefineProperty化、clone失敗時の同一結果、undefined格納の削除no-op、期限なしentryの判定は観測結果を変えない",
@@ -633,7 +633,7 @@
   },
   "pyxyam1mce": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
-    "where": "src/endpoint-idempotency-store-d1.ts:66:9 tracker.observe(record.expiresAt); -> ;"
+    "where": "src/endpoint-idempotency-store-d1.ts:82:9 tracker.observe(record.expiresAt); -> ;"
   },
   "q8rzhjivc9": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
@@ -653,7 +653,7 @@
   },
   "secrqqixwz": {
     "reason": "等価:ASCII正規表現のu flag・末尾=のみに効くanchor、範囲外byte走査、catchの暗黙undefined、非公開のextractable、余分なprevious候補の復号失敗は結果を変えない",
-    "where": "src/password-reset-store.ts:93:10 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
+    "where": "src/password-reset-store.ts:49:10 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
   "tpmuqnm08m": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
@@ -665,7 +665,7 @@
   },
   "u8bpdib4k9": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:333:11 { return undefined; } -> {}"
+    "where": "src/page-cache-store-kv.ts:276:11 { return undefined; } -> {}"
   },
   "ua8vftycjl": {
     "reason": "等価:期限trackerとsweepは掃除時期のみを決め、peekとclaimは期限を独立に判定し、cap退避も期限切れ行を最早期限として先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの観測結果を変えない",
@@ -673,7 +673,7 @@
   },
   "vgiin8ri8i": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
-    "where": "src/session-store.ts:198:11 { return undefined; } -> {}"
+    "where": "src/session-store.ts:112:11 { return undefined; } -> {}"
   },
   "vpm6r4ycvi": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
@@ -681,7 +681,7 @@
   },
   "vxcb1g9da4": {
     "reason": "等価:listの余分収集/切詰済みpageのslice、legacy flagの非永続、接頭辞検査を空にしてもdecode失敗で削除される点は同じ",
-    "where": "src/page-cache-store-kv.ts:279:38 [] -> [\"Stryker was here!\"]"
+    "where": "src/page-cache-store-kv.ts:307:38 [] -> [\"Stryker was here!\"]"
   },
   "x2dg5ve5k1": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -701,6 +701,6 @@
   },
   "zf6xasmcfp": {
     "reason": "等価:期限tracker/sweep・schema gate名は掃除時期と内部簿記のみで、読み取り側が期限を独立に判定するため結果は変わらない",
-    "where": "src/job-dedupe-store-d1.ts:49:9 tracker.observe(record.expiresAt); -> ;"
+    "where": "src/job-dedupe-store-d1.ts:59:9 tracker.observe(record.expiresAt); -> ;"
   }
 }
