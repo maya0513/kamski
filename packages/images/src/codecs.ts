@@ -33,7 +33,8 @@ async function loadSharp(): Promise<SharpFactory> {
         "kamski images: the default image transformer requires the optional dependency sharp: install it, or configure images.transformer with your own transformer",
       );
     });
-  return sharpCache.promise;
+  const factory = await sharpCache.promise;
+  return factory;
 }
 
 function rawInput(factory: SharpFactory, image: DecodedImage): ReturnType<SharpFactory> {
