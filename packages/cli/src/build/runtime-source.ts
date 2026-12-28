@@ -48,7 +48,7 @@ function runtimeChunk1(
     "  const { config, locale, mod, params, pathname, pattern, props, request, routePath } = args;",
     "  const layoutChain = layoutPatternsFor(layoutPatterns, pattern);",
     "  const loadingComponent = (mod as { loading?: ComponentType<never> }).loading ?? [...layoutChain].reverse().map((layoutPattern) => layoutDeclarationValues[layoutPattern]?.loading).find((component) => component !== undefined);",
-    '  const composed = mod.render === "client" ? { content: h("div", { "aria-busy": "true", "data-kamski-client-root": "", role: "status" }, loadingComponent === undefined ? pageMessageText(pageMessages, locale, "loading") : h(loadingComponent as never, {} as never)), slots: {} } : composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);',
+    '  const composed = mod.render === "client" ? { content: h("div", { "aria-busy": "true", "data-kamski-client-root": "", role: "status" }, loadingComponent === undefined ? pageMessageText(pageMessages, locale, "loading") : h(loadingComponent as never, { locale, params, pathname } as never)), slots: {} } : composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);',
     "  let content: VNode = composed.content as VNode;",
     "  for (const layoutPattern of [...layoutChain].reverse()) {",
     "    const layout = layoutComponents[layoutPattern] as ComponentType<never>;",
