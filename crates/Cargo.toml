@@ -5,6 +5,7 @@ members = [
     "kamski-core",
     "kamski-stores",
     "kamski-auth",
+    "kamski-backend",
 ]
 
 [workspace.package]
