@@ -14,6 +14,7 @@ import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { createRuntimeApp, createRuntimeHandler } from "../routing/runtime.ts";
 import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
+import { pendingSocket, writeSocketRefusal, writeSocketUpgrade } from "./node-socket.ts";
 
 export interface StartServerOptions {
   host?: string | undefined;
@@ -26,126 +27,6 @@ export interface RuntimeServer {
   port: number;
   shutdown(): Promise<void>;
   readonly shuttingDown: boolean;
-}
-
-interface SocketTransport {
-  close(): void;
-  onClose(handler: () => void): void;
-  onMessage(handler: (text: string) => void): void;
-  send(text: string): void;
-}
-
-function xorByte(left: number, right: number): number {
-  let result = 0,
-    place = 1;
-  for (let bit = 0; bit < 8; bit += 1) {
-    if (Math.floor(left / place) % 2 !== Math.floor(right / place) % 2) {
-      result += place;
-    }
-    place *= 2;
-  }
-  return result;
-}
-
-function frameHeader(length: number): Buffer {
-  if (length < 126) {
-    return Buffer.from([0x81, length]);
-  }
-  if (length < 65_536) {
-    return Buffer.from([0x81, 126, Math.floor(length / 256), length % 256]);
-  }
-  return Buffer.concat([
-    Buffer.from([0x81, 127]),
-    Buffer.from(
-      Array.from({ length: 8 }, (_, index) => Math.floor(length / 256 ** (7 - index)) % 256),
-    ),
-  ]);
-}
-
-function socketTransport(socket: Duplex, head: Buffer): SocketTransport {
-  const messageHandlers: ((text: string) => void)[] = [],
-    closeHandlers: (() => void)[] = [];
-  let buffer = head;
-  const emit = (payload: Buffer): void => {
-    for (const handler of messageHandlers) {
-      handler(payload.toString("utf8"));
-    }
-  };
-  const drain = (): void => {
-    for (;;) {
-      if (buffer.length < 2) {
-        return;
-      }
-      const opcode = (buffer[0] as number) % 16,
-        masked = (buffer[1] as number) >= 128;
-      let length = (buffer[1] as number) % 128,
-        offset = 2;
-      if (length === 126) {
-        if (buffer.length < offset + 2) {
-          return;
-        }
-        length = buffer.readUInt16BE(offset);
-        offset += 2;
-      } else if (length === 127) {
-        if (buffer.length < offset + 8) {
-          return;
-        }
-        length = Number(buffer.readBigUInt64BE(offset));
-        offset += 8;
-      }
-      const mask = masked ? buffer.subarray(offset, offset + 4) : undefined;
-      if (masked) {
-        offset += 4;
-      }
-      if (buffer.length < offset + length) {
-        return;
-      }
-      const payload = Buffer.from(buffer.subarray(offset, offset + length));
-      if (mask !== undefined) {
-        for (let index = 0; index < payload.length; index += 1) {
-          payload[index] = xorByte(payload[index] as number, mask[index % 4] as number);
-        }
-      }
-      buffer = buffer.subarray(offset + length);
-      if (opcode === 8) {
-        socket.end();
-        for (const handler of closeHandlers) {
-          handler();
-        }
-        return;
-      }
-      if (opcode === 1 || opcode === 2) {
-        emit(payload);
-      }
-    }
-  };
-  socket.on("data", (chunk: Buffer) => {
-    buffer = Buffer.concat([buffer, chunk]);
-    drain();
-  });
-  socket.on("close", () => {
-    for (const handler of closeHandlers) {
-      handler();
-    }
-  });
-  if (buffer.length > 0) {
-    queueMicrotask(drain);
-  }
-  return {
-    close(): void {
-      socket.end();
-    },
-    onClose(handler): void {
-      closeHandlers.push(handler);
-    },
-    onMessage(handler): void {
-      messageHandlers.push(handler);
-    },
-    send(text): void {
-      const payload = Buffer.from(text, "utf8");
-      socket.write(Buffer.concat([frameHeader(payload.length), payload]));
-    },
-  };
 }
 
 async function toRequest(req: IncomingMessage, host: string): Promise<Request> {
@@ -306,23 +187,27 @@ async function handleUpgrade(args: {
     return;
   }
   const accept = createHash("sha1")
-    .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
-    .digest("base64");
-  socket.write(
-    [
-      "HTTP/1.1 101 Switching Protocols",
-      "Upgrade: websocket",
-      "Connection: Upgrade",
-      `Sec-WebSocket-Accept: ${accept}`,
-      "",
-      "",
-    ].join("\r\n"),
-  );
-  const request = await toRequest(req, host),
-    handled = await executeSocket(request, socketTransport(socket, head));
-  if (!handled) {
-    socket.destroy();
+      .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest("base64"),
+    pending = pendingSocket(socket, head),
+    request = await toRequest(req, host),
+    result = await executeSocket(request, pending.transport);
+  if (result === true || (result !== null && result !== false && "accepted" in result)) {
+    writeSocketUpgrade({
+      accept,
+      headers: result === true ? {} : result.headers,
+      setCookies: result === true ? [] : result.setCookies,
+      socket,
+    });
+    pending.open();
+    return;
   }
+  pending.discard();
+  if (result !== null && result !== false && "response" in result) {
+    await writeSocketRefusal(socket, result.response);
+    return;
+  }
+  socket.destroy();
 }
 
 export async function startServer(

@@ -24,6 +24,12 @@ export type { RuntimeStreamResult } from "./runtime-result.ts";
 export type { RuntimeResult } from "./runtime-result.ts";
 export { staticFileCandidates } from "../server/static-file-names.ts";
 
+export type SocketUpgradeResult =
+  | boolean
+  | null
+  | { accepted: true; headers: Record<string, string>; setCookies: string[] }
+  | { response: Response };
+
 export interface RuntimeEntry {
   bindEnv?(env: unknown): void;
   drainJobs?: (() => Promise<void>) | undefined;
@@ -34,7 +40,9 @@ export interface RuntimeEntry {
     rateLimitRejectsMissingIp?: boolean | undefined;
   }[];
   executeBackend(request: Request): Promise<Response | null>;
-  executeSocket?: ((request: Request, transport: unknown) => Promise<boolean>) | undefined;
+  executeSocket?:
+    | ((request: Request, transport: unknown) => Promise<SocketUpgradeResult>)
+    | undefined;
   getCtx?: (() => Promise<unknown>) | undefined;
   health?: HealthDeclaration<never> | null | undefined;
   hooks?: DispatchHooks | null | undefined;
