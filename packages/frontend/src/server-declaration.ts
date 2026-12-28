@@ -1,4 +1,4 @@
-import type { DispatchHooks, HealthDeclaration, Lifecycle } from "@kamski-js/core";
+import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
 import {
   assertHealthDeclaration,
   assertJobsDeclaration,
@@ -13,10 +13,10 @@ export interface ServerContext {
 }
 
 export interface ServerDeclaration<Ctx = unknown> {
-  createCtx(env: never, server?: ServerContext): Ctx;
+  createCtx(env: never, server?: ServerContext): Omit<Ctx, "jobQueue">;
   health?: HealthDeclaration<Ctx> | undefined;
   hooks?: DispatchHooks<Ctx> | undefined;
-  jobs?: unknown;
+  jobs?: JobsDeclaration<never> | undefined;
   lifecycle?: Lifecycle | undefined;
   pageCacheStore?: PageCacheStoreDeclaration | undefined;
 }

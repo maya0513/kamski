@@ -12,7 +12,7 @@ export interface JobsHarnessOptions<Ctx, Payloads extends Record<string, unknown
   createCtx?(): Ctx;
   ctx?: Ctx;
   env?: unknown;
-  jobs: JobsDeclaration<Ctx, Payloads>;
+  jobs: JobsDeclaration<NoInfer<Ctx>, Payloads>;
   maxPending?: number;
   payloads?: Payloads;
   queue?: "declared" | "memory";
