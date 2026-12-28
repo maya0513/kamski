@@ -1,280 +1,299 @@
-import { date } from "./date.ts";
-import { email } from "./email.ts";
+import type { FileValue, SchemaDescription } from "./description.ts";
 import { mediaEssence } from "./media-type.ts";
 import {
+  assertLengthOrder,
+  booleanSchema,
+  coerceBooleanSchema,
+  coerceNumberSchema,
+  dateSchema,
+  emailSchema,
+  literalSchema,
+  nullSchema,
+  numberSchema,
+  stringSchema,
+  type ArrayOptions,
+} from "./primitives.ts";
+import {
   appendIssues,
-  assertLengthOptions,
-  assertNonNegativeIntegerOption,
-  boolean,
-  coerce,
-  failure,
   fieldName,
   issueFor,
-  lengthFailure,
-  literal,
   makeSchema,
   MAX_ISSUES,
-  nullSchema,
-  number,
   setOwn,
-  string,
-  type Infer as SchemaInfer,
-  type InferInput as SchemaInferInput,
+  type Infer as InferSchema,
+  type InputOf,
   type Issue,
   type OptionalSchema,
-  type PathSegment,
   type Result,
   type Schema,
-  type StandardSchema,
-  type FileOptions,
-  type FileValue,
-  type SchemaDescription,
 } from "./schema.ts";
 
-export function optional<S extends Schema<unknown>>(
-  schema: S,
-): OptionalSchema<SchemaInfer<S>, SchemaInferInput<S>> {
-  const base = makeSchema<SchemaInfer<S> | undefined, SchemaInferInput<S> | undefined>(
-    (value, path) => {
-      if (value === undefined) {
-        return { ok: true, value: undefined };
-      }
-      return schema.runAt(value, path) as Result<SchemaInfer<S> | undefined>;
-    },
-    schema.description === undefined ? undefined : { inner: schema.description, kind: "optional" },
-  );
-  return { ...base, isOptional: true };
+export type { ArrayOptions, NumberOptions, StringOptions } from "./primitives.ts";
+
+const MEDIA_TYPE = /^[!#$%&'*+\-.^_`|~0-9a-z]+\/[!#$%&'*+\-.^_`|~0-9a-z]+$/u;
+
+export interface FileOptions {
+  readonly maxSize?: number;
+  readonly types?: readonly string[];
 }
 
-export interface ArrayOptions {
-  minLength?: number;
-  maxLength?: number;
-}
-
-export function array<S extends Schema<unknown>>(
-  item: S,
-  options: ArrayOptions = {},
-): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
-  const { maxLength, minLength } = options;
-  assertLengthOptions("v.array", minLength, maxLength);
-  const lengthOptions = {
-    maxLength,
-    minLength,
-    tooLong: "array_too_long",
-    tooShort: "array_too_short",
-  } as const;
-  return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
-    (value, path) => {
-      if (!Array.isArray(value)) {
-        return failure(path, "not_an_array", { field: fieldName(path) });
-      }
-      const length = lengthFailure(path, value.length, lengthOptions);
-      if (length !== null) {
-        return length;
-      }
-      const out: SchemaInfer<S>[] = [];
-      let issues: Issue[] | null = null;
-      const childPath: PathSegment[] = [...path, 0];
-      for (let index = 0; index < value.length; index += 1) {
-        childPath[path.length] = index;
-        const result = item.runAt(value[index], childPath) as Result<SchemaInfer<S>>;
-        if (result.ok) {
-          out.push(result.value);
-        } else {
-          issues = appendIssues(issues, result.issues);
-          if (issues.length >= MAX_ISSUES) {
-            break;
-          }
-        }
-      }
-      return issues === null ? { ok: true, value: out } : { ok: false, issues };
-    },
-    item.description === undefined
-      ? undefined
-      : {
-          item: item.description,
-          kind: "array",
-          ...(minLength === undefined ? {} : { minLength }),
-          ...(maxLength === undefined ? {} : { maxLength }),
-        },
-  );
-}
-
-export type Shape = Record<string, Schema<unknown>>;
-
-export type InferObject<Sh extends Shape> = {
-  [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? K : never]?: Exclude<
-    SchemaInfer<Sh[K]>,
-    undefined
-  >;
-} & {
-  [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? never : K]: SchemaInfer<Sh[K]>;
-};
-
-export type InferInputObject<Sh extends Shape> = {
-  [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? K : never]?: Exclude<
-    SchemaInferInput<Sh[K]>,
-    undefined
-  >;
-} & {
-  [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? never : K]: SchemaInferInput<Sh[K]>;
-};
-
-function objectDescription(
-  entries: readonly [string, Schema<unknown>][],
-): SchemaDescription | undefined {
-  const shape: Record<string, SchemaDescription> = Object.create(null) as Record<
-    string,
-    SchemaDescription
-  >;
-  for (const [key, sub] of entries) {
-    if (sub.description === undefined) {
-      return undefined;
-    }
-    shape[key] = sub.description;
+function declaredFileTypes(types: readonly string[] | undefined): readonly string[] | undefined {
+  if (types === undefined) {
+    return undefined;
   }
-  return { kind: "object", shape };
-}
-
-export function object<Sh extends Shape>(
-  shape: Sh,
-): StandardSchema<InferObject<Sh>, InferInputObject<Sh>> {
-  const prototype: unknown = Object.getPrototypeOf(shape);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError(
-      "v.object shape must not set a custom prototype: declare the shape as a plain object literal",
-    );
+  if (types.length === 0) {
+    throw new Error("v.file types must declare at least one media type");
   }
-  const entries = Object.entries(shape);
-  const keys = entries.map(([key]) => key),
-    subs = entries.map(([, sub]) => sub),
-    description = objectDescription(entries);
-  return makeSchema<InferObject<Sh>, InferInputObject<Sh>>((value, path) => {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
-      return failure(path, "not_an_object", { field: fieldName(path) });
+  const normalized: string[] = [];
+  for (const declared of types) {
+    const essence = mediaEssence(declared);
+    if (!MEDIA_TYPE.test(essence) || essence.endsWith("/*")) {
+      throw new Error(
+        `v.file types entry ${JSON.stringify(declared)} must be a concrete media type such as "image/png"`,
+      );
     }
-    const record = value as Record<string, unknown>,
-      out: Record<string, unknown> = {};
-    let issues: Issue[] | null = null;
-    const childPath: PathSegment[] = [...path, ""];
-    for (let index = 0; index < keys.length; index += 1) {
-      const key = keys[index] as string,
-        sub = subs[index] as Schema<unknown>;
-      if (Object.hasOwn(record, key)) {
-        childPath[path.length] = key;
-        const result = sub.runAt(record[key], childPath);
-        if (result.ok) {
-          if (result.value !== undefined) {
-            setOwn(out, key, result.value);
-          }
-        } else {
-          issues = appendIssues(issues, result.issues);
-        }
-      } else if (sub.isOptional !== true) {
-        issues = appendIssues(issues, [issueFor([...path, key], "required", { field: key })]);
-      }
-      if (issues !== null && issues.length >= MAX_ISSUES) {
-        break;
-      }
+    if (!normalized.includes(essence)) {
+      normalized.push(essence);
     }
-    return issues === null ? { ok: true, value: out as InferObject<Sh> } : { ok: false, issues };
-  }, description);
-}
-
-export function union<Ss extends readonly Schema<unknown>[]>(
-  schemas: readonly [...Ss],
-): StandardSchema<SchemaInfer<Ss[number]>, SchemaInferInput<Ss[number]>> {
-  const members = [...schemas];
-  const options: SchemaDescription[] = [];
-  let describable = true;
-  for (const schema of members) {
-    if (schema.description === undefined) {
-      describable = false;
-      break;
-    }
-    options.push(schema.description);
   }
-  return makeSchema<SchemaInfer<Ss[number]>, SchemaInferInput<Ss[number]>>(
-    (value, path) => {
-      for (const schema of members) {
-        const result = schema.runAt(value, path);
-        if (result.ok) {
-          return { ok: true, value: result.value as SchemaInfer<Ss[number]> };
-        }
-      }
-      return failure(path, "no_union_match", { field: fieldName(path) });
-    },
-    describable ? { kind: "union", options } : undefined,
-  );
+  return normalized;
 }
 
 function isFileValue(value: unknown): value is FileValue {
   if (typeof value !== "object" || value === null) {
     return false;
   }
+  const record = value as Record<string, unknown>;
   return (
-    "name" in value &&
-    typeof value.name === "string" &&
-    "type" in value &&
-    typeof value.type === "string" &&
-    "size" in value &&
-    typeof value.size === "number" &&
-    "arrayBuffer" in value &&
-    typeof value.arrayBuffer === "function" &&
-    "text" in value &&
-    typeof value.text === "function"
+    typeof record.name === "string" &&
+    typeof record.type === "string" &&
+    Number.isInteger(record.size) &&
+    (record.size as number) >= 0 &&
+    typeof record.arrayBuffer === "function" &&
+    typeof record.text === "function"
   );
 }
 
-export function file(options: FileOptions = {}): Schema<FileValue> {
-  const { maxSize, types } = options;
-  assertNonNegativeIntegerOption("v.file maxSize", maxSize);
-  const allowedEssences =
-    types === undefined ? undefined : new Set(types.map((type) => mediaEssence(type)));
-  const declaredTypes = types === undefined ? undefined : [...types],
-    declaredTypeList = types === undefined ? "" : types.join(", ");
-  return makeSchema(
+function fileSchema(options: FileOptions = {}): Schema<FileValue, FileValue> {
+  if (
+    options.maxSize !== undefined &&
+    (!Number.isInteger(options.maxSize) || options.maxSize < 0)
+  ) {
+    throw new Error("v.file maxSize must be a non-negative integer");
+  }
+  const { maxSize } = options;
+  const types = declaredFileTypes(options.types);
+  return makeSchema<FileValue, FileValue>(
     (value, path) => {
+      const field = fieldName(path);
       if (!isFileValue(value)) {
-        return failure(path, "not_a_file", { field: fieldName(path) });
+        return { issues: [issueFor(path, "not_a_file", { field })], ok: false };
       }
+      let issues: Issue[] = [];
       if (maxSize !== undefined && value.size > maxSize) {
-        return failure(path, "file_too_large", { field: fieldName(path), maxSize });
+        issues = appendIssues(issues, [issueFor(path, "file_too_large", { field, maxSize })]);
       }
-      if (allowedEssences !== undefined && !allowedEssences.has(mediaEssence(value.type))) {
-        return failure(path, "invalid_file_type", {
-          field: fieldName(path),
-          types: declaredTypeList,
-        });
+      if (types !== undefined && !types.includes(mediaEssence(value.type))) {
+        issues = appendIssues(issues, [
+          issueFor(path, "invalid_file_type", { field, types: types.join(", ") }),
+        ]);
       }
-      return { ok: true, value };
+      return issues.length === 0 ? { ok: true, value } : { issues, ok: false };
     },
     {
       kind: "file",
       ...(maxSize === undefined ? {} : { maxSize }),
-      ...(declaredTypes === undefined ? {} : { types: declaredTypes }),
+      ...(types === undefined ? {} : { types }),
     },
   );
 }
 
+function optionalSchema<Output, Input>(
+  inner: Schema<Output, Input>,
+): OptionalSchema<Output, Input> {
+  const description =
+    inner.description === undefined
+      ? undefined
+      : ({ inner: inner.description, kind: "optional" } as const);
+  return {
+    ...makeSchema<Output | undefined, Input | undefined>(
+      (value, path) => (value === undefined ? { ok: true, value } : inner.runAt(value, path)),
+      description,
+    ),
+    isOptional: true,
+  };
+}
+
+function arraySchema<Output, Input>(
+  item: Schema<Output, Input>,
+  options: ArrayOptions = {},
+): Schema<Output[], unknown extends Input ? Output[] : Input[]> {
+  assertLengthOrder("v.array", options);
+  const { maxLength, minLength } = options;
+  const description =
+    item.description === undefined
+      ? undefined
+      : {
+          item: item.description,
+          kind: "array" as const,
+          ...(minLength === undefined ? {} : { minLength }),
+          ...(maxLength === undefined ? {} : { maxLength }),
+        };
+  return makeSchema<Output[], unknown extends Input ? Output[] : Input[]>((value, path) => {
+    const field = fieldName(path);
+    if (!Array.isArray(value)) {
+      return { issues: [issueFor(path, "not_an_array", { field })], ok: false };
+    }
+    let issues: Issue[] = [];
+    if (minLength !== undefined && value.length < minLength) {
+      issues = appendIssues(issues, [issueFor(path, "array_too_short", { field, minLength })]);
+    }
+    if (maxLength !== undefined && value.length > maxLength) {
+      issues = appendIssues(issues, [issueFor(path, "array_too_long", { field, maxLength })]);
+    }
+    const output: Output[] = [];
+    for (const [index, entry] of value.entries()) {
+      if (issues.length >= MAX_ISSUES) {
+        break;
+      }
+      const result = item.runAt(entry, [...path, index]);
+      if (result.ok) {
+        output.push(result.value);
+      } else {
+        issues = appendIssues(issues, result.issues);
+      }
+    }
+    return issues.length === 0 ? { ok: true, value: output } : { issues, ok: false };
+  }, description);
+}
+
+type OptionalKeys<Shape> = {
+  [K in keyof Shape]: Shape[K] extends OptionalSchema<unknown, unknown> ? K : never;
+}[keyof Shape];
+
+type RequiredKeys<Shape> = Exclude<keyof Shape, OptionalKeys<Shape>>;
+
+type OptionalOutput<S> = S extends OptionalSchema<infer Output, unknown> ? Output : never;
+
+type OptionalInput<S> = S extends OptionalSchema<unknown, infer Input> ? Input : never;
+
+export type ObjectOutput<Shape> = { [K in RequiredKeys<Shape>]: InferSchema<Shape[K]> } & {
+  [K in OptionalKeys<Shape>]?: OptionalOutput<Shape[K]>;
+};
+
+export type ObjectInput<Shape> = { [K in RequiredKeys<Shape>]: InputOf<Shape[K]> } & {
+  [K in OptionalKeys<Shape>]?: OptionalInput<Shape[K]>;
+};
+
+function objectDescription(
+  entries: readonly (readonly [string, Schema<unknown>])[],
+): SchemaDescription | undefined {
+  const shape: Record<string, SchemaDescription> = {};
+  for (const [key, field] of entries) {
+    if (field.description === undefined) {
+      return undefined;
+    }
+    setOwn(shape, key, field.description);
+  }
+  return { kind: "object", shape };
+}
+
+function objectSchema<const Shape extends Record<string, Schema<unknown>>>(
+  shape: Shape,
+): Schema<ObjectOutput<Shape>, ObjectInput<Shape>> {
+  const prototype: unknown = Object.getPrototypeOf(shape);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(
+      "v.object shape must be a plain object literal: a shape with a custom prototype hides fields from the declaration",
+    );
+  }
+  const entries = Object.entries<Schema<unknown>>(shape);
+  return makeSchema<ObjectOutput<Shape>, ObjectInput<Shape>>((value, path) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return {
+        issues: [issueFor(path, "not_an_object", { field: fieldName(path) })],
+        ok: false,
+      };
+    }
+    const record = value as Record<string, unknown>;
+    const output: Record<string, unknown> = {};
+    let issues: Issue[] = [];
+    for (const [key, field] of entries) {
+      if (issues.length >= MAX_ISSUES) {
+        break;
+      }
+      const raw = Object.hasOwn(record, key) ? record[key] : undefined;
+      if (raw === undefined) {
+        if (field.isOptional !== true) {
+          issues = appendIssues(issues, [issueFor([...path, key], "required", { field: key })]);
+        }
+      } else {
+        const result: Result<unknown> = field.runAt(raw, [...path, key]);
+        if (result.ok) {
+          setOwn(output, key, result.value);
+        } else {
+          issues = appendIssues(issues, result.issues);
+        }
+      }
+    }
+    return issues.length === 0
+      ? { ok: true, value: output as ObjectOutput<Shape> }
+      : { issues, ok: false };
+  }, objectDescription(entries));
+}
+
+function unionSchema<const Members extends readonly Schema<unknown>[]>(
+  members: Members,
+): Schema<InferSchema<Members[number]>, InputOf<Members[number]>> {
+  if (members.length === 0) {
+    throw new Error("v.union must declare at least one member schema");
+  }
+  const snapshot = [...members];
+  const options: SchemaDescription[] = [];
+  let described = true;
+  for (const member of snapshot) {
+    if (member.description === undefined) {
+      described = false;
+    } else {
+      options.push(member.description);
+    }
+  }
+  return makeSchema<InferSchema<Members[number]>, InputOf<Members[number]>>(
+    (value, path) => {
+      for (const member of snapshot) {
+        const result = member.runAt(value, path);
+        if (result.ok) {
+          return { ok: true, value: result.value as InferSchema<Members[number]> };
+        }
+      }
+      return {
+        issues: [issueFor(path, "no_union_match", { field: fieldName(path) })],
+        ok: false,
+      };
+    },
+    described ? { kind: "union", options } : undefined,
+  );
+}
+
 export const v = {
-  array,
-  boolean,
-  coerce,
-  date,
-  email,
-  file,
-  issueFor,
-  lengthFailure,
-  literal,
+  array: arraySchema,
+  boolean: booleanSchema,
+  coerce: {
+    boolean: coerceBooleanSchema,
+    number: coerceNumberSchema,
+  },
+  date: dateSchema,
+  email: emailSchema,
+  file: fileSchema,
+  literal: literalSchema,
   null: nullSchema,
-  number,
-  object,
-  optional,
-  string,
-  union,
+  number: numberSchema,
+  object: objectSchema,
+  optional: optionalSchema,
+  string: stringSchema,
+  union: unionSchema,
 };
 
 export namespace v {
-  export type Infer<S> = S extends Schema<infer T> ? T : never;
+  export type Infer<S> = InferSchema<S>;
 }

@@ -1,10 +1,13 @@
 export {
   v,
   type ArrayOptions,
-  type InferInputObject,
-  type InferObject,
-  type Shape,
+  type FileOptions,
+  type NumberOptions,
+  type ObjectInput,
+  type ObjectOutput,
+  type StringOptions,
 } from "./composite.ts";
+export type { FileValue, FileValueBrand, SchemaDescription } from "./description.ts";
 export {
   formatValidationMessage,
   validationMessage,
@@ -14,21 +17,15 @@ export {
 } from "./messages.ts";
 export {
   makeSchema,
-  type FileOptions,
-  type FileValue,
-  type FileValueBrand,
   type Infer,
-  type InferInput,
+  type InputOf,
   type Issue,
-  type NumberOptions,
   type OptionalSchema,
   type PathSegment,
   type Result,
   type Schema,
-  type SchemaDescription,
-  type StandardIssue,
-  type StandardResult,
   type StandardSchema,
-  type StandardSchemaProps,
-  type StringOptions,
+  type StandardSchemaIssue,
+  type StandardSchemaResult,
+  type Validator,
 } from "./schema.ts";
