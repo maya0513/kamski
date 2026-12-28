@@ -1,0 +1,14 @@
+[package]
+name = "kamski-content"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["pulldown"]
+pulldown = ["dep:pulldown-cmark"]
+
+[dependencies]
+kamski-validation = { path = "../kamski-validation" }
+serde_json = { version = "1", features = ["preserve_order"] }
+pulldown-cmark = { version = "0.13", optional = true }
