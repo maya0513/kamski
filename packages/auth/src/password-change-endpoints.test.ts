@@ -299,7 +299,8 @@ describe("definePasswordChangeEndpoint boundaries", () => {
       },
     });
     expect(
-      (endpoint.errors[400]?.schema as unknown as { description?: unknown }).description,
+      ((endpoint.errors[400] as { schema: unknown }).schema as { description?: unknown })
+        .description,
     ).toEqual({
       kind: "object",
       shape: { error: { kind: "literal", value: "invalid_current_password" } },
