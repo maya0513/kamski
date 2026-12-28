@@ -21,8 +21,8 @@ describe("loadBuiltApp", () => {
 
   it("rejects an app that has not been built, naming the remedy", async () => {
     const app = await copyFixture("mini");
-    await expect(loadBuiltApp(app)).rejects.toThrow("no usable build output");
-    await expect(startServer(app, { port: 0 })).rejects.toThrow("run `kamski build` first");
+    await expect(loadBuiltApp(app)).rejects.toThrow("build manifest is missing or unreadable");
+    await expect(startServer(app, { port: 0 })).rejects.toThrow("run the build first");
   }, 60_000);
 
   it("rejects a missing, unreadable, or unsupported manifest", async () => {
@@ -30,16 +30,16 @@ describe("loadBuiltApp", () => {
     const manifestFile = buildManifestPath(app);
     const original = await readFile(manifestFile, "utf8");
     await rm(manifestFile);
-    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
+    await expect(loadBuiltApp(app)).rejects.toThrow("build manifest is missing or unreadable");
     await writeFile(manifestFile, "not json");
-    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
+    await expect(loadBuiltApp(app)).rejects.toThrow("build manifest is missing or unreadable");
     await writeFile(manifestFile, JSON.stringify({ version: 2 }));
     await expect(loadBuiltApp(app)).rejects.toThrow(
-      "build-manifest.json has an unsupported version",
+      "build manifest has an unsupported version",
     );
     await writeFile(manifestFile, JSON.stringify(null));
     await expect(loadBuiltApp(app)).rejects.toThrow(
-      "build-manifest.json has an unsupported version",
+      "build manifest has an unsupported version",
     );
     await writeFile(manifestFile, original);
     await expect(loadBuiltApp(app)).resolves.toBeDefined();
@@ -64,7 +64,7 @@ describe("loadBuiltApp", () => {
         return;
       }
       await writeFile(manifestFile, JSON.stringify(malformed[index]));
-      await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is malformed");
+      await expect(loadBuiltApp(app)).rejects.toThrow("build manifest is malformed");
       await checkMalformed(index + 1);
     };
     await checkMalformed(0);
@@ -81,6 +81,6 @@ describe("loadBuiltApp", () => {
   it("rejects a build output whose server entry is missing", async () => {
     const app = await builtFixture("mini");
     await rm(join(app, ".kamski", "internal", "server", "entry-server.js"));
-    await expect(loadBuiltApp(app)).rejects.toThrow("server/entry-server.js is missing");
+    await expect(loadBuiltApp(app)).rejects.toThrow("the server bundle entry-server.js is missing");
   }, 60_000);
 });

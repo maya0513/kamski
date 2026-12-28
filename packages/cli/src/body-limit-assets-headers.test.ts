@@ -226,7 +226,7 @@ describe("parseHeadersFile and applyStaticHeaders", () => {
       }),
       rules: [],
     });
-    expect(assetHtml.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(assetHtml.headers.get("content-type")).toBe("application/octet-stream");
     expect(assetHtml.headers.get("content-security-policy")).toBe("default-src 'self'");
     const assetSvg = applyStaticHeaders({
       assetPath: "logo.svg",

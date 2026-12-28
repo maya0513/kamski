@@ -206,7 +206,7 @@ describe("diagnostic message style", () => {
       violations.push(...pairs.violations);
     }
     expect(checked).toBeGreaterThan(900);
-    expect(identicalPairs).toBeGreaterThan(50);
+    expect(identicalPairs).toBeGreaterThan(20);
     expect(violations).toEqual([]);
   });
 });

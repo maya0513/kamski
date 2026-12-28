@@ -13,9 +13,9 @@ load({ params }: LoadContext) {
   }
   return { author: resolveReference(post.data.author), post };
 },
-title: (props): string =>
+title: (props: { post: { data: { title: string } } }): string =>
   `${props.post.data.title} — mini-content`,
-meta: (props) => ({
+meta: (props: { author: { data: { name: string } } }) => ({
   description: `By ${props.author.data.name}`,
 }),
 });
