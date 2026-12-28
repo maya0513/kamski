@@ -1,0 +1,69 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-runtime"
+
+import {
+  "maya0513/kamski-backend",
+  "maya0513/kamski-core",
+  "maya0513/kamski-frontend",
+  "maya0513/kamski-stores",
+  "maya0513/kamski-validation",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn app_builder() -> AppBuilder
+
+pub fn page_cache_adapter(&@kamski-stores.PageCacheStore) -> PageCacheAdapter
+
+// Errors
+
+// Types and methods
+pub struct App {
+  router : @kamski-backend.Router?
+  front : @kamski-frontend.Frontend?
+  static_files : @kamski-frontend.StaticResolver?
+  middlewares : Array[async (@kamski-core.Request, async () -> @kamski-core.Response) -> @kamski-core.Response]
+  health : @kamski-backend.HealthDecl?
+  site : @kamski-core.SiteOrigin?
+  cache_adapter : PageCacheAdapter?
+}
+pub async fn App::bump_cache_tag(Self, String) -> Result[Unit, String]
+pub fn App::cache_failures(Self) -> Array[String]
+pub async fn App::dispatch(Self, @kamski-core.Request, @kamski-backend.DispatchContext) -> @kamski-core.Response
+pub fn App::site(Self) -> @kamski-core.SiteOrigin?
+
+pub struct AppBuilder {
+  router : @ref.Ref[@kamski-backend.Router?]
+  front : @ref.Ref[@kamski-frontend.Frontend?]
+  static_files : @ref.Ref[@kamski-frontend.StaticResolver?]
+  middlewares : @ref.Ref[Array[async (@kamski-core.Request, async () -> @kamski-core.Response) -> @kamski-core.Response]]
+  health : @ref.Ref[@kamski-backend.HealthDecl?]
+  site : @ref.Ref[@kamski-core.SiteOrigin?]
+  cache_store : @ref.Ref[&@kamski-stores.PageCacheStore?]
+  expected_cache_scope : @ref.Ref[@kamski-stores.Scope?]
+}
+pub fn AppBuilder::build(Self) -> Result[App, @kamski-validation.DeclarationError]
+pub fn AppBuilder::frontend(Self, @kamski-frontend.Frontend) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn AppBuilder::health(Self, @kamski-backend.HealthDecl) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn AppBuilder::middleware(Self, async (@kamski-core.Request, async () -> @kamski-core.Response) -> @kamski-core.Response) -> Unit
+pub fn AppBuilder::page_cache(Self, &@kamski-stores.PageCacheStore, expected_scope? : @kamski-stores.Scope?) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn AppBuilder::router(Self, @kamski-backend.Router) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn AppBuilder::site(Self, @kamski-core.SiteOrigin) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn AppBuilder::static_files(Self, @kamski-frontend.StaticResolver) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub struct PageCacheAdapter {
+  store : &@kamski-stores.PageCacheStore
+  mirror : @ref.Ref[Array[(String, Int64)]]
+  epoch : @ref.Ref[Int64]
+  poisoned : @ref.Ref[Array[String]]
+  failures : @ref.Ref[Array[String]]
+}
+pub fn PageCacheAdapter::clear_failures(Self) -> Unit
+pub fn PageCacheAdapter::failures(Self) -> Array[String]
+pub fn PageCacheAdapter::scope(Self) -> @kamski-stores.Scope
+pub impl @kamski-frontend.PageCacheBackend for PageCacheAdapter
+
+// Type aliases
+pub type Middleware = async (@kamski-core.Request, async () -> @kamski-core.Response) -> @kamski-core.Response
+
+// Traits

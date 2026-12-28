@@ -1,0 +1,16 @@
+import {
+  "maya0513/kamski-backend" @backend,
+  "maya0513/kamski-core" @core,
+  "maya0513/kamski-frontend" @frontend,
+  "maya0513/kamski-stores" @stores,
+  "maya0513/kamski-validation" @validation,
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+import {
+  "moonbitlang/async",
+} for "test"
+
+warnings = "-test_unqualified_package-reserved_keyword"
