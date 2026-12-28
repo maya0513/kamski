@@ -114,8 +114,9 @@ fn coerce_number_reads_only_strings() {
     );
     assert_eq!(codes(validate(&schema, &json!("inf"))), ["not_a_number"]);
     assert_eq!(codes(validate(&schema, &json!("NaN"))), ["not_a_number"]);
-    // Non-string input is rejected even when already numeric.
-    assert_eq!(codes(validate(&schema, &json!(2))), ["not_a_number"]);
+    // Non-string input is a type error, not a parse failure (V-09),
+    // even when already numeric.
+    assert_eq!(codes(validate(&schema, &json!(2))), ["not_a_string"]);
     assert_eq!(codes(validate(&schema, &json!("2.5"))), ["not_an_integer"]);
     assert_eq!(codes(validate(&schema, &json!("0"))), ["too_small"]);
     // JavaScript Number("0x10") is 16; the Rust parser does not read hex.
@@ -132,7 +133,7 @@ fn coerce_boolean_reads_only_known_words() {
     for bad in ["1", "yes", "TRUE", ""] {
         assert_eq!(codes(validate(&schema, &json!(bad))), ["not_a_boolean"]);
     }
-    assert_eq!(codes(validate(&schema, &json!(true))), ["not_a_boolean"]);
+    assert_eq!(codes(validate(&schema, &json!(true))), ["not_a_string"]);
 }
 
 #[test]

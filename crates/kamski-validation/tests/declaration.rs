@@ -12,6 +12,10 @@ fn inapplicable_constraints_are_declaration_errors() {
     assert!(date().max_length(10).is_err());
     assert!(array(string()).pattern("x").is_err());
     assert!(coerce_boolean().int().is_err());
+    assert!(file(FileOptions::default()).unwrap().min_length(1).is_err());
+    assert!(reference("authors").unwrap().pattern("x").is_err());
+    // An undescribed schema takes no further constraints.
+    assert!(undescribed(string()).min_length(1).is_err());
     let err = number().min_length(1).unwrap_err();
     assert!(err.to_string().contains("min_length"));
     assert!(err.to_string().contains("number"));
@@ -89,6 +93,9 @@ fn kind_names() {
     assert_eq!(string().kind(), "string");
     assert_eq!(coerce_number().kind(), "coerce_number");
     assert_eq!(object(vec![]).kind(), "object");
+    assert_eq!(file(FileOptions::default()).unwrap().kind(), "file");
+    assert_eq!(reference("authors").unwrap().kind(), "reference");
+    assert_eq!(undescribed(string()).kind(), "undescribed");
     assert!(object(vec![("a", string())]).object_fields().is_some());
     assert!(string().object_fields().is_none());
 }

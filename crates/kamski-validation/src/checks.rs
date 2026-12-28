@@ -1,5 +1,6 @@
-use crate::{Issue, Map, PathSegment, Value};
-use serde_json::json;
+use crate::{DeclarationError, Issue, Map, PathSegment, Value, validation_message};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub(crate) const MAX_ISSUES: usize = 100;
 
@@ -11,11 +12,12 @@ pub(crate) fn field_name(path: &[PathSegment]) -> String {
     }
 }
 
+/// Append an issue whose message comes from the catalog (spec V-03), so
+/// the rendered message and `validation_message(code, params)` agree.
 pub(crate) fn push(
     issues: &mut Vec<Issue>,
     path: &[PathSegment],
     code: &'static str,
-    message: String,
     extra: &[(&str, Value)],
 ) {
     if issues.len() >= MAX_ISSUES {
@@ -26,19 +28,11 @@ pub(crate) fn push(
     for (key, value) in extra {
         params.insert(key.to_string(), value.clone());
     }
+    let message = validation_message(code, &params).unwrap_or_else(|| code.to_string());
     issues.push(Issue::new(path.to_vec(), code, message, params));
 }
 
-pub(crate) fn fmt_num(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e15 {
-        format!("{}", n as i64)
-    } else {
-        format!("{n}")
-    }
-}
-
 pub(crate) fn check_number(
-    field: &str,
     n: f64,
     int: bool,
     min: Option<f64>,
@@ -48,54 +42,47 @@ pub(crate) fn check_number(
 ) -> bool {
     let mut ok = true;
     if int && n.fract() != 0.0 {
-        push(
-            issues,
-            path,
-            "not_an_integer",
-            format!("{field} must be an integer"),
-            &[],
-        );
+        push(issues, path, "not_an_integer", &[]);
         ok = false;
     }
     if let Some(min) = min
         && n < min
     {
-        push(
-            issues,
-            path,
-            "too_small",
-            format!("{field} must be at least {}", fmt_num(min)),
-            &[("min", json!(min))],
-        );
+        push(issues, path, "too_small", &[("min", normalize_number(min))]);
         ok = false;
     }
     if let Some(max) = max
         && n > max
     {
-        push(
-            issues,
-            path,
-            "too_big",
-            format!("{field} must be at most {}", fmt_num(max)),
-            &[("max", json!(max))],
-        );
+        push(issues, path, "too_big", &[("max", normalize_number(max))]);
         ok = false;
     }
     ok
 }
 
+/// Email validation only, no normalization (spec V-08): the value passes
+/// through unchanged. Internationalized local parts and domains are
+/// accepted; quoted local parts and IP literals are not. Length limits
+/// count characters: local at most 64, each domain label at most 63,
+/// the whole address at most 254, and the final label is at least two
+/// letters.
 pub(crate) fn is_email(s: &str) -> bool {
+    if s.chars().count() > 254 {
+        return false;
+    }
     let mut parts = s.split('@');
     let (Some(local), Some(domain), None) = (parts.next(), parts.next(), parts.next()) else {
         return false;
     };
-    if local.is_empty()
+    let local_len = local.chars().count();
+    if local_len == 0
+        || local_len > 64
         || local.starts_with('.')
         || local.ends_with('.')
         || local.contains("..")
         || !local
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || ".!#$%&'*+/=?^_`{|}~-".contains(c))
+            .all(|c| c.is_alphanumeric() || ".!#$%&'*+/=?^_`{|}~-".contains(c))
     {
         return false;
     }
@@ -104,13 +91,14 @@ pub(crate) fn is_email(s: &str) -> bool {
         return false;
     }
     labels.iter().all(|label| {
-        !label.is_empty()
+        let len = label.chars().count();
+        (1..=63).contains(&len)
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && label.chars().all(|c| c.is_alphanumeric() || c == '-')
     }) && labels
         .last()
-        .is_some_and(|tld| tld.len() >= 2 && tld.chars().all(|c| c.is_ascii_alphabetic()))
+        .is_some_and(|tld| tld.chars().count() >= 2 && tld.chars().all(|c| c.is_alphabetic()))
 }
 
 pub(crate) fn is_date(s: &str) -> bool {
@@ -144,6 +132,80 @@ pub(crate) fn is_date(s: &str) -> bool {
         }
     };
     day <= days_in_month
+}
+
+/// The MIME essence of a content type (spec V-01): parameters dropped,
+/// surrounding whitespace trimmed, lowercased. `None` when what remains
+/// is not a `type/subtype` pair of token characters.
+pub(crate) fn mime_essence(content_type: &str) -> Option<String> {
+    let essence = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    let (kind, subtype) = essence.split_once('/')?;
+    let is_token = |part: &str| {
+        !part.is_empty()
+            && part
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "!#$&^_.+-".contains(c))
+    };
+    (is_token(kind) && is_token(subtype) && !subtype.contains('/')).then_some(essence)
+}
+
+/// Normalize declared file types to essences at declaration time,
+/// deduplicating after normalization. An empty list or an entry that is
+/// not a MIME type is a declaration error naming the entry.
+pub(crate) fn normalize_mime_types(types: &[String]) -> Result<Vec<String>, DeclarationError> {
+    if types.is_empty() {
+        return Err(DeclarationError(
+            "file schema: types is empty, so no file could ever match; \
+             declare at least one MIME type or drop types"
+                .to_string(),
+        ));
+    }
+    let mut normalized: Vec<String> = Vec::new();
+    for declared in types {
+        let Some(essence) = mime_essence(declared) else {
+            return Err(DeclarationError(format!(
+                "file schema: types entry {declared:?} is not a MIME type; \
+                 declare essences such as \"text/plain\" or \"image/png\""
+            )));
+        };
+        if !normalized.contains(&essence) {
+            normalized.push(essence);
+        }
+    }
+    Ok(normalized)
+}
+
+/// Match `pattern` against `s` with a process-wide cache of compiled
+/// patterns, so validation does not recompile on every call and a
+/// schema carries no match state (spec V-06). The cache is bounded: it
+/// is cleared rather than grown past 128 patterns. An invalid pattern
+/// (only reachable by constructing `Schema::String` directly, bypassing
+/// the builder's declaration check) matches nothing.
+pub(crate) fn pattern_matches(pattern: &str, s: &str) -> bool {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<regex::Regex>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let compiled = {
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(re) = guard.get(pattern) {
+            Arc::clone(re)
+        } else {
+            let Ok(re) = regex::Regex::new(pattern) else {
+                return false;
+            };
+            let re = Arc::new(re);
+            if guard.len() >= 128 {
+                guard.clear();
+            }
+            guard.insert(pattern.to_string(), Arc::clone(&re));
+            re
+        }
+    };
+    compiled.is_match(s)
 }
 
 /// Equality with JavaScript number semantics: 1 and 1.0 are the same
