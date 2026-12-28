@@ -12,30 +12,50 @@
 //! function receives a [`RenderCtx`] (props, params, island placement).
 //! There are no proc macros.
 //!
+//! Also here: the static-file resolver (pure judgment over a supply
+//! trait), config validation, the page-cache runtime over a backend
+//! seam, form field metadata, and the generated TypeScript client as
+//! a pure function of endpoint declaration metadata.
+//!
 //! Out of scope, explicitly: streaming rendering (no async boundary /
-//! fallback patching), client-side hydration and navigation execution,
-//! markdown/frontmatter pages, feed rendering, static-file serving, and
-//! the page-cache runtime (only its declaration validation and tag
-//! expansion live here). File writing for static generation is the
-//! caller's job; [`Frontend::generate_static`] returns the rendered
-//! pages.
+//! fallback patching), client-side hydration and navigation
+//! execution, and markdown/frontmatter pages and feed rendering
+//! (the content crate owns markdown and feeds; no duplicate here).
+//! File writing for static generation is the caller's job;
+//! [`Frontend::generate_static`] returns the rendered pages.
 
+mod client_gen;
+mod client_meta;
+mod client_types;
+mod config;
 mod ctx;
 mod decl;
 mod dispatch;
 mod document;
+mod form;
 mod frontend;
 mod head;
 mod html;
 mod island;
 mod page;
+mod page_cache;
+mod page_cache_memory;
 mod render;
 mod serializer;
+mod static_files;
 mod static_gen;
+mod static_path;
 
+pub use client_gen::generate_client;
+pub use client_meta::{
+    BodyMeta, ClientAuth, ClientGenOptions, DeclaredErrorMeta, EndpointMeta, OutputMeta,
+    ResponseHeaderMeta,
+};
+pub use config::{FrontendConfig, OpenApiConfig, validate_config};
 pub use ctx::{LoadCtx, Navigation, PageError, RenderCtx, RenderMode};
 pub use decl::{ChangeFreq, PageCache, Sitemap};
 pub use document::Csp;
+pub use form::{FormBodyKind, FormField, FormMetadata, collect_form_entries, form_metadata};
 pub use frontend::{Frontend, FrontendBuilder};
 pub use head::{Alternate, Head, Link, Meta};
 pub use html::{
@@ -44,10 +64,19 @@ pub use html::{
 pub use island::{Island, Trigger};
 pub use kamski_core::{DeclarationError, Method, ParamValue, Params, Request, Response, Value};
 pub use page::{Layout, Page, PageBuilder};
+pub use page_cache::{
+    CacheDisposition, CacheServe, CachedPage, PageCacheBackend, PageCacheRuntime, RenderedPage,
+    TagSnapshot, bypass_reason, cache_key,
+};
+pub use page_cache_memory::MemoryPageCacheBackend;
 pub use serializer::{
     Decoded, MAX_SERIALIZE_DEPTH, SerializeError, decode_props, encode_tagged, encode_value,
 };
+pub use static_files::{
+    HeaderRule, StaticAsset, StaticFileSource, StaticResolver, StaticResolverConfig,
+};
 pub use static_gen::{GenerationError, SitemapEntry, StaticPage};
+pub use static_path::{mime_for_path, normalize_static_path};
 
 pub(crate) fn declaration_error(message: String) -> DeclarationError {
     DeclarationError(message)

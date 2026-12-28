@@ -14,6 +14,7 @@ use crate::document::Csp;
 use crate::head::{Head, valid_lang_tag};
 use crate::island::{Island, IslandRegistry};
 use crate::page::{Layout, Page};
+use crate::static_files::StaticResolver;
 use crate::validate_asset_src;
 use kamski_core::{DeclarationError, Method, Params, RoutePattern};
 use std::sync::Arc;
@@ -33,6 +34,7 @@ pub struct Frontend {
     pub(crate) error_page: Option<Page>,
     pub(crate) layouts: Vec<Layout>,
     pub(crate) islands: IslandRegistry,
+    pub(crate) static_files: Option<Arc<StaticResolver>>,
     pub(crate) config: Config,
 }
 
@@ -45,6 +47,7 @@ impl Frontend {
             layouts: Vec::new(),
             islands: Vec::new(),
             endpoints: Vec::new(),
+            static_files: None,
             lang: "en".to_string(),
             site_origin: None,
             default_head: Head::new(),
@@ -135,6 +138,7 @@ pub struct FrontendBuilder {
     navigation_script: Option<String>,
     csp: Option<Csp>,
     nonce_source: Option<Arc<dyn Fn() -> String + Send + Sync>>,
+    static_files: Option<Arc<StaticResolver>>,
 }
 
 impl FrontendBuilder {
@@ -217,6 +221,15 @@ impl FrontendBuilder {
         F: Fn() -> String + Send + Sync + 'static,
     {
         self.nonce_source = Some(Arc::new(source));
+        self
+    }
+
+    /// Serve static files through this resolver. In dispatch order
+    /// (spec F-17) a resolved static file answers before middleware
+    /// and pages; a miss falls through. Endpoint dispatch and health
+    /// checks belong to the integrating runtime and run before this.
+    pub fn static_files(mut self, resolver: Arc<StaticResolver>) -> FrontendBuilder {
+        self.static_files = Some(resolver);
         self
     }
 
@@ -345,6 +358,7 @@ impl FrontendBuilder {
             error_page: self.error_page,
             layouts: self.layouts,
             islands: IslandRegistry::new(self.islands),
+            static_files: self.static_files,
             config: Config {
                 lang: self.lang,
                 site_origin: self.site_origin,

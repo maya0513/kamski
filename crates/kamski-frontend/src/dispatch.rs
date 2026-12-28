@@ -51,6 +51,13 @@ impl Frontend {
         }
         let swap_requested = request.header("x-kamski-swap") == Some("1");
         let spa_requested = request.header("x-kamski-spa") == Some("1");
+        if !swap_requested
+            && !spa_requested
+            && let Some(resolver) = &self.static_files
+            && let Some(response) = resolver.resolve(request.method, &request.path)
+        {
+            return response;
+        }
         let Some((page, params)) = self.match_page(&request.path) else {
             return self.not_found_response(request, swap_requested, spa_requested);
         };
