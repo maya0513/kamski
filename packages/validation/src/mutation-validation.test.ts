@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { makeSchema, v } from "./index.ts";
 import { mediaEssence } from "./media-type.ts";
-import { setOwn } from "./schema.ts";
+import { appendIssues, setOwn, type Issue } from "./schema.ts";
+
+function capIssue(code: string): Issue {
+  return { code, message: code, path: [] };
+}
 
 function fileValue(size: number, type: string) {
   return {
@@ -172,5 +176,75 @@ describe("description key presence", () => {
     const description = v.array(v.string()).description as Record<string, unknown>;
     expect(Object.hasOwn(description, "minLength")).toBe(false);
     expect(Object.hasOwn(description, "maxLength")).toBe(false);
+  });
+});
+
+describe("declared file types and file values", () => {
+  it("rejects media types with characters outside the type and subtype", () => {
+    expect(() => v.file({ types: ["?image/png"] })).toThrow(
+      'v.file types entry "?image/png" must be a concrete media type such as "image/png"',
+    );
+    expect(() => v.file({ types: ["image/png?"] })).toThrow(
+      'v.file types entry "image/png?" must be a concrete media type such as "image/png"',
+    );
+  });
+
+  it("rejects a function carrying file fields and accepts an empty file at a zero limit", () => {
+    const callable = Object.assign(() => undefined, {
+      arrayBuffer: async () => new ArrayBuffer(0),
+      size: 1,
+      text: async () => "",
+      type: "text/plain",
+    });
+    Object.defineProperty(callable, "name", { value: "a.txt" });
+    expect(v.file().run(callable).ok).toBe(false);
+    expect(v.file({ maxSize: 0 }).run(fileValue(0, "text/plain")).ok).toBe(true);
+  });
+});
+
+describe("object fields", () => {
+  it("does not read inherited properties as declared fields", () => {
+    const schema = v.object({ name: v.optional(v.string()) });
+    expect(schema.run(Object.create({ name: "inherited" }))).toEqual({ ok: true, value: {} });
+  });
+});
+
+describe("scalar length", () => {
+  it("counts line breaks and astral characters as one character each", () => {
+    expect(v.string({ maxLength: 2 }).run("a\nb").ok).toBe(false);
+    expect(v.string({ maxLength: 1 }).run("\u{20BB7}")).toEqual({
+      ok: true,
+      value: "\u{20BB7}",
+    });
+  });
+});
+
+describe("coerced numbers", () => {
+  it("reads multi-digit fractions and signed multi-digit exponents", () => {
+    expect(v.coerce.number().run("1.23")).toEqual({ ok: true, value: 1.23 });
+    expect(v.coerce.number().run(".23")).toEqual({ ok: true, value: 0.23 });
+    expect(v.coerce.number().run("1e+12")).toEqual({ ok: true, value: 1_000_000_000_000 });
+  });
+
+  it("names v.coerce.number in option errors", () => {
+    expect(() => v.coerce.number({ min: Number.NaN })).toThrow(
+      "v.coerce.number min must be finite",
+    );
+  });
+});
+
+describe("appendIssues bounds", () => {
+  it("adds nothing past the cap and fills only up to the cap", () => {
+    const over = Array.from({ length: 101 }, (_, index) => capIssue(`over-${index}`));
+    const capped = appendIssues(over, [capIssue("next-a"), capIssue("next-b")]);
+    expect(capped).toHaveLength(101);
+    expect(capped.at(-1)?.code).toBe("over-100");
+    const under = Array.from({ length: 90 }, (_, index) => capIssue(`under-${index}`));
+    const filled = appendIssues(
+      under,
+      Array.from({ length: 20 }, (_, index) => capIssue(`fill-${index}`)),
+    );
+    expect(filled).toHaveLength(100);
+    expect(filled.at(-1)?.code).toBe("fill-9");
   });
 });

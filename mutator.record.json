@@ -130,16 +130,16 @@
       "score": 1
     },
     "validation": {
-      "acceptedInReport": 16,
-      "acceptedRecords": 16,
-      "commit": "a2dd1485ba1f8c4d7508c19887e33200b9a0ba4a",
+      "acceptedInReport": 8,
+      "acceptedRecords": 8,
+      "commit": "4f6c515f052081f8ae0a1df16ebfb4b43995f015",
       "counts": {
-        "CompileError": 415,
-        "Killed": 549,
-        "Ignored": 16
+        "Killed": 620,
+        "Ignored": 8,
+        "CompileError": 422
       },
-      "rawKillRate": 0.9716814159292035,
-      "recordedAt": "2026-12-27",
+      "rawKillRate": 0.9872611464968153,
+      "recordedAt": "2026-12-28",
       "score": 1
     }
   }

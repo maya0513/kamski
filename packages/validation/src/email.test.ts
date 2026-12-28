@@ -47,6 +47,8 @@ describe("v.email", () => {
       "ren@example",
       "ren@example.c",
       "ren@example.123",
+      "ren@example.1ab",
+      "ren@example.ab1",
       "ren@-example.com",
       "ren@example-.com",
       "ren@example..com",
