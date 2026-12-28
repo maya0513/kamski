@@ -17,19 +17,16 @@ export interface WatcherState {
 }
 
 export function createWatcherState(ctx: DevContext): WatcherState {
-  const state: WatcherState = {
+  const state = {
     building: false,
     classifying: false,
     closed: false,
     debounce: null,
     pendingEvents: [],
-    queueBuild: () => {},
     queuedNotify: null,
-    runBuild: async () => {},
-    schedule: () => {},
     snapshot: new Map<string, string>(),
     started: false,
-  };
+  } as unknown as WatcherState;
   state.runBuild = async (notify?: boolean): Promise<void> => {
     state.building = true;
     ctx.stats.building = true;

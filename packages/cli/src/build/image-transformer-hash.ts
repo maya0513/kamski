@@ -74,10 +74,7 @@ function specifiersOf(program: AstNode, file: string): string[] {
       specifiers.push(specifier);
     }
     if (node.type === "TSImportType") {
-      const specifier = literalSpecifier(node.source);
-      if (specifier !== null) {
-        specifiers.push(specifier);
-      }
+      specifiers.push(literalSpecifier(node.source) as string);
     }
     for (const child of childNodes(node)) {
       visit(child);

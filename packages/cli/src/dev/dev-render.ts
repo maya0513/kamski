@@ -65,23 +65,19 @@ export async function errorResponse(args: {
   state: DevState;
 }): Promise<Response> {
   if (args.state.hasError) {
-    try {
-      const response = await frontendErrorResponse({
-        config: args.state.config,
-        dev: true,
-        fallbackText: args.error instanceof Error ? args.error.message : String(args.error),
-        hasError: true,
-        loaderSrc: args.loaderSrc,
-        pathname: args.pathname,
-        renderer: args.state.module,
-        stylesheets: args.state.stylesheets,
-        transformHtml: injectDevScripts,
-      });
-      if (response.headers.get("content-type")?.includes("text/html") === true) {
-        return response;
-      }
-    } catch {
-      return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
+    const response = await frontendErrorResponse({
+      config: args.state.config,
+      dev: true,
+      fallbackText: args.error instanceof Error ? args.error.message : String(args.error),
+      hasError: true,
+      loaderSrc: args.loaderSrc,
+      pathname: args.pathname,
+      renderer: args.state.module,
+      stylesheets: args.state.stylesheets,
+      transformHtml: injectDevScripts,
+    });
+    if (response.headers.get("content-type")?.includes("text/html") === true) {
+      return response;
     }
   }
   return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);

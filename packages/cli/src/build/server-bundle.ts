@@ -143,16 +143,8 @@ export async function bundleWithVite(options: BundleOptions): Promise<string[]> 
     resolve: { alias: options.alias },
     root: options.root,
   });
-  const outputs = Array.isArray(result) ? result : [result];
-  const files: string[] = [];
-  for (const output of outputs) {
-    if ("output" in output) {
-      for (const item of output.output) {
-        files.push(item.fileName);
-      }
-    }
-  }
-  return files.toSorted();
+  const output = result as { output: { fileName: string }[] };
+  return output.output.map((item) => item.fileName).toSorted();
 }
 
 export function makeBuildBundle(args: {
