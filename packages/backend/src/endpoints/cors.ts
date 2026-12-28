@@ -1,76 +1,40 @@
-import { isHttpToken } from "@kamski-js/core/internal";
+import type { Endpoint } from "./endpoint.ts";
 import { headerFieldNames } from "./declaration-checks-headers.ts";
-import { json, type Endpoint } from "./endpoint.ts";
+import { json } from "./json.ts";
 import type { RouteEntry } from "./route-entry.ts";
 
-const SAFELISTED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
-  "accept",
-  "accept-language",
-  "content-language",
-]);
+const SAFELISTED_REQUEST_HEADERS = new Set(["accept", "accept-language", "content-language"]);
 
-export function corsAllowHeaders(endpoint: Endpoint): string[] {
-  const names: string[] = [],
-    add = (name: string): void => {
-      const lower = name.toLowerCase();
-      if (!names.includes(lower)) {
-        names.push(lower);
-      }
-    };
-  if (endpoint.input.body !== undefined) {
-    add("content-type");
-  }
-  if (endpoint.input.headers !== undefined) {
-    for (const name of headerFieldNames(endpoint.input.headers)) {
-      add(name);
-    }
-  }
-  if (endpoint.idempotency !== undefined) {
-    add("idempotency-key");
-  }
-  if (endpoint.access.kind === "required") {
-    for (const req of endpoint.access.requires) {
-      if (req.openapi?.headerParameter !== undefined) {
-        add(req.openapi.headerParameter.name);
-      }
-    }
-  }
-  return names;
-}
-
-function originAllowed(endpoint: Endpoint, origin: string): boolean {
-  const { cors } = endpoint;
-  return cors !== undefined && (cors.origins.includes("*") || cors.origins.includes(origin));
-}
-
-function sameOrigin(request: Request, origin: string): boolean {
-  return URL.canParse(request.url) && new URL(request.url).origin === origin;
-}
-
-export type CorsActualDecision = "allowed" | "forbidden" | "none" | "same-origin";
-
-export function corsActualDecision(endpoint: Endpoint, request: Request): CorsActualDecision {
-  if (endpoint.cors === undefined) {
-    return "none";
-  }
-  const origin = request.headers.get("origin");
-  if (origin === null) {
-    return "none";
-  }
-  if (originAllowed(endpoint, origin)) {
-    return "allowed";
-  }
-  return sameOrigin(request, origin) ? "same-origin" : "forbidden";
-}
-
-function appendVary(headers: Headers, values: readonly string[]): void {
+function mergeVary(headers: Headers, value: string): void {
   const existing = headers.get("vary");
-  if (existing === "*") {
+  if (existing === null) {
+    headers.set("vary", value);
     return;
   }
-  const present = new Set((existing ?? "").split(",").map((value) => value.trim().toLowerCase()));
-  const missing = values.filter((value) => !present.has(value.toLowerCase()));
-  headers.set("vary", [...(existing === null ? [] : [existing]), ...missing].join(", "));
+  const parts = existing.split(",").map((part) => part.trim());
+  if (parts.includes("*")) {
+    return;
+  }
+  const additions = value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((part) => !parts.some((entry) => entry.toLowerCase() === part.toLowerCase()));
+  if (additions.length > 0) {
+    headers.set("vary", `${existing}, ${additions.join(", ")}`);
+  }
+}
+
+export function corsOriginAllowed(endpoint: Endpoint, origin: string): boolean {
+  const origins = endpoint.cors?.origins ?? [];
+  return origins.includes("*") || origins.includes(origin);
+}
+
+export function isSameOrigin(request: Request, origin: string): boolean {
+  try {
+    return new URL(request.url).origin === origin;
+  } catch {
+    return false;
+  }
 }
 
 export function applyCorsActualHeaders(
@@ -82,15 +46,12 @@ export function applyCorsActualHeaders(
   if (cors === undefined) {
     return;
   }
-  appendVary(headers, ["Origin"]);
+  mergeVary(headers, "Origin");
   const origin = request.headers.get("origin");
-  if (origin === null || !originAllowed(endpoint, origin)) {
+  if (origin === null || isSameOrigin(request, origin) || !corsOriginAllowed(endpoint, origin)) {
     return;
   }
-  headers.set(
-    "access-control-allow-origin",
-    cors.credentials || !cors.origins.includes("*") ? origin : "*",
-  );
+  headers.set("access-control-allow-origin", cors.origins.includes("*") ? "*" : origin);
   if (cors.credentials) {
     headers.set("access-control-allow-credentials", "true");
   }
@@ -99,70 +60,96 @@ export function applyCorsActualHeaders(
   }
 }
 
-export function corsForbiddenResponse(): Response {
-  return json(403, { error: "cors_forbidden" });
+export function isCorsPreflight(request: Request): boolean {
+  return (
+    request.method === "OPTIONS" &&
+    request.headers.has("origin") &&
+    request.headers.has("access-control-request-method")
+  );
+}
+
+export function derivedAllowHeaders(endpoint: Endpoint): string[] {
+  const derived: string[] = [];
+  const add = (name: string): void => {
+    const lower = name.toLowerCase();
+    if (!derived.includes(lower)) {
+      derived.push(lower);
+    }
+  };
+  if (endpoint.input?.body !== undefined) {
+    add("content-type");
+  }
+  for (const name of headerFieldNames(endpoint.input?.headers)) {
+    add(name);
+  }
+  if (endpoint.access?.kind === "required") {
+    for (const requirement of endpoint.access.requires) {
+      const headerName = requirement.openapi?.headerParameter?.name;
+      if (headerName !== undefined) {
+        add(headerName);
+      }
+      if (requirement.kamskiKind === "csrf") {
+        add(requirement.kamskiHeaderName ?? "x-csrf-token");
+      }
+    }
+  }
+  if (endpoint.idempotency !== undefined) {
+    add("idempotency-key");
+  }
+  return derived;
 }
 
 function preflightForbidden(): Response {
-  const response = corsForbiddenResponse();
-  appendVary(response.headers, [
-    "Origin",
-    "Access-Control-Request-Method",
-    "Access-Control-Request-Headers",
-  ]);
+  const response = json(403, { error: "cors_forbidden" });
+  response.headers.set(
+    "vary",
+    "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+  );
   response.headers.set("x-content-type-options", "nosniff");
   return response;
 }
 
-function requestedHeadersAllowed(endpoint: Endpoint, request: Request): boolean {
-  const declared = request.headers.get("access-control-request-headers");
-  if (declared === null) {
-    return true;
-  }
-  const allowed = new Set([...corsAllowHeaders(endpoint), ...SAFELISTED_REQUEST_HEADERS]);
-  return declared
-    .split(",")
-    .map((name) => name.trim().toLowerCase())
-    .filter((name) => name !== "")
-    .every((name) => isHttpToken(name) && allowed.has(name));
-}
-
-export function isCorsPreflight(request: Request): boolean {
-  return (
-    request.method === "OPTIONS" &&
-    request.headers.get("origin") !== null &&
-    request.headers.get("access-control-request-method") !== null
-  );
-}
-
 export function corsPreflightResponse(entries: readonly RouteEntry[], request: Request): Response {
-  const origin = request.headers.get("origin"),
-    requestedMethod = request.headers.get("access-control-request-method"),
-    entry = entries.find((candidate) => candidate.method === requestedMethod);
+  const origin = request.headers.get("origin") as string;
+  const requestedMethod = request.headers.get("access-control-request-method") as string;
+  const target = entries.find((entry) => entry.method === requestedMethod);
   if (
-    origin === null ||
-    entry?.endpoint.cors === undefined ||
-    !originAllowed(entry.endpoint, origin) ||
-    !requestedHeadersAllowed(entry.endpoint, request)
+    target === undefined ||
+    target.endpoint.cors === undefined ||
+    !corsOriginAllowed(target.endpoint, origin)
   ) {
     return preflightForbidden();
   }
-  const { cors } = entry.endpoint,
-    allowMethods = [
-      ...new Set(
-        entries
-          .filter((candidate) => originAllowed(candidate.endpoint, origin))
-          .map((candidate) => candidate.method),
-      ),
-    ],
-    allowHeaders = corsAllowHeaders(entry.endpoint),
-    headers = new Headers({
-      "access-control-allow-methods": allowMethods.join(", "),
-      "access-control-allow-origin": cors.credentials || !cors.origins.includes("*") ? origin : "*",
-      "x-content-type-options": "nosniff",
-    });
-  if (allowHeaders.length > 0) {
-    headers.set("access-control-allow-headers", allowHeaders.join(", "));
+  const derived = derivedAllowHeaders(target.endpoint);
+  const requestedHeaders = (request.headers.get("access-control-request-headers") ?? "")
+    .split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name !== "");
+  const contentTypeAllowed =
+    target.endpoint.input?.body !== undefined || SAFELISTED_REQUEST_HEADERS.has("content-type");
+  for (const name of requestedHeaders) {
+    if (
+      !derived.includes(name) &&
+      !SAFELISTED_REQUEST_HEADERS.has(name) &&
+      !(name === "content-type" && contentTypeAllowed)
+    ) {
+      return preflightForbidden();
+    }
+  }
+  const { cors } = target.endpoint;
+  const headers = new Headers({
+    "access-control-allow-methods": entries
+      .filter(
+        (entry) => entry.endpoint.cors !== undefined && corsOriginAllowed(entry.endpoint, origin),
+      )
+      .map((entry) => entry.method)
+      .join(", "),
+    "access-control-allow-origin": cors.origins.includes("*") ? "*" : origin,
+    vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+    "x-content-type-options": "nosniff",
+  });
+  if (derived.length > 0) {
+    headers.set("access-control-allow-headers", derived.join(", "));
   }
   if (cors.credentials) {
     headers.set("access-control-allow-credentials", "true");
@@ -170,10 +157,5 @@ export function corsPreflightResponse(entries: readonly RouteEntry[], request: R
   if (cors.maxAge !== undefined) {
     headers.set("access-control-max-age", String(cors.maxAge));
   }
-  appendVary(headers, [
-    "Origin",
-    "Access-Control-Request-Method",
-    "Access-Control-Request-Headers",
-  ]);
   return new Response(null, { headers, status: 204 });
 }

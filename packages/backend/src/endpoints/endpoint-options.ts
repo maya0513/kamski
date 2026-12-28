@@ -1,187 +1,383 @@
 import type {
   CsvOutput,
+  EndpointIdempotencyStore,
+  MultipartBody,
   NoContentOutput,
   RawOutput,
   SocketOutput,
-  SseErrorData,
+  SseEventOf,
   SseOutput,
   WithResponse,
 } from "@kamski-js/core";
-import type { Schema } from "@kamski-js/validation";
-import type { InputOf, InputSpec, Method } from "./endpoint.ts";
-import type { IdempotencyDeclaration } from "./idempotency-declaration.ts";
-import type { RateLimitDeclaration } from "./rate-limit.ts";
-import type { CorsDeclaration } from "./cors-declaration.ts";
-import type { WebhookDeclaration } from "./webhook-declaration.ts";
-import type {
-  DeclaredResponses,
-  Requirement,
-  ResolvedValues,
-  ResponseHeadersDeclaration,
-} from "./requirements.ts";
+import type { RateLimitStore } from "@kamski-js/stores";
+import type { Infer, InputOf, Schema } from "@kamski-js/validation";
 
-export type BodyOutputStatus = 200 | 201 | 202 | 203 | 206 | 207 | 208 | 226;
+export type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT";
+export type EmptyDeclaration = Record<never, never>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnySchema = Schema<any, any>;
+
+export interface InputSpec {
+  body?: MultipartBody<AnySchema> | AnySchema;
+  headers?: AnySchema;
+  params?: AnySchema;
+  query?: AnySchema;
+}
+
+export type RequirementResult<Value> =
+  | { ok: false; response: Response }
+  | { ok: true; value: Value };
+
+export interface RequirementOpenApi {
+  description?: string | undefined;
+  headerParameter?:
+    | { description?: string | undefined; name: string; required?: boolean | undefined }
+    | undefined;
+  responses?: Record<number, DeclaredResponseSpec> | undefined;
+  securityScheme?: { name: string; scheme: Record<string, unknown> } | undefined;
+}
+
+export interface Requirement<Value = unknown, Ctx = unknown> {
+  readonly dependsOn: readonly Requirement<unknown, never>[];
+  readonly kamskiCookieName?: string | undefined;
+  readonly kamskiCsrfCookieName?: string | undefined;
+  readonly kamskiHeaderName?: string | undefined;
+  readonly kamskiKind?: string | undefined;
+  readonly name: string;
+  readonly openapi?: RequirementOpenApi | undefined;
+  resolve(
+    request: Request,
+    ctx: Ctx,
+    deps: readonly unknown[],
+  ): Promise<RequirementResult<Value>> | RequirementResult<Value>;
+}
+
+export type RequirementValues<Requires> = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  [Index in keyof Requires]: Requires[Index] extends Requirement<infer Value, any> ? Value : never;
+};
+
+export interface ResponseHeaderDeclaration {
+  description?: string | undefined;
+  required?: boolean | undefined;
+}
+
+export type ResponseHeadersDeclaration = Record<string, ResponseHeaderDeclaration | string>;
+
+export type NormalizedResponseHeaders = Record<
+  string,
+  { description?: string | undefined; required: boolean }
+>;
+
+export type DeclaredResponseSpec =
+  | RawOutput
+  | AnySchema
+  | {
+      description?: string | undefined;
+      headers?: ResponseHeadersDeclaration | undefined;
+      schema: RawOutput | AnySchema;
+    };
+
+export type ErrorsDeclaration = Record<number, DeclaredResponseSpec>;
+
+export interface NormalizedDeclaredResponse {
+  description?: string | undefined;
+  headers?: NormalizedResponseHeaders | undefined;
+  schema: RawOutput | AnySchema;
+}
+
+export type RateLimitKey<Spec extends InputSpec = InputSpec, Ctx = unknown> =
+  | "ip"
+  | "session"
+  | ((
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      input: ResolvedInput<Spec> & Record<string, any>,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ctx: Readonly<Ctx> & Record<string, any>,
+      info: RateLimitKeyInfo,
+    ) => string);
+
+export interface RateLimitKeyInfo {
+  clientIp: string | undefined;
+  principal: string | undefined;
+  sessionId: string | undefined;
+}
+
+export interface RateLimitDeclaration<Spec extends InputSpec = InputSpec, Ctx = unknown> {
+  count?: "failures" | "requests" | undefined;
+  key: RateLimitKey<Spec, Ctx>;
+  limit: number;
+  onMissingIp?: "reject" | "shared" | undefined;
+  resetOnSuccess?: boolean | undefined;
+  store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
+  windowSeconds: number;
+}
+
+export interface IdempotencyDeclaration<
+  Spec extends InputSpec = InputSpec,
+  Ctx = unknown,
+  Requires = readonly [],
+> {
+  maxStoredResponseBytes: number;
+  principal: (
+    input: ResolvedInput<Spec>,
+    ctx: Readonly<Ctx>,
+    resolved: RequirementValues<Requires>,
+  ) => string;
+  retainCompletedMs: number;
+  retainPendingMs: number;
+  store: EndpointIdempotencyStore | ((ctx: Readonly<Ctx>) => EndpointIdempotencyStore);
+}
+
+export interface WebhookVerifyArgs<Ctx = unknown> {
+  ctx: Readonly<Ctx>;
+  headers: Headers;
+  rawBody: Uint8Array;
+  signature: string;
+}
+
+export interface WebhookDeclaration<Ctx = unknown> {
+  contentType: string;
+  signatureHeader: string;
+  verify: (args: WebhookVerifyArgs<Ctx>) => boolean | Promise<boolean>;
+}
+
+export interface CorsDeclaration {
+  credentials?: boolean | undefined;
+  exposeHeaders?: readonly string[] | undefined;
+  maxAge?: number | undefined;
+  origins: readonly string[];
+}
+
+export interface NormalizedCorsDeclaration {
+  credentials: boolean;
+  exposeHeaders: string[];
+  maxAge?: number | undefined;
+  origins: string[];
+}
+
+export type OutputDeclaration =
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  | CsvOutput<any>
+  | NoContentOutput
+  | RawOutput
+  | AnySchema
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  | SocketOutput<any, any>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  | SseOutput<any, any>;
+
+type SchemaOutputOf<Declared> =
+  Declared extends MultipartBody<infer BodySchema>
+    ? Infer<BodySchema>
+    : Declared extends AnySchema
+      ? Infer<Declared>
+      : undefined;
+
+export type BodyOf<Spec> = "body" extends keyof Spec ? SchemaOutputOf<Spec["body"]> : undefined;
+
+export type PositionOf<Spec, Key extends "headers" | "params" | "query"> = Key extends keyof Spec
+  ? SchemaOutputOf<Spec[Key]>
+  : EmptyDeclaration;
+
+export interface ResolvedInput<Spec extends InputSpec = InputSpec> {
+  body: BodyOf<Spec>;
+  headers: PositionOf<Spec, "headers">;
+  params: PositionOf<Spec, "params">;
+  query: PositionOf<Spec, "query">;
+}
+
+type SchemaInputOf<Declared> =
+  Declared extends MultipartBody<infer BodySchema>
+    ? InputOf<BodySchema>
+    : Declared extends AnySchema
+      ? InputOf<Declared>
+      : never;
+
+type CallValueOf<Spec, Key extends "body" | "headers" | "params" | "query"> = Key extends keyof Spec
+  ? SchemaInputOf<Spec[Key]>
+  : never;
+
+type DeclaredCallValue<Spec, Key extends "body" | "headers" | "params" | "query"> =
+  unknown extends CallValueOf<Spec, Key> ? never : CallValueOf<Spec, Key>;
+
+type RequiredCallInput<Spec> = {
+  [
+    Key in "body" | "headers" | "params" | "query" as [DeclaredCallValue<Spec, Key>] extends [never]
+      ? never
+      : Record<never, never> extends DeclaredCallValue<Spec, Key>
+        ? never
+        : Key
+  ]: DeclaredCallValue<Spec, Key>;
+};
+
+type OptionalCallInput<Spec> = {
+  [
+    Key in "body" | "headers" | "params" | "query" as [DeclaredCallValue<Spec, Key>] extends [never]
+      ? never
+      : Record<never, never> extends DeclaredCallValue<Spec, Key>
+        ? Key
+        : never
+  ]?: DeclaredCallValue<Spec, Key>;
+};
+
+type Flatten<Value> = { [Key in keyof Value]: Value[Key] };
+
+export type EndpointCallInput<EndpointLike> =
+  NonNullable<EndpointLike extends { readonly __types?: infer Types } ? Types : never> extends {
+    input: infer Spec;
+  }
+    ? Flatten<RequiredCallInput<Spec> & OptionalCallInput<Spec>>
+    : EmptyDeclaration;
+
+export type SseErrorEvent<ErrorSchema> = ErrorSchema extends AnySchema
+  ? { data: Infer<ErrorSchema>; event: "error"; id?: string; retry?: number }
+  : never;
+
+export type EndpointCallOutput<EndpointLike> =
+  NonNullable<EndpointLike extends { readonly __types?: infer Types } ? Types : never> extends {
+    output: infer Output;
+  }
+    ? Output extends NoContentOutput
+      ? undefined
+      : // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        Output extends CsvOutput<any>
+        ? string
+        : // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          Output extends SseOutput<any, any>
+          ? never
+          : // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            Output extends SocketOutput<any, any>
+            ? never
+            : Output extends RawOutput
+              ? Response
+              : Output extends AnySchema
+                ? Infer<Output>
+                : Output
+    : unknown;
+
+export interface SocketHandle<Receive = unknown, Send = unknown> {
+  close(code?: number, reason?: string): void;
+  onClose(listener: () => void): void;
+  onMessage(handler: (message: Receive) => Promise<void> | void): void;
+  send(message: Send): void;
+}
+
+export type HandlerResult<Value, HeaderNames extends string = never> =
+  | Value
+  | Response
+  | WithResponse<Value, HeaderNames>;
+
+export type EndpointHandler<
+  Spec extends InputSpec = InputSpec,
+  Value = unknown,
+  Ctx = unknown,
+  Requires = readonly [],
+  HeaderNames extends string = never,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Socket = SocketHandle<any, any>,
+> = (
+  input: ResolvedInput<Spec>,
+  ctx: Readonly<Ctx>,
+  resolved: RequirementValues<Requires>,
+  socket: Socket,
+) => Promise<HandlerResult<Value, HeaderNames>> | HandlerResult<Value, HeaderNames>;
+
+export type BodyStatus = 200 | 201 | 202 | 203 | 206 | 207 | 208 | 226;
+
+export interface BaseEndpointOptions<
+  Spec extends InputSpec = InputSpec,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Requires extends readonly Requirement<any, any>[] = readonly [],
+  Errors = EmptyDeclaration,
+  Headers = EmptyDeclaration,
+  Ctx = unknown,
+  MethodType extends Method = Method,
+> {
+  auth: "public" | { requires: Requires };
+  cors?: CorsDeclaration | undefined;
+  errors?: Errors | undefined;
+  idempotency?: IdempotencyDeclaration<Spec, Ctx, Requires> | undefined;
+  input?: Spec | undefined;
+  method: MethodType;
+  path: string;
+  rateLimits?: readonly RateLimitDeclaration<Spec, Ctx>[] | undefined;
+  responseHeaders?: Headers | undefined;
+  webhook?: WebhookDeclaration<Ctx> | undefined;
+}
 
 export interface EndpointOptions<
-  S extends InputSpec,
-  O,
-  R extends readonly Requirement<unknown, never>[],
-  Err extends DeclaredResponses = Record<never, never>,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
+  Spec extends InputSpec = InputSpec,
+  OutputValue = unknown,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Requires extends readonly Requirement<any, any>[] = readonly [],
+  Errors = EmptyDeclaration,
+  Headers = EmptyDeclaration,
   Ctx = unknown,
-  M extends Method = Method,
-> {
-  method: M;
-  path: string;
-  input?: S;
-  output: Schema<O> | RawOutput;
-  status?: BodyOutputStatus;
-  errors?: Err;
-  responseHeaders?: H;
-  cors?: CorsDeclaration | undefined;
-  rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
-  idempotency?: IdempotencyDeclaration<S, Ctx, R> | undefined;
-  webhook?: WebhookDeclaration<Ctx> | undefined;
-  auth: "public" | { requires: R };
+  MethodType extends Method = Method,
+> extends BaseEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  output: Schema<OutputValue, any> | RawOutput;
+  status?: BodyStatus | undefined;
 }
 
 export interface NoContentEndpointOptions<
-  S extends InputSpec,
-  R extends readonly Requirement<unknown, never>[],
-  Err extends DeclaredResponses = Record<never, never>,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
+  Spec extends InputSpec = InputSpec,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Requires extends readonly Requirement<any, any>[] = readonly [],
+  Errors = EmptyDeclaration,
+  Headers = EmptyDeclaration,
   Ctx = unknown,
-  M extends Method = Method,
-> {
-  method: M;
-  path: string;
-  input?: S;
+  MethodType extends Method = Method,
+> extends BaseEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType> {
   output: NoContentOutput;
-  status?: M extends "HEAD" ? 200 : 204;
-  errors?: Err;
-  responseHeaders?: H;
-  cors?: CorsDeclaration | undefined;
-  rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
-  idempotency?: IdempotencyDeclaration<S, Ctx, R> | undefined;
-  webhook?: WebhookDeclaration<Ctx> | undefined;
-  auth: "public" | { requires: R };
+  status?: (MethodType extends "HEAD" ? 200 : 204) | undefined;
 }
 
 export interface CsvEndpointOptions<
-  S extends InputSpec,
-  Row,
-  R extends readonly Requirement<unknown, never>[],
-  Err extends DeclaredResponses = Record<never, never>,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
+  Spec extends InputSpec = InputSpec,
+  Row = unknown,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Requires extends readonly Requirement<any, any>[] = readonly [],
+  Errors = EmptyDeclaration,
+  Headers = EmptyDeclaration,
   Ctx = unknown,
-  M extends Method = Method,
-> {
-  method: M;
-  path: string;
-  input?: S;
+  MethodType extends Method = Method,
+> extends BaseEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType> {
   output: CsvOutput<Row>;
-  status?: BodyOutputStatus;
-  errors?: Err;
-  responseHeaders?: H;
-  cors?: CorsDeclaration | undefined;
-  rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
-  idempotency?: never;
-  webhook?: never;
-  auth: "public" | { requires: R };
+  status?: BodyStatus | undefined;
 }
 
 export interface SseEndpointOptions<
-  S extends InputSpec,
-  E extends Record<string, Schema<unknown>>,
-  R extends readonly Requirement<unknown, never>[],
-  Err extends Schema<SseErrorData> | undefined = undefined,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-  M extends Method = Method,
-> {
-  method: M;
-  path: string;
-  input?: S;
-  output: SseOutput<E, Err>;
+  Spec extends InputSpec = InputSpec,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Events extends Record<string, AnySchema> = Record<string, AnySchema>,
+  ErrorSchema extends AnySchema | undefined = undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Requires extends readonly Requirement<any, any>[] = readonly [],
+  Errors = EmptyDeclaration,
+  Headers = EmptyDeclaration,
+  Ctx = unknown,
+  MethodType extends Method = Method,
+> extends BaseEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType> {
+  output: SseOutput<Events, ErrorSchema>;
   status?: never;
-  errors?: never;
-  responseHeaders?: H;
-  cors?: CorsDeclaration | undefined;
-  rateLimits?: never;
-  idempotency?: never;
-  webhook?: never;
-  auth: "public" | { requires: R };
 }
 
 export interface SocketEndpointOptions<
-  S extends InputSpec,
-  Receive extends Schema<unknown>,
-  Send extends Schema<unknown>,
-  R extends readonly Requirement<unknown, never>[],
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-> {
-  method: "GET";
-  path: string;
-  input?: S;
+  Spec extends InputSpec = InputSpec,
+  Receive extends AnySchema = AnySchema,
+  Send extends AnySchema = AnySchema,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Requires extends readonly Requirement<any, any>[] = readonly [],
+  Errors = EmptyDeclaration,
+  Headers = EmptyDeclaration,
+  Ctx = unknown,
+  MethodType extends Method = Method,
+> extends BaseEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType> {
   output: SocketOutput<Receive, Send>;
   status?: never;
-  errors?: never;
-  responseHeaders?: H;
-  cors?: never;
-  rateLimits?: never;
-  idempotency?: never;
-  webhook?: never;
-  auth: "public" | { requires: R };
 }
 
-export type AnyEndpointOptions<
-  Err extends DeclaredResponses = Record<never, never>,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-> =
-  | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[], Err, H>
-  | NoContentEndpointOptions<InputSpec, readonly Requirement<unknown, never>[], Err, H>
-  | CsvEndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[], Err, H>
-  | SocketEndpointOptions<
-      InputSpec,
-      Schema<unknown>,
-      Schema<unknown>,
-      readonly Requirement<unknown, never>[],
-      H
-    >
-  | SseEndpointOptions<
-      InputSpec,
-      Record<string, Schema<unknown>>,
-      readonly Requirement<unknown, never>[],
-      Schema<SseErrorData> | undefined,
-      H
-    >;
-
-export type SchemaEndpointHandler<
-  S extends InputSpec,
-  O,
-  Ctx,
-  R extends readonly Requirement<unknown, never>[],
-  H extends ResponseHeadersDeclaration,
-> = (
-  input: InputOf<S>,
-  ctx: Readonly<Ctx>,
-  resolved: ResolvedValues<R>,
-) =>
-  | Promise<O | Response | WithResponse<O, keyof NoInfer<H> & string>>
-  | O
-  | Response
-  | WithResponse<O, keyof NoInfer<H> & string>;
-
-export type NoContentEndpointHandler<
-  S extends InputSpec,
-  Ctx,
-  R extends readonly Requirement<unknown, never>[],
-  H extends ResponseHeadersDeclaration,
-> = (
-  input: InputOf<S>,
-  ctx: Readonly<Ctx>,
-  resolved: ResolvedValues<R>,
-) =>
-  | Promise<void | Response | WithResponse<undefined, keyof NoInfer<H> & string>>
-  | void
-  | Response
-  | WithResponse<undefined, keyof NoInfer<H> & string>;
+export type { SseEventOf };

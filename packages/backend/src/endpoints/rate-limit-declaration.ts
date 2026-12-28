@@ -1,246 +1,145 @@
-import type { RateLimitStore } from "@kamski-js/stores";
 import { isStoreScope, registerGuardedStore } from "@kamski-js/core/internal";
-import type { InputOf, InputSpec } from "./endpoint.ts";
-
-export interface RateLimitKeyInfo {
-  clientIp: string | undefined;
-}
-
-export type RateLimitKey<S extends InputSpec, Ctx> =
-  | "ip"
-  | "session"
-  | ((input: InputOf<S>, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string);
-
-export type RateLimitMissingIp = "reject" | "shared";
-
-interface RateLimitDeclarationBase<S extends InputSpec, Ctx> {
-  count?: "failures" | "requests" | undefined;
-  key: RateLimitKey<S, Ctx>;
-  limit: number;
-  resetOnSuccess?: boolean | undefined;
-  store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
-  windowSeconds: number;
-}
-
-export type RateLimitDeclaration<S extends InputSpec, Ctx> =
-  | (RateLimitDeclarationBase<S, Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
-  | (RateLimitDeclarationBase<S, Ctx> & {
-      key: Exclude<RateLimitKey<S, Ctx>, "ip">;
-      onMissingIp?: never;
-    });
+import type { RateLimitStore } from "@kamski-js/stores";
+import type { RateLimitDeclaration } from "./endpoint-options.ts";
+import { assertKnownFields, isRecordValue } from "./declaration-checks-schema.ts";
 
 export interface RuntimeRateLimit {
   count: "failures" | "requests";
   index: number;
-  key: unknown;
-  keyKind: "custom" | "ip" | "session";
+  key: RateLimitDeclaration["key"];
   limit: number;
-  onMissingIp: RateLimitMissingIp | undefined;
+  onMissingIp?: "reject" | "shared";
   resetOnSuccess: boolean;
   sessionIndex: number;
-  store: unknown;
+  store: RateLimitDeclaration["store"];
   windowMs: number;
   windowSeconds: number;
 }
 
-const DECLARATION_KEYS = new Set([
-  "count",
-  "key",
-  "limit",
-  "onMissingIp",
-  "resetOnSuccess",
-  "store",
-  "windowSeconds",
-]);
-const STORE_METHODS = ["consume", "peek", "record", "reset"] as const;
-
-export function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 export function isRateLimitStore(value: unknown): value is RateLimitStore {
-  return (
-    isObjectLike(value) &&
-    STORE_METHODS.every((method) => typeof value[method] === "function") &&
-    isStoreScope(value.scope)
+  if (!isRecordValue(value) || !isStoreScope(value.scope)) {
+    return false;
+  }
+  return ["consume", "peek", "record", "reset"].every(
+    (method) => typeof value[method] === "function",
   );
-}
-
-function subject(index: number): string {
-  return `rateLimits[${index}]`;
-}
-
-function assertLimitField(value: Record<string, unknown>, context: string, index: number): number {
-  const { limit } = value;
-  if (typeof limit !== "number") {
-    throw new TypeError(
-      `${context} declares ${subject(index)}.limit ${String(limit)}: the limit is a positive integer`,
-    );
-  }
-  if (!Number.isInteger(limit) || limit <= 0) {
-    throw new Error(
-      `${context} declares ${subject(index)}.limit ${String(limit)}: the limit is a positive integer`,
-    );
-  }
-  return limit;
-}
-
-function assertWindowField(value: Record<string, unknown>, context: string, index: number): number {
-  const { windowSeconds } = value;
-  if (typeof windowSeconds !== "number") {
-    throw new TypeError(
-      `${context} declares ${subject(index)}.windowSeconds ${String(windowSeconds)}: the window is a positive number of seconds`,
-    );
-  }
-  if (!Number.isFinite(windowSeconds) || Math.round(windowSeconds * 1000) < 1) {
-    throw new Error(
-      `${context} declares ${subject(index)}.windowSeconds ${String(windowSeconds)}: the window is a positive number of seconds`,
-    );
-  }
-  return windowSeconds;
-}
-
-function assertKeyField(
-  value: Record<string, unknown>,
-  context: string,
-  index: number,
-): RuntimeRateLimit["keyKind"] {
-  const { key } = value;
-  if (key === "ip" || key === "session") {
-    return key;
-  }
-  if (typeof key === "function") {
-    return "custom";
-  }
-  if (typeof key !== "string") {
-    throw new TypeError(
-      `${context} declares ${subject(index)}.key outside "ip", "session", and a key function`,
-    );
-  }
-  throw new Error(
-    `${context} declares ${subject(index)}.key outside "ip", "session", and a key function`,
-  );
-}
-
-function assertMissingIpField(
-  value: Record<string, unknown>,
-  declared: string,
-  keyKind: RuntimeRateLimit["keyKind"],
-): RateLimitMissingIp | undefined {
-  const { onMissingIp } = value;
-  if (keyKind !== "ip") {
-    if (onMissingIp !== undefined) {
-      throw new Error(
-        `${declared}.onMissingIp beside a key that is not "ip": onMissingIp belongs to key: "ip", and a key function receives info.clientIp as possibly undefined and decides itself`,
-      );
-    }
-    return undefined;
-  }
-  if (onMissingIp === undefined) {
-    throw new Error(
-      `${declared} with key "ip" without onMissingIp: declare onMissingIp: "reject" to refuse requests whose client ip is unknown, or onMissingIp: "shared" to count them in one shared bucket`,
-    );
-  }
-  if (typeof onMissingIp !== "string") {
-    throw new TypeError(`${declared}.onMissingIp outside "reject" and "shared"`);
-  }
-  if (onMissingIp !== "reject" && onMissingIp !== "shared") {
-    throw new Error(`${declared}.onMissingIp outside "reject" and "shared"`);
-  }
-  return onMissingIp;
-}
-
-function assertCountFields(
-  value: Record<string, unknown>,
-  context: string,
-  index: number,
-): { count: RuntimeRateLimit["count"]; resetOnSuccess: boolean } {
-  const { count, resetOnSuccess } = value;
-  if (count !== undefined && typeof count !== "string") {
-    throw new TypeError(
-      `${context} declares ${subject(index)}.count outside "requests" and "failures"`,
-    );
-  }
-  if (count !== undefined && count !== "failures" && count !== "requests") {
-    throw new Error(
-      `${context} declares ${subject(index)}.count outside "requests" and "failures"`,
-    );
-  }
-  if (resetOnSuccess !== undefined && typeof resetOnSuccess !== "boolean") {
-    throw new TypeError(`${context} declares ${subject(index)}.resetOnSuccess as a non-boolean`);
-  }
-  if (resetOnSuccess === true && count !== "failures") {
-    throw new Error(
-      `${context} declares ${subject(index)}.resetOnSuccess beside request counting: resetOnSuccess belongs to count: "failures"`,
-    );
-  }
-  return { count: count ?? "requests", resetOnSuccess: resetOnSuccess ?? false };
-}
-
-function assertRateLimitDeclaration(
-  value: unknown,
-  context: string,
-  index: number,
-): RuntimeRateLimit {
-  if (!isObjectLike(value)) {
-    throw new TypeError(
-      `${context} declares ${subject(index)} as a non-object: declare limit, windowSeconds, key, and store`,
-    );
-  }
-  for (const key of Object.keys(value)) {
-    if (!DECLARATION_KEYS.has(key)) {
-      throw new Error(
-        `${context} declares ${subject(index)} with an unknown field "${key}": known fields are ${[...DECLARATION_KEYS].join(", ")}`,
-      );
-    }
-  }
-  const limit = assertLimitField(value, context, index),
-    windowSeconds = assertWindowField(value, context, index),
-    keyKind = assertKeyField(value, context, index),
-    onMissingIp = assertMissingIpField(value, `${context} declares ${subject(index)}`, keyKind),
-    { count, resetOnSuccess } = assertCountFields(value, context, index),
-    { key, store } = value;
-  if (typeof store !== "function" && !isRateLimitStore(store)) {
-    throw new TypeError(
-      `${context} declares ${subject(index)}.store outside a rate limit store declaring scope "process", "host", or "shared" and a function returning one from ctx`,
-    );
-  }
-  if (typeof store !== "function") {
-    registerGuardedStore("rate limit store", `${context} ${subject(index)}`, store.scope);
-  }
-  return Object.freeze({
-    count,
-    index,
-    key,
-    keyKind,
-    limit,
-    onMissingIp,
-    resetOnSuccess,
-    sessionIndex: -1,
-    store,
-    windowMs: Math.round(windowSeconds * 1000),
-    windowSeconds,
-  });
 }
 
 export function assertRateLimitDeclarations(
-  value: unknown,
+  declaration: unknown,
   context: string,
-): readonly RuntimeRateLimit[] | undefined {
-  if (value === undefined) {
+): RuntimeRateLimit[] | undefined {
+  if (declaration === undefined) {
     return undefined;
   }
-  if (!Array.isArray(value)) {
-    throw new TypeError(
-      `${context} declares rateLimits as a non-array: declare rateLimits as an array of rate limit declarations, one per independent limit`,
-    );
+  if (!Array.isArray(declaration)) {
+    throw new TypeError(`${context} declares rateLimits as a non-array`);
   }
-  if (value.length === 0) {
+  if (declaration.length === 0) {
     throw new Error(
-      `${context} declares rateLimits as an empty array: declare at least one rate limit, or omit rateLimits`,
+      `${context} declares rateLimits as an empty array: declare at least one limit or omit rateLimits`,
     );
   }
-  return Object.freeze(
-    value.map((declaration, index) => assertRateLimitDeclaration(declaration, context, index)),
+  return declaration.map((entry, index) => assertRateLimitDeclaration(entry, index, context));
+}
+
+function assertRateLimitDeclaration(
+  entry: unknown,
+  index: number,
+  context: string,
+): RuntimeRateLimit {
+  const subject = `rateLimits[${index}]`;
+  if (!isRecordValue(entry)) {
+    throw new TypeError(`${context} declares ${subject} as a non-object`);
+  }
+  assertKnownFields(
+    entry,
+    ["count", "key", "limit", "onMissingIp", "resetOnSuccess", "store", "windowSeconds"],
+    `${context} declares ${subject}`,
   );
+  if (typeof entry.limit !== "number" || !Number.isInteger(entry.limit) || entry.limit < 1) {
+    const message = `${context} declares ${subject}.limit ${String(entry.limit)}: the limit is a positive integer`;
+    if (typeof entry.limit !== "number") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
+  }
+  if (
+    typeof entry.windowSeconds !== "number" ||
+    !Number.isFinite(entry.windowSeconds) ||
+    entry.windowSeconds <= 0
+  ) {
+    const message = `${context} declares ${subject}.windowSeconds ${String(entry.windowSeconds)}: the window is a positive number of seconds`;
+    if (typeof entry.windowSeconds !== "number") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
+  }
+  const windowMs = Math.round(entry.windowSeconds * 1000);
+  if (windowMs < 1) {
+    throw new Error(
+      `${context} declares ${subject}.windowSeconds ${entry.windowSeconds}: the window is a positive number of seconds`,
+    );
+  }
+  if (entry.key !== "ip" && entry.key !== "session" && typeof entry.key !== "function") {
+    const message = `${context} declares ${subject}.key outside "ip", "session", and a key function`;
+    if (typeof entry.key !== "string") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
+  }
+  if (entry.count !== undefined && entry.count !== "requests" && entry.count !== "failures") {
+    const message = `${context} declares ${subject}.count outside "requests" and "failures"`;
+    if (typeof entry.count !== "string") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
+  }
+  const count = entry.count === "failures" ? "failures" : "requests";
+  if (entry.resetOnSuccess !== undefined && typeof entry.resetOnSuccess !== "boolean") {
+    throw new TypeError(`${context} declares ${subject}.resetOnSuccess as a non-boolean`);
+  }
+  if (entry.resetOnSuccess === true && count !== "failures") {
+    throw new Error(
+      `${context} declares ${subject}.resetOnSuccess beside count "requests": resetOnSuccess belongs to a failures limit`,
+    );
+  }
+  if (entry.key === "ip") {
+    if (entry.onMissingIp === undefined) {
+      throw new Error(
+        `${context} declares ${subject} with key "ip" without onMissingIp: declare "reject" or "shared" for a request whose client ip is unknown`,
+      );
+    }
+    if (entry.onMissingIp !== "reject" && entry.onMissingIp !== "shared") {
+      const message = `${context} declares ${subject}.onMissingIp outside "reject" and "shared"`;
+      if (typeof entry.onMissingIp !== "string") {
+        throw new TypeError(message);
+      }
+      throw new Error(message);
+    }
+  } else if (entry.onMissingIp !== undefined) {
+    throw new Error(
+      `${context} declares ${subject}.onMissingIp beside a key that is not "ip": onMissingIp belongs to an ip key`,
+    );
+  }
+  if (typeof entry.store !== "function" && !isRateLimitStore(entry.store)) {
+    throw new TypeError(
+      `${context} declares ${subject}.store outside a rate limit store declaring scope "process", "host", or "shared"`,
+    );
+  }
+  if (isRateLimitStore(entry.store)) {
+    registerGuardedStore("rate limit store", `${context} ${subject}`, entry.store.scope);
+  }
+  return {
+    count,
+    index,
+    key: entry.key as RateLimitDeclaration["key"],
+    limit: entry.limit,
+    ...(entry.onMissingIp === undefined ? {} : { onMissingIp: entry.onMissingIp }),
+    resetOnSuccess: entry.resetOnSuccess === true,
+    sessionIndex: -1,
+    store: entry.store as RateLimitDeclaration["store"],
+    windowMs,
+    windowSeconds: entry.windowSeconds,
+  };
 }

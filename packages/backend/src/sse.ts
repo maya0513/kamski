@@ -1,6 +1,4 @@
 import type { Issue, Schema } from "@kamski-js/validation";
-import { issueFor } from "@kamski-js/validation/internal";
-import type { SseErrorData } from "@kamski-js/core";
 
 export interface SseEvent {
   data: string;
@@ -9,315 +7,256 @@ export interface SseEvent {
   retry?: number;
 }
 
-export type SseEventValidationError = Error & {
+export interface SseStream {
+  close(): void;
+  response: Response;
+  send(event: SseEvent): void;
+}
+
+export interface SseEventValidationError extends Error {
   readonly event: string | null;
   readonly issues: Issue[];
   readonly kind: "sse-event-validation";
-  readonly name: "SseEventValidationError";
-};
+}
+
+const ERROR_BRAND = Symbol.for("kamski.sseEventValidationError");
 
 export function createSseEventValidationError(
   event: string | null,
   issues: Issue[],
 ): SseEventValidationError {
-  const message =
+  const base =
     event === null
-      ? `an sse event failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`
-      : `sse event "${event}" failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`;
-  return Object.assign(new Error(message), {
-    event,
-    issues,
-    kind: "sse-event-validation" as const,
-    name: "SseEventValidationError" as const,
+      ? "an sse event failed validation and was dropped"
+      : `sse event "${event}" failed validation and was dropped`;
+  const message =
+    issues.length > 0 ? `${base}: ${issues.map((issue) => issue.message).join("; ")}` : base;
+  const error = new Error(message) as SseEventValidationError;
+  Object.defineProperties(error, {
+    [ERROR_BRAND]: { value: true },
+    event: { enumerable: true, value: event },
+    issues: { enumerable: true, value: issues },
+    kind: { enumerable: true, value: "sse-event-validation" },
+    name: { value: "SseEventValidationError" },
   });
+  return error;
 }
 
-export function isSseEventValidationError(error: unknown): error is SseEventValidationError {
-  if (!(error instanceof Error) || !("kind" in error) || !("issues" in error)) {
-    return false;
-  }
-  return error.kind === "sse-event-validation" && Array.isArray(error.issues);
-}
-
-const LINE_BREAK = /[\r\n]/u;
-
-const UNSAFE_FIELD = /[\r\n\0]/u;
-
-function assertSseField(name: "event" | "id", value: string | undefined): void {
-  if (value !== undefined && typeof value !== "string") {
-    throw new TypeError(`sse ${name} must not contain CR, LF, or NUL`);
-  }
-  if (value !== undefined && UNSAFE_FIELD.test(value)) {
-    throw new Error(`sse ${name} must not contain CR, LF, or NUL`);
-  }
-}
-
-function assertSseRetry(retry: number | undefined): void {
-  if (retry !== undefined && typeof retry !== "number") {
-    throw new TypeError("sse retry must be a non-negative integer");
-  }
-  if (retry !== undefined && (!Number.isInteger(retry) || retry < 0)) {
-    throw new Error("sse retry must be a non-negative integer");
-  }
-}
-
-function ssePrefix(
-  event: string | undefined,
-  id: string | undefined,
-  retry: number | undefined,
-): string {
-  let out = "";
-  if (event !== undefined) {
-    out += `event: ${event}\n`;
-  }
-  if (id !== undefined) {
-    out += `id: ${id}\n`;
-  }
-  if (retry !== undefined) {
-    out += `retry: ${retry}\n`;
-  }
-  return out;
+export function isSseEventValidationError(value: unknown): value is SseEventValidationError {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Reflect.get(value, ERROR_BRAND) === true &&
+    Reflect.get(value, "kind") === "sse-event-validation" &&
+    Array.isArray(Reflect.get(value, "issues"))
+  );
 }
 
 export function formatSseEvent(event: SseEvent): string {
-  assertSseField("event", event.event);
-  assertSseField("id", event.id);
-  assertSseRetry(event.retry);
-  const prefix = ssePrefix(event.event, event.id, event.retry);
-  if (!LINE_BREAK.test(event.data)) {
-    return `${prefix}data: ${event.data}\n\n`;
-  }
   const lines: string[] = [];
+  if (event.event !== undefined) {
+    if (typeof event.event !== "string") {
+      throw new TypeError("sse event must not contain CR, LF, or NUL");
+    }
+    if (/[\r\n\0]/u.test(event.event)) {
+      throw new Error("sse event must not contain CR, LF, or NUL");
+    }
+    lines.push(`event: ${event.event}`);
+  }
+  if (event.id !== undefined) {
+    if (typeof event.id !== "string") {
+      throw new TypeError("sse id must not contain CR, LF, or NUL");
+    }
+    if (/[\r\n\0]/u.test(event.id)) {
+      throw new Error("sse id must not contain CR, LF, or NUL");
+    }
+    lines.push(`id: ${event.id}`);
+  }
+  if (event.retry !== undefined) {
+    if (typeof event.retry !== "number") {
+      throw new TypeError("sse retry must be a non-negative integer");
+    }
+    if (!Number.isInteger(event.retry) || event.retry < 0) {
+      throw new Error("sse retry must be a non-negative integer");
+    }
+    lines.push(`retry: ${event.retry}`);
+  }
   for (const line of event.data.split(/\r\n|\r|\n/u)) {
     lines.push(`data: ${line}`);
   }
-  return `${prefix}${lines.join("\n")}\n\n`;
+  return `${lines.join("\n")}\n\n`;
 }
 
-const encoder = new TextEncoder();
-
-function sseHeaders(): Headers {
-  return new Headers({
-    "cache-control": "no-cache",
-    "content-type": "text/event-stream; charset=utf-8",
-  });
-}
-
-function streamEvents<T>(
-  iterator: AsyncIterator<T>,
-  toChunk: (item: T) => string | null,
-  onThrow?: (error: unknown) => string | null,
-): Response {
-  const stream = new ReadableStream<Uint8Array>({
-    cancel: async (): Promise<void> => {
-      await iterator.return?.();
-    },
-    pull: async (controller): Promise<void> => {
-      for (;;) {
-        let next: IteratorResult<T>;
-        try {
-          next = await iterator.next();
-        } catch (error) {
-          if (onThrow === undefined) {
-            controller.error(error);
-            return;
-          }
-          const chunk = onThrow(error);
-          if (chunk !== null) {
-            controller.enqueue(encoder.encode(chunk));
-          }
-          controller.close();
-          return;
-        }
-        if (next.done === true) {
-          controller.close();
-          return;
-        }
-        const chunk = toChunk(next.value);
-        if (chunk !== null) {
-          controller.enqueue(encoder.encode(chunk));
-          return;
-        }
-      }
-    },
-  });
-  return new Response(stream, { headers: sseHeaders() });
-}
+const SSE_HEADERS = {
+  "cache-control": "no-cache",
+  "content-type": "text/event-stream; charset=utf-8",
+};
 
 export function sseResponse(events: AsyncIterable<SseEvent>): Response {
-  return streamEvents(events[Symbol.asyncIterator](), (event) => formatSseEvent(event));
+  const iterator = events[Symbol.asyncIterator]();
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async cancel() {
+      await iterator.return?.();
+    },
+    async pull(controller) {
+      const next = await iterator.next();
+      if (next.done) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(encoder.encode(formatSseEvent(next.value)));
+    },
+  });
+  return new Response(stream, { headers: SSE_HEADERS });
 }
 
-interface SseEventCandidate {
-  event?: unknown;
-  data?: unknown;
-  id?: unknown;
-  retry?: unknown;
-}
-
-type InvalidEventListener = ((error: SseEventValidationError) => void) | undefined;
-
-function invalidChunk(
-  onInvalidEvent: InvalidEventListener,
-  event: string | null,
-  issue: Issue,
-): null {
-  if (onInvalidEvent !== undefined) {
-    onInvalidEvent(createSseEventValidationError(event, [issue]));
-  }
-  return null;
-}
-
-function checkedSseChunk(
-  events: Record<string, Schema<unknown>>,
-  item: unknown,
-  onInvalidEvent: InvalidEventListener,
-): string | null {
-  if (typeof item !== "object" || item === null) {
-    return invalidChunk(onInvalidEvent, null, issueFor([], "not_an_event", { field: "event" }));
-  }
-  const candidate = item as SseEventCandidate;
-  if (typeof candidate.event !== "string") {
-    return invalidChunk(
-      onInvalidEvent,
-      null,
-      issueFor(["event"], "invalid_event_name", { field: "event" }),
-    );
-  }
-  const name = candidate.event,
-    schema = Object.hasOwn(events, name) ? events[name] : undefined;
-  if (schema === undefined) {
-    return invalidChunk(
-      onInvalidEvent,
-      name,
-      issueFor(["event"], "undeclared_event", { event: name }),
-    );
-  }
-  if (
-    candidate.id !== undefined &&
-    (typeof candidate.id !== "string" || UNSAFE_FIELD.test(candidate.id))
-  ) {
-    return invalidChunk(onInvalidEvent, name, issueFor(["id"], "invalid_id", { field: "id" }));
-  }
-  if (
-    candidate.retry !== undefined &&
-    (typeof candidate.retry !== "number" ||
-      !Number.isInteger(candidate.retry) ||
-      candidate.retry < 0)
-  ) {
-    return invalidChunk(
-      onInvalidEvent,
-      name,
-      issueFor(["retry"], "invalid_retry", { field: "retry" }),
-    );
-  }
-  const result = schema.run(candidate.data);
-  if (!result.ok) {
-    if (onInvalidEvent !== undefined) {
-      onInvalidEvent(createSseEventValidationError(name, result.issues));
-    }
-    return null;
-  }
-  const prefix = ssePrefix(name, candidate.id, candidate.retry);
-  return `${prefix}data: ${stringifyEventData(result.value)}\n\n`;
-}
-
-function stringifyEventData(value: unknown): string {
-  const serialized: unknown = JSON.stringify(value);
-  return typeof serialized === "string" ? serialized : "null";
-}
-
-function sseErrorChunk(
-  errorSchema: Schema<SseErrorData> | undefined,
-  onInvalidEvent: InvalidEventListener,
-  error: unknown,
-): string | null {
-  const message = error instanceof Error ? error.message : String(error);
-  if (onInvalidEvent !== undefined) {
-    onInvalidEvent(
-      createSseEventValidationError("error", [{ code: "stream_error", message, path: [] }]),
-    );
-  }
-  if (errorSchema === undefined) {
-    return null;
-  }
-  const data: SseErrorData = { code: "stream_error", message: "the event stream failed" };
-  const result = errorSchema.run(data);
-  if (!result.ok) {
-    if (onInvalidEvent !== undefined) {
-      onInvalidEvent(createSseEventValidationError("error", result.issues));
-    }
-    return null;
-  }
-  return `event: error\ndata: ${stringifyEventData(result.value)}\n\n`;
+export function createSseStream(): SseStream {
+  let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let closed = false;
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    cancel() {
+      closed = true;
+    },
+    start(streamController) {
+      controller = streamController;
+    },
+  });
+  return {
+    close(): void {
+      if (!closed) {
+        closed = true;
+        controller?.close();
+      }
+    },
+    response: new Response(stream, { headers: SSE_HEADERS }),
+    send(event: SseEvent): void {
+      if (closed) {
+        throw new Error("the SSE stream is closed");
+      }
+      controller?.enqueue(encoder.encode(formatSseEvent(event)));
+    },
+  };
 }
 
 export interface TypedSseOptions {
-  onInvalidEvent?(error: SseEventValidationError): void;
-  errorSchema?: Schema<SseErrorData> | undefined;
+  errorSchema?: Schema<unknown> | undefined;
+  onInvalidEvent?: ((error: SseEventValidationError) => void) | undefined;
 }
 
-function invalidEventListenerOf(
-  options: TypedSseOptions | ((error: SseEventValidationError) => void) | undefined,
-): InvalidEventListener {
-  if (typeof options === "function") {
-    return options;
-  }
-  if (options?.onInvalidEvent === undefined) {
-    return undefined;
-  }
-  return (error): void => {
-    options.onInvalidEvent?.(error);
-  };
+function eventIssue(
+  code: string,
+  message: string,
+  params: Record<string, string | number | boolean | readonly string[]>,
+  path: (string | number)[] = ["event"],
+): Issue {
+  return { code, message, params, path };
 }
 
 export function typedSseResponse(
   events: Record<string, Schema<unknown>>,
   source: AsyncIterable<unknown>,
-  options?: TypedSseOptions | ((error: SseEventValidationError) => void),
+  optionsOrListener?: TypedSseOptions | ((error: SseEventValidationError) => void),
 ): Response {
-  const onInvalidEvent = invalidEventListenerOf(options),
-    errorSchema = typeof options === "function" ? undefined : options?.errorSchema;
-  return streamEvents(
-    source[Symbol.asyncIterator](),
-    (item) => checkedSseChunk(events, item, onInvalidEvent),
-    (error) => sseErrorChunk(errorSchema, onInvalidEvent, error),
-  );
-}
-
-export interface SseStream {
-  response: Response;
-  send(event: SseEvent): void;
-  close(): void;
-}
-
-export function createSseStream(): SseStream {
-  let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
-  let closed = false;
-  const stream = new ReadableStream<Uint8Array>({
-    cancel: (): void => {
-      closed = true;
-    },
-    start: (streamController): void => {
-      controller = streamController;
-    },
-  });
-  return {
-    close: (): void => {
-      if (closed) {
+  const options: TypedSseOptions =
+    typeof optionsOrListener === "function"
+      ? { onInvalidEvent: optionsOrListener }
+      : (optionsOrListener ?? {});
+  const report = (event: string | null, issues: Issue[]): void => {
+    options.onInvalidEvent?.(createSseEventValidationError(event, issues));
+  };
+  async function* formatted(): AsyncGenerator<SseEvent> {
+    try {
+      for await (const item of source) {
+        const event = validateEvent(events, item, report);
+        if (event !== null) {
+          yield event;
+        }
+      }
+    } catch (error) {
+      const originalMessage = error instanceof Error ? error.message : String(error);
+      const failure = {
+        code: "stream_error",
+        message: "the event stream failed",
+      };
+      const schema = options.errorSchema;
+      if (schema === undefined) {
+        report("error", [{ code: "stream_error", message: originalMessage, path: [] }]);
         return;
       }
-      closed = true;
-      controller?.close();
-    },
-    response: new Response(stream, { headers: sseHeaders() }),
-    send: (event: SseEvent): void => {
-      if (closed || controller === null) {
-        throw new Error(
-          "the SSE stream is closed: send events before close() and stop sending after it",
-        );
+      const result = schema.run(failure);
+      if (!result.ok) {
+        report("error", result.issues);
+        report("error", [{ code: "stream_error", message: originalMessage, path: [] }]);
+        return;
       }
-      controller.enqueue(encoder.encode(formatSseEvent(event)));
-    },
+      report("error", [{ code: "stream_error", message: originalMessage, path: [] }]);
+      yield { data: JSON.stringify(result.value ?? null), event: "error" };
+    }
+  }
+  return sseResponse(formatted());
+}
+
+function validateEvent(
+  events: Record<string, Schema<unknown>>,
+  item: unknown,
+  report: (event: string | null, issues: Issue[]) => void,
+): SseEvent | null {
+  if (typeof item !== "object" || item === null) {
+    report(null, [
+      eventIssue("not_an_event", "an sse event must be an object", { field: "event" }, []),
+    ]);
+    return null;
+  }
+  const record = item as Record<string, unknown>;
+  if (typeof record.event !== "string") {
+    report(null, [
+      eventIssue("invalid_event_name", "an sse event name must be a string", { field: "event" }),
+    ]);
+    return null;
+  }
+  const name = record.event;
+  if (!Object.hasOwn(events, name)) {
+    report(name, [
+      eventIssue("undeclared_event", `"${name}" is not a declared event`, {
+        event: name,
+      }),
+    ]);
+    return null;
+  }
+  if (record.id !== undefined && (typeof record.id !== "string" || /[\r\n\0]/u.test(record.id))) {
+    report(name, [
+      eventIssue("invalid_id", "an sse event id must not contain CR, LF, or NUL", { field: "id" }, [
+        "id",
+      ]),
+    ]);
+    return null;
+  }
+  if (
+    record.retry !== undefined &&
+    (typeof record.retry !== "number" || !Number.isInteger(record.retry) || record.retry < 0)
+  ) {
+    report(name, [
+      eventIssue(
+        "invalid_retry",
+        "an sse event retry must be a non-negative integer",
+        { field: "retry" },
+        ["retry"],
+      ),
+    ]);
+    return null;
+  }
+  const schema = events[name] as Schema<unknown>;
+  const result = schema.run(record.data);
+  if (!result.ok) {
+    report(name, result.issues);
+    return null;
+  }
+  return {
+    data: JSON.stringify(result.value ?? null),
+    event: name,
+    ...(record.id === undefined ? {} : { id: record.id }),
+    ...(record.retry === undefined ? {} : { retry: record.retry }),
   };
 }

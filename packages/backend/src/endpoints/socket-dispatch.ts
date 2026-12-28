@@ -1,195 +1,248 @@
 import {
   applyQueuedSetCookies,
-  matchSegments,
+  hasHookCallbacks,
   notifyError,
-  originAllowed,
-  queryRecord,
-  requestUrlParts,
-  snapshotOf,
-  splitPath,
-  takeQueuedSetCookies,
-  type DispatchHooks,
+  notifyRequest,
+  notifyResponse,
+  requestSnapshot,
 } from "@kamski-js/core/internal";
-import { declarationState } from "./declaration-state.ts";
-import { isSocketOutput, isWithResponse, json, type SocketOutput } from "./endpoint.ts";
-import { suppliedResponseHeaders } from "./declaration-checks-headers.ts";
-import type { SocketUpgradeResult } from "@kamski-js/core";
-import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
+import { isWithResponse, type DispatchHooks, type SocketOutput } from "@kamski-js/core";
 import type { RouteEntry } from "./route-entry.ts";
-import { wireSocket, workersSocketPair, type SocketTransport } from "../socket.ts";
+import { dispatchIndexFor } from "./dispatch-index.ts";
+import { declarationState } from "./declaration-state.ts";
+import { resolveRequirements } from "./dispatch-shared.ts";
+import { json } from "./json.ts";
+import { workersSocketPair, type SocketTransport } from "../socket.ts";
+import {
+  acceptedResult,
+  originAllowed,
+  socketHandleFor,
+  validatedSocketInput,
+} from "./socket-dispatch-input.ts";
 
-export interface SocketDispatchOptions {
-  ctx: unknown;
-  hooks?: DispatchHooks;
+export type SocketDispatchResult =
+  | { accepted: true; headers: Record<string, string>; setCookies: string[] }
+  | { response: Response };
+
+export interface SocketDispatchOptions<Ctx = unknown> {
+  ctx: Ctx;
+  hooks?: DispatchHooks<Ctx> | undefined;
   transport: SocketTransport;
 }
 
-export type SocketDispatchResult = SocketUpgradeResult;
-
-export async function dispatchSocket(
-  routes: readonly RouteEntry[],
+export async function dispatchSocket<Ctx>(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  routes: readonly RouteEntry<any>[],
   request: Request,
-  options: SocketDispatchOptions,
-): Promise<SocketDispatchResult> {
-  const parts = requestUrlParts(request.url);
-  const path = splitPath(parts.pathname);
-  const found = routes
-    .map((entry) => ({ entry, params: matchSegments(entry.segments, path) }))
-    .find(
-      (candidate) =>
-        candidate.params !== null &&
-        candidate.entry.method === request.method &&
-        isSocketOutput(candidate.entry.endpoint.output),
-    );
-  const params = found?.params;
-  if (found === undefined || params === undefined || params === null) {
+  options: SocketDispatchOptions<Ctx>,
+): Promise<SocketDispatchResult | null> {
+  const { matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
+  const match = matched.find(
+    (candidate) =>
+      candidate.entry.method === request.method &&
+      declarationState(candidate.entry.endpoint).outputKind === "socket",
+  );
+  if (match === undefined) {
     return null;
   }
-  const result = await acceptSocket({
-    entry: found.entry,
-    options,
-    params,
-    request,
-    search: parts.search,
-  });
-  return result;
+  return acceptSocket(match.entry, match.params, request, options);
 }
 
-async function acceptSocket(args: {
-  entry: RouteEntry;
-  params: Record<string, string | string[]>;
-  search: string;
-  request: Request;
-  options: SocketDispatchOptions;
-}): Promise<SocketDispatchResult> {
-  const { entry, options, params, request, search } = args;
+async function acceptSocket<Ctx>(
+  entry: RouteEntry,
+  params: Record<string, string | string[]>,
+  request: Request,
+  options: SocketDispatchOptions<Ctx>,
+): Promise<SocketDispatchResult> {
   const { endpoint } = entry;
-  const declarations = declarationState(endpoint);
-  const rejected = (response: Response): SocketDispatchResult => ({
-    response: applyQueuedSetCookies(request, response),
-  });
-  if (entry.auth !== endpoint.access.kind || !declarations.ok) {
-    return rejected(json(403, { error: "forbidden" }));
+  const { hooks } = options;
+  const snapshot = hooks !== undefined && hasHookCallbacks(hooks) ? requestSnapshot(request) : null;
+  if (hooks !== undefined && snapshot !== null) {
+    notifyRequest(hooks, { ctx: options.ctx, snapshot });
+  }
+  const notify = (error: unknown): void => {
+    if (hooks !== undefined && snapshot !== null) {
+      notifyError(hooks, { ctx: options.ctx, error, snapshot });
+    }
+  };
+  const refuse = (response: Response): SocketDispatchResult => {
+    const stamped = applyQueuedSetCookies(request, response);
+    if (!stamped.headers.has("x-content-type-options")) {
+      try {
+        stamped.headers.set("x-content-type-options", "nosniff");
+      } catch {
+        const clone = new Response(stamped.body, stamped);
+        clone.headers.set("x-content-type-options", "nosniff");
+        return { response: clone };
+      }
+    }
+    if (hooks !== undefined && snapshot !== null) {
+      notifyResponse(hooks, { ctx: options.ctx, response: stamped, snapshot });
+    }
+    return { response: stamped };
+  };
+  if (entry.auth !== endpoint.access?.kind) {
+    return refuse(json(403, { error: "forbidden" }));
   }
   if (!originAllowed(request)) {
-    return rejected(json(403, { error: "forbidden" }));
+    return refuse(json(403, { error: "forbidden" }));
   }
-  const resolvedOutcome = await resolveRequirements({
-    ctx: options.ctx,
-    entry,
-    freshEmptyDeps: true,
-    request,
-    trackDeps: true,
-  });
-  if ("response" in resolvedOutcome) {
-    return rejected(resolvedOutcome.response);
+  let resolved: { response?: Response | undefined; values?: unknown[] | undefined };
+  try {
+    resolved = await resolveRequirements({
+      ctx: options.ctx,
+      entry,
+      freshEmptyDeps: true,
+      request,
+      trackDeps: declarationState(endpoint).hasDeps,
+    });
+  } catch (error) {
+    notify(error);
+    return refuse(json(500, { error: "internal_error" }));
   }
-  const resolved = resolvedOutcome.values;
-  const parts = validateInputParts(endpoint.input, {
-    headers: () => declaredHeaders(request, declarations.headerNames),
-    params,
-    query: () => queryRecord(search, declarations.queryArrayKeys),
-  });
-  if (parts.issues !== null) {
-    return rejected(json(400, { error: "validation_failed", issues: parts.issues }));
+  if (resolved.response !== undefined) {
+    return refuse(resolved.response);
   }
-  const { output } = endpoint;
-  const { messages } = output as SocketOutput;
-  const snapshotState = { request, snapshot: null };
-  const outcome = ((): { result: unknown } | null => {
-    try {
-      return {
-        result: wireSocket({
-          handler: (socket) =>
-            endpoint.handler(
-              { body: undefined, headers: parts.headers, params: parts.params, query: parts.query },
-              options.ctx,
-              resolved,
-              socket,
-            ),
-          onError: (error) => {
-            if (options.hooks?.onError !== undefined) {
-              notifyError(options.hooks, {
-                ctx: options.ctx,
-                error,
-                snapshot: snapshotOf(snapshotState),
-              });
-            }
-          },
-          receive: messages.receive,
-          send: messages.send,
-          transport: options.transport,
-        }),
-      };
-    } catch {
-      return null;
+  const input = validatedSocketInput(endpoint, params, request);
+  if ("response" in input) {
+    return refuse(input.response);
+  }
+  const { transport } = options;
+  const output = endpoint.output as SocketOutput;
+  let closed = false;
+  const fail = (error: unknown): void => {
+    if (closed) {
+      return;
     }
-  })();
-  if (outcome === null) {
-    return rejected(json(500, { error: "internal_error" }));
-  }
-  const { result } = outcome;
-  const wrapped = isWithResponse(result) ? result : null,
-    task = wrapped === null ? result : wrapped.value,
-    supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
-  if ((task !== undefined && !(task instanceof Promise)) || supplied === null) {
-    return rejected(json(500, { error: "response_validation_failed" }));
-  }
-  return {
-    accepted: true,
-    headers: supplied.headers,
-    setCookies: [...supplied.setCookies, ...takeQueuedSetCookies(request)],
+    closed = true;
+    notify(error);
+    transport.close(1011, "internal error");
   };
+  const handle = socketHandleFor({
+    fail,
+    isClosed: () => closed,
+    output,
+    setClosed: () => {
+      closed = true;
+    },
+    transport,
+  });
+  let result: unknown;
+  try {
+    result = endpoint.handler(input.value, options.ctx, resolved.values, handle);
+  } catch (error) {
+    notify(error);
+    transport.close(1011, "internal error");
+    return refuse(json(500, { error: "internal_error" }));
+  }
+  if (result instanceof Promise) {
+    result.then(
+      (value) => {
+        if (value !== undefined) {
+          fail(
+            new TypeError("socket handler headers must arrive with the synchronous return value"),
+          );
+        }
+      },
+      (error: unknown) => {
+        fail(error);
+      },
+    );
+    return acceptedResult(endpoint, {}, [], request, refuse);
+  }
+  if (result === undefined) {
+    return acceptedResult(endpoint, {}, [], request, refuse);
+  }
+  if (isWithResponse(result)) {
+    const task = result.value;
+    if (task instanceof Promise) {
+      task.catch((error: unknown) => {
+        fail(error);
+      });
+    } else if (task !== undefined) {
+      return refuse(json(500, { error: "response_validation_failed" }));
+    }
+    return acceptedResult(endpoint, result.headers, result.setCookies, request, refuse);
+  }
+  return refuse(json(500, { error: "response_validation_failed" }));
 }
 
-export async function dispatchSocketUpgrade(
-  routes: readonly RouteEntry[],
+async function upgradeResponse<Ctx>(
+  entry: RouteEntry<Ctx>,
+  params: Record<string, string | string[]>,
   request: Request,
-  options: { ctx: unknown; hooks?: DispatchHooks },
-): Promise<Response | null> {
-  const pair = workersSocketPair();
-  if (pair === null) {
-    return json(426, { error: "upgrade_required" });
-  }
-  const result = await dispatchSocket(routes, request, { ...options, transport: pair.transport });
-  if (result === null) {
-    pair.transport.close(1008, "not found");
-    return null;
-  }
+  options: { ctx: Ctx; hooks?: DispatchHooks<Ctx> | undefined },
+  pair: NonNullable<ReturnType<typeof workersSocketPair>>,
+): Promise<Response> {
+  const result = await acceptSocket(entry as RouteEntry, params, request, {
+    ctx: options.ctx,
+    hooks: options.hooks,
+    transport: pair.transport,
+  });
   if ("response" in result) {
-    pair.transport.close(1008, "rejected");
+    if (result.response.status !== 500) {
+      pair.server.close(1008, "rejected");
+    }
     return result.response;
   }
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(result.headers)) {
-    headers.set(name, value);
-  }
-  for (const setCookie of result.setCookies) {
-    headers.append("set-cookie", setCookie);
-  }
   try {
+    const headers = new Headers(result.headers);
+    for (const cookie of result.setCookies) {
+      headers.append("set-cookie", cookie);
+    }
     return new Response(null, {
       headers,
       status: 101,
       webSocket: pair.client,
     } as ResponseInit);
   } catch {
-    pair.transport.close(1011, "upgrade unsupported");
+    pair.server.close(1011, "upgrade unsupported");
     return json(426, { error: "upgrade_required" });
   }
 }
 
-export async function socketResponseFor(
-  entry: RouteEntry,
+export async function socketResponseFor<Ctx>(
+  entry: RouteEntry<Ctx>,
   request: Request,
-  options: { ctx: unknown; hooks?: DispatchHooks },
-): Promise<Response | undefined> {
-  if (!isSocketOutput(entry.endpoint.output)) {
-    return undefined;
-  }
+  options: {
+    ctx: Ctx;
+    hooks?: DispatchHooks<Ctx> | undefined;
+    params?: Record<string, string | string[]>;
+  },
+): Promise<Response | null> {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return json(426, { error: "upgrade_required" });
   }
-  const response = await dispatchSocketUpgrade([entry], request, options);
-  return response as Response;
+  const pair = workersSocketPair();
+  if (pair === null) {
+    return json(426, { error: "upgrade_required" });
+  }
+  pair.server.accept();
+  const params =
+    options.params ?? dispatchIndexFor([entry]).match(request).matched[0]?.params ?? {};
+  return upgradeResponse(entry, params, request, options, pair);
+}
+
+export async function dispatchSocketUpgrade<Ctx>(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  routes: readonly RouteEntry<any>[],
+  request: Request,
+  options: { ctx: Ctx; hooks?: DispatchHooks<Ctx> | undefined },
+): Promise<Response | null> {
+  const pair = workersSocketPair();
+  if (pair === null) {
+    return json(426, { error: "upgrade_required" });
+  }
+  pair.server.accept();
+  const { matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
+  const match = matched.find(
+    (candidate) =>
+      candidate.entry.method === request.method &&
+      declarationState(candidate.entry.endpoint).outputKind === "socket",
+  );
+  if (match === undefined) {
+    pair.server.close(1008, "not found");
+    return null;
+  }
+  return upgradeResponse(match.entry as RouteEntry<Ctx>, match.params, request, options, pair);
 }

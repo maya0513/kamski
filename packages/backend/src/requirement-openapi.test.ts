@@ -239,7 +239,11 @@ describe("declaredFileBytes", () => {
       v.object({ b: v.string() }),
     ]);
     expect(declaredFileBytes(unionBody)).toBe(30);
-    expect(declaredFileBytes(v.union([]))).toBeNull();
+    expect(
+      declaredFileBytes(
+        makeSchema(() => ({ ok: false, issues: [] }), { kind: "union", options: [] }),
+      ),
+    ).toBeNull();
     const unboundedUnion = v.union([v.object({ a: v.file() }), v.object({ b: v.string() })]);
     expect(declaredFileBytes(unboundedUnion)).toBeNull();
     expect(declaredFileBytes(makeSchema(() => ({ ok: true, value: null })))).toBeNull();

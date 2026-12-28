@@ -43,7 +43,7 @@ describe("headers declaration messages", () => {
       events: { tick: v.object({ n: v.number() }) },
     };
     expect(() => {
-      assertSseDeclaration(output as never, "GET", ctx);
+      assertSseDeclaration(output, "GET", ctx);
     }).toThrow("its sse error schema");
   });
 });

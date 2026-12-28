@@ -55,7 +55,12 @@ describe("declaration introspection", () => {
       endpoint = defineEndpoint(
         {
           auth: { requires: [base, dependent] },
-          cors: { credentials: true, maxAge: 60, origins: ["https://partner.example"] },
+          cors: {
+            credentials: true,
+            exposeHeaders: ["retry-after", "x-trace"],
+            maxAge: 60,
+            origins: ["https://partner.example"],
+          },
           errors: { 409: v.object({ error: v.literal("conflict") }) },
           input: {
             body: v.object({ name: v.string() }),
@@ -107,6 +112,14 @@ describe("declaration introspection", () => {
         },
         headers: null,
         status: 409,
+      },
+      {
+        description: {
+          kind: "object",
+          shape: { error: { kind: "literal", value: "rate_limited" } },
+        },
+        headers: null,
+        status: 429,
       },
     ]);
     expect(data.responseHeaders).toEqual({ "x-trace": { required: true } });

@@ -1,3 +1,6 @@
-export function json(status: number, value: unknown): Response {
-  return Response.json(value ?? null, { status });
+export function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body ?? null), {
+    headers: { "content-type": "application/json; charset=utf-8" },
+    status,
+  });
 }

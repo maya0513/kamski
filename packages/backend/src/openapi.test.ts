@@ -49,7 +49,11 @@ describe("schemaToJsonSchema", () => {
       type: "string",
     });
     expect(schemaToJsonSchema(v.file())).toEqual({ format: "binary", type: "string" });
-    expect(schemaToJsonSchema(v.file({ types: [] }))).toEqual({
+    expect(
+      schemaToJsonSchema(
+        makeSchema(() => ({ ok: false, issues: [] }), { kind: "file", types: [] }),
+      ),
+    ).toEqual({
       format: "binary",
       type: "string",
     });
@@ -100,7 +104,9 @@ describe("schemaToJsonSchema", () => {
   it("omits unset string options entirely", () => {
     expect(schemaToJsonSchema(v.string())).toStrictEqual({ type: "string" });
   });
+});
 
+describe("schemaToJsonSchema composites", () => {
   it("converts composite kinds and derives required keys from optionality", () => {
     const numbers = v.array(v.number());
     expect(schemaToJsonSchema(numbers)).toEqual({

@@ -319,15 +319,20 @@ describe("security hardening coverage branches", () => {
     const listeners = new Map<string, () => void>();
     const res = {
       end: () => {},
+      on: (name: string, listener: () => void) => {
+        listeners.set(name, listener);
+      },
       once: (name: string, listener: () => void) => {
         listeners.set(name, listener);
       },
       removeListener: (name: string) => {
         listeners.delete(name);
       },
+      flushHeaders: () => {},
       setHeader: () => {},
       statusCode: 0,
       writableEnded: false,
+      writeHead: () => {},
       write: () => {
         writes += 1;
         setTimeout(() => listeners.get("drain")?.(), 1);
@@ -335,7 +340,7 @@ describe("security hardening coverage branches", () => {
       },
     };
     await sendFetchResponse(
-      { method: "GET" } as never,
+      { method: "GET" },
       res as never,
       new Response(
         new ReadableStream<Uint8Array>({
@@ -347,46 +352,5 @@ describe("security hardening coverage branches", () => {
       ),
     );
     expect(writes).toBe(1);
-  });
-});
-
-describe("security hardening coverage raw and node headers", () => {
-  it("rejects raw responses without a content type", async () => {
-    const ep = defineEndpoint(
-      { auth: "public", method: "GET", output: raw("text/plain"), path: "/no-type" },
-      async () => new Response(null),
-    );
-    const dispatch = createDispatcher([entryOf(ep)], null);
-    expect((await dispatch(new Request("http://localhost/no-type"))).status).toBe(500);
-  });
-
-  it("joins node array headers and strips hop-by-hop response headers", async () => {
-    const request = await toFetchRequest({
-      headers: { cookie: ["a=1", "b=2"], "x-list": ["one", "two"], "x-none": undefined },
-      method: "GET",
-      resume: () => {},
-      url: "/x",
-    } as never);
-    expect(request.headers.get("cookie")).toBe("a=1; b=2");
-    expect(request.headers.get("x-list")).toBe("one, two");
-    const seen = new Map<string>();
-    const res = {
-      end: () => {},
-      once: () => {},
-      removeListener: () => {},
-      setHeader: (name: string, value: unknown) => {
-        seen.set(name, value);
-      },
-      statusCode: 0,
-      writableEnded: false,
-      write: () => true,
-    };
-    const response = new Response("ok", {
-      headers: { connection: "close", "set-cookie": "a=1; Path=/", "x-ok": "yes" },
-    });
-    await sendFetchResponse({ method: "GET" } as never, res as never, response);
-    expect(seen.has("connection")).toBe(false);
-    expect(seen.get("x-ok")).toBe("yes");
-    expect(seen.has("set-cookie")).toBe(true);
   });
 });

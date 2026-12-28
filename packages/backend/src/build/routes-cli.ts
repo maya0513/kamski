@@ -2,7 +2,7 @@ import { buildRouteTable } from "./discovery.ts";
 
 const USAGE = "usage: kamski-routes <endpointsDir> <outFile>";
 
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: readonly string[]): Promise<number> {
   if (argv.length === 1 && (argv[0] === "--help" || argv[0] === "-h")) {
     console.log(USAGE);
     return 0;

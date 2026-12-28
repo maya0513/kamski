@@ -1,55 +1,30 @@
-import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
-import {
-  normalizedResponseHeaders,
-  type NormalizedResponseHeaders,
-} from "../endpoints/declaration-checks-headers.ts";
-import { isRawOutput } from "../endpoints/endpoint.ts";
-import type { DeclaredResponses, Requirement } from "../endpoints/requirements.ts";
+import { isRawOutput } from "@kamski-js/core";
+import type { Requirement } from "../endpoints/endpoint-options.ts";
 import { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
-export interface OpenApiResponseHeader {
-  description?: string;
+export interface OpenApiHeader {
+  description?: string | undefined;
   required: boolean;
   schema: JsonSchema;
 }
 
-export type DeclaredResponsePart = {
+export interface DeclaredResponsePart {
+  contentType?: string | undefined;
   description: string;
-  headers?: Record<string, OpenApiResponseHeader>;
-} & ({ contentType: string; schema: JsonSchema } | { contentType?: never; schema?: never });
-
-export function openApiResponseHeaders(
-  normalized: NormalizedResponseHeaders,
-): Record<string, OpenApiResponseHeader> | undefined {
-  const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
-    string,
-    OpenApiResponseHeader
-  >;
-  for (const [name, header] of Object.entries(normalized)) {
-    headers[name] = {
-      ...(header.description === undefined ? {} : { description: header.description }),
-      required: header.required,
-      schema: { type: "string" },
-    };
-  }
-  return Object.keys(headers).length === 0 ? undefined : headers;
-}
-
-export interface AccessDescription {
-  csrfHeaders: string[];
-  descriptions: string[];
-  headerParameters: { name: string; required: boolean }[];
-  requirementNames: { name: string; description?: string }[];
-  responseParts: Map<number, DeclaredResponsePart[]>;
-  securitySchemes: { name: string; scheme: Record<string, unknown> }[];
-  sessionCookies: string[];
+  headers?: Record<string, OpenApiHeader> | undefined;
+  schema?: JsonSchema | undefined;
 }
 
 const STATUS_DESCRIPTIONS: Record<number, string> = {
   200: "OK",
   201: "Created",
   202: "Accepted",
+  203: "Non-authoritative information",
   204: "No content",
+  206: "Partial content",
+  207: "Multi-status",
+  208: "Already reported",
+  226: "IM used",
   301: "Moved permanently",
   302: "Found",
   303: "See other",
@@ -77,126 +52,147 @@ export function statusDescription(status: number): string {
   return STATUS_DESCRIPTIONS[status] ?? `Status ${status}`;
 }
 
-export function declaredResponseParts(args: {
-  context: string;
-  marked?: boolean;
-  responses: DeclaredResponses | undefined;
-  subject: string;
-}): Map<number, DeclaredResponsePart[]> {
-  const { context, marked = false, responses, subject } = args;
-  const parts = new Map<number, DeclaredResponsePart[]>();
-  for (const [statusText, declared] of Object.entries(responses ?? {})) {
-    const status = Number(statusText),
-      unwrapped = "schema" in declared ? declared.schema : declared,
-      description = "schema" in declared ? declared.description : statusDescription(status),
-      headers = {
-        ...openApiResponseHeaders(
-          normalizedResponseHeaders("schema" in declared ? declared.headers : undefined),
-        ),
-        ...(marked
-          ? {
-              [DECLARED_ERROR_HEADER]: {
-                description: "Marks a response produced from the declared error shape.",
-                required: true,
-                schema: { const: "1", type: "string" },
-              },
-            }
-          : {}),
-      },
-      declaredParts: DeclaredResponsePart[] = isRawOutput(unwrapped)
-        ? unwrapped.contentTypes.map((contentType) => ({
-            contentType,
-            description,
-            headers,
-            schema: {},
-          }))
-        : [
-            {
-              contentType: "application/json",
-              description,
-              headers,
-              schema: schemaToJsonSchema(
-                unwrapped,
-                `its ${subject} schema for status ${status}`,
-                context,
-              ),
-            },
-          ];
-    parts.set(status, declaredParts);
-  }
-  return parts;
-}
-
-export function mergeResponseParts(
-  into: Map<number, DeclaredResponsePart[]>,
-  from: Map<number, DeclaredResponsePart[]>,
+export function addPart(
+  parts: Map<number, DeclaredResponsePart[]>,
+  status: number,
+  part: DeclaredResponsePart,
 ): void {
-  for (const [status, parts] of from) {
-    const existing = into.get(status);
-    if (existing === undefined) {
-      into.set(status, [...parts]);
-    } else {
-      existing.push(...parts);
-    }
+  const existing = parts.get(status);
+  if (existing === undefined) {
+    parts.set(status, [part]);
+  } else {
+    existing.push(part);
   }
 }
 
-export function accessDescription(
-  requires: readonly Requirement<unknown, unknown>[],
-  context: string,
-): AccessDescription {
-  const access = emptyAccess();
-  for (const req of requires) {
-    access.requirementNames.push({
-      name: req.name,
-      ...(req.openapi?.description === undefined ? {} : { description: req.openapi.description }),
-    });
-    if (req.openapi?.description !== undefined) {
-      access.descriptions.push(req.openapi.description);
-    }
-    if (req.openapi?.securityScheme !== undefined) {
-      access.securitySchemes.push({
-        name: req.openapi.securityScheme.name,
-        scheme: { ...req.openapi.securityScheme.scheme },
-      });
-    }
-    if (req.openapi?.headerParameter !== undefined) {
-      access.headerParameters.push({
-        name: req.openapi.headerParameter.name,
-        required: req.openapi.headerParameter.required ?? true,
-      });
-    }
-    mergeResponseParts(
-      access.responseParts,
-      declaredResponseParts({
-        context,
-        responses: req.openapi?.responses,
-        subject: `requirement "${req.name}" error`,
-      }),
-    );
-    if (req.kamskiKind === "session") {
-      const cookieName = req.kamskiCookieName;
-      if (cookieName === undefined) {
-        throw new TypeError(
-          `${context} declares a session requirement without a cookie name: OpenAPI generation reads the cookie name from the requirement declaration`,
-        );
-      }
-      if (!access.sessionCookies.includes(cookieName)) {
-        access.sessionCookies.push(cookieName);
-      }
-    } else if (req.kamskiKind === "csrf") {
-      const headerName = req.kamskiHeaderName;
-      if (headerName === undefined) {
-        throw new TypeError(
-          `${context} declares a CSRF requirement without a header name: OpenAPI generation reads the header name from the requirement declaration`,
-        );
-      }
-      if (!access.csrfHeaders.includes(headerName)) {
-        access.csrfHeaders.push(headerName);
-      }
+function mergeDescription(status: number, parts: DeclaredResponsePart[]): string {
+  const generic = new Set([statusDescription(status), "Validation failed"]);
+  const descriptions: string[] = [];
+  for (const part of parts) {
+    if (!generic.has(part.description) && !descriptions.includes(part.description)) {
+      descriptions.push(part.description);
     }
   }
-  return access;
+  return descriptions.length > 0
+    ? descriptions.join("; ")
+    : (parts[0]?.description ?? statusDescription(status));
+}
+
+function mergeHeaders(parts: DeclaredResponsePart[]): Record<string, OpenApiHeader> | undefined {
+  const names = new Set<string>();
+  for (const part of parts) {
+    for (const name of Object.keys(part.headers ?? {})) {
+      names.add(name);
+    }
+  }
+  if (names.size === 0) {
+    return undefined;
+  }
+  const headers: Record<string, OpenApiHeader> = {};
+  for (const name of [...names].toSorted()) {
+    const present = parts
+      .map((part) => part.headers?.[name])
+      .filter((header) => header !== undefined);
+    const first = present[0] as OpenApiHeader;
+    headers[name] = {
+      ...(first.description === undefined ? {} : { description: first.description }),
+      required: present.length === parts.length && present.every((header) => header.required),
+      schema: first.schema,
+    };
+  }
+  return headers;
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonical).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    return `{${Object.entries(value)
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
+function mergeContent(
+  parts: DeclaredResponsePart[],
+): Record<string, { schema?: JsonSchema | undefined }> | undefined {
+  const byType = new Map<string, JsonSchema[]>();
+  for (const part of parts) {
+    if (part.contentType === undefined) {
+      continue;
+    }
+    const schemas = byType.get(part.contentType) ?? [];
+    if (
+      part.schema !== undefined &&
+      !schemas.some((schema) => canonical(schema) === canonical(part.schema))
+    ) {
+      schemas.push(part.schema);
+    }
+    byType.set(part.contentType, schemas);
+  }
+  if (byType.size === 0) {
+    return undefined;
+  }
+  const content: Record<string, { schema?: JsonSchema | undefined }> = {};
+  for (const [contentType, schemas] of byType) {
+    content[contentType] =
+      schemas.length === 0
+        ? {}
+        : { schema: schemas.length === 1 ? schemas[0] : { anyOf: schemas } };
+  }
+  return content;
+}
+
+export function responsesFromParts(
+  parts: Map<number, DeclaredResponsePart[]>,
+): Record<string, Record<string, unknown>> {
+  const responses: Record<string, Record<string, unknown>> = {};
+  for (const status of [...parts.keys()].toSorted((a, b) => a - b)) {
+    const statusParts = parts.get(status) as DeclaredResponsePart[];
+    const response: Record<string, unknown> = {
+      description: mergeDescription(status, statusParts),
+    };
+    const content = mergeContent(statusParts);
+    if (content !== undefined) {
+      response.content = content;
+    }
+    const headers = mergeHeaders(statusParts);
+    if (headers !== undefined) {
+      response.headers = headers;
+    }
+    responses[String(status)] = response;
+  }
+  return responses;
+}
+
+export function openApiResponseHeaders(
+  headers: Record<string, { description?: string | undefined; required: boolean }> | undefined,
+): Record<string, OpenApiHeader> | undefined {
+  const entries = Object.entries(headers ?? {});
+  if (entries.length === 0) {
+    return undefined;
+  }
+  const result: Record<string, OpenApiHeader> = {};
+  for (const [name, declaration] of entries) {
+    result[name] = {
+      ...(declaration.description === undefined ? {} : { description: declaration.description }),
+      required: declaration.required,
+      schema: { type: "string" },
+    };
+  }
+  return result;
+}
+
+export interface AccessDescription {
+  csrfHeaders: string[];
+  descriptions: string[];
+  headerParameters: { description?: string | undefined; name: string; required: boolean }[];
+  parts: Map<number, DeclaredResponsePart[]>;
+  securitySchemes: { name: string; scheme: Record<string, unknown> }[];
+  sessionCookies: string[];
 }
 
 export function emptyAccess(): AccessDescription {
@@ -204,136 +200,166 @@ export function emptyAccess(): AccessDescription {
     csrfHeaders: [],
     descriptions: [],
     headerParameters: [],
-    requirementNames: [],
-    responseParts: new Map(),
+    parts: new Map(),
     securitySchemes: [],
     sessionCookies: [],
   };
 }
 
+export function declaredResponseParts(args: {
+  context: string;
+  responses: Record<
+    number,
+    | {
+        description?: string | undefined;
+        headers?: Record<string, { description?: string | undefined; required: boolean }>;
+        schema: unknown;
+      }
+    | unknown
+  >;
+  subject: string;
+}): Map<number, DeclaredResponsePart[]> {
+  const parts = new Map<number, DeclaredResponsePart[]>();
+  for (const [statusText, declared] of Object.entries(args.responses)) {
+    const status = Number(statusText);
+    const normalized =
+      typeof declared === "object" && declared !== null && "schema" in declared
+        ? (declared as {
+            description?: string | undefined;
+            headers?: Record<string, { description?: string | undefined; required: boolean }>;
+            schema: unknown;
+          })
+        : { schema: declared };
+    const headers = openApiResponseHeaders(normalized.headers);
+    if (isRawOutput(normalized.schema)) {
+      for (const contentType of normalized.schema.contentTypes) {
+        addPart(parts, status, {
+          contentType,
+          description: normalized.description ?? statusDescription(status),
+          ...(headers === undefined ? {} : { headers }),
+        });
+      }
+    } else {
+      addPart(parts, status, {
+        contentType: "application/json",
+        description: normalized.description ?? statusDescription(status),
+        ...(headers === undefined ? {} : { headers }),
+        schema: schemaToJsonSchema(
+          normalized.schema as never,
+          `its ${args.subject} schema for status ${status}`,
+          args.context,
+        ),
+      });
+    }
+  }
+  return parts;
+}
+
+export function accessDescription(
+  requirements: readonly Requirement[],
+  context: string,
+): AccessDescription {
+  const access = emptyAccess();
+  for (const requirement of requirements) {
+    if (
+      requirement.kamskiKind === "session" &&
+      requirement.kamskiCookieName !== undefined &&
+      !access.sessionCookies.includes(requirement.kamskiCookieName)
+    ) {
+      access.sessionCookies.push(requirement.kamskiCookieName);
+      addPart(access.parts, 401, {
+        contentType: "application/json",
+        description: "Unauthorized",
+        schema: {
+          properties: { error: { const: "unauthorized" } },
+          required: ["error"],
+          type: "object",
+        },
+      });
+    }
+    if (
+      requirement.kamskiKind === "csrf" &&
+      requirement.kamskiHeaderName !== undefined &&
+      !access.csrfHeaders.some(
+        (name) => name.toLowerCase() === requirement.kamskiHeaderName?.toLowerCase(),
+      )
+    ) {
+      access.csrfHeaders.push(requirement.kamskiHeaderName);
+      addPart(access.parts, 403, {
+        contentType: "application/json",
+        description: "CSRF verification failed",
+        schema: {
+          properties: { error: { const: "csrf_failed" } },
+          required: ["error"],
+          type: "object",
+        },
+      });
+    }
+    const { openapi } = requirement;
+    if (openapi?.description !== undefined) {
+      access.descriptions.push(openapi.description);
+    }
+    if (openapi?.securityScheme !== undefined) {
+      access.securitySchemes.push({
+        name: openapi.securityScheme.name,
+        scheme: openapi.securityScheme.scheme,
+      });
+    }
+    if (openapi?.headerParameter !== undefined) {
+      access.headerParameters.push({
+        ...(openapi.headerParameter.description === undefined
+          ? {}
+          : { description: openapi.headerParameter.description }),
+        name: openapi.headerParameter.name,
+        required: openapi.headerParameter.required ?? true,
+      });
+    }
+    if (openapi?.responses !== undefined) {
+      const parts = declaredResponseParts({
+        context,
+        responses: openapi.responses as never,
+        subject: `requirement "${requirement.name}" error`,
+      });
+      for (const [status, statusParts] of parts) {
+        for (const part of statusParts) {
+          addPart(access.parts, status, part);
+        }
+      }
+    }
+  }
+  return access;
+}
+
 export function headerParametersOf(
   access: AccessDescription,
-  declared: readonly Record<string, unknown>[] = [],
+  declared: Record<string, unknown>[],
 ): Record<string, unknown>[] {
-  const byName = new Map<string, Record<string, unknown>>();
-  for (const parameter of declared) {
-    byName.set(String(parameter.name).toLowerCase(), parameter);
-  }
-  const requiredByName = new Map<string, boolean>();
-  for (const name of access.csrfHeaders) {
-    requiredByName.set(name.toLowerCase(), true);
-  }
+  const parameters = declared.map((parameter) => ({ ...parameter }));
+  const merge = (name: string, required: boolean, description?: string): void => {
+    const existing = parameters.find(
+      (parameter) =>
+        parameter.in === "header" && String(parameter.name).toLowerCase() === name.toLowerCase(),
+    );
+    if (existing !== undefined) {
+      existing.required = existing.required === true || required;
+      if (description !== undefined && existing.description === undefined) {
+        existing.description = description;
+      }
+      return;
+    }
+    parameters.push({
+      ...(description === undefined ? {} : { description }),
+      in: "header",
+      name: name.toLowerCase(),
+      required,
+      schema: { type: "string" },
+    });
+  };
   for (const header of access.headerParameters) {
-    const lower = header.name.toLowerCase();
-    requiredByName.set(lower, (requiredByName.get(lower) ?? false) || header.required);
+    merge(header.name, header.required, header.description);
   }
-  for (const [lower, required] of requiredByName) {
-    const existing = byName.get(lower);
-    if (existing === undefined) {
-      byName.set(lower, { in: "header", name: lower, required, schema: { type: "string" } });
-    } else if (required) {
-      byName.set(lower, { ...existing, required: true });
-    }
+  for (const name of access.csrfHeaders) {
+    merge(name, true);
   }
-  return [...byName.values()];
-}
-
-export function addResponsePart(args: {
-  parts: Map<number, DeclaredResponsePart[]>;
-  status: number;
-  description: string;
-  schema: JsonSchema;
-}): void {
-  const { parts, status, description, schema } = args;
-  mergeResponseParts(
-    parts,
-    new Map([[status, [{ contentType: "application/json", description, schema }]]]),
-  );
-}
-
-function singlePartResponse(part: DeclaredResponsePart): Record<string, unknown> {
-  const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  if (part.contentType !== undefined) {
-    content[part.contentType] =
-      Object.keys(part.schema).length === 0 ? {} : { schema: part.schema };
-  }
-  const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
-    string,
-    OpenApiResponseHeader
-  >;
-  Object.assign(headers, part.headers);
-  return {
-    ...(Object.keys(content).length === 0 ? {} : { content }),
-    description: part.description,
-    ...(Object.keys(headers).length === 0 ? {} : { headers }),
-  };
-}
-
-function mergedPartContent(declared: DeclaredResponsePart[]): Record<string, unknown> {
-  const byContentType = new Map<string, { keys: Set<string>; schemas: JsonSchema[] }>();
-  for (const part of declared) {
-    if (part.contentType !== undefined) {
-      let group = byContentType.get(part.contentType);
-      if (group === undefined) {
-        group = { keys: new Set(), schemas: [] };
-        byContentType.set(part.contentType, group);
-      }
-      const key = JSON.stringify(part.schema);
-      if (!group.keys.has(key)) {
-        group.keys.add(key);
-        group.schemas.push(part.schema);
-      }
-    }
-  }
-  const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const [contentType, group] of byContentType) {
-    const only = group.schemas.length === 1 ? group.schemas[0] : undefined;
-    content[contentType] =
-      only !== undefined && Object.keys(only).length === 0
-        ? {}
-        : { schema: only ?? { anyOf: group.schemas } };
-  }
-  return content;
-}
-
-function mergedPartResponse(declared: DeclaredResponsePart[]): Record<string, unknown> {
-  const descriptions = [...new Set(declared.map((part) => part.description))],
-    content = mergedPartContent(declared);
-  const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
-      string,
-      OpenApiResponseHeader
-    >,
-    headerCounts = new Map<string, number>();
-  for (const part of declared) {
-    for (const [name, header] of Object.entries(part.headers ?? {})) {
-      headerCounts.set(name, (headerCounts.get(name) ?? 0) + 1);
-      const existing = headers[name];
-      headers[name] =
-        existing === undefined
-          ? header
-          : { ...existing, required: existing.required && header.required };
-    }
-  }
-  for (const [name, header] of Object.entries(headers)) {
-    if (headerCounts.get(name) !== declared.length) {
-      headers[name] = { ...header, required: false };
-    }
-  }
-  return {
-    ...(Object.keys(content).length === 0 ? {} : { content }),
-    description: descriptions.join("; "),
-    ...(Object.keys(headers).length === 0 ? {} : { headers }),
-  };
-}
-
-export function responsesFromParts(
-  parts: Map<number, DeclaredResponsePart[]>,
-): Record<string, unknown> {
-  const responses: Record<string, unknown> = {};
-  for (const [status, declared] of [...parts.entries()].toSorted((a, b) => a[0] - b[0])) {
-    const onlyPart = declared.length === 1 ? declared[0] : undefined;
-    responses[String(status)] =
-      onlyPart === undefined ? mergedPartResponse(declared) : singlePartResponse(onlyPart);
-  }
-  return responses;
+  return parameters;
 }

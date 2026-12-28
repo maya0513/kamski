@@ -1,79 +1,33 @@
-import { parsePath } from "@kamski-js/core";
-import { assertParamsDeclaration, endpointContext } from "./declaration-checks.ts";
-import { normalizedResponseHeaders } from "./declaration-checks-headers.ts";
+import { brandEndpoint, type Endpoint } from "./endpoint.ts";
 import {
-  assertAccessDeclarations,
   assertDeclaration,
-  assertInputDeclarations,
   assertOutputAndResponses,
+  type RawEndpointOptions,
 } from "./endpoint-declaration.ts";
-import type { Endpoint, RuntimeAccess } from "./endpoint.ts";
-import type { AnyEndpointOptions } from "./endpoint-options.ts";
 
-export const endpointBrand: unique symbol = Symbol("kamski.backend.endpoint");
-
-export function defineEndpointImpl(
-  options: AnyEndpointOptions,
-  handler: (...args: never[]) => unknown,
-): Endpoint {
-  const callHandler = handler as Endpoint["handler"];
-  assertDeclaration(options);
-  const context = endpointContext(options.method, options.path);
-  assertInputDeclarations(options, context);
-  const {
-      declaredIdempotency,
-      declaredRateLimits,
-      declaredWebhook,
-      declaredCors,
-      declaredStatus,
-      declaredErrors,
-      declaredResponseHeaders,
-    } = assertOutputAndResponses(options, context),
-    segments = parsePath(options.path);
-  assertParamsDeclaration(segments, options.input?.params, context);
-  const access: RuntimeAccess =
-    options.auth === "public"
-      ? Object.freeze({ kind: "public" as const })
-      : Object.freeze({
-          kind: "required" as const,
-          requires: Object.freeze([...options.auth.requires]),
-        });
-  assertAccessDeclarations({ access, context, method: options.method, path: options.path });
-  const rateLimits =
-    declaredRateLimits === undefined
-      ? undefined
-      : Object.freeze(
-          declaredRateLimits.map((rateLimit) => {
-            if (rateLimit.keyKind !== "session") {
-              return rateLimit;
-            }
-            const sessionIndex =
-              access.kind === "required"
-                ? access.requires.findIndex((req) => req.kamskiKind === "session")
-                : -1;
-            if (sessionIndex === -1) {
-              throw new Error(
-                `${context} declares rateLimits[${rateLimit.index}] key "session" without a session requirement in auth.requires`,
-              );
-            }
-            return Object.freeze({ ...rateLimit, sessionIndex });
-          }),
-        );
-  return Object.freeze({
-    [endpointBrand]: true as const,
-    access,
-    handler: callHandler,
-    input: Object.freeze({ ...options.input }),
-    errors: Object.freeze({ ...declaredErrors }),
-    idempotency: declaredIdempotency,
-    webhook: declaredWebhook,
-    cors: declaredCors,
-    rateLimits,
-    responseHeaders: normalizedResponseHeaders(declaredResponseHeaders),
-    method: options.method,
-    output: options.output,
-    path: options.path,
-    status: declaredStatus,
-    segments: Object.freeze([...segments]),
-  });
+export function defineEndpointImpl(options: RawEndpointOptions, handler: unknown): Endpoint {
+  const head = assertDeclaration(options);
+  if (typeof handler !== "function") {
+    throw new TypeError(`${head.context} must declare a handler function`);
+  }
+  const declared = assertOutputAndResponses(head.options, head.context);
+  const endpoint = {
+    access: head.access,
+    ...(declared.cors === undefined ? {} : { cors: declared.cors }),
+    errors: declared.errors,
+    handler,
+    ...(declared.idempotency === undefined ? {} : { idempotency: declared.idempotency }),
+    input: head.input,
+    method: head.method,
+    output: head.options.output,
+    path: head.path,
+    ...(declared.rateLimits === undefined
+      ? {}
+      : { rateLimits: Object.freeze([...(head.options.rateLimits as unknown[])]) }),
+    responseHeaders: declared.responseHeaders,
+    segments: Object.freeze(head.segments),
+    status: declared.status,
+    ...(declared.webhook === undefined ? {} : { webhook: declared.webhook }),
+  };
+  return Object.freeze(brandEndpoint(endpoint)) as Endpoint;
 }

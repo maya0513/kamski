@@ -1,10 +1,8 @@
-import { paginate, type Paginated } from "@kamski-js/core";
-import { assertKnownKeys } from "@kamski-js/core/internal";
-import { v, type OptionalSchema, type Schema, type StandardSchema } from "@kamski-js/validation";
+import { v, type Schema } from "@kamski-js/validation";
 
-export interface PaginationEndpointOptions {
-  defaultPerPage?: number;
-  maxPerPage?: number;
+export interface PaginationOptions {
+  defaultPerPage?: number | undefined;
+  maxPerPage?: number | undefined;
 }
 
 export interface PaginationQuery {
@@ -12,30 +10,36 @@ export interface PaginationQuery {
   perPage?: number | undefined;
 }
 
-const DEFAULT_PER_PAGE = 20;
-const DEFAULT_MAX_PER_PAGE = 100;
+export interface Paginated<Item> {
+  items: Item[];
+  page: number;
+  perPage: number;
+  total: number;
+  totalPages: number;
+}
 
-function resolveOptions(options: PaginationEndpointOptions | undefined): {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function resolveOptions(options: PaginationOptions | undefined): {
   defaultPerPage: number;
   maxPerPage: number;
 } {
-  const declared: unknown = options;
-  if (declared !== undefined) {
-    if (typeof declared !== "object" || declared === null || Array.isArray(declared)) {
-      throw new TypeError("pagination options must declare defaultPerPage and maxPerPage");
-    }
-    assertKnownKeys({
-      allowed: ["defaultPerPage", "maxPerPage"],
-      value: declared,
-      where: "pagination options",
-    });
+  if (options !== undefined && !isRecord(options)) {
+    throw new TypeError("pagination options must declare defaultPerPage and maxPerPage");
   }
-  const defaultPerPage = options?.defaultPerPage ?? DEFAULT_PER_PAGE;
-  const maxPerPage = options?.maxPerPage ?? DEFAULT_MAX_PER_PAGE;
-  if (!Number.isInteger(defaultPerPage) || defaultPerPage < 1) {
+  for (const key of Object.keys(options ?? {})) {
+    if (key !== "defaultPerPage" && key !== "maxPerPage") {
+      throw new Error(`pagination options has an unknown field "${key}"`);
+    }
+  }
+  const defaultPerPage: number = (options as PaginationOptions | undefined)?.defaultPerPage ?? 20;
+  const maxPerPage: number = (options as PaginationOptions | undefined)?.maxPerPage ?? 100;
+  if (!Number.isInteger(defaultPerPage) || defaultPerPage <= 0) {
     throw new Error("pagination defaultPerPage must be a positive integer");
   }
-  if (!Number.isInteger(maxPerPage) || maxPerPage < 1) {
+  if (!Number.isInteger(maxPerPage) || maxPerPage <= 0) {
     throw new Error("pagination maxPerPage must be a positive integer");
   }
   if (defaultPerPage > maxPerPage) {
@@ -44,9 +48,9 @@ function resolveOptions(options: PaginationEndpointOptions | undefined): {
   return { defaultPerPage, maxPerPage };
 }
 
-export function paginationQuery(options?: PaginationEndpointOptions): {
-  page: OptionalSchema<number, string>;
-  perPage: OptionalSchema<number, string>;
+export function paginationQuery(options?: PaginationOptions): {
+  page: Schema<number | undefined, string | undefined>;
+  perPage: Schema<number | undefined, string | undefined>;
 } {
   const { maxPerPage } = resolveOptions(options);
   return {
@@ -55,29 +59,43 @@ export function paginationQuery(options?: PaginationEndpointOptions): {
   };
 }
 
-export function paginatedOutput<T>(item: Schema<T>): StandardSchema<Paginated<T>, Paginated<T>> {
+export function paginatedOutput<Item>(item: Schema<Item>): Schema<Paginated<Item>> {
   return v.object({
     items: v.array(item),
     page: v.number({ int: true, min: 1 }),
     perPage: v.number({ int: true, min: 1 }),
     total: v.number({ int: true, min: 0 }),
     totalPages: v.number({ int: true, min: 0 }),
-  });
+  }) as Schema<Paginated<Item>>;
 }
 
-export function paginateQuery<T>(
-  items: readonly T[],
+export function paginateQuery<Item>(
+  items: readonly Item[],
   query: PaginationQuery,
-  options?: PaginationEndpointOptions,
-): Paginated<T> {
-  const { defaultPerPage, maxPerPage } = resolveOptions(options);
-  const declared: unknown = query;
-  if (typeof declared !== "object" || declared === null || Array.isArray(declared)) {
+  options?: PaginationOptions,
+): Paginated<Item> {
+  if (!isRecord(query)) {
     throw new TypeError("pagination query must declare page and perPage");
   }
-  const perPage = query.perPage ?? defaultPerPage;
-  if (Number.isInteger(perPage) && perPage > maxPerPage) {
+  const { defaultPerPage, maxPerPage } = resolveOptions(options);
+  const page: number = (query as PaginationQuery).page ?? 1;
+  const perPage: number = (query as PaginationQuery).perPage ?? defaultPerPage;
+  if (!Number.isInteger(page) || page <= 0) {
+    throw new Error("paginate page must be a positive integer");
+  }
+  if (!Number.isInteger(perPage) || perPage <= 0) {
+    throw new Error("paginate perPage must be a positive integer");
+  }
+  if (perPage > maxPerPage) {
     throw new Error(`pagination perPage must not exceed maxPerPage ${maxPerPage}`);
   }
-  return paginate(items, { page: query.page ?? 1, perPage });
+  const total = items.length;
+  const start = (page - 1) * perPage;
+  return {
+    items: items.slice(start, start + perPage),
+    page,
+    perPage,
+    total,
+    totalPages: Math.ceil(total / perPage),
+  };
 }

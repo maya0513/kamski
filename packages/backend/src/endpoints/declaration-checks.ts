@@ -1,176 +1,81 @@
-import {
-  type BodyFieldShape,
-  isMultipartBody,
-  isRawOutput,
-  type MultipartBody,
-  type Segment,
-} from "@kamski-js/core";
-import { isHttpToken } from "@kamski-js/core/internal";
-import type { Schema, SchemaDescription } from "@kamski-js/validation";
-
+import { isRawOutput, type Segment } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
+import { isSchema } from "./endpoint.ts";
+import type {
+  ErrorsDeclaration,
+  NormalizedDeclaredResponse,
+  Requirement,
+} from "./endpoint-options.ts";
 import { assertResponseHeadersDeclaration } from "./declaration-checks-headers.ts";
 import {
-  assertCoercePlacement,
-  assertFilePlacement,
+  assertNoCoerce,
+  assertNoFile,
   describedSchema,
+  isRecordValue,
+  isStringLike,
 } from "./declaration-checks-schema.ts";
-import type { DeclaredResponses, Requirement } from "./requirements.ts";
 
-export type ParamsDeclarationProblem =
-  | { kind: "undeclared"; names: string[] }
-  | { kind: "not-object"; names: string[] }
-  | { extra: string[]; kind: "mismatch"; missing: string[] }
-  | { kind: "shape"; name: string; shape: "param" | "rest" | "rest-element" };
-
-function isStringLike(description: SchemaDescription): boolean {
-  if (description.kind === "union") {
-    return description.options.every((option) => isStringLike(option));
-  }
-  return (
-    description.kind === "string" ||
-    description.kind === "coerce-number" ||
-    description.kind === "coerce-boolean" ||
-    description.kind === "literal"
-  );
+export interface RequirementDependenciesProblem {
+  dependency: string;
+  kind: "mismatch" | "missing" | "order";
+  requirement: string;
 }
-
-function paramsShapeProblem(
-  segments: readonly Segment[],
-  shape: Record<string, SchemaDescription>,
-): ParamsDeclarationProblem | null {
-  const kinds = new Map<string, "param" | "rest">();
-  for (const segment of segments) {
-    if (segment.kind !== "static") {
-      kinds.set(segment.name, segment.kind);
-    }
-  }
-  for (const [name, field] of Object.entries(shape)) {
-    if (kinds.get(name) === "rest") {
-      if (field.kind !== "array") {
-        return { kind: "shape", name, shape: "rest" };
-      }
-      if (!isStringLike(field.item)) {
-        return { kind: "shape", name, shape: "rest-element" };
-      }
-    } else {
-      const inner = field.kind === "optional" ? field.inner : field;
-      if (!isStringLike(inner)) {
-        return { kind: "shape", name, shape: "param" };
-      }
-    }
-  }
-  return null;
-}
-
-export function paramsDeclarationProblem(
-  segments: readonly Segment[],
-  schema: Schema<unknown> | undefined,
-): ParamsDeclarationProblem | null {
-  const pathNames: string[] = [];
-  for (const segment of segments) {
-    if (segment.kind !== "static") {
-      pathNames.push(segment.name);
-    }
-  }
-  if (schema === undefined) {
-    return pathNames.length === 0 ? null : { kind: "undeclared", names: pathNames };
-  }
-  const { description } = schema;
-  if (description?.kind !== "object") {
-    return pathNames.length === 0 ? null : { kind: "not-object", names: pathNames };
-  }
-  const declaredNames = Object.keys(description.shape),
-    missing = pathNames.filter((name) => !declaredNames.includes(name)),
-    extra = declaredNames.filter((name) => !pathNames.includes(name));
-  if (missing.length > 0 || extra.length > 0) {
-    return { extra, kind: "mismatch", missing };
-  }
-  return paramsShapeProblem(segments, description.shape);
-}
-
-function describeParamsProblem(problem: ParamsDeclarationProblem): string {
-  if (problem.kind === "undeclared") {
-    return `does not declare its path parameters in input.params: ${problem.names.join(", ")}`;
-  }
-  if (problem.kind === "not-object") {
-    return `must declare input.params as an object schema naming its path parameters: ${problem.names.join(", ")}`;
-  }
-  if (problem.kind === "shape") {
-    if (problem.shape === "rest") {
-      return `must declare input.params.${problem.name} as an array of segment strings for the rest segment [...${problem.name}]: the handler receives the remaining segments as an array, empty when no segment remains`;
-    }
-    if (problem.shape === "rest-element") {
-      return `must declare input.params.${problem.name} as an array of string-like segment schemas for the rest segment [...${problem.name}]: each element schema is v.string(), v.coerce, a literal, or a union of those`;
-    }
-    return `must declare input.params.${problem.name} as a string-like schema for the path segment [${problem.name}]: a path param is one segment string, declared with v.string(), v.coerce, a literal, or a union of those`;
-  }
-  const details: string[] = [];
-  if (problem.missing.length > 0) {
-    details.push(`not declared: ${problem.missing.join(", ")}`);
-  }
-  if (problem.extra.length > 0) {
-    details.push(`not in the path: ${problem.extra.join(", ")}`);
-  }
-  return `declares input.params that do not match its path parameters (${details.join("; ")})`;
-}
-
-export type RequirementDependencyProblem =
-  | { dependency: string; kind: "missing"; requirement: string }
-  | { dependency: string; kind: "order"; requirement: string }
-  | { kind: "duplicate"; name: string };
 
 export function requirementDependenciesProblem(
-  requires: readonly Requirement<unknown, unknown>[],
-): RequirementDependencyProblem | null {
-  const firstIndex = new Map<Requirement<unknown, unknown>, number>();
-  for (const [index, req] of requires.entries()) {
-    if (!firstIndex.has(req)) {
-      firstIndex.set(req, index);
-    }
-  }
-  const seen = new Set<Requirement<unknown, unknown>>(),
-    seenNames = new Set<string>();
-  for (const [index, req] of requires.entries()) {
-    if (seen.has(req) || seenNames.has(req.name)) {
-      return { kind: "duplicate", name: req.name };
-    }
-    seen.add(req);
-    seenNames.add(req.name);
-    for (const dep of req.dependsOn) {
-      const depIndex = firstIndex.get(dep);
-      if (depIndex === undefined) {
-        return { dependency: dep.name, kind: "missing", requirement: req.name };
+  requires: readonly Requirement<unknown, never>[],
+): RequirementDependenciesProblem | null {
+  for (const [index, requirement] of requires.entries()) {
+    for (const dependency of requirement.dependsOn ?? []) {
+      const listedAt = requires.indexOf(dependency);
+      if (listedAt !== -1 && listedAt < index) {
+        continue;
       }
-      if (depIndex >= index) {
-        return { dependency: dep.name, kind: "order", requirement: req.name };
+      if (listedAt !== -1) {
+        return { dependency: dependency.name, kind: "order", requirement: requirement.name };
       }
+      const namesake = requires.some(
+        (candidate, candidateIndex) => candidateIndex < index && candidate.name === dependency.name,
+      );
+      return {
+        dependency: dependency.name,
+        kind: namesake ? "mismatch" : "missing",
+        requirement: requirement.name,
+      };
     }
   }
   return null;
 }
 
-function describeRequirementProblem(problem: RequirementDependencyProblem): string {
-  if (problem.kind === "duplicate") {
-    return `lists the requirement "${problem.name}" more than once in auth.requires: a requirement may appear only once`;
+export function assertRequirementDependencies(
+  requires: readonly Requirement<unknown, never>[],
+  context: string,
+): void {
+  const seen = new Set<string>();
+  for (const requirement of requires) {
+    if (seen.has(requirement.name)) {
+      throw new Error(
+        `${context} lists the requirement "${requirement.name}" more than once in auth.requires`,
+      );
+    }
+    seen.add(requirement.name);
   }
-  if (problem.kind === "missing") {
-    return `requires "${problem.requirement}", which depends on "${problem.dependency}", but "${problem.dependency}" is not listed in auth.requires`;
+  const problem = requirementDependenciesProblem(requires);
+  if (problem === null) {
+    return;
   }
-  return `requires "${problem.requirement}", which depends on "${problem.dependency}", but "${problem.dependency}" does not appear before it in auth.requires: a dependency must be listed before the requirement that uses it`;
-}
-
-export type DeclarationProblem = ParamsDeclarationProblem | RequirementDependencyProblem;
-
-export function endpointContext(method: string, path: string, file?: string): string {
-  return file === undefined ? `endpoint ${method} ${path}` : `endpoint ${method} ${path} (${file})`;
-}
-
-export function declarationProblemMessage(problem: DeclarationProblem, context: string): string {
-  const detail =
-    problem.kind === "duplicate" || problem.kind === "missing" || problem.kind === "order"
-      ? describeRequirementProblem(problem)
-      : describeParamsProblem(problem);
-  return `${context} ${detail}`;
+  if (problem.kind === "order") {
+    throw new Error(
+      `${context} requires "${problem.requirement}", which depends on "${problem.dependency}", but "${problem.dependency}" does not appear before it in auth.requires`,
+    );
+  }
+  if (problem.kind === "mismatch") {
+    throw new Error(
+      `${context} requires "${problem.requirement}", which depends on "${problem.dependency}", but the listed "${problem.dependency}" is a different requirement instance: instance mismatch, so list the exact requirement instance it was bound to`,
+    );
+  }
+  throw new Error(
+    `${context} requires "${problem.requirement}", which depends on "${problem.dependency}", but "${problem.dependency}" is not listed in auth.requires`,
+  );
 }
 
 export function assertParamsDeclaration(
@@ -178,174 +83,256 @@ export function assertParamsDeclaration(
   schema: Schema<unknown> | undefined,
   context: string,
 ): void {
-  if (schema !== undefined) {
-    describedSchema("its params schema", schema, context);
-  }
-  const problem = paramsDeclarationProblem(segments, schema);
-  if (problem?.kind === "not-object") {
-    throw new TypeError(declarationProblemMessage(problem, context));
-  }
-  if (problem !== null) {
-    throw new Error(declarationProblemMessage(problem, context));
-  }
-}
-
-export type { BodyFieldShape } from "@kamski-js/core";
-
-export function hasUndescribedBody(
-  body: Schema<unknown> | MultipartBody<Schema<unknown>> | undefined,
-): boolean {
-  if (body === undefined) {
-    return false;
-  }
-  const schema = isMultipartBody(body) ? body.schema : body;
-  return schema.description === undefined;
-}
-
-export function bodyFieldShapes(
-  body: Schema<unknown> | MultipartBody<Schema<unknown>> | undefined,
-): Record<string, BodyFieldShape> | undefined {
-  const schema = isMultipartBody(body) ? body.schema : body,
-    description = schema?.description;
-  if (description?.kind !== "object") {
-    return undefined;
-  }
-  const shapes: Record<string, BodyFieldShape> = {};
-  for (const [key, field] of Object.entries(description.shape)) {
-    const optional = field.kind === "optional",
-      inner = optional ? field.inner : field;
-    let kind: string = inner.kind,
-      format: "date" | "email" | undefined = inner.kind === "string" ? inner.format : undefined;
-    if (inner.kind === "array") {
-      const { item } = inner,
-        itemInner = item.kind === "optional" ? item.inner : item;
-      ({ kind } = itemInner);
-      format = itemInner.kind === "string" ? itemInner.format : undefined;
-    }
-    shapes[key] = {
-      ...(inner.kind === "array" ? { array: true } : {}),
-      ...(format === undefined ? {} : { format }),
-      kind,
-      ...(optional ? {} : { required: true }),
-    };
-  }
-  return shapes;
-}
-
-function isWrappedDeclaredResponse(
-  value: unknown,
-): value is { schema: unknown; description: unknown } {
-  return typeof value === "object" && value !== null && "schema" in value;
-}
-
-function isSchemaLike(value: unknown): value is Schema<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { run?: unknown }).run === "function"
+  const params = segments.filter(
+    (segment): segment is Extract<Segment, { kind: "param" | "rest" }> => segment.kind !== "static",
   );
+  if (schema === undefined) {
+    if (params.length > 0) {
+      throw new Error(
+        `${context} does not declare its path parameters in input.params: ${params.map((param) => param.name).join(", ")}`,
+      );
+    }
+    return;
+  }
+  const description = describedSchema(schema, context, "params");
+  if (description.kind !== "object" && params.length === 0) {
+    return;
+  }
+  if (description.kind !== "object") {
+    const names = params.map((param) => param.name).join(", ");
+    throw new TypeError(
+      `${context} must declare input.params as an object schema naming its path parameters: ${names}`,
+    );
+  }
+  const declared = Object.keys(description.shape);
+  const notDeclared = params.map((param) => param.name).filter((name) => !declared.includes(name));
+  const notInPath = declared.filter((name) => !params.some((param) => param.name === name));
+  if (notDeclared.length > 0 || notInPath.length > 0) {
+    const parts: string[] = [];
+    if (notDeclared.length > 0) {
+      parts.push(`not declared: ${notDeclared.join(", ")}`);
+    }
+    if (notInPath.length > 0) {
+      parts.push(`not in the path: ${notInPath.join(", ")}`);
+    }
+    throw new Error(
+      `${context} declares input.params fields that do not match its path parameters (${parts.join("; ")})`,
+    );
+  }
+  for (const param of params) {
+    const field = description.shape[param.name] as NonNullable<(typeof description.shape)[string]>;
+    if (param.kind === "rest") {
+      if (field.kind !== "array") {
+        throw new Error(
+          `${context} must declare input.params.${param.name} as an array of segment strings for the rest segment [...${param.name}]`,
+        );
+      }
+      if (!isStringLike(field.item) || field.item.kind === "optional") {
+        throw new Error(
+          `${context} must declare input.params.${param.name} as an array of string-like segment schemas for the rest segment [...${param.name}]`,
+        );
+      }
+    } else if (!isStringLike(field)) {
+      throw new Error(
+        `${context} must declare input.params.${param.name} as a string-like schema for the path segment [${param.name}]`,
+      );
+    }
+  }
+  assertNoFile(description, context, "params");
 }
 
 export function assertDeclaredResponses(
-  responses: DeclaredResponses | undefined,
+  errors: ErrorsDeclaration | undefined,
   subject: string,
   context: string,
-): void {
-  for (const [statusText, declared] of Object.entries(responses ?? {})) {
+): Record<number, NormalizedDeclaredResponse> {
+  const normalized: Record<number, NormalizedDeclaredResponse> = {};
+  if (errors === undefined) {
+    return normalized;
+  }
+  if (!isRecordValue(errors)) {
+    throw new TypeError(`${context} declares ${subject} outside an object keyed by status`);
+  }
+  for (const [statusText, declared] of Object.entries(errors)) {
     const status = Number(statusText);
     if (!Number.isInteger(status) || status < 300 || status > 599) {
       throw new Error(
         `${context} declares ${subject} with status ${statusText}: declared error statuses are integers from 300 to 599`,
       );
     }
-    const rawDeclared: unknown = declared,
-      wrapped = isWrappedDeclaredResponse(rawDeclared) ? rawDeclared : null,
-      unwrapped: unknown = wrapped === null ? rawDeclared : wrapped.schema;
-    if (wrapped !== null && typeof wrapped.description !== "string") {
-      throw new TypeError(
-        `${context} declares ${subject} for status ${status} without a non-empty description`,
-      );
-    }
-    if (
-      wrapped !== null &&
-      typeof wrapped.description === "string" &&
-      wrapped.description.length === 0
-    ) {
-      throw new Error(
-        `${context} declares ${subject} for status ${status} without a non-empty description`,
-      );
-    }
-    if (wrapped !== null && "headers" in wrapped) {
-      assertResponseHeadersDeclaration(
-        (wrapped as { headers?: unknown }).headers,
-        `${subject} headers for status ${status}`,
-        context,
-      );
-    }
-    if (!isRawOutput(unwrapped)) {
-      if (!isSchemaLike(unwrapped)) {
-        throw new TypeError(
-          `${context} declares ${subject} for status ${status} that is neither a schema nor a raw output`,
-        );
-      }
-      const description = describedSchema(
-        `its ${subject} schema for status ${status}`,
-        unwrapped,
-        context,
-      );
-      assertCoercePlacement("output", description, context);
-      assertFilePlacement("error responses", description, context);
-    }
+    normalized[status] = normalizeDeclaredResponse(declared, subject, status, context);
   }
+  return normalized;
 }
 
-const SCHEME_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
-
-function isTypedScheme(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) {
-    return false;
+function normalizeDeclaredResponse(
+  declared: unknown,
+  subject: string,
+  status: number,
+  context: string,
+): NormalizedDeclaredResponse {
+  if (
+    isRawOutput(declared) ||
+    isSchema(declared) ||
+    (isRecordValue(declared) && typeof declared.run === "function")
+  ) {
+    assertErrorSchema(declared, subject, status, context);
+    return { schema: declared as never };
   }
-  const type: unknown = (value as { type?: unknown }).type;
-  return typeof type === "string" && type.length > 0;
+  if (
+    isRecordValue(declared) &&
+    ("schema" in declared || "description" in declared || "headers" in declared)
+  ) {
+    for (const key of Object.keys(declared)) {
+      if (key !== "description" && key !== "headers" && key !== "schema") {
+        throw new Error(
+          `${context} declares ${subject} for status ${status} with the unknown field "${key}": known fields are description, headers, schema`,
+        );
+      }
+    }
+    if (
+      declared.description !== undefined &&
+      (typeof declared.description !== "string" || declared.description === "")
+    ) {
+      const message = `${context} declares ${subject} for status ${status} without a non-empty description`;
+      if (typeof declared.description !== "string") {
+        throw new TypeError(message);
+      }
+      throw new Error(message);
+    }
+    const { schema } = declared;
+    if (!isRawOutput(schema) && !isSchema(schema)) {
+      throw new Error(
+        `${context} declares ${subject} for status ${status} with a schema that is neither a schema nor a raw output`,
+      );
+    }
+    assertErrorSchema(schema, subject, status, context);
+    const headers =
+      declared.headers === undefined
+        ? undefined
+        : assertResponseHeadersDeclaration(
+            declared.headers,
+            `${subject} headers for status ${status}`,
+            context,
+          );
+    return {
+      ...(declared.description === undefined ? {} : { description: declared.description }),
+      ...(headers === undefined ? {} : { headers }),
+      schema,
+    };
+  }
+  throw new Error(
+    `${context} declares ${subject} for status ${status} that is neither a schema nor a raw output`,
+  );
+}
+
+function assertErrorSchema(
+  schema: unknown,
+  subject: string,
+  status: number,
+  context: string,
+): void {
+  if (isRawOutput(schema)) {
+    return;
+  }
+  if ((schema as Schema<unknown>).description === undefined) {
+    throw new Error(
+      `${context} declares its ${subject} schema for status ${status} without a description: the declaration rules for this position cannot be verified without a description; build the schema with the v.* builders or pass a description to makeSchema`,
+    );
+  }
+  const described = describedSchema(
+    schema as Schema<unknown>,
+    context,
+    `${subject} for status ${status}`,
+  );
+  assertNoCoerce(described, context, "output");
+  assertNoFile(described, context, "output");
 }
 
 export function assertRequirementOpenApi(
-  req: Requirement<unknown, unknown>,
+  requirement: Requirement<unknown, never>,
   context: string,
 ): void {
-  const { openapi } = req;
+  const { openapi } = requirement;
   if (openapi === undefined) {
     return;
   }
-  const rawDescription: unknown = openapi.description;
-  if (rawDescription !== undefined && typeof rawDescription !== "string") {
-    throw new TypeError(
-      `${context} requirement "${req.name}" declares an OpenAPI description that is not a non-empty string`,
-    );
+  const subject = `${context} requirement "${requirement.name}"`;
+  if (!isRecordValue(openapi)) {
+    throw new TypeError(`${subject} declares OpenAPI options outside an object`);
   }
-  if (typeof rawDescription === "string" && rawDescription.length === 0) {
-    throw new Error(
-      `${context} requirement "${req.name}" declares an OpenAPI description that is not a non-empty string`,
-    );
-  }
-  const scheme = openapi.securityScheme;
-  if (scheme !== undefined) {
-    if (!SCHEME_NAME.test(scheme.name)) {
+  for (const key of Object.keys(openapi)) {
+    if (
+      key !== "description" &&
+      key !== "headerParameter" &&
+      key !== "responses" &&
+      key !== "securityScheme"
+    ) {
       throw new Error(
-        `${context} requirement "${req.name}" declares an OpenAPI security scheme name outside the scheme name shape: ${scheme.name}`,
-      );
-    }
-    if (!isTypedScheme(scheme.scheme)) {
-      throw new TypeError(
-        `${context} requirement "${req.name}" declares an OpenAPI security scheme without a type`,
+        `${subject} declares OpenAPI options with the unknown field "${key}": known fields are description, headerParameter, responses, securityScheme`,
       );
     }
   }
-  const header = openapi.headerParameter;
-  if (header !== undefined && !isHttpToken(header.name)) {
-    throw new Error(
-      `${context} requirement "${req.name}" declares an OpenAPI header parameter with an invalid name: ${header.name}`,
+  if (
+    openapi.description !== undefined &&
+    (typeof openapi.description !== "string" || openapi.description === "")
+  ) {
+    const message = `${subject} declares an OpenAPI description that is not a non-empty string`;
+    if (typeof openapi.description !== "string") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
+  }
+  if (openapi.headerParameter !== undefined) {
+    const header = openapi.headerParameter as Record<string, unknown>;
+    if (!isRecordValue(header)) {
+      throw new TypeError(`${subject} declares an OpenAPI header parameter outside an object`);
+    }
+    for (const key of Object.keys(header)) {
+      if (key !== "name" && key !== "required") {
+        throw new Error(
+          `${subject} declares an OpenAPI header parameter with the unknown field "${key}": known fields are name, required`,
+        );
+      }
+    }
+    if (typeof header.name !== "string" || !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u.test(header.name)) {
+      throw new Error(
+        `${subject} declares an OpenAPI header parameter with an invalid name: ${String(header.name)}`,
+      );
+    }
+    if (header.required !== undefined && typeof header.required !== "boolean") {
+      throw new TypeError(
+        `${subject} declares an OpenAPI header parameter with a required flag that is not a boolean`,
+      );
+    }
+  }
+  if (openapi.securityScheme !== undefined) {
+    const declared = openapi.securityScheme as Record<string, unknown>;
+    if (!isRecordValue(declared)) {
+      throw new TypeError(`${subject} declares an OpenAPI security scheme outside an object`);
+    }
+    for (const key of Object.keys(declared)) {
+      if (key !== "name" && key !== "scheme") {
+        throw new Error(
+          `${subject} declares an OpenAPI security scheme with the unknown field "${key}": known fields are name, scheme`,
+        );
+      }
+    }
+    if (typeof declared.name !== "string" || !/^[A-Za-z][A-Za-z0-9._-]*$/u.test(declared.name)) {
+      throw new Error(
+        `${subject} declares an OpenAPI security scheme name outside the scheme name shape: ${String(declared.name)}`,
+      );
+    }
+    const { scheme } = declared;
+    if (!isRecordValue(scheme) || typeof scheme.type !== "string" || scheme.type === "") {
+      throw new Error(`${subject} declares an OpenAPI security scheme without a type`);
+    }
+  }
+  if (openapi.responses !== undefined) {
+    assertDeclaredResponses(
+      openapi.responses as never,
+      `requirement "${requirement.name}" error responses`,
+      context,
     );
   }
-  assertDeclaredResponses(openapi.responses, `requirement "${req.name}" error responses`, context);
 }

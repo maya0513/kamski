@@ -1,298 +1,268 @@
-import { mediaEssence } from "@kamski-js/validation/internal";
-import {
-  csvContentDisposition,
-  serializeCsv,
-  serializeCsvChunks,
-  withMutatedHeaders,
-} from "@kamski-js/core/internal";
 import {
   DECLARED_ERROR_HEADER,
   isCsvOutput,
   isNoContentOutput,
-  isWithResponse,
+  isRawOutput,
+  type CsvOutput,
 } from "@kamski-js/core";
+import { csvContentDisposition, serializeCsv } from "@kamski-js/core/internal";
 import type { Schema } from "@kamski-js/validation";
-import {
-  applySuppliedResponseHeaders,
-  normalizedResponseHeaders,
-  responseHeadersProblem,
-  suppliedResponseHeaders,
-  type NormalizedResponseHeaders,
-} from "./declaration-checks-headers.ts";
-import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
-
-const encoder = new TextEncoder();
-
-interface DeclaredShape {
-  headers: NormalizedResponseHeaders;
-  isError: boolean;
-  noContent: boolean;
-  rawEssences: readonly string[];
-  schema: Schema<unknown> | null;
-}
-
-function declaredShape(
-  endpoint: Endpoint,
-  value: Response,
-  declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
-): DeclaredShape {
-  if (value.status === endpoint.status) {
-    return {
-      headers: endpoint.responseHeaders,
-      isError: false,
-      noContent: isNoContentOutput(endpoint.output),
-      rawEssences: declarations.rawEssences,
-      schema: declarations.outputSchema,
-    };
-  }
-  const entry = endpoint.errors[value.status],
-    declared = entry !== undefined && "schema" in entry ? entry.schema : entry,
-    headers =
-      entry !== undefined && "schema" in entry
-        ? normalizedResponseHeaders(entry.headers)
-        : normalizedResponseHeaders();
-  if (declared === undefined) {
-    return { headers, isError: true, noContent: false, rawEssences: [], schema: null };
-  }
-  if (isRawOutput(declared)) {
-    return {
-      headers,
-      isError: true,
-      noContent: false,
-      rawEssences: declared.contentTypes.map((contentType) => mediaEssence(contentType)),
-      schema: null,
-    };
-  }
-  return { headers, isError: true, noContent: false, rawEssences: [], schema: declared };
-}
-
-function headerNamesOf(value: Response): string[] {
-  return [...value.headers.keys()];
-}
-
-function acceptedResponse(value: Response, isError: boolean): Response {
-  if (!isError) {
-    return value;
-  }
-  return withMutatedHeaders(value, (headers) => {
-    headers.set(DECLARED_ERROR_HEADER, "1");
-  });
-}
-
-export async function declaredResponse(
-  endpoint: Endpoint,
-  value: Response,
-  declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
-): Promise<Response> {
-  const failed = json(500, { error: "response_validation_failed" }),
-    shape = declaredShape(endpoint, value, declarations),
-    actual = mediaEssence(value.headers.get("content-type"));
-  if (
-    responseHeadersProblem(
-      shape.headers,
-      headerNamesOf(value),
-      shape.noContent ? ["set-cookie"] : ["content-type", "set-cookie"],
-    ) !== null
-  ) {
-    return failed;
-  }
-  if (shape.noContent) {
-    try {
-      const text = await value.clone().text();
-      return text === "" ? acceptedResponse(value, shape.isError) : failed;
-    } catch {
-      return failed;
-    }
-  }
-  if (shape.rawEssences.length > 0) {
-    return shape.rawEssences.includes(actual) ? acceptedResponse(value, shape.isError) : failed;
-  }
-  if (shape.schema === null || actual !== "application/json") {
-    return failed;
-  }
-  try {
-    const text = await value.clone().text(),
-      parsed: unknown = text === "" ? null : (JSON.parse(text) as unknown);
-    return shape.schema.run(parsed).ok ? acceptedResponse(value, shape.isError) : failed;
-  } catch {
-    return failed;
-  }
-}
-
-export interface DeclaredHeaderInfo {
-  name: string;
-  required: boolean;
-}
+import type { Endpoint } from "./endpoint.ts";
+import type { NormalizedResponseHeaders, Requirement } from "./endpoint-options.ts";
+import { mediaEssence } from "./body.ts";
+import { json } from "./json.ts";
 
 export interface DeclaredErrorInfo {
-  errorHeaders: Record<string, DeclaredHeaderInfo[]>;
+  errorHeaders: Record<number, { name: string; required: boolean }[]>;
   errorStatuses: number[];
   noContent: boolean;
   rawErrorStatuses: number[];
-  responseHeaders: DeclaredHeaderInfo[];
+  responseHeaders: { name: string; required: boolean }[];
 }
 
-function headerInfoList(normalized: NormalizedResponseHeaders): DeclaredHeaderInfo[] {
-  return Object.entries(normalized)
-    .map(([name, header]) => ({ name, required: header.required }))
+function headerList(
+  headers: NormalizedResponseHeaders | undefined,
+): { name: string; required: boolean }[] {
+  return Object.entries(headers ?? {})
+    .map(([name, declaration]) => ({ name, required: declaration.required }))
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 export function declaredErrorInfo(endpoint: Endpoint): DeclaredErrorInfo {
-  const errorStatuses: number[] = [],
-    rawErrorStatuses: number[] = [],
-    errorHeaders: Record<string, DeclaredHeaderInfo[]> = {};
-  for (const [statusText, entry] of Object.entries(endpoint.errors)) {
-    const status = Number(statusText),
-      declared = "schema" in entry ? entry.schema : entry;
-    errorStatuses.push(status);
-    if (isRawOutput(declared)) {
-      rawErrorStatuses.push(status);
+  const errorHeaders: DeclaredErrorInfo["errorHeaders"] = {};
+  const rawErrorStatuses: number[] = [];
+  for (const [status, declared] of Object.entries(endpoint.errors ?? {})) {
+    if (isRawOutput(declared.schema)) {
+      rawErrorStatuses.push(Number(status));
     }
-    if ("schema" in entry) {
-      const headers = headerInfoList(normalizedResponseHeaders(entry.headers));
-      if (headers.length > 0) {
-        errorHeaders[statusText] = headers;
-      }
+    if (declared.headers !== undefined && Object.keys(declared.headers).length > 0) {
+      errorHeaders[Number(status)] = headerList(declared.headers);
     }
   }
-  errorStatuses.sort((a, b) => a - b);
-  rawErrorStatuses.sort((a, b) => a - b);
   return {
     errorHeaders,
-    errorStatuses,
+    errorStatuses: Object.keys(endpoint.errors ?? {})
+      .map(Number)
+      .toSorted((a, b) => a - b),
     noContent: isNoContentOutput(endpoint.output),
-    rawErrorStatuses,
-    responseHeaders: headerInfoList(endpoint.responseHeaders),
+    rawErrorStatuses: rawErrorStatuses.toSorted((a, b) => a - b),
+    responseHeaders: headerList(endpoint.responseHeaders),
   };
 }
 
 export function declaredCsrfCookieName(endpoint: Endpoint): string | null {
-  if (endpoint.access.kind === "public") {
-    return null;
-  }
-  const names = new Set<string>();
-  const visit = (req: (typeof endpoint.access.requires)[number]): void => {
-    if (req.kamskiKind === "csrf" && req.kamskiCsrfCookieName !== undefined) {
-      names.add(req.kamskiCsrfCookieName);
+  const names: string[] = [];
+  const visit = (requirement: Requirement): void => {
+    if (
+      requirement.kamskiKind === "csrf" &&
+      requirement.kamskiCsrfCookieName !== undefined &&
+      !names.includes(requirement.kamskiCsrfCookieName)
+    ) {
+      names.push(requirement.kamskiCsrfCookieName);
     }
-    for (const dep of req.dependsOn) {
-      visit(dep);
+    for (const dependency of requirement.dependsOn ?? []) {
+      visit(dependency);
     }
   };
-  for (const req of endpoint.access.requires) {
-    visit(req);
+  if (endpoint.access?.kind === "required") {
+    for (const requirement of endpoint.access.requires) {
+      visit(requirement);
+    }
   }
-  if (names.size > 1) {
+  if (names.length > 1) {
     throw new Error(
-      `endpoint ${endpoint.method} ${endpoint.path} declares CSRF requirements with different cookie names (${[...names].toSorted().join(", ")}): the generated client reads one CSRF cookie, so the endpoint declarations share one session manager`,
+      `endpoint ${endpoint.method} ${endpoint.path} declares csrf requirements with different cookie names (${names.join(", ")})`,
     );
   }
-  return names.values().next().value ?? null;
+  return names[0] ?? null;
 }
 
-function isIterable(value: unknown): value is Iterable<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function"
-  );
+function validationFailure(): Response {
+  return json(500, { error: "response_validation_failed" });
 }
 
-export function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function"
-  );
-}
-
-export function noContentValueResponse(endpoint: Endpoint, value: unknown): Response {
-  const failed = json(500, { error: "response_validation_failed" }),
-    wrapped = isWithResponse(value) ? value : null;
-  if ((wrapped === null ? value : wrapped.value) !== undefined) {
-    return failed;
+function headersValid(
+  response: Response,
+  declared: NormalizedResponseHeaders | undefined,
+): boolean {
+  const allowed = new Set(["content-type", "set-cookie", ...Object.keys(declared ?? {})]);
+  for (const name of response.headers.keys()) {
+    if (!allowed.has(name)) {
+      return false;
+    }
   }
-  const supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
-  if (supplied === null) {
-    return failed;
+  for (const [name, declaration] of Object.entries(declared ?? {})) {
+    if (declaration.required && !response.headers.has(name)) {
+      return false;
+    }
   }
-  const response = new Response(null, { status: endpoint.status });
-  applySuppliedResponseHeaders(response.headers, supplied);
-  return response;
+  return true;
+}
+
+async function jsonBodyValid(response: Response, schema: Schema<unknown>): Promise<boolean> {
+  const essence = mediaEssence(response.headers.get("content-type"));
+  if (essence !== "application/json" && !essence.endsWith("+json")) {
+    return false;
+  }
+  let text: string;
+  try {
+    text = await response.clone().text();
+  } catch {
+    return false;
+  }
+  if (text.trim() === "") {
+    return schema.run(null).ok;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text) as unknown;
+  } catch {
+    return false;
+  }
+  return schema.run(parsed).ok;
+}
+
+export interface DeclaredResponseDeclarations {
+  outputSchema: Schema<unknown> | null;
+  rawEssences: readonly string[];
+}
+
+export async function declaredResponse(
+  endpoint: Endpoint,
+  response: Response,
+  declarations: DeclaredResponseDeclarations,
+): Promise<Response> {
+  if (response.status === endpoint.status) {
+    return successResponse(endpoint, response, declarations);
+  }
+  const declared = endpoint.errors?.[response.status];
+  if (
+    declared === undefined &&
+    [301, 302, 303, 307, 308].includes(response.status) &&
+    response.headers.has("location")
+  ) {
+    return response;
+  }
+  if (declared === undefined || !headersValid(response, declared.headers)) {
+    return validationFailure();
+  }
+  if (isRawOutput(declared.schema)) {
+    const essence = mediaEssence(response.headers.get("content-type"));
+    const essences = declared.schema.contentTypes.map((type) => mediaEssence(type));
+    if (!essences.includes(essence)) {
+      return validationFailure();
+    }
+  } else if (!(await jsonBodyValid(response, declared.schema))) {
+    return validationFailure();
+  }
+  const marked = new Response(response.body, response);
+  marked.headers.set(DECLARED_ERROR_HEADER, "1");
+  return marked;
+}
+
+async function successResponse(
+  endpoint: Endpoint,
+  response: Response,
+  declarations: DeclaredResponseDeclarations,
+): Promise<Response> {
+  if (!headersValid(response, endpoint.responseHeaders)) {
+    return validationFailure();
+  }
+  if (isNoContentOutput(endpoint.output)) {
+    if (response.headers.has("content-type")) {
+      return validationFailure();
+    }
+    let text: string;
+    try {
+      text = await response.clone().text();
+    } catch {
+      return validationFailure();
+    }
+    return text === "" ? response : validationFailure();
+  }
+  if (declarations.rawEssences.length > 0) {
+    const essence = mediaEssence(response.headers.get("content-type"));
+    return declarations.rawEssences.includes(essence) ? response : validationFailure();
+  }
+  if (declarations.outputSchema === null) {
+    return response;
+  }
+  return (await jsonBodyValid(response, declarations.outputSchema))
+    ? response
+    : validationFailure();
 }
 
 export async function csvValueResponse(endpoint: Endpoint, value: unknown): Promise<Response> {
-  const failed = json(500, { error: "response_validation_failed" });
-  if (!isCsvOutput(endpoint.output)) {
-    return failed;
+  if (!isCsvOutput(endpoint.output) || typeof value !== "object" || value === null) {
+    return validationFailure();
   }
-  const { output } = endpoint;
-  const wrapped = isWithResponse(value) ? value : null,
-    rows = wrapped === null ? value : wrapped.value,
-    supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
-  if ((!isIterable(rows) && !isAsyncIterable(rows)) || supplied === null) {
-    return failed;
-  }
-  const body = await (async (): Promise<string | ReadableStream<Uint8Array> | null> => {
-    if (isAsyncIterable(rows)) {
-      const chunks = serializeCsvChunks(output, rows)[Symbol.asyncIterator]();
-      const buffered: string[] = [];
-      const pullBuffered = async (remaining: number): Promise<void> => {
-        if (remaining === 0) {
-          return;
-        }
-        const next = await chunks.next();
-        if (next.done === true) {
-          return;
-        }
-        buffered.push(next.value);
-        await pullBuffered(remaining - 1);
-      };
-      try {
-        await pullBuffered(2);
-      } catch {
-        return null;
-      }
-      return new ReadableStream<Uint8Array>({
-        async pull(controller): Promise<void> {
-          const head = buffered.shift();
-          if (head !== undefined) {
-            controller.enqueue(encoder.encode(head));
-            return;
-          }
-          try {
-            const next = await chunks.next();
-            if (next.done === true) {
-              controller.close();
-            } else {
-              controller.enqueue(encoder.encode(next.value));
-            }
-          } catch (error) {
-            controller.error(error);
-          }
-        },
-        async cancel(): Promise<void> {
-          await chunks.return?.();
-        },
-      });
-    }
-    try {
-      return serializeCsv(output, rows);
-    } catch {
-      return null;
-    }
-  })();
-  if (body === null) {
-    return failed;
-  }
-  const response = new Response(body, {
-    headers: { "content-type": output.contentType },
-    status: endpoint.status,
-  });
+  const output = endpoint.output as CsvOutput;
+  const headers = new Headers({ "content-type": "text/csv; charset=utf-8" });
   if (output.filename !== undefined) {
-    response.headers.set("content-disposition", csvContentDisposition(output.filename));
+    headers.set("content-disposition", csvContentDisposition(output.filename));
   }
-  applySuppliedResponseHeaders(response.headers, supplied);
-  return response;
+  const asyncIterator = (value as AsyncIterable<unknown>)[Symbol.asyncIterator];
+  if (typeof asyncIterator === "function") {
+    return csvStreamResponse(output, headers, value as AsyncIterable<unknown>);
+  }
+  const iterator = (value as Iterable<unknown>)[Symbol.iterator];
+  if (typeof iterator !== "function") {
+    return validationFailure();
+  }
+  try {
+    return new Response(serializeCsv(output, value as Iterable<unknown>), {
+      headers,
+      status: endpoint.status,
+    });
+  } catch {
+    return validationFailure();
+  }
+}
+
+async function csvStreamResponse(
+  output: CsvOutput,
+  headers: Headers,
+  rows: AsyncIterable<unknown>,
+): Promise<Response> {
+  const iterator = rows[Symbol.asyncIterator]();
+  let first: IteratorResult<unknown>;
+  try {
+    first = await iterator.next();
+  } catch {
+    return validationFailure();
+  }
+  let pending: string;
+  try {
+    pending = serializeCsv(output, first.done ? [] : [first.value]);
+  } catch {
+    return validationFailure();
+  }
+  const encoder = new TextEncoder();
+  let finished = first.done === true;
+  const stream = new ReadableStream<Uint8Array>({
+    async cancel() {
+      await iterator.return?.();
+    },
+    async pull(controller) {
+      if (pending !== "") {
+        controller.enqueue(encoder.encode(pending));
+        pending = "";
+        return;
+      }
+      if (finished) {
+        controller.close();
+        return;
+      }
+      const next = await iterator.next();
+      if (next.done) {
+        finished = true;
+        controller.close();
+        return;
+      }
+      controller.enqueue(
+        encoder.encode(serializeCsv(output, [next.value]).split("\n").slice(1).join("\n")),
+      );
+    },
+  });
+  return new Response(stream, { headers, status: 200 });
 }

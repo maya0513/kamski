@@ -5,353 +5,323 @@ import {
   isRawOutput,
   isSocketOutput,
   isSseOutput,
+  parsePath,
+  type Segment,
 } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
+import { isSchema, type EndpointAccess } from "./endpoint.ts";
+import type {
+  EndpointOptions,
+  IdempotencyDeclaration,
+  InputSpec,
+  Method,
+  NormalizedCorsDeclaration,
+  NormalizedDeclaredResponse,
+  NormalizedResponseHeaders,
+  Requirement,
+  WebhookDeclaration,
+} from "./endpoint-options.ts";
 import {
   assertDeclaredResponses,
+  assertParamsDeclaration,
+  assertRequirementDependencies,
   assertRequirementOpenApi,
-  declarationProblemMessage,
-  requirementDependenciesProblem,
 } from "./declaration-checks.ts";
 import {
   assertHeadersDeclaration,
   assertResponseHeadersDeclaration,
   assertSocketResponseHeadersDeclaration,
-  assertSseDeclaration,
 } from "./declaration-checks-headers.ts";
 import {
-  assertIdempotencyDeclaration,
-  mergeIdempotencyErrors,
-  type RuntimeIdempotency,
-} from "./idempotency-declaration.ts";
-import {
-  assertCoercePlacement,
-  assertFilePlacement,
+  assertNoCoerce,
+  assertNoFile,
   describedSchema,
+  isRecordValue,
 } from "./declaration-checks-schema.ts";
-import type { AnyEndpointOptions, RuntimeAccess, SocketOutput } from "./endpoint.ts";
-import type { DeclaredResponses, ResponseHeadersDeclaration } from "./requirements.ts";
-import type { RuntimeCors } from "./cors-declaration.ts";
+import { assertIdempotencyDeclaration, mergeIdempotencyErrors } from "./idempotency-declaration.ts";
+import { assertRateLimitDeclarations, type RuntimeRateLimit } from "./rate-limit-declaration.ts";
+import { assertWebhookDeclaration } from "./webhook-declaration.ts";
+import { assertOutputSchema, assertStatus } from "./endpoint-declaration-output.ts";
 import {
   assertIdempotencyPlacement,
   assertWebhookPlacement,
   declaredCorsOf,
 } from "./endpoint-placement.ts";
-import { assertWebhookDeclaration, type RuntimeWebhook } from "./webhook-declaration.ts";
-import {
-  assertRateLimitDeclarations,
-  rateLimitedErrorDeclaration,
-  type RuntimeRateLimit,
-} from "./rate-limit.ts";
 
-const METHODS: ReadonlySet<string> = new Set("DELETE GET HEAD OPTIONS PATCH POST PUT".split(" "));
+export type RawEndpointOptions = Omit<EndpointOptions, "errors" | "status"> & {
+  errors?: Record<number, unknown> | undefined;
+  status?: number | undefined;
+} & Record<string, unknown>;
 
-export function assertDeclaration(options: unknown): void {
-  if (typeof options !== "object" || options === null) {
+const METHODS = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"];
+const OPTION_FIELDS = [
+  "auth",
+  "cors",
+  "errors",
+  "idempotency",
+  "input",
+  "method",
+  "output",
+  "path",
+  "rateLimits",
+  "responseHeaders",
+  "status",
+  "webhook",
+];
+
+export interface DeclarationHead {
+  access: EndpointAccess;
+  context: string;
+  input: InputSpec;
+  method: Method;
+  options: RawEndpointOptions;
+  path: string;
+  segments: Segment[];
+}
+
+export function assertDeclaration(options: unknown): DeclarationHead {
+  if (!isRecordValue(options)) {
     throw new TypeError("endpoint options must be an object");
   }
-  const declared = options as Record<string, unknown>;
-  if (typeof declared.method !== "string") {
-    throw new TypeError(
-      `endpoint method must be one of ${[...METHODS].join(", ")}: received ${typeof declared.method}`,
-    );
+  const raw = options as RawEndpointOptions;
+  if (typeof raw.method !== "string" || !METHODS.includes(raw.method)) {
+    const received = typeof raw.method === "string" ? `"${raw.method}"` : typeof raw.method;
+    throw new Error(`endpoint method must be one of ${METHODS.join(", ")}: received ${received}`);
   }
-  if (!METHODS.has(declared.method)) {
+  if (typeof raw.path !== "string") {
+    throw new TypeError('endpoint path must be a string starting with "/"');
+  }
+  const context = `endpoint ${raw.method} ${raw.path}`;
+  if ("rateLimit" in raw) {
     throw new Error(
-      `endpoint method must be one of ${[...METHODS].join(", ")}: received ${JSON.stringify(declared.method)}`,
+      `${context} declares rateLimit: declare rateLimits as an array of limits instead`,
     );
   }
-  if (typeof declared.path !== "string") {
-    throw new TypeError("endpoint path must be a string");
-  }
-  const output = declared.output as { run?: unknown } | undefined;
-  if (
-    output === undefined ||
-    (typeof output.run !== "function" &&
-      !isCsvOutput(output) &&
-      !isNoContentOutput(output) &&
-      !isRawOutput(output) &&
-      !isSocketOutput(output) &&
-      !isSseOutput(output))
-  ) {
-    throw new TypeError(
-      `endpoint ${declared.method} ${declared.path} must declare an output schema, a csv output, a no-content output, a raw output, an sse output, or a socket output`,
-    );
-  }
-  const authValue: unknown = declared.auth;
-  const authIsValid =
-    authValue === "public" ||
-    (typeof authValue === "object" &&
-      authValue !== null &&
-      Array.isArray((authValue as { requires?: unknown }).requires));
-  if (!authIsValid) {
-    throw new TypeError(
-      `endpoint ${declared.method} ${declared.path} must declare auth: "public" or { requires: [...] } (default is deny)`,
-    );
-  }
-  const requiresValue = (authValue as { requires?: unknown } | null)?.requires;
-  if (Array.isArray(requiresValue) && requiresValue.length === 0) {
-    throw new Error(
-      `endpoint ${declared.method} ${declared.path} declares auth with an empty requires list: declare at least one requirement, or use "public"`,
-    );
-  }
-}
-
-export function assertInputDeclarations(options: AnyEndpointOptions, context: string): void {
-  if (isSocketOutput(options.output) && options.input?.body !== undefined) {
-    throw new Error(
-      `${context} declares a body input beside a socket output: a socket connection carries params, query, and headers, and messages carry the rest`,
-    );
-  }
-  assertFilePlacement("params", options.input?.params?.description, context);
-  if (options.input?.headers !== undefined) {
-    assertHeadersDeclaration(options.input.headers, context);
-  }
-  if (options.input?.query !== undefined) {
-    const queryDescription = describedSchema("its query schema", options.input.query, context);
-    assertFilePlacement("query", queryDescription, context);
-  }
-  const bodyOption = options.input?.body,
-    bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
-  if (!isMultipartBody(bodyOption) && bodySchema !== undefined) {
-    const bodyDescription = describedSchema("its JSON body schema", bodySchema, context),
-      webhookValue: unknown = "webhook" in options ? options.webhook : undefined,
-      formWebhook =
-        typeof webhookValue === "object" &&
-        webhookValue !== null &&
-        Reflect.get(webhookValue, "contentType") === "application/x-www-form-urlencoded";
-    if (!formWebhook) {
-      assertCoercePlacement("body", bodyDescription, context);
-    }
-    assertFilePlacement("body", bodyDescription, context);
-  }
-}
-
-function frameworkErrors(args: {
-  context: string;
-  declaredErrors: DeclaredResponses | undefined;
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
-}): DeclaredResponses | undefined {
-  const withIdempotencyErrors =
-    args.declaredIdempotency === undefined
-      ? args.declaredErrors
-      : mergeIdempotencyErrors(args.declaredErrors, args.context);
-  return args.declaredRateLimits === undefined
-    ? withIdempotencyErrors
-    : { ...withIdempotencyErrors, 429: rateLimitedErrorDeclaration() };
-}
-
-function assertSocketDeclaration(args: {
-  method: string;
-  output: SocketOutput;
-  context: string;
-  declared: readonly unknown[];
-}): void {
-  const { context, declared, method } = args;
-  const { output } = args;
-  if (method !== "GET") {
-    throw new Error(
-      `${context} declares a socket output with method ${method}: a socket endpoint declares method "GET"`,
-    );
-  }
-  const { receive, send } = output.messages;
-  if (typeof receive.run !== "function" || typeof send.run !== "function") {
-    throw new TypeError(
-      `${context} declares a socket output without message schemas: declare socket({ receive, send }) with a schema for each direction`,
-    );
-  }
-  if (declared.some((value) => value !== undefined)) {
-    throw new Error(
-      `${context} declares status, errors, or rateLimits beside a socket output: those belong to schema, raw, and no-content outputs`,
-    );
-  }
-}
-
-function declaredRateLimitsOf(
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
-  context: string,
-): readonly RuntimeRateLimit[] | undefined {
-  if ("rateLimit" in options) {
-    throw new Error(
-      `${context} declares rateLimit: declare rateLimits as an array of rate limit declarations, one per independent limit`,
-    );
-  }
-  return assertRateLimitDeclarations(
-    "rateLimits" in options ? options.rateLimits : undefined,
-    context,
-  );
-}
-
-function declaredWebhookOf(args: {
-  context: string;
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-}): RuntimeWebhook | undefined {
-  const declaredWebhook = assertWebhookDeclaration(
-    "webhook" in args.options ? args.options.webhook : undefined,
-    args.context,
-  );
-  if (declaredWebhook !== undefined) {
-    assertWebhookPlacement({ ...args, webhook: declaredWebhook });
-  }
-  return declaredWebhook;
-}
-
-const BODY_OUTPUT_STATUSES: ReadonlySet<number> = new Set([200, 201, 202, 203, 206, 207, 208, 226]);
-
-function assertSuccessStatus(args: {
-  context: string;
-  declaredStatus: number | undefined;
-  method: string;
-  output: AnyEndpointOptions["output"];
-}): number {
-  const { context, declaredStatus, method, output } = args;
-  if (declaredStatus === 205) {
-    throw new Error(
-      `${context} declares status 205: 205 Reset Content is not a supported success status, so declare output: noContent() for a response without a body or a body output with a status that carries a body`,
-    );
-  }
-  if (isNoContentOutput(output)) {
-    const expected = method === "HEAD" ? 200 : 204;
-    if (declaredStatus !== undefined && declaredStatus !== expected) {
+  for (const key of Object.keys(raw)) {
+    if (!OPTION_FIELDS.includes(key)) {
       throw new Error(
-        `${context} declares status ${declaredStatus} beside a no-content output: a ${method} no-content endpoint answers ${expected}, so declare status: ${expected} or omit status`,
+        `${context} declares an unknown field "${key}": known fields are ${OPTION_FIELDS.join(", ")}`,
       );
     }
-    return expected;
   }
-  if (method === "HEAD" && !isSocketOutput(output) && !isSseOutput(output)) {
-    throw new Error(
-      `${context} declares a body output on HEAD: a HEAD response carries no body, so declare output: noContent() and put the metadata in responseHeaders`,
-    );
+  const segments = parseEndpointPath(raw.path);
+  const access = assertAccess(raw, context);
+  const input = assertInput(raw, segments, context);
+  return { access, context, input, method: raw.method, options: raw, path: raw.path, segments };
+}
+
+function parseEndpointPath(path: string): Segment[] {
+  const normalized = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  return parsePath(normalized);
+}
+
+function assertAccess(options: RawEndpointOptions, context: string): EndpointAccess {
+  if (options.auth === "public") {
+    return { kind: "public" };
   }
-  if (isSocketOutput(output) || isSseOutput(output)) {
-    return 200;
+  const auth: unknown = options.auth;
+  if (
+    isRecordValue(auth) &&
+    Array.isArray(auth.requires) &&
+    auth.requires.every(
+      (requirement) =>
+        isRecordValue(requirement) &&
+        typeof requirement.name === "string" &&
+        typeof requirement.resolve === "function",
+    )
+  ) {
+    for (const key of Object.keys(auth)) {
+      if (key !== "requires") {
+        throw new Error(
+          `${context} declares auth with the unknown field "${key}": known fields are requires`,
+        );
+      }
+    }
+    const requires = auth.requires as Requirement<unknown, never>[];
+    if (requires.length === 0) {
+      throw new Error(
+        `${context} declares auth with an empty requires list: declare auth: "public" or list at least one requirement`,
+      );
+    }
+    assertRequirementDependencies(requires, context);
+    if (
+      ["DELETE", "PATCH", "POST", "PUT"].includes(options.method) &&
+      requires.some((requirement) => requirement.kamskiKind === "session") &&
+      !requires.some((requirement) => requirement.kamskiKind === "csrf")
+    ) {
+      throw new Error(
+        `${context} declares a session requirement on a state-changing method without a CSRF requirement: declare the CSRF requirement beside the session requirement`,
+      );
+    }
+    for (const requirement of requires) {
+      assertRequirementOpenApi(requirement, context);
+    }
+    return { kind: "required", requires: Object.freeze([...requires]) };
   }
-  if (declaredStatus === 204) {
-    throw new Error(
-      `${context} declares status 204 beside a body output: 204 carries no body, so declare output: noContent() instead of a body output`,
-    );
+  throw new Error(
+    `${context} must declare auth: declare auth: "public" or auth: { requires: [...] }`,
+  );
+}
+
+function assertInput(options: RawEndpointOptions, segments: Segment[], context: string): InputSpec {
+  const input: unknown = options.input ?? {};
+  if (!isRecordValue(input)) {
+    throw new TypeError(`${context} declares input outside an object`);
   }
-  if (declaredStatus !== undefined && !BODY_OUTPUT_STATUSES.has(declaredStatus)) {
-    throw new Error(
-      `${context} declares status ${declaredStatus}: a body output declares one of 200, 201, 202, 203, 206, 207, 208, and 226, the success statuses that carry a body`,
-    );
+  for (const key of Object.keys(input)) {
+    if (!["body", "headers", "params", "query"].includes(key)) {
+      throw new Error(
+        `${context} declares input with the unknown field "${key}": known fields are body, headers, params, query`,
+      );
+    }
   }
-  return declaredStatus ?? 200;
+  const spec = input as InputSpec;
+  for (const position of ["params", "query", "headers"] as const) {
+    const schema = spec[position];
+    if (schema === undefined) {
+      continue;
+    }
+    if (!isSchema(schema)) {
+      throw new TypeError(`${context} declares input.${position} outside a schema`);
+    }
+    if (position === "headers") {
+      assertHeadersDeclaration(schema, context);
+    } else {
+      describedSchema(schema, context, position);
+    }
+    assertNoFile(schema.description as never, context, position);
+  }
+  assertParamsDeclaration(segments, spec.params, context);
+  assertBodyDeclaration(options, spec, context);
+  return spec;
+}
+
+function assertBodyDeclaration(
+  options: RawEndpointOptions,
+  spec: InputSpec,
+  context: string,
+): void {
+  const { body } = spec;
+  if (body === undefined) {
+    return;
+  }
+  if (isMultipartBody(body)) {
+    if (!isSchema(body.schema)) {
+      throw new TypeError(`${context} declares a multipart body outside a schema`);
+    }
+    return;
+  }
+  if (!isSchema(body)) {
+    throw new TypeError(`${context} declares input.body outside a schema`);
+  }
+  const description = describedSchema(body, context, "JSON body");
+  const webhook = options.webhook as { contentType?: unknown } | undefined;
+  const formWebhook =
+    typeof webhook?.contentType === "string" &&
+    webhook.contentType.trim().toLowerCase() === "application/x-www-form-urlencoded";
+  if (!formWebhook) {
+    assertNoCoerce(description, context, "a JSON body");
+  }
+  assertNoFile(description, context, "body");
+}
+
+export interface OutputDeclarationResult {
+  cors: NormalizedCorsDeclaration | undefined;
+  errors: Record<number, NormalizedDeclaredResponse>;
+  idempotency: IdempotencyDeclaration | undefined;
+  rateLimits: RuntimeRateLimit[] | undefined;
+  responseHeaders: NormalizedResponseHeaders;
+  status: number;
+  webhook: WebhookDeclaration | undefined;
 }
 
 export function assertOutputAndResponses(
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
+  options: RawEndpointOptions,
   context: string,
-): {
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
-  declaredWebhook: RuntimeWebhook | undefined;
-  declaredCors: RuntimeCors | undefined;
-  declaredStatus: number;
-  declaredErrors: DeclaredResponses | undefined;
-  declaredResponseHeaders: ResponseHeadersDeclaration | undefined;
-} {
-  const declaredStatus = "status" in options ? options.status : undefined,
-    declaredErrors = "errors" in options ? options.errors : undefined,
-    declaredResponseHeaders = "responseHeaders" in options ? options.responseHeaders : undefined,
-    declaredRateLimits = declaredRateLimitsOf(options, context),
-    declaredIdempotency = assertIdempotencyDeclaration(
-      "idempotency" in options ? options.idempotency : undefined,
-      context,
-    ),
-    declaredWebhook = declaredWebhookOf({ context, declaredIdempotency, options }),
-    declaredCors = declaredCorsOf({
-      context,
-      declaredIdempotency,
-      declaredRateLimits,
-      declaredWebhook,
-      options,
-    });
-  if (declaredIdempotency !== undefined) {
+): OutputDeclarationResult {
+  const output: unknown = options.output;
+  if (!isOutputDeclaration(output)) {
+    throw new Error(`${context} must declare an output schema`);
+  }
+  if (isSocketOutput(output) && options.input?.body !== undefined) {
+    throw new Error(`${context} declares a body input beside a socket output`);
+  }
+  const webhook = assertWebhookDeclaration(options.webhook, context);
+  const idempotency = assertIdempotencyDeclaration(options.idempotency, context);
+  const rateLimits = assertRateLimitDeclarations(options.rateLimits, context);
+  assertRateLimitPlacement(options, rateLimits, context);
+  if (idempotency !== undefined) {
     assertIdempotencyPlacement(options, context);
   }
-  const resolvedStatus = assertSuccessStatus({
-    context,
-    declaredStatus,
-    method: options.method,
-    output: options.output,
-  });
-  if (isSocketOutput(options.output)) {
-    assertSocketDeclaration({
-      context,
-      declared: [declaredStatus, declaredErrors, declaredRateLimits],
-      method: options.method,
-      output: options.output,
-    });
-    assertSocketResponseHeadersDeclaration(declaredResponseHeaders, context);
-  } else if (isSseOutput(options.output)) {
-    assertSseDeclaration(options.output, options.method, context);
-    if (
-      declaredStatus !== undefined ||
-      declaredErrors !== undefined ||
-      declaredRateLimits !== undefined
-    ) {
-      throw new Error(
-        `${context} declares status, errors, or rateLimits beside sse events: the success status, error responses, and rate limits belong to schema, raw, and no-content outputs`,
-      );
-    }
-  } else if (
-    !isCsvOutput(options.output) &&
-    !isNoContentOutput(options.output) &&
-    !isRawOutput(options.output)
-  ) {
-    const outputDescription = describedSchema("its output schema", options.output, context);
-    assertCoercePlacement("output", outputDescription, context);
+  const status = assertStatus(options, context);
+  assertOutputSchema(options, context);
+  const rawErrors =
+    idempotency === undefined
+      ? options.errors
+      : (mergeIdempotencyErrors(options.errors ?? {}, context) as RawEndpointOptions["errors"]);
+  const errors = assertDeclaredResponses(rawErrors as never, "error responses", context);
+  if (rateLimits !== undefined && options.errors?.[429] === undefined) {
+    errors[429] = {
+      description: "Too many requests.",
+      schema: v.object({ error: v.literal("rate_limited") }),
+    };
   }
-  assertDeclaredResponses(declaredErrors, "error responses", context);
-  assertResponseHeadersDeclaration(declaredResponseHeaders, "responseHeaders", context);
-  if (declaredRateLimits !== undefined && declaredErrors?.[429] !== undefined) {
+  if (rateLimits !== undefined && options.errors?.[429] !== undefined) {
     throw new Error(
-      `${context} declares both rateLimits and a 429 error response: the rateLimits declaration carries the 429 response`,
+      `${context} declares both rateLimits and a 429 error response: the rate limit declaration owns the 429 response`,
     );
   }
-  return {
-    declaredErrors: frameworkErrors({
-      context,
-      declaredErrors,
-      declaredIdempotency,
-      declaredRateLimits,
-    }),
-    declaredIdempotency,
-    declaredRateLimits,
-    declaredWebhook,
-    declaredCors,
-    declaredResponseHeaders,
-    declaredStatus: resolvedStatus,
-  };
+  const responseHeaders = isSocketOutput(output)
+    ? assertSocketResponseHeadersDeclaration(options.responseHeaders, context)
+    : assertResponseHeadersDeclaration(options.responseHeaders, "responseHeaders", context);
+  assertWebhookPlacement({ context, declaredIdempotency: idempotency, options, webhook });
+  const cors = declaredCorsOf({
+    context,
+    declaredIdempotency: idempotency,
+    declaredRateLimits: rateLimits,
+    declaredWebhook: webhook,
+    options,
+  });
+  return { cors, errors, idempotency, rateLimits, responseHeaders, status, webhook };
 }
 
-export function assertAccessDeclarations(args: {
-  access: RuntimeAccess;
-  method: string;
-  path: string;
-  context: string;
-}): void {
-  const { access, method, path, context } = args;
-  if (access.kind !== "required") {
+function isOutputDeclaration(output: unknown): boolean {
+  return (
+    isSchema(output) ||
+    isNoContentOutput(output) ||
+    isRawOutput(output) ||
+    isCsvOutput(output) ||
+    isSseOutput(output) ||
+    isSocketOutput(output)
+  );
+}
+
+function assertRateLimitPlacement(
+  options: RawEndpointOptions,
+  rateLimits: RuntimeRateLimit[] | undefined,
+  context: string,
+): void {
+  if (rateLimits === undefined) {
     return;
   }
-  if (
-    !["GET", "HEAD", "OPTIONS"].includes(method) &&
-    access.requires.some((req) => req.kamskiKind === "session") &&
-    !access.requires.some((req) => req.kamskiKind === "csrf")
-  ) {
+  if (isSseOutput(options.output)) {
     throw new Error(
-      `endpoint ${method} ${path} uses a session requirement on a state-changing method without a CSRF requirement`,
+      `${context} declares rateLimits beside sse events: a stream cannot answer a rate limit denial after it opens`,
     );
   }
-  for (const req of access.requires) {
-    assertRequirementOpenApi(req, context);
-  }
-  const problem = requirementDependenciesProblem(access.requires);
-  if (problem !== null) {
-    throw new Error(declarationProblemMessage(problem, context));
+  const requires: readonly Requirement<unknown, never>[] =
+    options.auth === "public" ? [] : (options.auth?.requires ?? []);
+  const sessionIndex = requires.findIndex((requirement) => requirement.kamskiKind === "session");
+  for (const rateLimit of rateLimits) {
+    if (rateLimit.key === "session") {
+      if (sessionIndex === -1) {
+        throw new Error(
+          `${context} declares rateLimits[${rateLimit.index}] key "session" without a session requirement`,
+        );
+      }
+      rateLimit.sessionIndex = sessionIndex;
+    } else if (sessionIndex !== -1) {
+      rateLimit.sessionIndex = sessionIndex;
+    }
   }
 }

@@ -1,7 +1,7 @@
-import { createDispatcher, type DispatchOptions, type RouteEntry } from "./endpoints/dispatch.ts";
+import { setClientIp, type DispatchHooks } from "@kamski-js/core";
 import type { Endpoint } from "./endpoints/endpoint.ts";
+import { createDispatcher } from "./endpoints/dispatch.ts";
 import { routeEntries } from "./routing/route-table.ts";
-import { setClientIp } from "@kamski-js/core/internal";
 
 export {
   createJobsHarness,
@@ -9,10 +9,12 @@ export {
   type JobsHarnessOptions,
 } from "@kamski-js/core/internal";
 
-export interface TestClientOptions extends DispatchOptions {
-  ctx: unknown;
+export interface TestClientOptions<Ctx> {
   baseUrl?: string;
   clientIp?: string;
+  ctx: Ctx;
+  hooks?: DispatchHooks<Ctx>;
+  maxBodyBytes?: number;
 }
 
 export interface TestRequestOptions {
@@ -32,78 +34,96 @@ export interface TestClient {
   dispatch(request: Request): Promise<Response>;
   fetch(url: string, init?: RequestInit): Promise<Response>;
   request(method: string, path: string, options?: TestRequestOptions): Promise<Response>;
-  setCookie(pair: string): void;
+  setCookie(setCookie: string): void;
 }
 
-const DEFAULT_BASE_URL = "http://localhost";
-
-function storeSetCookie(jar: Map<string, string>, setCookie: string): void {
-  const semi = setCookie.indexOf(";"),
-    pair = semi === -1 ? setCookie : setCookie.slice(0, semi),
-    eq = pair.indexOf("="),
-    name = eq === -1 ? pair : pair.slice(0, eq),
-    value = eq === -1 ? "" : pair.slice(eq + 1);
-  const maxAge = /(?:^|;)\s*max-age=(?<age>-?\d+)\s*(?:;|$)/iu.exec(setCookie)?.groups?.age;
-  if (value === "" || (maxAge !== undefined && Number(maxAge) <= 0)) {
-    jar.delete(name);
-  } else {
-    jar.set(name, value);
-  }
-}
-
-export function createTestClient(
-  endpoints: readonly Endpoint[],
-  options: TestClientOptions,
+export function createTestClient<Ctx>(
+  endpoints: readonly Endpoint<Ctx>[],
+  options: TestClientOptions<Ctx>,
 ): TestClient {
-  const routes: RouteEntry[] = routeEntries(endpoints),
-    dispatcher = createDispatcher(routes, options.ctx, options),
-    baseUrl = options.baseUrl ?? DEFAULT_BASE_URL,
-    jar = new Map<string, string>(),
-    cookieHeader = (): string =>
-      [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; "),
-    fetchImpl = async (url: string, init?: RequestInit, clientIp?: string): Promise<Response> => {
-      const headers = new Headers(init?.headers),
-        explicitCookie = headers.get("cookie"),
-        stored = cookieHeader();
-      headers.delete("cookie");
-      const request = new Request(new URL(url, baseUrl), { ...init, headers }),
-        cookie = explicitCookie ?? (stored === "" ? null : stored);
-      if (cookie !== null) {
-        request.headers.set("cookie", cookie);
-      }
-      const ip = clientIp ?? options.clientIp;
-      if (ip !== undefined) {
-        setClientIp(request, ip);
-      }
-      const response = await dispatcher(request);
+  const dispatch = createDispatcher(routeEntries(endpoints), options.ctx, {
+    hooks: options.hooks,
+    maxBodyBytes: options.maxBodyBytes,
+  });
+  const baseUrl = options.baseUrl ?? "http://localhost";
+  const jar = new Map<string, string>();
+
+  const applySetCookie = (setCookie: string): void => {
+    const parts = setCookie.split(";");
+    const pair = (parts[0] as string).trim();
+    const equals = pair.indexOf("=");
+    if (equals === -1) {
+      jar.delete(pair);
+      return;
+    }
+    const name = pair.slice(0, equals).trim();
+    const value = pair.slice(equals + 1).trim();
+    const attributes = parts.slice(1).map((part) => part.trim().toLowerCase());
+    const expired = attributes.some(
+      (attribute) =>
+        attribute === "max-age=0" ||
+        (attribute.startsWith("expires=") &&
+          Date.parse(attribute.slice("expires=".length)) <= Date.now()),
+    );
+    if (value === "" || expired) {
+      jar.delete(name);
+    } else {
+      jar.set(name, value);
+    }
+  };
+
+  const cookieHeader = (): string =>
+    [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; ");
+
+  const send = async (
+    request: Request,
+    clientIp: string | undefined,
+    useJar: boolean,
+  ): Promise<Response> => {
+    const ip = clientIp ?? options.clientIp;
+    if (ip !== undefined) {
+      setClientIp(request, ip);
+    }
+    const response = await dispatch(request);
+    if (useJar) {
       for (const setCookie of response.headers.getSetCookie()) {
-        storeSetCookie(jar, setCookie);
+        applySetCookie(setCookie);
       }
-      return response;
-    };
+    }
+    return response;
+  };
+
+  const withJar = (headers: Headers): Headers => {
+    if (!headers.has("cookie") && jar.size > 0) {
+      headers.set("cookie", cookieHeader());
+    }
+    return headers;
+  };
+
   return {
-    clearCookies: (): void => {
+    clearCookies(): void {
       jar.clear();
     },
     cookieHeader,
-    cookieValue: (name: string): string | undefined => jar.get(name),
-    dispatch: async (request: Request): Promise<Response> => {
-      const response = await dispatcher(request);
-      return response;
+    cookieValue(name: string): string | undefined {
+      return jar.get(name);
     },
-    fetch: fetchImpl,
-    request: async (
+    async dispatch(request: Request): Promise<Response> {
+      return send(request, undefined, false);
+    },
+    async fetch(url: string, init: RequestInit = {}): Promise<Response> {
+      const headers = withJar(new Headers(init.headers));
+      const request = new Request(new URL(url, baseUrl), { ...init, headers });
+      return send(request, undefined, true);
+    },
+    async request(
       method: string,
       path: string,
       requestOptions: TestRequestOptions = {},
-    ): Promise<Response> => {
-      const headers = new Headers(requestOptions.headers),
-        init: RequestInit = { headers, method };
-      if (requestOptions.formData !== undefined) {
-        init.body = requestOptions.formData;
-      } else if (requestOptions.body !== undefined) {
-        headers.set("content-type", "application/json");
-        init.body = JSON.stringify(requestOptions.body);
+    ): Promise<Response> {
+      const headers = withJar(new Headers(requestOptions.headers));
+      if (requestOptions.cookie !== undefined) {
+        headers.set("cookie", requestOptions.cookie);
       }
       if (requestOptions.csrf !== undefined) {
         headers.set("x-csrf-token", requestOptions.csrf);
@@ -111,14 +131,24 @@ export function createTestClient(
       if (requestOptions.idempotencyKey !== undefined) {
         headers.set("idempotency-key", requestOptions.idempotencyKey);
       }
-      if (requestOptions.cookie !== undefined) {
-        headers.set("cookie", requestOptions.cookie);
+      let body: BodyInit | undefined;
+      if (requestOptions.formData !== undefined) {
+        body = requestOptions.formData;
+      } else if (requestOptions.body !== undefined) {
+        body = JSON.stringify(requestOptions.body);
+        if (!headers.has("content-type")) {
+          headers.set("content-type", "application/json");
+        }
       }
-      const response = await fetchImpl(path, init, requestOptions.clientIp);
-      return response;
+      const request = new Request(new URL(path, baseUrl), {
+        ...(body === undefined ? {} : { body }),
+        headers,
+        method,
+      });
+      return send(request, requestOptions.clientIp, true);
     },
-    setCookie: (pair: string): void => {
-      storeSetCookie(jar, pair);
+    setCookie(setCookie: string): void {
+      applySetCookie(setCookie);
     },
   };
 }

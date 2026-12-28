@@ -5,238 +5,233 @@ import {
   isSocketOutput,
   isSseOutput,
 } from "@kamski-js/core";
+import type {
+  EndpointOptions,
+  IdempotencyDeclaration,
+  NormalizedCorsDeclaration,
+  Requirement,
+  WebhookDeclaration,
+} from "./endpoint-options.ts";
+import { assertCorsDeclaration } from "./cors-declaration.ts";
 import {
-  assertCorsDeclaration,
-  isCorsSafelistedResponseHeader,
-  type RuntimeCors,
-} from "./cors-declaration.ts";
-import { headerFieldNames } from "./declaration-checks-headers.ts";
-import type { AnyEndpointOptions } from "./endpoint.ts";
-import type { RuntimeIdempotency } from "./idempotency-declaration.ts";
-import type { RuntimeRateLimit } from "./rate-limit.ts";
-import type { DeclaredResponses, ResponseHeadersDeclaration } from "./requirements.ts";
-import type { RuntimeWebhook } from "./webhook-declaration.ts";
+  CORS_SAFELISTED_RESPONSE_HEADERS,
+  headerFieldNames,
+  normalizedResponseHeaders,
+} from "./declaration-checks-headers.ts";
+import { assertDeclaredResponses } from "./declaration-checks.ts";
+import type { RuntimeRateLimit } from "./rate-limit-declaration.ts";
 
-export function assertIdempotencyPlacement(
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
-  context: string,
-): void {
-  if (isSocketOutput(options.output) || isSseOutput(options.output)) {
+type RawOptions = Omit<EndpointOptions, "errors" | "status"> & {
+  errors?: Record<number, unknown> | undefined;
+  status?: number | undefined;
+} & Record<string, unknown>;
+
+function outputKindName(output: unknown): string | null {
+  if (isCsvOutput(output)) {
+    return "csv";
+  }
+  if (isRawOutput(output)) {
+    return "raw";
+  }
+  if (isSseOutput(output)) {
+    return "sse";
+  }
+  if (isSocketOutput(output)) {
+    return "socket";
+  }
+  return null;
+}
+
+export function assertIdempotencyPlacement(options: RawOptions, context: string): void {
+  const kind = outputKindName(options.output);
+  if (kind !== null) {
     throw new Error(
-      `${context} declares idempotency beside a ${isSocketOutput(options.output) ? "socket" : "sse"} output: a streamed connection has no completed response to replay, so idempotency belongs to schema and no-content outputs`,
+      `${context} declares idempotency beside a ${kind} output: a stored response cannot replay a ${kind} output`,
     );
   }
-  if (isCsvOutput(options.output)) {
+  if (options.method === "GET" || options.method === "HEAD" || options.method === "OPTIONS") {
     throw new Error(
-      `${context} declares idempotency beside a csv output: a streamed csv body has no bounded completed response to store and replay, so idempotency belongs to schema and no-content outputs`,
-    );
-  }
-  if (isRawOutput(options.output)) {
-    throw new Error(
-      `${context} declares idempotency beside a raw output: a raw body is not a declared JSON response the store can replay honestly, so idempotency belongs to schema and no-content outputs`,
-    );
-  }
-  if (["GET", "HEAD", "OPTIONS"].includes(options.method)) {
-    throw new Error(
-      `${context} declares idempotency on a safe method: ${options.method} requests must not change state, so the declaration would promise deduplication the method already forbids needing; declare idempotency on the state-changing endpoint instead`,
+      `${context} declares idempotency on a safe method: idempotency belongs to a method that changes state`,
     );
   }
   if (isMultipartBody(options.input?.body)) {
     throw new Error(
-      `${context} declares idempotency beside a multipart body: file parts have no canonical payload fingerprint, so a reused key could not be checked against the same upload; accept the upload on a non-idempotent endpoint or send the operation as JSON`,
+      `${context} declares idempotency beside a multipart body: file uploads cannot be fingerprinted for replay`,
     );
   }
-  if (
-    options.responseHeaders !== undefined &&
-    Object.keys(options.responseHeaders).some(
-      (name) => name.toLowerCase() === "idempotency-replayed",
-    )
-  ) {
+  const headerNames = headerFieldNames(options.input?.headers).map((name) => name.toLowerCase());
+  if (headerNames.includes("idempotency-key")) {
     throw new Error(
-      `${context} declares idempotency and also declares the idempotency-replayed response header: the declaration owns the header, so remove it from responseHeaders`,
+      `${context} declares idempotency and also declares the idempotency-key header in input.headers: the framework owns that header beside the declaration`,
     );
   }
-  if (
-    options.input?.headers !== undefined &&
-    headerFieldNames(options.input.headers).some((name) => name.toLowerCase() === "idempotency-key")
-  ) {
+  const responseNames = Object.keys(options.responseHeaders ?? {}).map((name) =>
+    name.toLowerCase(),
+  );
+  if (responseNames.includes("idempotency-replayed")) {
     throw new Error(
-      `${context} declares idempotency and also declares the idempotency-key header in input.headers: the declaration owns the header, so remove it from input.headers`,
+      `${context} declares idempotency and also declares the idempotency-replayed response header: the framework owns that header beside the declaration`,
     );
   }
 }
 
 export function assertWebhookPlacement(args: {
   context: string;
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-  webhook: RuntimeWebhook;
+  declaredIdempotency: IdempotencyDeclaration | undefined;
+  options: RawOptions;
+  webhook: WebhookDeclaration | undefined;
 }): void {
   const { context, declaredIdempotency, options, webhook } = args;
-  let streamedKind: string | null = null;
-  if (isSocketOutput(options.output)) {
-    streamedKind = "socket";
-  } else if (isSseOutput(options.output)) {
-    streamedKind = "sse";
-  } else if (isCsvOutput(options.output)) {
-    streamedKind = "csv";
+  if (webhook === undefined) {
+    return;
   }
-  if (streamedKind !== null) {
+  const kind = outputKindName(options.output);
+  if (kind === "sse" || kind === "csv" || kind === "socket") {
     throw new Error(
-      `${context} declares webhook beside a ${streamedKind} output: a signed delivery answers with a schema, raw, or no-content output, so the acknowledgement is declared like any other response`,
+      `${context} declares webhook beside a ${kind} output: a signed delivery answers with a plain response`,
     );
   }
-  if (!["PATCH", "POST", "PUT"].includes(options.method)) {
+  if (options.method === "GET" || options.method === "HEAD" || options.method === "OPTIONS") {
     throw new Error(
-      `${context} declares webhook on method ${options.method}: a signed delivery carries a body on a state-changing method, so declare webhook on POST, PUT, or PATCH`,
+      `${context} declares webhook on ${options.method}: a signed delivery carries a body, so declare a method that carries one`,
     );
   }
   if (options.auth !== "public") {
     throw new Error(
-      `${context} declares webhook beside auth requirements: the signature is the authentication, so declare auth: "public" with the webhook declaration and let no session or CSRF requirement stand in for it`,
-    );
-  }
-  if (declaredIdempotency !== undefined) {
-    throw new Error(
-      `${context} declares both webhook and idempotency: the provider does not send an Idempotency-Key, so deduplicate deliveries on the provider event identity in the handler instead`,
+      `${context} declares webhook beside requirements: the signature is the authentication, so declare auth: "public"`,
     );
   }
   if (options.input?.body === undefined || isMultipartBody(options.input.body)) {
     throw new Error(
-      `${context} declares webhook without a payload schema: declare the verified payload schema as input.body, not as a multipart body, so the framework parses the verified bytes into it`,
+      `${context} declares webhook without a payload schema: declare the payload schema in input.body`,
     );
   }
-  if (
-    options.input.headers !== undefined &&
-    headerFieldNames(options.input.headers).some(
-      (name) => name.toLowerCase() === webhook.signatureHeader,
-    )
-  ) {
+  const headerNames = headerFieldNames(options.input?.headers).map((name) => name.toLowerCase());
+  if (headerNames.includes(webhook.signatureHeader)) {
     throw new Error(
-      `${context} declares webhook and also declares the ${webhook.signatureHeader} header in input.headers: the declaration owns the signature header, so remove it from input.headers`,
+      `${context} declares webhook and also declares the ${webhook.signatureHeader} header in input.headers: the webhook declaration owns the signature header`,
     );
   }
-}
-
-function exposableResponseHeaders(args: {
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-}): ReadonlySet<string> {
-  const names = new Set(["x-content-type-options", "x-request-id"]);
-  for (const name of Object.keys(args.options.responseHeaders ?? {})) {
-    names.add(name.toLowerCase());
-  }
-  const errors = "errors" in args.options ? args.options.errors : undefined;
-  for (const declared of Object.values(errors ?? {})) {
-    if ("schema" in declared) {
-      for (const name of Object.keys(declared.headers ?? {})) {
-        names.add(name.toLowerCase());
-      }
-    }
-  }
-  if (args.declaredIdempotency !== undefined) {
-    names.add("idempotency-replayed");
-  }
-  if (args.declaredRateLimits !== undefined) {
-    names.add("retry-after");
-  }
-  return names;
-}
-
-function requiredResponseHeaders(args: {
-  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-}): { name: string; subject: string }[] {
-  const required: { name: string; subject: string }[] = [];
-  const collect = (declaration: ResponseHeadersDeclaration | undefined, subject: string): void => {
-    for (const [name, declared] of Object.entries(declaration ?? {})) {
-      if (typeof declared === "object" && declared.required === true) {
-        required.push({ name: name.toLowerCase(), subject });
-      }
-    }
-  };
-  collect(args.options.responseHeaders, "responseHeaders");
-  const errors = "errors" in args.options ? args.options.errors : undefined;
-  for (const [status, declared] of Object.entries(errors ?? {})) {
-    if ("schema" in declared) {
-      collect(declared.headers, `error response headers for status ${status}`);
-    }
-  }
-  if (args.declaredRateLimits !== undefined) {
-    required.push({ name: "retry-after", subject: "the rateLimits 429 error response headers" });
-  }
-  return required;
-}
-
-function assertCorsPlacement(args: {
-  context: string;
-  cors: RuntimeCors;
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
-  declaredWebhook: RuntimeWebhook | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-}): void {
-  const { context, cors, options } = args;
-  if (isSocketOutput(options.output)) {
+  if (declaredIdempotency !== undefined) {
     throw new Error(
-      `${context} declares cors beside a socket output: a WebSocket upgrade is not a CORS request, so remove the cors declaration and let the socket origin check guard the upgrade`,
+      `${context} declares webhook beside idempotency: the provider does not send an Idempotency-Key, so deduplicate on the provider event identity`,
     );
-  }
-  if (options.method === "OPTIONS") {
-    throw new Error(
-      `${context} declares cors on an OPTIONS endpoint: the framework answers preflight from the cors declaration on the target method endpoint, so declare cors there instead`,
-    );
-  }
-  if (args.declaredWebhook !== undefined) {
-    throw new Error(
-      `${context} declares both cors and webhook: a signed provider delivery is not a browser request and carries no Origin to allow, so remove the cors declaration`,
-    );
-  }
-  const requires = options.auth === "public" ? [] : options.auth.requires;
-  if (requires.some((req) => req.kamskiKind === "csrf")) {
-    throw new Error(
-      `${context} declares cors beside a CSRF requirement: CSRF verification requires a same-origin request with the token header, which the generated client does not send cross-origin, so every cross-origin request would fail; remove the cors declaration or the CSRF requirement`,
-    );
-  }
-  if (requires.some((req) => req.kamskiKind === "session") && !cors.credentials) {
-    throw new Error(
-      `${context} declares cors beside a session requirement without credentials: true: the browser would not send the session cookie cross-origin and every cross-origin request would answer 401, so declare credentials: true with named trusted origins or remove the cors declaration`,
-    );
-  }
-  for (const required of requiredResponseHeaders(args)) {
-    if (
-      !isCorsSafelistedResponseHeader(required.name) &&
-      !cors.exposeHeaders.includes(required.name)
-    ) {
-      throw new Error(
-        `${context} declares cors beside the required header "${required.name}" in ${required.subject} without exposing it: cross-origin code cannot read that header, so add "${required.name}" to cors.exposeHeaders, make the header optional, or remove the cors declaration`,
-      );
-    }
-  }
-  const exposable = exposableResponseHeaders(args);
-  for (const name of cors.exposeHeaders) {
-    if (!exposable.has(name)) {
-      throw new Error(
-        `${context} declares cors.exposeHeaders with "${name}": that header is not declared in responseHeaders, a declared error response, or owned by the framework for this endpoint, so declare it in responseHeaders first or remove it from exposeHeaders`,
-      );
-    }
   }
 }
 
 export function declaredCorsOf(args: {
   context: string;
-  declaredIdempotency: RuntimeIdempotency | undefined;
-  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
-  declaredWebhook: RuntimeWebhook | undefined;
-  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>;
-}): RuntimeCors | undefined {
-  const declaredCors = assertCorsDeclaration(
-    "cors" in args.options ? args.options.cors : undefined,
-    args.context,
-  );
-  if (declaredCors !== undefined) {
-    assertCorsPlacement({ ...args, cors: declaredCors });
+  declaredIdempotency: IdempotencyDeclaration | undefined;
+  declaredRateLimits: RuntimeRateLimit[] | undefined;
+  declaredWebhook: WebhookDeclaration | undefined;
+  options: RawOptions;
+}): NormalizedCorsDeclaration | undefined {
+  const { context, declaredWebhook, options } = args;
+  const cors = assertCorsDeclaration(options.cors, context);
+  if (cors === undefined) {
+    return undefined;
   }
-  return declaredCors;
+  if (isSocketOutput(options.output)) {
+    throw new Error(
+      `${context} declares cors beside a socket output: a WebSocket upgrade is not a CORS request`,
+    );
+  }
+  if (options.method === "OPTIONS") {
+    throw new Error(
+      `${context} declares cors on OPTIONS: the framework answers preflight from the cors declarations of the path`,
+    );
+  }
+  if (declaredWebhook !== undefined) {
+    throw new Error(
+      `${context} declares cors beside webhook: a signed provider delivery is not a browser request`,
+    );
+  }
+  const requires: readonly Requirement<unknown, never>[] =
+    options.auth === "public" ? [] : (options.auth?.requires ?? []);
+  if (requires.some((requirement) => requirement.kamskiKind === "csrf")) {
+    throw new Error(
+      `${context} declares cors beside a CSRF requirement: CSRF verification requires a same-origin request, so cross-origin calls would always fail`,
+    );
+  }
+  if (requires.some((requirement) => requirement.kamskiKind === "session") && !cors.credentials) {
+    throw new Error(
+      `${context} declares cors beside a session requirement without credentials: true: the browser would send no session cookie cross-origin`,
+    );
+  }
+  assertExposeTargets(args, cors);
+  assertRequiredExposed(args, cors);
+  return cors;
+}
+
+function assertExposeTargets(
+  args: {
+    context: string;
+    declaredIdempotency: IdempotencyDeclaration | undefined;
+    declaredRateLimits: RuntimeRateLimit[] | undefined;
+    options: RawOptions;
+  },
+  cors: NormalizedCorsDeclaration,
+): void {
+  const { context, declaredIdempotency, declaredRateLimits, options } = args;
+  const declared = new Set<string>([
+    ...Object.keys(normalizedResponseHeaders(options.responseHeaders)),
+    "x-request-id",
+    "x-content-type-options",
+  ]);
+  const errors = assertDeclaredResponses(options.errors as never, "error responses", context);
+  for (const entry of Object.values(errors)) {
+    for (const name of Object.keys(entry.headers ?? {})) {
+      declared.add(name);
+    }
+  }
+  if (declaredRateLimits !== undefined) {
+    declared.add("retry-after");
+  }
+  if (declaredIdempotency !== undefined) {
+    declared.add("idempotency-replayed");
+  }
+  for (const header of cors.exposeHeaders) {
+    if (!declared.has(header)) {
+      throw new Error(
+        `${context} declares cors.exposeHeaders with "${header}" without declaring that response header: declare it in responseHeaders first, or expose a framework header the endpoint produces`,
+      );
+    }
+  }
+}
+
+function assertRequiredExposed(
+  args: {
+    context: string;
+    declaredRateLimits: RuntimeRateLimit[] | undefined;
+    options: RawOptions;
+  },
+  cors: NormalizedCorsDeclaration,
+): void {
+  const { context, declaredRateLimits, options } = args;
+  const exposed = new Set(cors.exposeHeaders);
+  const check = (name: string, where: string): void => {
+    if (!exposed.has(name) && !CORS_SAFELISTED_RESPONSE_HEADERS.has(name)) {
+      throw new Error(
+        `${context} declares cors beside the required header "${name}" in ${where} without exposing it: add "${name}" to cors.exposeHeaders so cross-origin code can read it`,
+      );
+    }
+  };
+  for (const [name, declaration] of Object.entries(
+    normalizedResponseHeaders(options.responseHeaders),
+  )) {
+    if (declaration.required) {
+      check(name, "responseHeaders");
+    }
+  }
+  const errors = assertDeclaredResponses(options.errors as never, "error responses", context);
+  for (const [status, entry] of Object.entries(errors)) {
+    for (const [name, declaration] of Object.entries(entry.headers ?? {})) {
+      if (declaration.required) {
+        check(name, `error response headers for status ${status}`);
+      }
+    }
+  }
+  if (declaredRateLimits !== undefined) {
+    check("retry-after", "the rateLimits 429 error response headers");
+  }
 }

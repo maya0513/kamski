@@ -1,6 +1,3 @@
-import { arrayFieldKeys } from "@kamski-js/core/internal";
-import { mediaEssence } from "@kamski-js/validation/internal";
-import type { Schema } from "@kamski-js/validation";
 import {
   isCsvOutput,
   isMultipartBody,
@@ -8,83 +5,77 @@ import {
   isRawOutput,
   isSocketOutput,
   isSseOutput,
-  paramsDeclarationProblem,
-  requirementDependenciesProblem,
-  type Endpoint,
-} from "./endpoint.ts";
-
+} from "@kamski-js/core";
+import { arrayFieldKeys } from "@kamski-js/core/internal";
+import type { Endpoint } from "./endpoint.ts";
 import { headerFieldNames } from "./declaration-checks-headers.ts";
+import { assertRateLimitDeclarations, type RuntimeRateLimit } from "./rate-limit-declaration.ts";
 
-const EMPTY_KEYS: ReadonlySet<string> = new Set();
+export type OutputKind = "csv" | "json" | "no-content" | "raw" | "socket" | "sse";
 
 export interface DeclarationState {
-  bodyArrayKeys: ReadonlySet<string>;
+  bodyArrayKeys: Set<string>;
   hasDeps: boolean;
-  ok: boolean;
-  outputKind: "csv" | "no-content" | "raw" | "schema" | "socket" | "sse";
-  headerNames: readonly string[];
-  outputSchema: Schema<unknown> | null;
-  queryArrayKeys: ReadonlySet<string>;
-  rawEssences: readonly string[];
-  required: boolean;
+  headerNames: string[];
+  outputKind: OutputKind;
+  queryArrayKeys: Set<string>;
+  rateLimits: RuntimeRateLimit[] | undefined;
+  sessionIndex: number;
 }
 
-const declarationCache = new WeakMap<Endpoint, DeclarationState>();
+const states = new WeakMap<object, DeclarationState>();
+
+export function outputKindOf(output: unknown): OutputKind {
+  if (isSocketOutput(output)) {
+    return "socket";
+  }
+  if (isSseOutput(output)) {
+    return "sse";
+  }
+  if (isCsvOutput(output)) {
+    return "csv";
+  }
+  if (isRawOutput(output)) {
+    return "raw";
+  }
+  if (isNoContentOutput(output)) {
+    return "no-content";
+  }
+  return "json";
+}
 
 export function declarationState(endpoint: Endpoint): DeclarationState {
-  const cached = declarationCache.get(endpoint);
+  const cached = states.get(endpoint);
   if (cached !== undefined) {
     return cached;
   }
-  const required = endpoint.access.kind === "required",
-    requires = endpoint.access.kind === "required" ? endpoint.access.requires : [];
-  let ok = true;
-  if (required && requires.length === 0) {
-    ok = false;
-  } else if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
-    ok = false;
-  } else if (required && requirementDependenciesProblem(requires) !== null) {
-    ok = false;
+  const requires = endpoint.access?.kind === "required" ? endpoint.access.requires : [];
+  const sessionIndex = requires.findIndex((requirement) => requirement.kamskiKind === "session");
+  const rateLimits = assertRateLimitDeclarations(
+    endpoint.rateLimits,
+    `endpoint ${endpoint.method} ${endpoint.path}`,
+  );
+  for (const rateLimit of rateLimits ?? []) {
+    rateLimit.sessionIndex = sessionIndex;
   }
-  let outputKind: DeclarationState["outputKind"] = "schema",
-    outputSchema: Schema<unknown> | null = null;
-  if (isSocketOutput(endpoint.output)) {
-    outputKind = "socket";
-  } else if (isSseOutput(endpoint.output)) {
-    outputKind = "sse";
-  } else if (isCsvOutput(endpoint.output)) {
-    outputKind = "csv";
-  } else if (isNoContentOutput(endpoint.output)) {
-    outputKind = "no-content";
-  } else if (isRawOutput(endpoint.output)) {
-    outputKind = "raw";
-  } else {
-    outputSchema = endpoint.output;
-  }
-  let bodyArrayKeys: ReadonlySet<string> = EMPTY_KEYS;
-  if (isMultipartBody(endpoint.input.body)) {
-    bodyArrayKeys = arrayFieldKeys(endpoint.input.body.schema);
-  } else if (
+  const body = endpoint.input?.body;
+  const formBody =
     endpoint.webhook?.contentType === "application/x-www-form-urlencoded" &&
-    endpoint.input.body !== undefined
-  ) {
-    bodyArrayKeys = arrayFieldKeys(endpoint.input.body);
-  }
+    body !== undefined &&
+    !isMultipartBody(body);
   const state: DeclarationState = {
-    bodyArrayKeys,
-    hasDeps: requires.some((req) => req.dependsOn.length > 0),
-    headerNames:
-      endpoint.input.headers === undefined ? [] : headerFieldNames(endpoint.input.headers),
-    ok,
-    outputKind,
-    outputSchema,
+    bodyArrayKeys:
+      formBody && body !== undefined ? arrayFieldKeys(body as never) : new Set<string>(),
+    hasDeps: requires.some((requirement) => (requirement.dependsOn ?? []).length > 0),
+    headerNames: headerFieldNames(endpoint.input?.headers),
+    outputKind: outputKindOf(endpoint.output),
     queryArrayKeys:
-      endpoint.input.query === undefined ? EMPTY_KEYS : arrayFieldKeys(endpoint.input.query),
-    rawEssences: isRawOutput(endpoint.output)
-      ? endpoint.output.contentTypes.map((contentType) => mediaEssence(contentType))
-      : [],
-    required,
+      endpoint.input?.query === undefined
+        ? new Set<string>()
+        : arrayFieldKeys(endpoint.input.query),
+    rateLimits,
+    sessionIndex,
   };
-  declarationCache.set(endpoint, state);
+  states.set(endpoint, state);
   return state;
 }

@@ -83,7 +83,7 @@ describe("mutation security validation", () => {
       });
     }
     const custom = Object.assign(Object.create({}), { name: v.string() });
-    expect(() => v.object(custom)).toThrow("v.object shape must not set a custom prototype");
+    expect(() => v.object(custom)).toThrow("v.object shape must be a plain object");
   });
 });
 

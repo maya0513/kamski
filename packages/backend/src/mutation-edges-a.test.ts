@@ -42,7 +42,7 @@ describe("declared response parts errors", () => {
         context: "GET /x",
         responses: { 418: { description: "Teapot", schema: { description: undefined } } },
         subject: "declared error",
-      } as never),
+      }),
     ).toThrow("its declared error schema for status 418");
   });
 

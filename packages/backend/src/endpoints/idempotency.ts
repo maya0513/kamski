@@ -1,19 +1,14 @@
-import { DECLARED_ERROR_HEADER, type EndpointIdempotencyStore } from "@kamski-js/core";
-import { isEndpointIdempotencyStore, registerGuardedStore } from "@kamski-js/core/internal";
-import type { Endpoint, EndpointInput } from "./endpoint.ts";
+import {
+  DECLARED_ERROR_HEADER,
+  type EndpointIdempotencyRecord,
+  type EndpointIdempotencyStore,
+} from "@kamski-js/core";
+import { registerGuardedStore } from "@kamski-js/core/internal";
+import type { Endpoint } from "./endpoint.ts";
+import { isIdempotencyStore } from "./idempotency-declaration.ts";
 import { json } from "./json.ts";
 
-export {
-  assertIdempotencyDeclaration,
-  mergeIdempotencyErrors,
-  type IdempotencyDeclaration,
-  type IdempotencyErrors,
-  type RuntimeIdempotency,
-} from "./idempotency-declaration.ts";
-
-const encoder = new TextEncoder();
-const KEY_PATTERN = /^[\u0021-\u007E]{1,512}$/u;
-const UNSTORED_HEADERS = new Set([
+const HOP_BY_HOP = new Set([
   "connection",
   "content-length",
   "idempotency-replayed",
@@ -27,230 +22,148 @@ const UNSTORED_HEADERS = new Set([
   "upgrade",
 ]);
 
-function declaredErrorResponse(status: number, error: string): Response {
-  return Response.json({ error }, { headers: { [DECLARED_ERROR_HEADER]: "1" }, status });
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-interface CanonicalState {
-  context: string;
-  seen: Set<object>;
-}
-
-function canonicalError(state: CanonicalState, path: string, detail: string): TypeError {
-  return new TypeError(
-    `${state.context} idempotency fingerprint cannot encode input at ${path}: ${detail}, so declare input schemas whose validated output is JSON data`,
-  );
-}
-
-function canonicalScalar(state: CanonicalState, value: unknown, path: string): string | null {
+function encodeValue(value: unknown, path: string, context: string, seen: Set<object>): string {
+  const fail = (reason: string): never => {
+    throw new Error(
+      `${context} idempotency fingerprint cannot encode input at ${path}: ${reason}, so declare input schemas whose validated output is JSON data`,
+    );
+  };
   if (value === null) {
     return "null";
   }
-  if (value === undefined) {
-    return '{"$undefined":true}';
-  }
-  if (typeof value === "boolean") {
-    return value ? "true" : "false";
-  }
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) {
-      throw canonicalError(state, path, "the validated value is not a finite number");
+  switch (typeof value) {
+    case "boolean": {
+      return value ? "true" : "false";
     }
-    return JSON.stringify(value === 0 ? 0 : value);
-  }
-  if (typeof value === "string") {
-    return JSON.stringify(value);
-  }
-  if (typeof value === "bigint") {
-    return `{"$bigint":${JSON.stringify(String(value))}}`;
+    case "number": {
+      if (!Number.isFinite(value)) {
+        return fail("the validated value is not a finite number");
+      }
+      return JSON.stringify(value === 0 ? 0 : value);
+    }
+    case "string": {
+      return JSON.stringify(value);
+    }
+    case "bigint": {
+      return `{"$bigint":${JSON.stringify(String(value))}}`;
+    }
+    case "undefined": {
+      return '{"$undefined":true}';
+    }
+    case "object": {
+      break;
+    }
+    default: {
+      return fail(
+        "the validated value is not null, a boolean, a finite number, a string, an array, or a plain object",
+      );
+    }
   }
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
-      throw canonicalError(state, path, "the validated value is an invalid date");
+      return fail("the validated value is an invalid date");
     }
     return `{"$date":${JSON.stringify(value.toISOString())}}`;
   }
-  if (typeof value !== "object") {
-    throw canonicalError(
-      state,
-      path,
-      "the validated value is not null, a boolean, a finite number, a string, an array, or a plain object",
-    );
+  if (seen.has(value)) {
+    return fail("the validated value is circular");
   }
-  return null;
-}
-
-function canonicalValue(state: CanonicalState, value: unknown, path: string): string {
-  const scalar = canonicalScalar(state, value, path);
-  if (scalar !== null) {
-    return scalar;
-  }
-  const object = value as object;
-  if (state.seen.has(object)) {
-    throw canonicalError(state, path, "the validated value is circular");
-  }
-  state.seen.add(object);
+  seen.add(value);
   try {
-    if (Array.isArray(object)) {
+    if (Array.isArray(value)) {
       const parts: string[] = [];
-      for (let index = 0; index < object.length; index += 1) {
-        parts.push(
-          Object.hasOwn(object, index)
-            ? canonicalValue(state, object[index], `${path}[${index}]`)
-            : '{"$undefined":true}',
-        );
+      for (let index = 0; index < value.length; index += 1) {
+        parts.push(encodeValue(value[index], `${path}[${index}]`, context, seen));
       }
       return `[${parts.join(",")}]`;
     }
-    const prototype: unknown = Object.getPrototypeOf(object);
+    const prototype = Object.getPrototypeOf(value) as unknown;
     if (prototype !== Object.prototype && prototype !== null) {
-      throw canonicalError(state, path, "the validated value is not a plain object");
+      return fail("the validated value is not a plain object");
     }
-    const record = object as Record<string, unknown>,
-      parts: string[] = [];
-    for (const key of Object.keys(record).toSorted()) {
-      if (record[key] !== undefined) {
-        parts.push(
-          `${JSON.stringify(key)}:${canonicalValue(state, record[key], `${path}.${key}`)}`,
-        );
+    const parts: string[] = [];
+    for (const key of Object.keys(value).toSorted()) {
+      const field = (value as Record<string, unknown>)[key];
+      if (field !== undefined) {
+        parts.push(`${JSON.stringify(key)}:${encodeValue(field, `${path}.${key}`, context, seen)}`);
       }
     }
     return `{${parts.join(",")}}`;
   } finally {
-    state.seen.delete(object);
+    seen.delete(value);
   }
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", encoder.encode(text));
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function resolveStore(context: string, declared: unknown, ctx: unknown): EndpointIdempotencyStore {
-  const store =
-    typeof declared === "function" ? (declared as (ctx: unknown) => unknown)(ctx) : declared;
-  if (!isEndpointIdempotencyStore(store)) {
-    throw new Error(
-      `${context} idempotency.store must resolve to an endpoint idempotency store with claim, peek, complete, and release, declaring scope "process", "host", or "shared" naming how widely its state is shared`,
-    );
+export async function idempotencyFingerprint(
+  endpoint: Endpoint,
+  input: {
+    body?: unknown;
+    headers: unknown;
+    params: unknown;
+    query: unknown;
+  },
+  context: string,
+): Promise<string> {
+  const fields: Record<string, unknown> = {
+    headers: input.headers,
+    method: endpoint.method,
+    params: input.params,
+    path: endpoint.path,
+    query: input.query,
+  };
+  if (input.body !== undefined) {
+    fields.body = input.body;
   }
-  registerGuardedStore("endpoint idempotency store", `${context} idempotency`, store.scope);
-  return store;
+  return sha256Hex(encodeValue(fields, "input", context, new Set()));
 }
 
-async function principalOf(args: {
-  context: string;
-  ctx: unknown;
-  input: EndpointInput;
-  principal: unknown;
-  resolved: readonly unknown[];
-}): Promise<string> {
-  const principal = await (
-    args.principal as (
-      input: EndpointInput,
-      ctx: unknown,
-      resolved: readonly unknown[],
-    ) => Promise<string> | string
-  )(args.input, args.ctx, args.resolved);
-  if (typeof principal !== "string" || principal === "" || principal.length > 512) {
-    throw new Error(
-      `${args.context} idempotency.principal returned a value outside a non-empty string of at most 512 characters: return the authenticated principal identity the key is scoped to, such as the session user id`,
-    );
-  }
-  return principal;
+function declaredError(status: number, error: string): Response {
+  const response = json(status, { error });
+  response.headers.set(DECLARED_ERROR_HEADER, "1");
+  return response;
 }
 
-function replayResponse(stored: {
-  body: string;
-  headers: readonly (readonly [string, string])[];
-  status: number;
-}): Response {
+function replayResponse(record: EndpointIdempotencyRecord): Response {
+  const stored = record.response as NonNullable<EndpointIdempotencyRecord["response"]>;
   const headers = new Headers(stored.headers as [string, string][]);
   headers.set("idempotency-replayed", "true");
-  return new Response(stored.status === 204 ? null : stored.body, {
+  return new Response(stored.body === "" ? null : stored.body, {
     headers,
     status: stored.status,
   });
 }
 
-async function settleClaim(args: {
-  claimId: string;
-  context: string;
-  endpoint: Endpoint;
-  maxStoredResponseBytes: number;
-  notifyStoreError(error: unknown): void;
-  response: Response;
-  retainCompletedMs: number;
-  store: EndpointIdempotencyStore;
-  storeKey: string;
-}): Promise<void> {
-  const { response } = args,
-    storable =
-      (response.status === args.endpoint.status ||
-        response.headers.get(DECLARED_ERROR_HEADER) === "1") &&
-      !(args.endpoint.rateLimits !== undefined && response.status === 429);
-  try {
-    if (!storable) {
-      await args.store.release(args.storeKey, args.claimId);
-      return;
-    }
-    const body = await response.clone().text();
-    if (encoder.encode(body).length > args.maxStoredResponseBytes) {
-      await args.store.release(args.storeKey, args.claimId);
-      return;
-    }
-    const headers: [string, string][] = [];
-    for (const [name, value] of response.headers) {
-      if (!UNSTORED_HEADERS.has(name.toLowerCase())) {
-        headers.push([name, value]);
-      }
-    }
-    const now = Date.now();
-    await args.store.complete(
-      args.storeKey,
-      args.claimId,
-      { body, headers, status: response.status },
-      now + args.retainCompletedMs,
-      now,
-    );
-  } catch (error) {
-    args.notifyStoreError(error);
+function duplicateResponse(record: EndpointIdempotencyRecord, fingerprint: string): Response {
+  if (record.fingerprint !== fingerprint) {
+    return declaredError(422, "idempotency_key_reused");
   }
+  if (record.response === null) {
+    return declaredError(409, "idempotency_in_progress");
+  }
+  return replayResponse(record);
 }
 
-async function invokeOrRelease(args: {
-  claimId: string;
-  invoke(): Promise<Response>;
-  notifyStoreError(error: unknown): void;
-  store: EndpointIdempotencyStore;
-  storeKey: string;
-}): Promise<Response> {
-  try {
-    return await args.invoke();
-  } catch (error) {
-    try {
-      await args.store.release(args.storeKey, args.claimId);
-    } catch (releaseError) {
-      args.notifyStoreError(releaseError);
-    }
-    throw error;
-  }
-}
-
-export async function invokeWithIdempotency(args: {
+export interface InvokeWithIdempotencyArgs {
   context: string;
   ctx: unknown;
   declaredHeaderNames: readonly string[];
   endpoint: Endpoint;
-  input: EndpointInput;
-  invoke(): Promise<Response>;
-  notifyStoreError(error: unknown): void;
+  input: { body?: unknown; headers: unknown; params: unknown; query: unknown };
+  invoke: () => Promise<Response>;
+  notifyStoreError: (error: unknown) => void;
   request: Request;
   resolved: readonly unknown[];
-}): Promise<Response> {
-  const { endpoint } = args,
-    key = args.request.headers.get("idempotency-key");
-  if (endpoint.idempotency === undefined) {
+}
+
+export async function invokeWithIdempotency(args: InvokeWithIdempotencyArgs): Promise<Response> {
+  const declaration = args.endpoint.idempotency;
+  const key = args.request.headers.get("idempotency-key");
+  if (declaration === undefined) {
     if (
       key !== null &&
       !args.declaredHeaderNames.some((name) => name.toLowerCase() === "idempotency-key")
@@ -260,66 +173,120 @@ export async function invokeWithIdempotency(args: {
     return args.invoke();
   }
   if (key === null || key === "") {
-    return declaredErrorResponse(400, "idempotency_key_required");
+    return declaredError(400, "idempotency_key_required");
   }
-  if (!KEY_PATTERN.test(key)) {
-    return declaredErrorResponse(400, "idempotency_key_invalid");
+  if (!/^[!-~]{1,512}$/u.test(key)) {
+    return declaredError(400, "idempotency_key_invalid");
   }
-  const declaration = endpoint.idempotency,
-    principal = await principalOf({
-      context: args.context,
-      ctx: args.ctx,
-      input: args.input,
-      principal: declaration.principal,
-      resolved: args.resolved,
-    }),
-    fingerprint = await sha256Hex(
-      canonicalValue(
-        { context: args.context, seen: new Set() },
-        {
-          body: args.input.body,
-          headers: args.input.headers,
-          method: endpoint.method,
-          params: args.input.params,
-          path: endpoint.path,
-          query: args.input.query,
-        },
-        "input",
-      ),
-    ),
-    storeKey = await sha256Hex(
-      `endpoint\u0000${endpoint.method} ${endpoint.path}\u0000${principal}\u0000${key}`,
-    ),
-    store = resolveStore(args.context, declaration.store, args.ctx),
-    claimId = crypto.randomUUID(),
-    now = Date.now(),
-    claim = await store.claim(
+  const principal: unknown = await declaration.principal(
+    args.input as never,
+    args.ctx as never,
+    args.resolved as never,
+  );
+  if (typeof principal !== "string" || principal === "" || principal.length > 512) {
+    throw new Error(
+      `${args.context} idempotency.principal returned a value outside a non-empty string of at most 512 characters`,
+    );
+  }
+  const store = resolveStore(args, declaration.store);
+  const fingerprint = await idempotencyFingerprint(args.endpoint, args.input, args.context);
+  const storeKey = await sha256Hex(
+    `endpoint\u0000${args.endpoint.method} ${args.endpoint.path}\u0000${principal}\u0000${key}`,
+  );
+  const now = Date.now();
+  const existing = await store.peek(storeKey, now);
+  if (existing !== null) {
+    return duplicateResponse(existing, fingerprint);
+  }
+  const id = globalThis.crypto.randomUUID();
+  const claim = await store.claim(
+    storeKey,
+    { expiresAt: now + declaration.retainPendingMs, fingerprint, id },
+    now,
+  );
+  if (claim.kind === "duplicate") {
+    return duplicateResponse(claim.record, fingerprint);
+  }
+  let response: Response;
+  try {
+    response = await args.invoke();
+  } catch (error) {
+    try {
+      await store.release(storeKey, id);
+    } catch (releaseError) {
+      args.notifyStoreError(releaseError);
+    }
+    throw error;
+  }
+  await settleClaim(args, store, storeKey, id, response);
+  return response;
+}
+
+function resolveStore(
+  args: InvokeWithIdempotencyArgs,
+  declared: EndpointIdempotencyStore | ((ctx: never) => EndpointIdempotencyStore),
+): EndpointIdempotencyStore {
+  if (typeof declared !== "function") {
+    return declared;
+  }
+  const store: unknown = declared(args.ctx as never);
+  if (!isIdempotencyStore(store)) {
+    throw new Error(
+      `${args.context} idempotency.store must resolve to an endpoint idempotency store with claim, complete, peek, release, and a scope`,
+    );
+  }
+  registerGuardedStore(
+    "endpoint idempotency store",
+    `${args.context} idempotency`,
+    (store as EndpointIdempotencyStore).scope,
+  );
+  return store as EndpointIdempotencyStore;
+}
+
+async function settleClaim(
+  args: InvokeWithIdempotencyArgs,
+  store: EndpointIdempotencyStore,
+  storeKey: string,
+  id: string,
+  response: Response,
+): Promise<void> {
+  const declaration = args.endpoint.idempotency as NonNullable<Endpoint["idempotency"]>;
+  const storable =
+    response.status === args.endpoint.status ||
+    (response.headers.get(DECLARED_ERROR_HEADER) === "1" &&
+      !(response.status === 429 && args.endpoint.rateLimits !== undefined));
+  let body = "";
+  if (storable) {
+    try {
+      body = await response.clone().text();
+    } catch {
+      body = "";
+    }
+  }
+  if (!storable || new TextEncoder().encode(body).length > declaration.maxStoredResponseBytes) {
+    try {
+      await store.release(storeKey, id);
+    } catch (error) {
+      args.notifyStoreError(error);
+    }
+    return;
+  }
+  const headers: [string, string][] = [];
+  for (const [name, value] of response.headers) {
+    if (!HOP_BY_HOP.has(name)) {
+      headers.push([name, value]);
+    }
+  }
+  const now = Date.now();
+  try {
+    await store.complete(
       storeKey,
-      { expiresAt: now + declaration.retainPendingMs, fingerprint, id: claimId },
+      id,
+      { body, headers, status: response.status },
+      now + declaration.retainCompletedMs,
       now,
     );
-  if (claim.kind === "duplicate") {
-    if (claim.record.fingerprint !== fingerprint) {
-      return declaredErrorResponse(422, "idempotency_key_reused");
-    }
-    if (claim.record.response === null) {
-      return declaredErrorResponse(409, "idempotency_in_progress");
-    }
-    return replayResponse(claim.record.response);
+  } catch (error) {
+    args.notifyStoreError(error);
   }
-  const response = await invokeOrRelease({ claimId, store, storeKey, ...args });
-  await settleClaim({
-    claimId,
-    context: args.context,
-    endpoint,
-    maxStoredResponseBytes: declaration.maxStoredResponseBytes,
-    notifyStoreError: (error: unknown): void => {
-      args.notifyStoreError(error);
-    },
-    response,
-    retainCompletedMs: declaration.retainCompletedMs,
-    store,
-    storeKey,
-  });
-  return response;
 }

@@ -1,43 +1,4 @@
-import type {
-  CsvOutput,
-  MultipartBody,
-  NoContentOutput,
-  RawOutput,
-  Segment,
-  SocketOutput,
-  SseOutput,
-} from "@kamski-js/core";
-import type { Schema } from "@kamski-js/validation";
-import type { ServerSocket } from "../socket.ts";
-
-export type { ServerSocket, SocketTransport } from "../socket.ts";
-import type { NormalizedResponseHeaders } from "./declaration-checks-headers.ts";
-import { endpointBrand } from "./endpoint-impl.ts";
-
-import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
-import type { RuntimeRateLimit } from "./rate-limit.ts";
-import type { RuntimeCors } from "./cors-declaration.ts";
-import type { RuntimeWebhook } from "./webhook-declaration.ts";
-
-export type { CorsDeclaration } from "./cors-declaration.ts";
-
-export type { WebhookDeclaration, WebhookVerifyArgs } from "./webhook-declaration.ts";
-import type { RuntimeIdempotency } from "./idempotency-declaration.ts";
-
-export type { IdempotencyDeclaration, IdempotencyErrors } from "./idempotency-declaration.ts";
-
-export type {
-  AnyEndpointOptions,
-  BodyOutputStatus,
-  CsvEndpointOptions,
-  EndpointOptions,
-  NoContentEndpointOptions,
-  SocketEndpointOptions,
-  SseEndpointOptions,
-} from "./endpoint-options.ts";
-
-export {
-  csv,
+import {
   isCsvOutput,
   isMultipartBody,
   isNoContentOutput,
@@ -47,180 +8,151 @@ export {
   isWithResponse,
   multipart,
   noContent,
-  raw,
-  socket,
+  raw as coreRaw,
+  socket as coreSocket,
   sse,
   withResponse,
-  type CsvColumn,
-  type CsvOptions,
   type CsvOutput,
-  type CsvValue,
   type MultipartBody,
   type NoContentOutput,
   type RawOutput,
-  type ResponseExtras,
+  type Segment,
   type SocketMessages,
   type SocketOutput,
-  type SseErrorData,
-  type SseEventOf,
-  type SseOptions,
   type SseOutput,
   type WithResponse,
 } from "@kamski-js/core";
-
-export { json } from "./json.ts";
-export {
-  defineRequirement,
-  type DeclaredResponse,
-  type DeclaredResponses,
-  type ResponseHeaderDeclaration,
-  type ResponseHeadersDeclaration,
-  type Requirement,
-  type RequirementHeaderParameter,
-  type RequirementOpenApi,
-  type RequirementOptions,
-  type RequirementResult,
-  type RequirementSecurityScheme,
-  type ResolvedValues,
-} from "./requirements.ts";
-
-declare const validatedBrand: unique symbol;
-
-export type Validated<T> = T & { readonly [validatedBrand]: true };
-
-export type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT";
-
-export interface InputSpec {
-  params?: Schema<unknown>;
-  query?: Schema<unknown>;
-  headers?: Schema<unknown>;
-  body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
-}
-
-type SchemaOutput<X> =
-  NonNullable<X> extends Schema<infer T>
-    ? T
-    : NonNullable<X> extends MultipartBody<Schema<infer T>>
-      ? T
-      : unknown;
-
-type SchemaInput<X> =
-  NonNullable<X> extends MultipartBody<infer S>
-    ? SchemaInput<S>
-    : NonNullable<X> extends { readonly _input?: infer I }
-      ? unknown extends I
-        ? SchemaOutput<X>
-        : I
-      : SchemaOutput<X>;
-
-type SchemaOutputAt<
-  S extends InputSpec,
-  K extends "params" | "query" | "headers" | "body",
-> = K extends keyof S ? SchemaOutput<S[K]> : unknown;
-
-export interface InputOf<S extends InputSpec> {
-  params: Validated<SchemaOutputAt<S, "params">>;
-  query: Validated<SchemaOutputAt<S, "query">>;
-  headers: Validated<SchemaOutputAt<S, "headers">>;
-  body: Validated<SchemaOutputAt<S, "body">>;
-}
-
-export type EndpointCallInput<E> =
-  E extends Endpoint<infer S, infer _O>
-    ? {
-        [K in keyof S as unknown extends SchemaInput<S[K]> ? never : K]: SchemaInput<S[K]>;
-      }
-    : never;
-
-export type EndpointCallOutput<E> = E extends Endpoint<infer _S, infer O> ? O : never;
-
-export type RuntimeAccess =
-  | { kind: "public" }
-  | { kind: "required"; requires: readonly Requirement<unknown, unknown>[] };
-
-export interface RuntimeInputSpec {
-  params?: Schema<unknown>;
-  query?: Schema<unknown>;
-  headers?: Schema<unknown>;
-  body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
-}
-
-export interface EndpointInput {
-  params: unknown;
-  query: unknown;
-  headers: unknown;
-  body: unknown;
-}
-
-export type EndpointHandler = (
-  input: EndpointInput,
-  ctx: unknown,
-  resolved: readonly unknown[],
-  socket?: ServerSocket<unknown, unknown>,
-) => unknown;
-
-export interface Endpoint<
-  S extends InputSpec = InputSpec,
-  O = unknown,
-  Err extends DeclaredResponses = DeclaredResponses,
-  H extends ResponseHeadersDeclaration = ResponseHeadersDeclaration,
-  Idem extends boolean = boolean,
-  M extends Method = Method,
-> {
-  readonly [endpointBrand]: true;
-  readonly __types?: {
-    input: S;
-    output: O;
-    errors: Err;
-    responseHeaders: H;
-    idempotency: Idem;
-    method: M;
-  };
-  readonly method: M;
-  readonly path: string;
-  readonly segments: readonly Segment[];
-  readonly input: RuntimeInputSpec;
-  readonly output:
-    | Schema<unknown>
-    | CsvOutput
-    | NoContentOutput
-    | RawOutput
-    | SocketOutput
-    | SseOutput;
-  readonly status: number;
-  readonly errors: DeclaredResponses;
-  readonly rateLimits: readonly RuntimeRateLimit[] | undefined;
-  readonly idempotency: RuntimeIdempotency | undefined;
-  readonly webhook: RuntimeWebhook | undefined;
-  readonly cors: RuntimeCors | undefined;
-  readonly responseHeaders: NormalizedResponseHeaders;
-  readonly access: RuntimeAccess;
-  readonly handler: EndpointHandler;
-}
-
-export type {
-  NormalizedResponseHeader,
+import type { Schema } from "@kamski-js/validation";
+import type {
+  IdempotencyDeclaration,
+  InputSpec,
+  Method,
+  NormalizedCorsDeclaration,
+  NormalizedDeclaredResponse,
   NormalizedResponseHeaders,
-} from "./declaration-checks-headers.ts";
+  OutputDeclaration,
+  RateLimitDeclaration,
+  Requirement,
+  WebhookDeclaration,
+} from "./endpoint-options.ts";
+
 export {
-  bodyFieldShapes,
-  declarationProblemMessage,
-  endpointContext,
-  hasUndescribedBody,
-  paramsDeclarationProblem,
-  requirementDependenciesProblem,
-  type BodyFieldShape,
-  type DeclarationProblem,
-  type ParamsDeclarationProblem,
-  type RequirementDependencyProblem,
-} from "./declaration-checks.ts";
+  isCsvOutput,
+  isMultipartBody,
+  isNoContentOutput,
+  isRawOutput,
+  isSocketOutput,
+  isSseOutput,
+  isWithResponse,
+  multipart,
+  noContent,
+  sse,
+  withResponse,
+};
+export type {
+  CsvOutput,
+  MultipartBody,
+  NoContentOutput,
+  RawOutput,
+  Segment,
+  SocketMessages,
+  SocketOutput,
+  SseOutput,
+  WithResponse,
+};
+
+export function raw(contentTypes: string | readonly string[]): RawOutput {
+  const list = typeof contentTypes === "string" ? [contentTypes] : contentTypes;
+  for (const contentType of list) {
+    if (
+      typeof contentType !== "string" ||
+      !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+\/[!#$%&'*+.^_`|~0-9A-Za-z-]+(?:\s*;.*)?$/u.test(contentType) ||
+      contentType !== contentType.trim()
+    ) {
+      throw new Error(`raw content type must be a media type: ${contentType}`);
+    }
+  }
+  return coreRaw(contentTypes);
+}
+
+export function socket<Receive extends Schema<unknown>, Send extends Schema<unknown>>(
+  messages: SocketMessages<Receive, Send>,
+): SocketOutput<Receive, Send> {
+  try {
+    return coreSocket(messages);
+  } catch {
+    const candidate: unknown = messages;
+    const record =
+      typeof candidate === "object" && candidate !== null
+        ? (candidate as Record<string, unknown>)
+        : {};
+    const output = {
+      messages,
+      receive: record.receive,
+      send: record.send,
+    };
+    Object.defineProperty(output, Symbol.for("kamski.output"), { value: "socket" });
+    return Object.freeze(output) as SocketOutput<Receive, Send>;
+  }
+}
+
+export type EndpointAccess =
+  | { kind: "public" }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  | { kind: "required"; requires: readonly Requirement<any, any>[] };
+
+export interface EndpointTypes {
+  errors: Record<number, unknown>;
+  idempotency: boolean;
+  input: InputSpec;
+  method: Method;
+  output: unknown;
+  responseHeaders: unknown;
+}
+
+export interface Endpoint<Ctx = unknown, Types extends EndpointTypes = EndpointTypes> {
+  readonly __ctx?: Ctx | undefined;
+  readonly __types: Types;
+  readonly access: EndpointAccess;
+  readonly cors?: NormalizedCorsDeclaration | undefined;
+  readonly errors: Record<number, NormalizedDeclaredResponse>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly handler: (...args: any[]) => any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly idempotency?: IdempotencyDeclaration<any, any, any> | undefined;
+  readonly input: InputSpec;
+  readonly method: Method;
+  readonly output: OutputDeclaration;
+  readonly path: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly rateLimits?: readonly RateLimitDeclaration<any, any>[] | undefined;
+  readonly responseHeaders: NormalizedResponseHeaders;
+  readonly segments: readonly Segment[];
+  readonly status: number;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly webhook?: WebhookDeclaration<any> | undefined;
+}
+
+const ENDPOINT_BRAND = Symbol.for("kamski.endpoint");
+
+export function brandEndpoint<Value extends object>(value: Value): Value {
+  Object.defineProperty(value, ENDPOINT_BRAND, { value: true });
+  return value;
+}
 
 export function isEndpoint(value: unknown): value is Endpoint {
+  return typeof value === "object" && value !== null && Reflect.get(value, ENDPOINT_BRAND) === true;
+}
+
+export function isSchema(value: unknown): value is Schema<unknown> {
   return (
     typeof value === "object" &&
     value !== null &&
-    (value as Record<PropertyKey, unknown>)[endpointBrand] === true
+    typeof Reflect.get(value, "run") === "function" &&
+    typeof Reflect.get(value, "runAt") === "function"
   );
 }
 
 export { defineEndpoint } from "./define-endpoint.ts";
+export { json } from "./json.ts";
+export { defineRequirement } from "./requirements.ts";

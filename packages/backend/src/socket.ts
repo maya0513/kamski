@@ -1,105 +1,181 @@
 import type { Schema } from "@kamski-js/validation";
+import type { SocketHandle } from "./endpoints/endpoint-options.ts";
 
-import { isWithResponse, type SocketTransport } from "@kamski-js/core";
-
-export type { SocketTransport } from "@kamski-js/core";
-
-export interface ServerSocket<Receive, Send> {
-  send(message: Send): void;
-  onMessage(listener: (message: Receive) => void | Promise<void>): void;
-  onClose(listener: () => void): void;
+export interface SocketTransport {
   close(code?: number, reason?: string): void;
+  onClose(listener: () => void): void;
+  onMessage(listener: (text: string) => void): void;
+  send(text: string): void;
 }
 
-function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
-  try {
-    return { ok: true, value: JSON.parse(text) as unknown };
-  } catch {
-    return { ok: false };
-  }
+export interface WorkersSocket {
+  accept(): void;
+  addEventListener(type: "close" | "message", listener: (event: { data?: unknown }) => void): void;
+  close(code?: number, reason?: string): void;
+  send(text: string): void;
 }
 
-export function wireSocket(args: {
+export interface WorkersSocketPair {
+  client: WorkersSocket;
+  server: WorkersSocket;
   transport: SocketTransport;
-  receive: Schema<unknown>;
-  send: Schema<unknown>;
-  onError(error: unknown): void;
-  handler(socket: ServerSocket<unknown, unknown>): unknown;
-}): unknown {
-  const messageListeners: ((message: unknown) => void | Promise<void>)[] = [];
-  const closeListeners: (() => void)[] = [];
+}
+
+function isWorkersSocket(value: unknown): value is WorkersSocket {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.accept === "function" &&
+    typeof record.addEventListener === "function" &&
+    typeof record.close === "function" &&
+    typeof record.send === "function"
+  );
+}
+
+export function transportOf(socket: WorkersSocket): SocketTransport {
+  return {
+    close(code, reason) {
+      socket.close(code, reason);
+    },
+    onClose(listener) {
+      socket.addEventListener("close", () => {
+        listener();
+      });
+    },
+    onMessage(listener) {
+      socket.addEventListener("message", (event) => {
+        if (typeof event.data === "string") {
+          listener(event.data);
+        }
+      });
+    },
+    send(text) {
+      socket.send(text);
+    },
+  };
+}
+
+export function workersSocketPair(): WorkersSocketPair | null {
+  const Pair = Reflect.get(globalThis, "WebSocketPair") as
+    | (new () => Record<string, unknown>)
+    | undefined;
+  if (typeof Pair !== "function") {
+    return null;
+  }
+  let pair: Record<string, unknown>;
+  try {
+    pair = new Pair();
+  } catch {
+    return null;
+  }
+  const client = pair["0"];
+  const server = pair["1"];
+  if (!isWorkersSocket(server) || !isWorkersSocket(client)) {
+    return null;
+  }
+  return { client, server, transport: transportOf(server) };
+}
+
+export interface WireSocketOptions<Receive, Send> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  handler: (socket: SocketHandle<Receive, any>) => unknown;
+  onError: (error: unknown) => void;
+  receive: Schema<Receive>;
+  send: Schema<Send>;
+  transport: SocketTransport;
+}
+
+export function wireSocket<Receive, Send>(options: WireSocketOptions<Receive, Send>): unknown {
+  const { handler, onError, receive, send, transport } = options;
   let closed = false;
-  const socket: ServerSocket<unknown, unknown> = {
-    close(code = 1000, reason = ""): void {
-      if (!closed) {
-        closed = true;
-        args.transport.close(code, reason);
-      }
-    },
-    onClose(listener): void {
-      closeListeners.push(listener);
-    },
-    onMessage(listener): void {
-      messageListeners.push(listener);
-    },
-    send(message): void {
-      const checked = args.send.run(message);
-      if (!checked.ok) {
-        fail(new TypeError("socket send message failed its declared schema"));
+  const closeListeners: (() => void)[] = [];
+  const fail = (error: unknown): void => {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    onError(error);
+    transport.close(1011, "internal error");
+  };
+  const handle: SocketHandle<Receive, Send> = {
+    close(code, reason) {
+      if (closed) {
         return;
       }
-      if (!closed) {
-        args.transport.send(JSON.stringify(checked.value));
+      closed = true;
+      transport.close(code, reason);
+    },
+    onClose(listener) {
+      closeListeners.push(listener);
+    },
+    onMessage(listener) {
+      transport.onMessage((text) => {
+        if (closed) {
+          return;
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text) as unknown;
+        } catch {
+          closed = true;
+          transport.close(1003, "message must be JSON");
+          return;
+        }
+        const result = receive.run(parsed);
+        if (!result.ok) {
+          closed = true;
+          transport.close(1003, "message failed its declared schema");
+          return;
+        }
+        try {
+          const returned = listener(result.value) as unknown;
+          if (returned instanceof Promise) {
+            returned.catch((error: unknown) => {
+              fail(error);
+            });
+          }
+        } catch (error) {
+          fail(error);
+        }
+      });
+    },
+    send(message) {
+      if (closed) {
+        return;
       }
+      const result = send.run(message);
+      if (!result.ok) {
+        fail(new Error("socket send message failed its declared schema"));
+        return;
+      }
+      transport.send(JSON.stringify(result.value ?? null));
     },
   };
-  const fail = (error: unknown): void => {
-    args.onError(error);
-    socket.close(1011, "internal error");
-  };
-  args.transport.onMessage((text) => {
-    const parsed = parseJson(text);
-    if (!parsed.ok) {
-      socket.close(1003, "message must be JSON");
+  transport.onClose(() => {
+    if (closed) {
       return;
     }
-    const checked = args.receive.run(parsed.value);
-    if (!checked.ok) {
-      socket.close(1003, "message failed its declared schema");
-      return;
-    }
-    for (const listener of messageListeners) {
-      try {
-        Promise.resolve(listener(checked.value)).catch(fail);
-      } catch (error) {
-        fail(error);
-      }
+    closed = true;
+    for (const listener of closeListeners) {
+      listener();
     }
   });
-  args.transport.onClose(() => {
-    if (!closed) {
-      closed = true;
-      for (const listener of closeListeners) {
-        listener();
-      }
-    }
-  });
-  const result = ((): unknown => {
-    try {
-      return args.handler(socket);
-    } catch (error) {
-      fail(error);
-      throw error;
-    }
-  })();
-  const task = isWithResponse(result) ? result.value : result;
-  if (task instanceof Promise) {
-    task.then(
-      (resolved) => {
-        if (isWithResponse(resolved)) {
+  let result: unknown;
+  try {
+    result = handler(handle);
+  } catch (error) {
+    fail(error);
+    return undefined;
+  }
+  if (result instanceof Promise) {
+    result.then(
+      (value) => {
+        if (value !== undefined) {
           fail(
             new TypeError(
-              "socket handler response headers arrive with the synchronous return value: return withResponse(task, { headers }) and let the task carry the connection work",
+              "socket handler response headers arrive with the synchronous return value, not with the handler task",
             ),
           );
         }
@@ -110,72 +186,4 @@ export function wireSocket(args: {
     );
   }
   return result;
-}
-
-interface WorkersSocket {
-  accept(): void;
-  send(text: string): void;
-  close(code?: number, reason?: string): void;
-  addEventListener(type: string, listener: (event: { data?: unknown }) => void): void;
-}
-
-function isWorkersSocket(value: unknown): value is WorkersSocket {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof Reflect.get(value, "accept") === "function" &&
-    typeof Reflect.get(value, "send") === "function" &&
-    typeof Reflect.get(value, "close") === "function" &&
-    typeof Reflect.get(value, "addEventListener") === "function"
-  );
-}
-
-export function workersSocketPair(): { client: WorkersSocket; transport: SocketTransport } | null {
-  const pairValue: unknown = Reflect.get(globalThis, "WebSocketPair");
-  if (typeof pairValue !== "function") {
-    return null;
-  }
-  const pair = ((): object | null => {
-    try {
-      return Reflect.construct(pairValue, []) as object;
-    } catch {
-      return null;
-    }
-  })();
-  if (pair === null) {
-    return null;
-  }
-  const client: unknown = Reflect.get(pair, "0");
-  const server: unknown = Reflect.get(pair, "1");
-  if (!isWorkersSocket(client) || !isWorkersSocket(server)) {
-    return null;
-  }
-  server.accept();
-  let closed = false;
-  return {
-    client,
-    transport: {
-      close(code, reason): void {
-        if (!closed) {
-          closed = true;
-          server.close(code, reason);
-        }
-      },
-      onClose(listener): void {
-        server.addEventListener("close", () => {
-          listener();
-        });
-      },
-      onMessage(listener): void {
-        server.addEventListener("message", (event) => {
-          if (typeof event.data === "string") {
-            listener(event.data);
-          }
-        });
-      },
-      send(text): void {
-        server.send(text);
-      },
-    },
-  };
 }

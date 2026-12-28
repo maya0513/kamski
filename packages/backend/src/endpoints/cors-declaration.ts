@@ -1,172 +1,144 @@
 import { isHttpToken } from "@kamski-js/core/internal";
+import type { NormalizedCorsDeclaration } from "./endpoint-options.ts";
+import { CORS_SAFELISTED_RESPONSE_HEADERS } from "./declaration-checks-headers.ts";
+import { isRecordValue } from "./declaration-checks-schema.ts";
 
-export interface CorsDeclaration {
-  credentials?: boolean;
-  exposeHeaders?: readonly string[];
-  maxAge?: number;
-  origins: readonly string[];
-}
-
-export interface RuntimeCors {
-  credentials: boolean;
-  exposeHeaders: readonly string[];
-  maxAge: number | undefined;
-  origins: readonly string[];
-}
-
-const DECLARATION_KEYS = new Set(["credentials", "exposeHeaders", "maxAge", "origins"]);
-
-const SAFELISTED_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
-  "cache-control",
-  "content-language",
-  "content-length",
-  "content-type",
-  "expires",
-  "last-modified",
-  "pragma",
+const CORS_OWNED_HEADERS = new Set([
+  "access-control-allow-credentials",
+  "access-control-allow-headers",
+  "access-control-allow-methods",
+  "access-control-allow-origin",
+  "access-control-expose-headers",
+  "access-control-max-age",
+  "vary",
 ]);
 
-const MAX_AGE_SECONDS = 86_400;
-
-export function isCorsSafelistedResponseHeader(name: string): boolean {
-  return SAFELISTED_RESPONSE_HEADERS.has(name.toLowerCase());
-}
-
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
-}
-
-function assertOrigins(value: Record<string, unknown>, context: string): readonly string[] {
-  const declared = value.origins;
-  if (!isStringArray(declared)) {
-    throw new TypeError(
-      `${context} declares cors.origins outside an array of origin strings: declare the serialized origins that may read responses, such as ["https://partner.example"], or ["*"] for any origin without credentials`,
-    );
-  }
-  if (declared.length === 0) {
-    throw new Error(
-      `${context} declares cors.origins as an empty array: declare at least one origin, or remove the cors declaration`,
-    );
-  }
-  const origins = declared;
-  if (new Set(origins).size !== origins.length) {
-    throw new Error(
-      `${context} declares cors.origins with a duplicate origin: declare each origin once`,
-    );
-  }
-  if (origins.includes("*") && origins.length > 1) {
-    throw new Error(
-      `${context} declares cors.origins with "*" beside named origins: "*" already covers every origin, so declare either ["*"] or the named origins`,
-    );
-  }
-  for (const origin of origins.filter((entry) => entry !== "*")) {
-    const parsed = URL.canParse(origin) ? new URL(origin) : null;
-    if (
-      parsed === null ||
-      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-      parsed.origin !== origin
-    ) {
-      throw new Error(
-        `${context} declares cors.origins with ${JSON.stringify(origin)}: declare a serialized http or https origin without a path, query, fragment, or default port, such as "https://partner.example" or "http://localhost:3000"`,
-      );
-    }
-  }
-  return Object.freeze([...origins]);
-}
-
-function assertExposeHeaders(value: Record<string, unknown>, context: string): readonly string[] {
-  const declared = value.exposeHeaders;
-  if (declared === undefined) {
-    return Object.freeze([]);
-  }
-  if (!isStringArray(declared)) {
-    throw new TypeError(
-      `${context} declares cors.exposeHeaders outside an array of header names: declare the response headers cross-origin code may read, such as ["x-total-count"]`,
-    );
-  }
-  const names = declared.map((name) => name.toLowerCase());
-  for (const declaredName of declared) {
-    const name = declaredName.toLowerCase();
-    if (!isHttpToken(declaredName)) {
-      throw new Error(
-        `${context} declares cors.exposeHeaders with an invalid header name: ${declaredName}`,
-      );
-    }
-    if (SAFELISTED_RESPONSE_HEADERS.has(name)) {
-      throw new Error(
-        `${context} declares cors.exposeHeaders with "${name}": browsers already expose that header cross-origin, so remove it from exposeHeaders`,
-      );
-    }
-    if (name.startsWith("access-control-") || name === "vary") {
-      throw new Error(
-        `${context} declares cors.exposeHeaders with "${name}": the cors declaration owns that header, so remove it from exposeHeaders`,
-      );
-    }
-  }
-  if (new Set(names).size !== names.length) {
-    throw new Error(
-      `${context} declares cors.exposeHeaders with a duplicate header: header names are case-insensitive, so declare each header once`,
-    );
-  }
-  return Object.freeze(names);
-}
-
-function assertMaxAge(value: Record<string, unknown>, context: string): number | undefined {
-  const declared = value.maxAge;
-  if (declared === undefined) {
+export function assertCorsDeclaration(
+  declaration: unknown,
+  context: string,
+): NormalizedCorsDeclaration | undefined {
+  if (declaration === undefined) {
     return undefined;
   }
-  if (typeof declared !== "number") {
-    throw new TypeError(
-      `${context} declares cors.maxAge outside a number: declare the preflight cache lifetime in whole seconds from 0 to ${MAX_AGE_SECONDS}`,
-    );
-  }
-  if (!Number.isInteger(declared) || declared < 0 || declared > MAX_AGE_SECONDS) {
-    throw new Error(
-      `${context} declares cors.maxAge ${String(declared)}: declare the preflight cache lifetime in whole seconds from 0 to ${MAX_AGE_SECONDS}, the longest lifetime browsers honor`,
-    );
-  }
-  return declared;
-}
-
-export function assertCorsDeclaration(value: unknown, context: string): RuntimeCors | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!isObjectLike(value)) {
+  if (!isRecordValue(declaration)) {
     throw new TypeError(
       `${context} declares cors as a non-object: declare { origins, credentials?, exposeHeaders?, maxAge? }`,
     );
   }
-  for (const key of Object.keys(value)) {
-    if (!DECLARATION_KEYS.has(key)) {
+  const unknown = Object.keys(declaration).find(
+    (key) => !["credentials", "exposeHeaders", "maxAge", "origins"].includes(key),
+  );
+  if (unknown !== undefined) {
+    throw new Error(
+      `${context} declares cors with an unknown field "${unknown}": known fields are credentials, exposeHeaders, maxAge, origins; allowMethods and allowHeaders are derived from the endpoint declaration`,
+    );
+  }
+  const origins = assertOrigins(declaration.origins, context);
+  if (declaration.credentials !== undefined && typeof declaration.credentials !== "boolean") {
+    throw new TypeError(`${context} declares cors.credentials outside a boolean`);
+  }
+  const credentials = declaration.credentials === true;
+  if (credentials && origins.includes("*")) {
+    throw new Error(
+      `${context} declares cors with credentials: true beside origins ["*"]: a credentialed response must name the origins it trusts`,
+    );
+  }
+  const exposeHeaders = assertExposeHeaders(declaration.exposeHeaders, context);
+  let maxAge: number | undefined;
+  if (declaration.maxAge !== undefined) {
+    if (typeof declaration.maxAge !== "number") {
+      throw new TypeError(`${context} declares cors.maxAge outside a number`);
+    }
+    if (
+      !Number.isInteger(declaration.maxAge) ||
+      declaration.maxAge < 0 ||
+      declaration.maxAge > 86_400
+    ) {
       throw new Error(
-        `${context} declares cors with an unknown field "${key}": known fields are ${[...DECLARATION_KEYS].join(", ")}; allowMethods and allowHeaders are derived from the endpoint declaration`,
+        `${context} declares cors.maxAge ${declaration.maxAge}: the preflight cache lifetime is whole seconds from 0 to 86400`,
+      );
+    }
+    maxAge = declaration.maxAge;
+  }
+  return { credentials, exposeHeaders, maxAge, origins };
+}
+
+function assertOrigins(value: unknown, context: string): string[] {
+  if (!Array.isArray(value) || value.some((origin) => typeof origin !== "string")) {
+    throw new TypeError(`${context} declares cors.origins outside an array of serialized origins`);
+  }
+  const origins = value as string[];
+  if (origins.length === 0) {
+    throw new Error(`${context} declares cors.origins as an empty array: name at least one origin`);
+  }
+  if (origins.includes("*") && origins.length > 1) {
+    throw new Error(
+      `${context} declares cors.origins with "*" beside named origins: declare ["*"] alone or name every origin`,
+    );
+  }
+  const seen = new Set<string>();
+  for (const origin of origins) {
+    if (seen.has(origin)) {
+      throw new Error(`${context} declares cors.origins with the duplicate origin "${origin}"`);
+    }
+    seen.add(origin);
+    if (origin !== "*" && !isSerializedOrigin(origin)) {
+      throw new Error(
+        `${context} declares cors.origins with "${origin}": each origin is a serialized http or https origin such as "https://partner.example", or exactly ["*"]`,
       );
     }
   }
-  const origins = assertOrigins(value, context),
-    exposeHeaders = assertExposeHeaders(value, context),
-    maxAge = assertMaxAge(value, context),
-    { credentials } = value;
-  if (credentials !== undefined && typeof credentials !== "boolean") {
-    throw new TypeError(
-      `${context} declares cors.credentials outside a boolean: declare credentials: true only when cross-origin requests must carry cookies and the origins are named`,
-    );
+  return [...origins];
+}
+
+function isSerializedOrigin(origin: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
   }
-  if (credentials === true && origins.includes("*")) {
-    throw new Error(
-      `${context} declares cors with origins ["*"] and credentials: true: a credentialed response must name the origins that may read it, so replace "*" with the trusted origins`,
-    );
+  return (
+    (url.protocol === "http:" || url.protocol === "https:") &&
+    url.origin === origin &&
+    url.username === "" &&
+    url.password === ""
+  );
+}
+
+function assertExposeHeaders(value: unknown, context: string): string[] {
+  if (value === undefined) {
+    return [];
   }
-  return Object.freeze({
-    credentials: credentials ?? false,
-    exposeHeaders,
-    maxAge,
-    origins,
-  });
+  if (!Array.isArray(value) || value.some((header) => typeof header !== "string")) {
+    throw new TypeError(`${context} declares cors.exposeHeaders outside an array of header names`);
+  }
+  const headers: string[] = [];
+  const seen = new Set<string>();
+  for (const header of value as string[]) {
+    if (!isHttpToken(header)) {
+      throw new Error(
+        `${context} declares cors.exposeHeaders with the invalid header name "${header}"`,
+      );
+    }
+    const lower = header.toLowerCase();
+    if (seen.has(lower)) {
+      throw new Error(
+        `${context} declares cors.exposeHeaders with the duplicate header "${lower}"`,
+      );
+    }
+    seen.add(lower);
+    if (CORS_OWNED_HEADERS.has(lower)) {
+      throw new Error(
+        `${context} declares cors.exposeHeaders with "${lower}": the cors declaration owns that header, so remove it from exposeHeaders`,
+      );
+    }
+    if (CORS_SAFELISTED_RESPONSE_HEADERS.has(lower)) {
+      throw new Error(
+        `${context} declares cors.exposeHeaders with "${lower}": browsers already expose that header cross-origin, so remove it from exposeHeaders`,
+      );
+    }
+    headers.push(lower);
+  }
+  return headers;
 }

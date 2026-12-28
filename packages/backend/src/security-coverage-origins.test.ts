@@ -64,19 +64,24 @@ describe("security hardening coverage origins", () => {
     const listeners = new Map<string, () => void>();
     const res = {
       end: () => {},
+      on: (name: string, listener: () => void) => {
+        listeners.set(name, listener);
+      },
       once: (name: string, listener: () => void) => {
         listeners.set(name, listener);
       },
       removeListener: (name: string) => {
         listeners.delete(name);
       },
+      flushHeaders: () => {},
       setHeader: () => {},
       statusCode: 0,
       writableEnded: false,
       write: () => true,
+      writeHead: () => {},
     };
     const sending = sendFetchResponse(
-      { method: "GET" } as never,
+      { method: "GET" },
       res as never,
       new Response(new ReadableStream<Uint8Array>({ start: () => {} })),
     );

@@ -57,7 +57,7 @@ describe("requirement typing", () => {
         expectTypeOf(value).toEqualTypeOf<number>();
         return { ok: true, value };
       });
-    expectTypeOf(dependent).toEqualTypeOf<Requirement<number, unknown>>();
+    expectTypeOf(dependent).toEqualTypeOf<Requirement<number>>();
   });
 
   it("makes explicit type arguments on the dependent form a compile error", () => {

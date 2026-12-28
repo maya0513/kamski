@@ -1,220 +1,305 @@
 import type {
   CsvOutput,
   NoContentOutput,
+  RawOutput,
   SocketOutput,
-  SseErrorData,
   SseEventOf,
   SseOutput,
   WithResponse,
 } from "@kamski-js/core";
 import type { Infer, Schema } from "@kamski-js/validation";
-import type { ServerSocket } from "../socket.ts";
-import { defineEndpointImpl } from "./endpoint-impl.ts";
-import type { Endpoint, InputOf, InputSpec, Method } from "./endpoint.ts";
+import type { Endpoint, EndpointTypes } from "./endpoint.ts";
 import type {
-  AnyEndpointOptions,
+  AnySchema,
   CsvEndpointOptions,
+  EmptyDeclaration,
+  EndpointHandler,
   EndpointOptions,
-  NoContentEndpointHandler,
-  NoContentEndpointOptions,
-  SchemaEndpointHandler,
-  SocketEndpointOptions,
-  SseEndpointOptions,
-} from "./endpoint-options.ts";
-import type {
+  HandlerResult,
   IdempotencyDeclaration,
-  WithIdempotencyErrors,
-  WithRateLimitErrors,
-} from "./idempotency-declaration.ts";
-import type { RateLimitDeclaration } from "./rate-limit.ts";
-import type {
-  DeclaredResponses,
+  InputSpec,
+  Method,
+  NoContentEndpointOptions,
   Requirement,
-  ResolvedValues,
-  ResponseHeadersDeclaration,
-} from "./requirements.ts";
+  ResolvedInput,
+  RateLimitDeclaration,
+  RequirementValues,
+  SocketEndpointOptions,
+  SocketHandle,
+  SseEndpointOptions,
+  SseErrorEvent,
+} from "./endpoint-options.ts";
+import { defineEndpointImpl } from "./endpoint-impl.ts";
+import type { RawEndpointOptions } from "./endpoint-declaration.ts";
+
+type ErrorBody<Declared> = Declared extends { schema: infer Inner }
+  ? ErrorBody<Inner>
+  : Declared extends { readonly _output?: infer Body }
+    ? NonNullable<Body>
+    : never;
+
+interface FrameworkError<Body> {
+  schema: Schema<Body>;
+}
+
+type MergeError<Declared, Body> = [Declared] extends [never]
+  ? FrameworkError<Body>
+  : { schema: Schema<ErrorBody<Declared> | Body> };
+
+type DeclaredErrors<Options> = Options extends { errors: infer Errors } ? Errors : EmptyDeclaration;
+
+export type EndpointErrors<Options> = {
+  [Status in keyof DeclaredErrors<Options>]: DeclaredErrors<Options>[Status];
+} & (Options extends { rateLimits: unknown }
+  ? { 429: FrameworkError<{ error: "rate_limited" }> }
+  : EmptyDeclaration) &
+  (Options extends { idempotency: unknown }
+    ? {
+        400: MergeError<
+          Options extends { errors: { 400: infer Declared } } ? Declared : never,
+          { error: "idempotency_key_invalid" | "idempotency_key_required" }
+        >;
+        409: MergeError<
+          Options extends { errors: { 409: infer Declared } } ? Declared : never,
+          { error: "idempotency_in_progress" }
+        >;
+        422: MergeError<
+          Options extends { errors: { 422: infer Declared } } ? Declared : never,
+          { error: "idempotency_key_reused" }
+        >;
+      }
+    : EmptyDeclaration);
+
+export interface DeclaredEndpointTypes<
+  Spec extends InputSpec,
+  Output,
+  Options,
+  MethodType extends Method,
+  Headers,
+> extends EndpointTypes {
+  errors: EndpointErrors<Options>;
+  idempotency: Options extends { idempotency: unknown } ? true : boolean;
+  input: Spec;
+  method: MethodType;
+  output: Output;
+  responseHeaders: Headers;
+}
+
+export type DeclaredEndpoint<
+  Spec extends InputSpec,
+  Output,
+  Ctx,
+  Options,
+  MethodType extends Method,
+  Headers,
+> = Endpoint<Ctx, DeclaredEndpointTypes<Spec, Output, Options, MethodType, Headers>>;
+
+type HeaderNamesOf<Headers> = keyof Headers & string;
+
+type OptionsShape<Errors, RateLimits, Idem> = { errors: Errors } & ([RateLimits] extends [
+  readonly unknown[],
+]
+  ? { rateLimits: RateLimits }
+  : EmptyDeclaration) &
+  ([Idem] extends [object] ? { idempotency: Idem } : EmptyDeclaration);
 
 export function defineEndpoint<
-  S extends InputSpec,
-  E extends Record<string, Schema<unknown>>,
+  Spec extends InputSpec,
+  Receive extends AnySchema,
+  Send extends AnySchema,
   Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends Schema<SseErrorData> | undefined,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Requires extends readonly Requirement<any, any>[],
+  const Errors,
+  const Headers,
+  const MethodType extends Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const RateLimits extends readonly RateLimitDeclaration<Spec, never>[] | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Idem extends IdempotencyDeclaration<Spec, never, Requires> | undefined,
 >(
-  options: SseEndpointOptions<S, E, R, Err, H, M>,
+  options: Omit<
+    SocketEndpointOptions<Spec, Receive, Send, Requires, Errors, Headers, Ctx, MethodType>,
+    "idempotency" | "rateLimits"
+  > & { idempotency?: Idem; rateLimits?: RateLimits },
   handler: (
-    input: InputOf<S>,
+    input: ResolvedInput<Spec>,
     ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
+    resolved: RequirementValues<Requires>,
+    socket: SocketHandle<Infer<Receive>, Infer<Send>>,
   ) =>
-    | AsyncIterable<SseEventOf<E>>
-    | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
-    | Promise<
-        | AsyncIterable<SseEventOf<E>>
-        | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
-      >,
-): Endpoint<S, SseOutput<E, Err>, Record<never, never>, H, false, M>;
+    | Promise<void | undefined>
+    | undefined
+    | void
+    | WithResponse<Promise<void> | undefined, NoInfer<HeaderNamesOf<Headers>>>,
+): DeclaredEndpoint<
+  Spec,
+  SocketOutput<Receive, Send>,
+  Ctx,
+  OptionsShape<Errors, RateLimits, Idem>,
+  MethodType,
+  Headers
+>;
 export function defineEndpoint<
-  S extends InputSpec,
+  Spec extends InputSpec,
+  Events extends Record<string, AnySchema>,
+  ErrorSchema extends AnySchema | undefined,
+  Ctx,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Requires extends readonly Requirement<any, any>[],
+  const Errors,
+  const Headers,
+  const MethodType extends Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const RateLimits extends readonly RateLimitDeclaration<Spec, never>[] | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Idem extends IdempotencyDeclaration<Spec, never, Requires> | undefined,
+>(
+  options: Omit<
+    SseEndpointOptions<Spec, Events, ErrorSchema, Requires, Errors, Headers, Ctx, MethodType>,
+    "idempotency" | "output" | "rateLimits"
+  > & {
+    idempotency?: Idem;
+    output: SseOutput<Events, ErrorSchema>;
+    rateLimits?: RateLimits;
+  },
+  handler: EndpointHandler<
+    Spec,
+    AsyncIterable<
+      | SseErrorEvent<ErrorSchema>
+      | SseEventOf<Events>
+      | { data: unknown; event: string; id?: string; retry?: number }
+    >,
+    Ctx,
+    Requires,
+    NoInfer<HeaderNamesOf<Headers>>
+  >,
+): DeclaredEndpoint<
+  Spec,
+  SseOutput<Events, ErrorSchema>,
+  Ctx,
+  OptionsShape<Errors, RateLimits, Idem>,
+  MethodType,
+  Headers
+>;
+export function defineEndpoint<
+  Spec extends InputSpec,
   Row,
   Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Requires extends readonly Requirement<any, any>[],
+  const Errors,
+  const Headers,
+  const MethodType extends Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const RateLimits extends readonly RateLimitDeclaration<Spec, never>[] | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Idem extends IdempotencyDeclaration<Spec, never, Requires> | undefined,
 >(
-  options: CsvEndpointOptions<S, Row, R, Err, H, Ctx, M>,
+  options: Omit<
+    CsvEndpointOptions<Spec, Row, Requires, Errors, Headers, Ctx, MethodType>,
+    "idempotency" | "rateLimits"
+  > & { idempotency?: Idem; rateLimits?: RateLimits },
+  handler: EndpointHandler<
+    Spec,
+    AsyncIterable<Row> | Iterable<Row>,
+    Ctx,
+    Requires,
+    NoInfer<HeaderNamesOf<Headers>>
+  >,
+): DeclaredEndpoint<
+  Spec,
+  CsvOutput<Row>,
+  Ctx,
+  OptionsShape<Errors, RateLimits, Idem>,
+  MethodType,
+  Headers
+>;
+export function defineEndpoint<
+  Spec extends InputSpec,
+  Ctx,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Requires extends readonly Requirement<any, any>[],
+  const Errors,
+  const Headers,
+  const MethodType extends Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const RateLimits extends readonly RateLimitDeclaration<Spec, never>[] | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Idem extends IdempotencyDeclaration<Spec, never, Requires> | undefined,
+>(
+  options: Omit<
+    NoContentEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType>,
+    "idempotency" | "rateLimits"
+  > & { idempotency?: Idem; rateLimits?: RateLimits },
+  handler: EndpointHandler<Spec, undefined, Ctx, Requires, NoInfer<HeaderNamesOf<Headers>>>,
+): DeclaredEndpoint<
+  Spec,
+  NoContentOutput,
+  Ctx,
+  OptionsShape<Errors, RateLimits, Idem>,
+  MethodType,
+  Headers
+>;
+export function defineEndpoint<
+  Spec extends InputSpec,
+  Ctx,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Requires extends readonly Requirement<any, any>[],
+  const Errors,
+  const Headers,
+  const MethodType extends Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const RateLimits extends readonly RateLimitDeclaration<Spec, never>[] | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Idem extends IdempotencyDeclaration<Spec, never, Requires> | undefined,
+>(
+  options: Omit<
+    EndpointOptions<Spec, unknown, Requires, Errors, Headers, Ctx, MethodType>,
+    "idempotency" | "rateLimits"
+  > & { idempotency?: Idem; output: RawOutput; rateLimits?: RateLimits },
   handler: (
-    input: InputOf<S>,
+    input: ResolvedInput<Spec>,
     ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
+    resolved: RequirementValues<Requires>,
   ) =>
-    | Iterable<Row>
-    | AsyncIterable<Row>
-    | WithResponse<Iterable<Row> | AsyncIterable<Row>, keyof NoInfer<H> & string>
-    | Promise<
-        | Iterable<Row>
-        | AsyncIterable<Row>
-        | WithResponse<Iterable<Row> | AsyncIterable<Row>, keyof NoInfer<H> & string>
-      >,
-): Endpoint<S, CsvOutput<Row>, Err, H, false, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  Receive extends Schema<unknown>,
-  Send extends Schema<unknown>,
+    | Promise<HandlerResult<Response, NoInfer<HeaderNamesOf<Headers>>>>
+    | HandlerResult<Response, NoInfer<HeaderNamesOf<Headers>>>,
+): DeclaredEndpoint<
+  Spec,
+  RawOutput,
   Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
->(
-  options: SocketEndpointOptions<S, Receive, Send, R, H>,
-  handler: (
-    input: InputOf<S>,
-    ctx: Readonly<Ctx>,
-    resolved: ResolvedValues<R>,
-    socket: ServerSocket<Infer<Receive>, Infer<Send>>,
-  ) => void | Promise<void> | WithResponse<undefined | Promise<void>, keyof NoInfer<H> & string>,
-): Endpoint<S, SocketOutput<Receive, Send>, Record<never, never>, H, false, "GET">;
+  OptionsShape<Errors, RateLimits, Idem>,
+  MethodType,
+  Headers
+>;
 export function defineEndpoint<
-  S extends InputSpec,
+  Spec extends InputSpec,
+  OutputValue,
   Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Requires extends readonly Requirement<any, any>[],
+  const Errors,
+  const Headers,
+  const MethodType extends Method,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const RateLimits extends readonly RateLimitDeclaration<Spec, never>[] | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const Idem extends IdempotencyDeclaration<Spec, never, Requires> | undefined,
 >(
-  options: NoContentEndpointOptions<S, R, Err, H, Ctx, M> & {
-    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency: IdempotencyDeclaration<S, Ctx, R>;
-  },
-  handler: NoContentEndpointHandler<S, Ctx, R, H>,
-): Endpoint<S, NoContentOutput, WithRateLimitErrors<WithIdempotencyErrors<Err, true>>, H, true, M>;
-export function defineEndpoint<
-  S extends InputSpec,
+  options: Omit<
+    EndpointOptions<Spec, OutputValue, Requires, Errors, Headers, Ctx, MethodType>,
+    "idempotency" | "rateLimits"
+  > & { idempotency?: Idem; rateLimits?: RateLimits },
+  handler: EndpointHandler<Spec, OutputValue, Ctx, Requires, NoInfer<HeaderNamesOf<Headers>>>,
+): DeclaredEndpoint<
+  Spec,
+  OutputValue,
   Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: NoContentEndpointOptions<S, R, Err, H, Ctx, M> & {
-    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency?: undefined;
-  },
-  handler: NoContentEndpointHandler<S, Ctx, R, H>,
-): Endpoint<S, NoContentOutput, WithRateLimitErrors<Err>, H, false, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: NoContentEndpointOptions<S, R, Err, H, Ctx, M> & {
-    rateLimits?: undefined;
-    idempotency: IdempotencyDeclaration<S, Ctx, R>;
-  },
-  handler: NoContentEndpointHandler<S, Ctx, R, H>,
-): Endpoint<S, NoContentOutput, WithIdempotencyErrors<Err, true>, H, true, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: NoContentEndpointOptions<S, R, Err, H, Ctx, M> & {
-    rateLimits?: undefined;
-    idempotency?: undefined;
-  },
-  handler: NoContentEndpointHandler<S, Ctx, R, H>,
-): Endpoint<S, NoContentOutput, Err, H, false, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx, M> & {
-    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency: IdempotencyDeclaration<S, Ctx, R>;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, WithRateLimitErrors<WithIdempotencyErrors<Err, true>>, H, true, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx, M> & {
-    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
-    idempotency?: undefined;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, WithRateLimitErrors<Err>, H, false, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx, M> & {
-    rateLimits?: undefined;
-    idempotency: IdempotencyDeclaration<S, Ctx, R>;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, WithIdempotencyErrors<Err, true>, H, true, M>;
-export function defineEndpoint<
-  S extends InputSpec,
-  O,
-  Ctx,
-  const R extends readonly Requirement<unknown, Ctx>[],
-  const Err extends DeclaredResponses = Record<never, never>,
-  const H extends ResponseHeadersDeclaration = Record<never, never>,
-  const M extends Method = Method,
->(
-  options: EndpointOptions<S, O, R, Err, H, Ctx, M> & {
-    rateLimits?: undefined;
-    idempotency?: undefined;
-  },
-  handler: SchemaEndpointHandler<S, O, Ctx, R, H>,
-): Endpoint<S, O, Err, H, false, M>;
-export function defineEndpoint(
-  options: AnyEndpointOptions,
-  handler: (...args: never[]) => unknown,
-): Endpoint {
-  return defineEndpointImpl(options, handler);
+  OptionsShape<Errors, RateLimits, Idem>,
+  MethodType,
+  Headers
+>;
+export function defineEndpoint(options: unknown, handler: unknown): Endpoint {
+  return defineEndpointImpl(options as RawEndpointOptions, handler);
 }

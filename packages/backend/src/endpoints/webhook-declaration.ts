@@ -1,114 +1,85 @@
 import { isHttpToken } from "@kamski-js/core/internal";
-import { mediaEssence } from "@kamski-js/validation/internal";
+import type { WebhookDeclaration } from "./endpoint-options.ts";
+import { isRecordValue } from "./declaration-checks-schema.ts";
 
-export interface WebhookVerifyArgs<Ctx> {
-  ctx: Readonly<Ctx>;
-  headers: Headers;
-  rawBody: Uint8Array<ArrayBuffer>;
-  signature: string;
-}
+const SUPPORTED_CONTENT_TYPES = new Set([
+  "application/json",
+  "application/x-www-form-urlencoded",
+  "text/plain",
+]);
 
-export interface WebhookDeclaration<Ctx = unknown> {
-  contentType: string;
-  signatureHeader: string;
-  verify(args: WebhookVerifyArgs<Ctx>): boolean | Promise<boolean>;
-}
-
-export interface RuntimeWebhook {
-  contentType: string;
-  signatureHeader: string;
-  verify: unknown;
-}
-
-const DECLARATION_KEYS = new Set(["contentType", "signatureHeader", "verify"]);
-
-const RESERVED_SIGNATURE_HEADERS: ReadonlySet<string> = new Set([
+const TRANSPORT_OWNED_HEADERS = new Set([
   "connection",
   "content-length",
   "content-type",
   "cookie",
   "host",
+  "keep-alive",
   "origin",
   "referer",
+  "te",
+  "trailer",
   "transfer-encoding",
   "upgrade",
 ]);
 
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function supportedContentType(contentType: string): boolean {
-  return (
-    contentType === "application/json" ||
-    contentType === "application/x-www-form-urlencoded" ||
-    contentType === "text/plain" ||
-    /^[^/]+\/[^/]+\+json$/u.test(contentType)
-  );
-}
-
-function assertContentType(value: Record<string, unknown>, context: string): string {
-  const declared = value.contentType;
-  if (typeof declared !== "string") {
-    throw new TypeError(
-      `${context} declares webhook.contentType outside a string: declare the media type the provider sends, such as "application/json", "application/x-www-form-urlencoded", or "text/plain"`,
-    );
-  }
-  const contentType = mediaEssence(declared);
-  if (contentType !== declared.toLowerCase() || !supportedContentType(contentType)) {
-    throw new Error(
-      `${context} declares webhook.contentType ${JSON.stringify(declared)}: declare one supported media type essence without parameters, "application/json", a "+json" media type, "application/x-www-form-urlencoded", or "text/plain", so the framework knows how to parse the verified bytes`,
-    );
-  }
-  return contentType;
-}
-
-function assertSignatureHeader(value: Record<string, unknown>, context: string): string {
-  const declared = value.signatureHeader;
-  if (typeof declared !== "string") {
-    throw new TypeError(
-      `${context} declares webhook.signatureHeader outside a string: declare the header the provider signs in, such as "x-signature"`,
-    );
-  }
-  const signatureHeader = declared.toLowerCase();
-  if (
-    !isHttpToken(declared) ||
-    RESERVED_SIGNATURE_HEADERS.has(signatureHeader) ||
-    signatureHeader.startsWith("sec-")
-  ) {
-    throw new Error(
-      `${context} declares webhook.signatureHeader ${JSON.stringify(declared)}: declare a provider signature header name such as "x-signature"; headers the transport or browser owns cannot carry the signature`,
-    );
-  }
-  return signatureHeader;
-}
-
 export function assertWebhookDeclaration(
-  value: unknown,
+  declaration: unknown,
   context: string,
-): RuntimeWebhook | undefined {
-  if (value === undefined) {
+): WebhookDeclaration | undefined {
+  if (declaration === undefined) {
     return undefined;
   }
-  if (!isObjectLike(value)) {
+  if (!isRecordValue(declaration)) {
     throw new TypeError(
       `${context} declares webhook as a non-object: declare { contentType, signatureHeader, verify } beside the payload schema in input.body`,
     );
   }
-  for (const key of Object.keys(value)) {
-    if (!DECLARATION_KEYS.has(key)) {
-      throw new Error(
-        `${context} declares webhook with an unknown field "${key}": known fields are ${[...DECLARATION_KEYS].join(", ")}, and the payload schema belongs in input.body`,
-      );
-    }
-  }
-  const contentType = assertContentType(value, context),
-    signatureHeader = assertSignatureHeader(value, context),
-    { verify } = value;
-  if (typeof verify !== "function") {
-    throw new TypeError(
-      `${context} declares webhook.verify outside a function: declare verify as a function receiving { rawBody, signature, headers, ctx } and returning true only when the signature matches the raw bytes`,
+  const unknown = Object.keys(declaration).find(
+    (key) => !["contentType", "signatureHeader", "verify"].includes(key),
+  );
+  if (unknown !== undefined) {
+    throw new Error(
+      `${context} declares webhook with an unknown field "${unknown}": known fields are contentType, signatureHeader, verify, and the payload schema belongs in input.body`,
     );
   }
-  return Object.freeze({ contentType, signatureHeader, verify });
+  if (typeof declaration.contentType !== "string") {
+    throw new TypeError(`${context} declares webhook.contentType outside a string`);
+  }
+  const contentType = declaration.contentType.trim().toLowerCase();
+  if (contentType.includes(";")) {
+    throw new Error(
+      `${context} declares webhook.contentType "${declaration.contentType}": declare the media type essence without parameters`,
+    );
+  }
+  if (
+    !SUPPORTED_CONTENT_TYPES.has(contentType) &&
+    !/^application\/[!#$%&'*+\-.^_`|~0-9a-z]+\+json$/u.test(contentType)
+  ) {
+    throw new Error(
+      `${context} declares webhook.contentType "${declaration.contentType}": declare one supported media type essence (application/json, an application/*+json type, application/x-www-form-urlencoded, or text/plain)`,
+    );
+  }
+  if (typeof declaration.signatureHeader !== "string") {
+    throw new TypeError(`${context} declares webhook.signatureHeader outside a string`);
+  }
+  if (!isHttpToken(declaration.signatureHeader)) {
+    throw new Error(
+      `${context} declares webhook.signatureHeader "${declaration.signatureHeader}": declare the provider signature header name`,
+    );
+  }
+  const signatureHeader = declaration.signatureHeader.toLowerCase();
+  if (TRANSPORT_OWNED_HEADERS.has(signatureHeader) || signatureHeader.startsWith("sec-")) {
+    throw new Error(
+      `${context} declares webhook.signatureHeader "${signatureHeader}": declare a provider signature header name such as "x-signature"; headers the transport or browser owns cannot carry the signature`,
+    );
+  }
+  if (typeof declaration.verify !== "function") {
+    throw new TypeError(`${context} declares webhook.verify outside a function`);
+  }
+  return {
+    contentType,
+    signatureHeader,
+    verify: declaration.verify as WebhookDeclaration["verify"],
+  };
 }
