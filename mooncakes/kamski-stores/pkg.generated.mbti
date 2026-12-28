@@ -1,0 +1,360 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-stores"
+
+import {
+  "maya0513/kamski-core",
+  "maya0513/kamski-validation",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn require_atomicity(Atomicity, Atomicity, String) -> Result[Unit, @kamski-validation.DeclarationError]
+
+pub fn require_scope(Scope?, String) -> Result[Scope, @kamski-validation.DeclarationError]
+
+pub fn require_scope_at_least(Scope, Scope, String) -> Result[Unit, @kamski-validation.DeclarationError]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Atomicity {
+  Transactional
+  SingleProcess
+}
+pub fn Atomicity::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ChangeOutcome {
+  Changed(Int64)
+  CredentialChanged
+}
+
+pub(all) enum ClaimOutcome {
+  Won
+  Existing(IdempotencyRecord)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CredentialRecord {
+  user_id : String
+  password_hash : String?
+  epoch : Int64
+}
+
+pub struct Deferred[T] {
+  declared_scope : Scope
+  bound : @ref.Ref[T?]
+  scope_of : (T) -> Scope
+}
+pub fn[T] Deferred::bind(Self[T], T) -> Result[Unit, @kamski-validation.DeclarationError]
+pub fn[T] Deferred::get(Self[T]) -> Result[T, StoreError]
+pub fn[T] Deferred::new(Scope, (T) -> Scope) -> Self[T]
+pub fn[T] Deferred::scope(Self[T]) -> Scope
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IdempotencyRecord {
+  key : String
+  claim_id : String
+  fingerprint : String
+  completed : Bool
+  response : StoredResponse?
+  created_at_ms : Int64
+  expires_at_ms : Int64
+}
+pub fn IdempotencyRecord::clone(Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct InvalidArgument {
+  argument : String
+  cause : String
+  fix : String
+}
+
+pub(all) enum JobClaimOutcome {
+  Won
+  Existing(JobDedupeRecord)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct JobDedupeRecord {
+  key : String
+  claim_id : String
+  fingerprint : String
+  job_id : String
+  created_at_ms : Int64
+  expires_at_ms : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MailEntry {
+  id : String
+  idempotency_key : String
+  to : String
+  subject : String
+  body : String?
+  status : MailStatus
+  attempts : Int32
+  next_attempt_at_ms : Int64
+  lease_owner : String?
+  lease_expires_at_ms : Int64?
+  last_error : String?
+  created_at_ms : Int64
+}
+pub fn MailEntry::pending(id~ : String, idempotency_key~ : String, to~ : String, subject~ : String, body~ : String, now_ms~ : Int64) -> Self
+
+pub(all) enum MailOutcome {
+  Sent(Bool)
+  Failed(String, Int64)
+  DeadLetter(String)
+  Cancelled
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MailStatus {
+  Pending
+  Claimed
+  Sent
+  DeadLetter
+  Cancelled
+}
+
+pub struct ManualClock {
+  current : @ref.Ref[Int64]
+}
+pub fn ManualClock::advance(Self, Int64) -> Unit
+pub fn ManualClock::new(Int64) -> Self
+pub fn ManualClock::set(Self, Int64) -> Unit
+pub impl Clock for ManualClock
+
+pub struct MemoryKv {
+  capacity : Int32
+  entries : @ref.Ref[Array[(String, @json.Json)]]
+}
+pub fn MemoryKv::delete(Self, String) -> Bool
+pub fn MemoryKv::get(Self, String) -> @json.Json?
+pub fn MemoryKv::length(Self) -> Int32
+pub fn MemoryKv::new(Int32) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn MemoryKv::put(Self, String, @json.Json) -> Unit
+pub fn MemoryKv::scope(Self) -> Scope
+
+pub struct MemoryState {
+  sessions : Array[(String, @json.Json)]
+  rate_events : Array[(String, Array[Int64])]
+  idempotency : Array[IdempotencyRecord]
+  job_dedupe : Array[JobDedupeRecord]
+  auth_state : Array[(String, (@json.Json, Int64))]
+  mail : Array[MailEntry]
+  reset_tokens : Array[ResetToken]
+  credentials : Array[CredentialRecord]
+  objects : Array[ObjectRecord]
+  page_cache : Array[(String, @json.Json)]
+  tag_generations : Array[(String, Int64)]
+  mut tag_epoch : Int64
+}
+
+pub struct MemoryStore {
+  state : @ref.Ref[MemoryState]
+  max_entries : Int32
+  max_object_bytes : Int64
+  max_tracked_tags : Int32
+}
+pub fn MemoryStore::new(max_entries? : Int32, max_object_bytes? : Int64, max_tracked_tags? : Int32) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn MemoryStore::restore_raw_page_cache(Self, String, @json.Json) -> Unit
+pub fn MemoryStore::restore_raw_session(Self, String, @json.Json) -> Unit
+pub impl AuthStateStore for MemoryStore
+pub impl IdempotencyStore for MemoryStore
+pub impl JobDedupeStore for MemoryStore
+pub impl MailOutboxStore for MemoryStore
+pub impl ObjectStore for MemoryStore
+pub impl PageCacheStore for MemoryStore
+pub impl PasswordChangeStore for MemoryStore
+pub impl PasswordResetStore for MemoryStore
+pub impl RateLimitStore for MemoryStore
+pub impl SessionStore for MemoryStore
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ObjectPage {
+  keys : Array[String]
+  next_cursor : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ObjectRecord {
+  key : String
+  bytes : Bytes
+  content_type : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PageCacheEntry {
+  key : String
+  status : Int32
+  headers : @kamski-core.Headers
+  body : Bytes
+  stored_at_ms : Int64
+  ttl_ms : Int64
+  tags : Array[String]
+}
+pub fn PageCacheEntry::clone(Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RateLimitDecision {
+  allowed : Bool
+  remaining : Int32
+  retry_after_ms : Int64
+}
+
+pub struct ResetToken {
+  token_hash : String
+  user_id : String
+  created_at_ms : Int64
+  expires_at_ms : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Scope {
+  Process
+  Host
+  Shared
+}
+pub fn Scope::parse(String) -> Result[Self, @kamski-validation.DeclarationError]
+pub fn Scope::to_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SessionRecord {
+  id : String
+  data : @json.Json
+  created_at_ms : Int64
+  expires_at_ms : Int64
+}
+pub fn SessionRecord::clone(Self) -> Self
+
+#derive(@debug.Debug)
+pub(all) enum StoreError {
+  Unavailable(String)
+  Corrupt(String)
+  InvalidArgument(InvalidArgument)
+}
+pub fn StoreError::kind_name(Self) -> String
+pub fn StoreError::message(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct StoredResponse {
+  status : Int32
+  headers : @kamski-core.Headers
+  body : Bytes
+}
+pub fn StoredResponse::clone(Self) -> Self
+
+pub struct SystemClock {
+}
+pub fn SystemClock::new() -> Self
+pub impl Clock for SystemClock
+
+pub struct SystemRandom {
+}
+pub fn SystemRandom::new() -> Self
+pub impl RandomSource for SystemRandom
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TagSnapshot {
+  epoch : Int64
+  generations : Array[(String, Int64)]
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait AuthStateStore {
+  fn scope(Self) -> Scope
+  async fn put(Self, String, @json.Json, Int64, Int64) -> Result[Unit, StoreError]
+  async fn take(Self, String, Int64) -> Result[@json.Json?, StoreError]
+  async fn delete(Self, String) -> Result[Unit, StoreError]
+}
+
+pub(open) trait Clock {
+  fn now_ms(Self) -> Int64
+}
+
+pub(open) trait IdempotencyStore {
+  fn scope(Self) -> Scope
+  async fn claim(Self, String, String, String, Int64, Int64) -> Result[ClaimOutcome, StoreError]
+  async fn complete(Self, String, String, StoredResponse, Int64, Int64) -> Result[Bool, StoreError]
+  async fn release(Self, String, String) -> Result[Bool, StoreError]
+  async fn get(Self, String, Int64) -> Result[IdempotencyRecord?, StoreError]
+}
+
+pub(open) trait JobDedupeStore {
+  fn scope(Self) -> Scope
+  async fn claim(Self, String, String, String, String, Int64, Int64) -> Result[JobClaimOutcome, StoreError]
+  async fn release(Self, String, String) -> Result[Bool, StoreError]
+  async fn get(Self, String, Int64) -> Result[JobDedupeRecord?, StoreError]
+}
+
+pub(open) trait MailOutboxStore {
+  fn scope(Self) -> Scope
+  async fn insert_if_absent(Self, MailEntry) -> Result[MailEntry, StoreError]
+  async fn claim_due(Self, Int64, String, Int64, Int32) -> Result[Array[MailEntry], StoreError]
+  async fn record_outcome(Self, String, String, MailOutcome, Int64) -> Result[Bool, StoreError]
+  async fn get(Self, String) -> Result[MailEntry?, StoreError]
+  async fn requeue(Self, String, Int64) -> Result[Bool, StoreError]
+  async fn quarantine(Self, String, String) -> Result[Bool, StoreError]
+  async fn clear_body(Self, String) -> Result[Bool, StoreError]
+}
+
+pub(open) trait ObjectStore {
+  fn scope(Self) -> Scope
+  async fn put(Self, String, Bytes, String?) -> Result[Unit, StoreError]
+  async fn get(Self, String) -> Result[ObjectRecord?, StoreError]
+  async fn delete(Self, String) -> Result[Bool, StoreError]
+  async fn list(Self, String, String?, Int32) -> Result[ObjectPage, StoreError]
+}
+
+pub(open) trait PageCacheStore {
+  fn scope(Self) -> Scope
+  async fn snapshot(Self, Array[String]) -> Result[TagSnapshot, StoreError]
+  async fn put(Self, PageCacheEntry, TagSnapshot, Int64) -> Result[Unit, StoreError]
+  async fn get(Self, String, Int64) -> Result[PageCacheEntry?, StoreError]
+  async fn bump_tag(Self, String) -> Result[Unit, StoreError]
+  async fn delete(Self, String) -> Result[Bool, StoreError]
+}
+
+pub(open) trait PasswordChangeStore {
+  fn scope(Self) -> Scope
+  fn atomicity(Self) -> Atomicity
+  async fn change(Self, String, String?, String, Int64) -> Result[ChangeOutcome, StoreError]
+  async fn get_credential(Self, String) -> Result[CredentialRecord?, StoreError]
+}
+
+pub(open) trait PasswordResetStore {
+  fn scope(Self) -> Scope
+  fn atomicity(Self) -> Atomicity
+  async fn issue(Self, String, String, Int64, Int64, MailEntry?) -> Result[Unit, StoreError]
+  async fn redeem(Self, String, String, Int64) -> Result[String?, StoreError]
+  async fn invalidate_user(Self, String) -> Result[Unit, StoreError]
+  async fn get_credential(Self, String) -> Result[CredentialRecord?, StoreError]
+  async fn put_credential(Self, CredentialRecord) -> Result[Unit, StoreError]
+}
+
+pub(open) trait RandomSource {
+  fn bytes(Self, Int32) -> Bytes
+}
+
+pub(open) trait RateLimitStore {
+  fn scope(Self) -> Scope
+  async fn consume(Self, String, Int32, Int64, Int64) -> Result[RateLimitDecision, StoreError]
+  async fn peek(Self, String, Int32, Int64, Int64) -> Result[RateLimitDecision, StoreError]
+  async fn record(Self, String, Int64, Int64) -> Result[Unit, StoreError]
+  async fn reset(Self, String) -> Result[Unit, StoreError]
+}
+
+pub(open) trait SessionStore {
+  fn scope(Self) -> Scope
+  async fn create(Self, SessionRecord) -> Result[Unit, StoreError]
+  async fn read(Self, String, Int64) -> Result[SessionRecord?, StoreError]
+  async fn update_if_present(Self, String, @json.Json, Int64, Int64) -> Result[Bool, StoreError]
+  async fn delete(Self, String) -> Result[Unit, StoreError]
+}

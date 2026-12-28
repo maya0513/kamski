@@ -16,3 +16,4 @@ packages/*/src/.tmp-*/
 .dev.vars*
 .kamski-cloudflare-stash/
 .local/
+mooncakes/.mooncakes/

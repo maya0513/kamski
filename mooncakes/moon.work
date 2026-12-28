@@ -1,4 +1,5 @@
 members = [
   "kamski-validation",
   "kamski-core",
+  "kamski-stores",
 ]
