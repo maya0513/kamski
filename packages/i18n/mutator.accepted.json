@@ -13,7 +13,7 @@
   },
   "12rtodywa1u": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/message.ts:16:28 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
+    "where": "src/message.ts:21:28 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
   },
   "13ftbozq61v": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -21,15 +21,15 @@
   },
   "141w49yx344": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/config.ts:233:77 \"/\" -> \"\""
+    "where": "src/config.ts:259:77 \"/\" -> \"\""
   },
   "14vg6vttfq6": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
-    "where": "src/format.ts:39:12 \"\" -> \"Stryker was here!\""
+    "where": "src/format.ts:22:12 \"\" -> \"Stryker was here!\""
   },
   "15hd1s8t7jj": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
-    "where": "src/format.ts:38:29 { return \"\"; } -> {}"
+    "where": "src/format.ts:21:29 { return \"\"; } -> {}"
   },
   "164eowxrxpr": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -133,7 +133,7 @@
   },
   "272ahw39aa0": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
-    "where": "src/format.ts:28:9 value !== undefined -> true"
+    "where": "src/format.ts:25:9 value !== undefined -> true"
   },
   "27eddzpjuey": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -185,7 +185,7 @@
   },
   "cli7u7cae3": {
     "reason": "等価: 既定ロケール自身をフォールバック先や検査対象に含めても、同じ辞書との比較になるため結果は変わらない",
-    "where": "src/message.ts:121:57 entry !== config.defaultLocale -> true"
+    "where": "src/message.ts:180:57 entry !== config.defaultLocale -> true"
   },
   "f4ba2xrbpl": {
     "reason": "等価: readWord が前後の空白を trim するため、先行する空白を飛ばすかどうかで名前・型と読み取り位置は変わらない",

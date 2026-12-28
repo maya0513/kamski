@@ -17,7 +17,7 @@
   },
   "1z3pamyr5po": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/messages.ts:36:21 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
+    "where": "src/messages.ts:40:21 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
   },
   "2d3iz4mr6ab": {
     "reason": "等価: application/json の早期 return は高速化のためだけにあり、汎用経路でも同じ文字列を返す",
