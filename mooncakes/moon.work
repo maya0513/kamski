@@ -8,4 +8,5 @@ members = [
   "kamski-content",
   "kamski-frontend",
   "kamski-runtime",
+  "kamski-example-halls",
 ]

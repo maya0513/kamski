@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "maya0513/kamski-example-halls"
+
+import {
+  "maya0513/kamski-backend",
+  "maya0513/kamski-core",
+  "maya0513/kamski-runtime",
+  "maya0513/kamski-validation",
+}
+
+// Values
+pub async fn halls_app(secret~ : Bytes, site? : @kamski-core.SiteOrigin?, origin_scheme? : String, password_iterations? : Int32?) -> Result[HallsApp, @kamski-validation.DeclarationError]
+
+// Errors
+
+// Types and methods
+type Booking
+
+type Hall
+
+pub struct HallsApp {
+  app : @kamski-runtime.App
+}
+pub async fn HallsApp::dispatch(Self, @kamski-core.Request, @kamski-backend.DispatchContext) -> @kamski-core.Response
+
+// Type aliases
+
+// Traits
