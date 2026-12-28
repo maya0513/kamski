@@ -101,3 +101,177 @@ impl JobProducer for WrappedProducer {
         self.inner.drain(now_ms)
     }
 }
+
+/// A producer that claims idempotent-job dedupe in an external
+/// `JobDedupeStore` before delegating the enqueue, for transports
+/// whose own queue cannot dedupe across processes (spec B-42).
+/// The declaration set is shared with the queue so the policy
+/// (scope, retentions, mismatch) is read from the same declaration
+/// the handler was declared with, never restated.
+///
+/// The claim is a lease of `retain_pending_ms`. The runtime that
+/// runs the job calls `complete` or `release` when it finishes;
+/// until then, and if it never does, the lease expiry is what
+/// frees the key. A duplicate observed here never reaches the
+/// inner producer. Schedule occurrence and overlap claims belong
+/// to the queue that fires schedules (`MemoryQueue::with_dedupe_store`),
+/// not to a send-only producer.
+pub struct DedupingProducer {
+    jobs: crate::jobs::Jobs,
+    inner: Arc<dyn JobProducer>,
+    store: Arc<dyn kamski_stores::JobDedupeStore>,
+    claims: std::sync::Mutex<Vec<(String, crate::queue_dedupe::DedupeClaim)>>,
+}
+
+impl DedupingProducer {
+    pub fn new(
+        jobs: crate::jobs::Jobs,
+        inner: Arc<dyn JobProducer>,
+        store: Arc<dyn kamski_stores::JobDedupeStore>,
+    ) -> Result<DedupingProducer, DeclarationError> {
+        crate::queue_dedupe::check_external_leases(&jobs, "deduping producer")?;
+        Ok(DedupingProducer {
+            jobs,
+            inner,
+            store,
+            claims: std::sync::Mutex::new(Vec::new()),
+        })
+    }
+
+    /// The scope the dedupe guarantee holds at: the store's
+    /// declared scope.
+    pub fn dedupe_scope(&self) -> kamski_stores::Scope {
+        self.store.scope()
+    }
+
+    fn take_claim(&self, job: &str, key: &str) -> Option<crate::queue_dedupe::DedupeClaim> {
+        let policy = self.jobs.job(job)?.idempotency?;
+        let store_key = crate::queue_dedupe::job_key(policy.queue_scope, job, key);
+        let mut claims = self.claims.lock().expect("claims lock is not poisoned");
+        let index = claims.iter().position(|(k, _)| *k == store_key)?;
+        Some(claims.remove(index).1)
+    }
+
+    /// Record completion for a job this producer enqueued, keeping
+    /// the claim for the declared completed retention. Answers
+    /// `false` when no live claim is held here (already settled,
+    /// or the lease was taken over); the store's own verdict is
+    /// the same shape.
+    pub fn complete(&self, job: &str, key: &str) -> Result<bool, JobError> {
+        let Some(claim) = self.take_claim(job, key) else {
+            return Ok(false);
+        };
+        self.store
+            .complete(&claim.key, &claim.claim_id, claim.retain_completed_ms)
+            .map_err(|error| {
+                JobError(format!(
+                    "job {job:?} dedupe completion could not be recorded ({error}); \
+                     the claim lease expiry will free the key"
+                ))
+            })
+    }
+
+    /// Release a claim without completing, for example when the
+    /// job dead-lettered, so it can be enqueued again at once.
+    pub fn release(&self, job: &str, key: &str) -> Result<bool, JobError> {
+        let Some(claim) = self.take_claim(job, key) else {
+            return Ok(false);
+        };
+        self.store
+            .release(&claim.key, &claim.claim_id)
+            .map_err(|error| {
+                JobError(format!(
+                    "job {job:?} dedupe release could not be recorded ({error}); \
+                 the claim lease expiry will free the key"
+                ))
+            })
+    }
+}
+
+impl JobProducer for DedupingProducer {
+    fn enqueue(
+        &self,
+        job: &str,
+        payload: Value,
+        options: EnqueueOptions,
+        now_ms: u64,
+    ) -> Result<EnqueueResult, JobError> {
+        let Some(decl) = self.jobs.job(job) else {
+            // Let the inner producer answer for undeclared jobs the
+            // same way it would without this wrapper.
+            return self.inner.enqueue(job, payload, options, now_ms);
+        };
+        let Some(policy) = decl.idempotency else {
+            return self.inner.enqueue(job, payload, options, now_ms);
+        };
+        let Some(key) = options.idempotency_key.clone() else {
+            return Err(JobError(format!(
+                "job {job:?} declares idempotency, so enqueue must supply an \
+                 idempotency key"
+            )));
+        };
+        let validated = crate::jobs::validate_job_payload(decl, &payload)?;
+        let fingerprint = crate::queue_dedupe::fingerprint(&validated);
+        let store_key = crate::queue_dedupe::job_key(policy.queue_scope, job, &key);
+        let outcome = crate::queue_dedupe::claim(
+            &self.store,
+            store_key.clone(),
+            Some(&fingerprint),
+            crate::queue_dedupe::claim_id(job),
+            policy.retain_pending_ms,
+            policy.retain_completed_ms,
+            &format!("job {job:?} enqueue"),
+        )?;
+        let claim = match outcome {
+            crate::queue_dedupe::ClaimOutcome::Claimed(claim) => claim,
+            crate::queue_dedupe::ClaimOutcome::Duplicate {
+                claim_id: winner,
+                fingerprint: winner_fingerprint,
+            } => {
+                if winner_fingerprint.as_deref() != Some(fingerprint.as_str())
+                    && policy.on_payload_mismatch == crate::jobs::PayloadMismatch::Reject
+                {
+                    return Err(JobError(format!(
+                        "idempotency key {key:?} for job {job:?} was already used \
+                         with a different payload; use a new key for a different job"
+                    )));
+                }
+                return Ok(EnqueueResult::Duplicate {
+                    id: winner,
+                    idempotency_key: key,
+                });
+            }
+        };
+        match self.inner.enqueue(job, payload, options, now_ms) {
+            Ok(result) => {
+                self.claims
+                    .lock()
+                    .expect("claims lock is not poisoned")
+                    .push((store_key, claim));
+                Ok(result)
+            }
+            Err(error) => {
+                // Nothing was enqueued; the claim must not block a
+                // retry.
+                let _ = self.store.release(&claim.key, &claim.claim_id);
+                Err(error)
+            }
+        }
+    }
+
+    fn delay_policy(&self) -> DelayPolicy {
+        self.inner.delay_policy()
+    }
+
+    fn dead_letters(&self, now_ms: u64) -> Option<Vec<crate::queue::DeadLetter>> {
+        self.inner.dead_letters(now_ms)
+    }
+
+    fn pending_count(&self) -> Option<usize> {
+        self.inner.pending_count()
+    }
+
+    fn drain(&self, now_ms: u64) -> Option<Vec<crate::queue::JobRunOutcome>> {
+        self.inner.drain(now_ms)
+    }
+}

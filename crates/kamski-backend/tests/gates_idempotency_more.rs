@@ -196,6 +196,11 @@ fn openapi_carries_gate_extensions_and_framework_responses() {
                 .method("POST")
                 .path("/orders")
                 .requires(vec![Box::new(SessionCsrf)])
+                .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+                    "session",
+                    "session",
+                    kamski_stores::Scope::Shared,
+                )])
                 .body(object(vec![("item", string())]))
                 .output(object(vec![("ok", boolean())]))
                 .rate_limit(RateLimit::new(
@@ -336,6 +341,11 @@ fn principal_from_resolved_and_cookies_on_gate_responses() {
                 .method("POST")
                 .path("/bookings")
                 .requires(vec![Box::new(SessionCsrf)])
+                .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+                    "session",
+                    "session",
+                    kamski_stores::Scope::Shared,
+                )])
                 .output(object(vec![("ok", boolean())]))
                 .rate_limit(RateLimit::new(1, 60, Arc::new(MemoryRateLimitStore::new())))
                 .idempotency(EndpointIdempotency::new(

@@ -55,6 +55,7 @@ pub struct JobIdempotency {
 
 pub(crate) type JobHandler = Arc<dyn Fn(&Value, &JobContext) -> Result<(), String> + Send + Sync>;
 
+#[derive(Clone)]
 pub struct JobDecl {
     pub name: String,
     pub payload: Schema,
@@ -173,6 +174,7 @@ impl Schedule {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct ResolvedSchedule {
     pub identity: String,
     pub job: String,
@@ -183,7 +185,9 @@ pub(crate) struct ResolvedSchedule {
     pub catch_up: CatchUp,
 }
 
-/// A validated set of job and schedule declarations.
+/// A validated set of job and schedule declarations. Cloneable so
+/// a queue and a producer wrapper can share one declaration set.
+#[derive(Clone)]
 pub struct Jobs {
     pub(crate) jobs: Vec<JobDecl>,
     pub(crate) schedules: Vec<ResolvedSchedule>,

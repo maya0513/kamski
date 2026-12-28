@@ -6,6 +6,7 @@ use kamski_validation::Schema;
 
 use crate::idempotency::EndpointIdempotency;
 use crate::rate_limit::RateLimit;
+use crate::transport::StoreScopeDeclaration;
 use crate::types::{
     Auth, BodyKind, Cors, CsvOutput, DeclaredError, Output, ResponseHeader, SocketOutput,
     SseOutput, Webhook,
@@ -31,6 +32,7 @@ pub struct EndpointBuilder {
     pub(crate) requirement_headers: Vec<String>,
     pub(crate) rate_limits: Vec<RateLimit>,
     pub(crate) idempotency: Option<EndpointIdempotency>,
+    pub(crate) store_scopes: Vec<StoreScopeDeclaration>,
 }
 
 impl EndpointBuilder {
@@ -219,6 +221,17 @@ impl EndpointBuilder {
     /// replays the stored response instead of running the handler.
     pub fn idempotency(mut self, idempotency: EndpointIdempotency) -> Self {
         self.idempotency = Some(idempotency);
+        self
+    }
+
+    /// Declare the scope of a store the endpoint or one of its
+    /// requirements depends on (spec B-50), so a multi-process
+    /// transport refuses a process-scope store at registration. A
+    /// requirement providing the `session` capability must declare
+    /// its session store this way; rate-limit and idempotency
+    /// stores carry their scope in their own declarations.
+    pub fn store_scopes(mut self, declarations: Vec<StoreScopeDeclaration>) -> Self {
+        self.store_scopes.extend(declarations);
         self
     }
 }

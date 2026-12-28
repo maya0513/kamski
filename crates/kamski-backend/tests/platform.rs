@@ -58,6 +58,11 @@ fn openapi_generation_covers_declarations_and_framework_responses() {
                 .requires(vec![Box::new(SessionStub {
                     provides: [Capability::new("session", 1)],
                 })])
+                .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+                    "session",
+                    "session",
+                    kamski_stores::Scope::Shared,
+                )])
                 .body(object(vec![("name", string())]))
                 .output(object(vec![("ok", boolean())]))
                 .error(409, object(vec![("error", string())]))

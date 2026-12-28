@@ -8,6 +8,7 @@ use crate::declare_more::{CorsCheck, WebhookCheck, check_cors, check_webhook};
 use crate::declare_output::check_output;
 use crate::idempotency::{IdempotencyCheck, check_idempotency};
 use crate::rate_limit::check_rate_limits;
+use crate::transport::check_store_scope_declarations;
 use kamski_core::{
     DeclarationError, Method, Resolved, RoutePattern, check_requirement_dependencies,
 };
@@ -185,6 +186,7 @@ impl EndpointBuilder {
             )?;
         }
 
+        check_store_scope_declarations(&label, &auth, &self.store_scopes)?;
         let error_statuses: Vec<u16> = self.errors.iter().map(|e| e.status).collect();
         check_rate_limits(
             &label,
@@ -232,6 +234,7 @@ impl EndpointBuilder {
             requirement_headers: self.requirement_headers,
             rate_limits: self.rate_limits,
             idempotency: self.idempotency,
+            store_scopes: self.store_scopes,
             handler: Box::new(handler),
         })
     }

@@ -166,10 +166,23 @@ impl Requirement for Stub {
 }
 
 fn endpoint_with(requirements: Vec<Box<dyn Requirement>>) -> Result<Endpoint, String> {
+    // A session-providing requirement declares its store scope.
+    let store_scopes = requirements
+        .iter()
+        .filter(|r| r.provides().iter().any(|c| c.name == "session"))
+        .map(|r| {
+            kamski_backend::StoreScopeDeclaration::requirement(
+                r.name(),
+                "session",
+                kamski_stores::Scope::Shared,
+            )
+        })
+        .collect();
     Endpoint::builder()
         .method("POST")
         .path("/things")
         .requires(requirements)
+        .store_scopes(store_scopes)
         .output(object(vec![
             ("by_name", string()),
             ("by_position", string()),

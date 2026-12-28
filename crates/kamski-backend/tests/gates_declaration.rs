@@ -234,6 +234,11 @@ fn renewal_cookies_attach_to_errors_validation_and_panics() {
                 .method("POST")
                 .path("/guarded")
                 .requires(vec![Box::new(Session), Box::new(Deny)])
+                .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+                    "session",
+                    "session",
+                    kamski_stores::Scope::Shared,
+                )])
                 .output(object(vec![("ok", boolean())]))
                 .build(|_, _| HandlerResult::value(json!({ "ok": true })))
                 .unwrap(),
@@ -245,6 +250,11 @@ fn renewal_cookies_attach_to_errors_validation_and_panics() {
                 .method("POST")
                 .path("/work")
                 .requires(vec![Box::new(Session)])
+                .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+                    "session",
+                    "session",
+                    kamski_stores::Scope::Shared,
+                )])
                 .body(object(vec![("ok", boolean())]))
                 .output(object(vec![("ok", boolean())]))
                 .error(409, object(vec![("error", string())]))

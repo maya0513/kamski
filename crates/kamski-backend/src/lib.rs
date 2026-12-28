@@ -9,6 +9,17 @@
 //! input validation, the idempotency replay check, the rate-limit
 //! gate, the idempotency claim, handler, output validation, and the
 //! failure/reset and completion accounting after it.
+//!
+//! Declarations read back as plain data through
+//! `Endpoint::declaration` / `Router::declarations` (spec B-53),
+//! so generated clients never re-declare the same metadata. A
+//! store an endpoint or requirement depends on declares its scope
+//! beside the endpoint, and a multi-process transport refuses a
+//! process-scope store at registration (B-50). Jobs dedupe and
+//! overlap claims can be plugged into an external
+//! `JobDedupeStore` for cross-process guarantees (B-42/B-44), and
+//! `testing` carries the cookie-jar test client and jobs harness
+//! (B-45).
 
 mod body;
 mod builder;
@@ -29,6 +40,7 @@ mod hash;
 mod hooks;
 mod idempotency;
 mod idempotency_gate;
+mod introspect;
 mod jobs;
 mod openapi;
 mod openapi_more;
@@ -36,11 +48,15 @@ mod output;
 mod pagination;
 mod producer;
 mod queue;
+mod queue_dedupe;
+mod queue_enqueue;
 mod queue_fire;
 mod queue_run;
 mod rate_gate;
 mod rate_limit;
 mod site_env;
+mod testing;
+mod testing_jobs;
 mod transport;
 mod types;
 
@@ -58,6 +74,10 @@ pub use hooks::{
     client_ip_bucket, normalize_client_ip,
 };
 pub use idempotency::EndpointIdempotency;
+pub use introspect::{
+    AuthInfo, BodyInfo, CapabilityInfo, EndpointDeclaration, IdempotencyInfo, OutputInfo,
+    RateLimitInfo, RateLimitKeyKind, RequirementInfo, WebhookInfo,
+};
 pub use jobs::{
     CatchUp, DelayPolicy, Delivery, JobContext, JobDecl, JobError, JobIdempotency, Jobs, Overlap,
     PayloadMismatch, Schedule,
@@ -68,12 +88,15 @@ pub use pagination::{
     pagination_query,
 };
 pub use producer::{
-    EnqueueOptions, EnqueueResult, JobProducer, WrappedProducer, wrap_job_producer,
+    DedupingProducer, EnqueueOptions, EnqueueResult, JobProducer, WrappedProducer,
+    wrap_job_producer,
 };
 pub use queue::{DeadLetter, FireResult, JobRunOutcome, MemoryQueue, MemoryQueueBounds};
 pub use rate_limit::{OnMissingIp, RateCounting, RateLimit, RateLimitKey, RateLimitKeyInfo};
 pub use site_env::{EnvDecl, EnvKind, EnvValues, EnvVar, Site, absolute_site_url, resolve_site};
-pub use transport::{TransportDeclaration, TransportScope};
+pub use testing::{TestClient, TestRequest, TestResponse};
+pub use testing_jobs::JobsHarness;
+pub use transport::{StoreScopeDeclaration, TransportDeclaration, TransportScope};
 pub use types::{
     Auth, BodyKind, Cors, CsvColumn, CsvOutput, DeclaredError, HandlerResult, Input, Output,
     ResponseHeader, SocketOutput, SseEvent, SseOutput, Webhook, WebhookVerify,
@@ -107,6 +130,7 @@ pub struct Endpoint {
     pub(crate) requirement_headers: Vec<String>,
     pub(crate) rate_limits: Vec<RateLimit>,
     pub(crate) idempotency: Option<EndpointIdempotency>,
+    pub(crate) store_scopes: Vec<StoreScopeDeclaration>,
     pub(crate) handler: Handler,
 }
 

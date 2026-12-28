@@ -113,7 +113,10 @@ impl std::fmt::Debug for RateLimitKey {
 
 /// One declared rate limit. Declare several on one endpoint with
 /// `rate_limits`; each is an independent bucket, including two
-/// limits declaring the same key (spec B-17).
+/// limits declaring the same key (spec B-17). Cloning a declaration
+/// to several endpoints keeps independent buckets: the bucket key
+/// includes the endpoint, so each endpoint gets its own budget.
+#[derive(Clone)]
 pub struct RateLimit {
     pub limit: u64,
     pub window_seconds: u64,

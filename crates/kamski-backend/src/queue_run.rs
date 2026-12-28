@@ -85,7 +85,8 @@ impl MemoryQueue {
                 .unwrap_or_else(|_| Err("handler panicked".to_string()))
             });
         let mut state = self.state.lock().expect("queue state is not poisoned");
-        match result {
+        let claims = state.entries[index].dedupe_claims.clone();
+        let outcome = match result {
             Ok(()) => {
                 state.entries[index].state = EntryState::Completed;
                 state.entries[index].completed_at = Some(now_ms);
@@ -122,6 +123,16 @@ impl MemoryQueue {
                 state.dead_letters.push(letter);
                 JobRunOutcome::DeadLettered { id, name }
             }
+        };
+        drop(state);
+        // Success records the completed retention; a dead letter
+        // releases at once so the job can be enqueued again
+        // (spec B-42). A retry keeps its claims.
+        match outcome {
+            JobRunOutcome::Succeeded { .. } => crate::queue_dedupe::settle(self, &claims, true),
+            JobRunOutcome::DeadLettered { .. } => crate::queue_dedupe::settle(self, &claims, false),
+            JobRunOutcome::Retrying { .. } => {}
         }
+        outcome
     }
 }

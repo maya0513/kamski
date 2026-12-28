@@ -4,13 +4,16 @@
 //! supplied by the caller in milliseconds; timers and concurrency
 //! beyond one tick batch belong to the transport.
 
-use std::sync::Mutex;
+use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, Mutex};
 
 use kamski_core::DeclarationError;
+use kamski_stores::JobDedupeStore;
 use kamski_validation::Value;
 
-use crate::jobs::{JobError, Jobs, PayloadMismatch, validate_job_payload};
+use crate::jobs::{JobError, Jobs};
 use crate::producer::{EnqueueOptions, EnqueueResult, JobProducer};
+use crate::queue_dedupe::DedupeClaim;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MemoryQueueBounds {
@@ -95,6 +98,9 @@ pub(crate) struct Entry {
     pub(crate) schedule_id: Option<String>,
     pub(crate) scheduled_at: Option<i64>,
     pub(crate) completed_at: Option<u64>,
+    /// External dedupe claims held for this entry, settled when it
+    /// completes or dead-letters (spec B-42/B-44).
+    pub(crate) dedupe_claims: Vec<DedupeClaim>,
 }
 
 pub(crate) struct QueueState {
@@ -110,10 +116,36 @@ pub struct MemoryQueue {
     pub(crate) bounds: MemoryQueueBounds,
     pub(crate) state: Mutex<QueueState>,
     pub(crate) run_lock: Mutex<()>,
+    pub(crate) dedupe_store: Option<Arc<dyn JobDedupeStore>>,
+    pub(crate) dedupe_settle_errors: AtomicU64,
 }
 
 impl MemoryQueue {
     pub fn new(jobs: Jobs, bounds: MemoryQueueBounds) -> Result<MemoryQueue, DeclarationError> {
+        MemoryQueue::build(jobs, bounds, None)
+    }
+
+    /// A queue whose idempotent-job dedupe, schedule-occurrence
+    /// dedupe, and overlap skipping are claimed in an external
+    /// `JobDedupeStore`, so they hold across processes as wide as
+    /// the store's declared scope (spec B-42/B-44). Without one
+    /// they hold inside this process only. An idempotent job must
+    /// declare a positive `retain_pending_ms`: the external claim
+    /// is a lease.
+    pub fn with_dedupe_store(
+        jobs: Jobs,
+        bounds: MemoryQueueBounds,
+        dedupe_store: Arc<dyn JobDedupeStore>,
+    ) -> Result<MemoryQueue, DeclarationError> {
+        crate::queue_dedupe::check_external_leases(&jobs, "memory queue with dedupe store")?;
+        MemoryQueue::build(jobs, bounds, Some(dedupe_store))
+    }
+
+    fn build(
+        jobs: Jobs,
+        bounds: MemoryQueueBounds,
+        dedupe_store: Option<Arc<dyn JobDedupeStore>>,
+    ) -> Result<MemoryQueue, DeclarationError> {
         if bounds.concurrency == 0 || bounds.max_pending == 0 {
             return Err(DeclarationError(
                 "memory queue concurrency and maxPending must be positive; \
@@ -138,6 +170,8 @@ impl MemoryQueue {
                 direct_done: Vec::new(),
             }),
             run_lock: Mutex::new(()),
+            dedupe_store,
+            dedupe_settle_errors: AtomicU64::new(0),
         })
     }
 
@@ -175,109 +209,6 @@ impl MemoryQueue {
         });
     }
 
-    pub fn enqueue(
-        &self,
-        job_name: &str,
-        payload: Value,
-        options: EnqueueOptions,
-        now_ms: u64,
-    ) -> Result<EnqueueResult, JobError> {
-        self.enqueue_inner(job_name, payload, options, now_ms, None, None)
-    }
-
-    pub(crate) fn enqueue_inner(
-        &self,
-        job_name: &str,
-        payload: Value,
-        options: EnqueueOptions,
-        now_ms: u64,
-        schedule_id: Option<String>,
-        scheduled_at: Option<i64>,
-    ) -> Result<EnqueueResult, JobError> {
-        let job = self.jobs.job(job_name).ok_or_else(|| {
-            JobError(format!(
-                "job {job_name:?} is not declared; declare it before enqueueing"
-            ))
-        })?;
-        let payload = validate_job_payload(job, &payload)?;
-        match (&job.idempotency, &options.idempotency_key) {
-            (Some(_), None) => {
-                return Err(JobError(format!(
-                    "job {job_name:?} declares idempotency, so enqueue must supply \
-                     an idempotency key"
-                )));
-            }
-            (None, Some(_)) => {
-                return Err(JobError(format!(
-                    "job {job_name:?} does not declare idempotency, so an \
-                     idempotency key would be silently inert; remove the key or \
-                     declare the policy"
-                )));
-            }
-            _ => {}
-        }
-        let effective_delay_ms = crate::jobs::DelayPolicy::memory().effective(options.delay_ms)?;
-        let mut state = self.state.lock().expect("queue state is not poisoned");
-        self.prune(&mut state, now_ms);
-        if let (Some(policy), Some(key)) = (&job.idempotency, &options.idempotency_key) {
-            let existing = state.entries.iter().find(|entry| {
-                entry.idempotency_key.as_deref() == Some(key.as_str())
-                    && (policy.queue_scope || entry.name == job_name)
-                    && entry.state != EntryState::Dead
-                    && claim_held(entry, policy.retain_pending_ms, now_ms)
-            });
-            if let Some(existing) = existing {
-                if existing.payload != payload
-                    && policy.on_payload_mismatch == PayloadMismatch::Reject
-                {
-                    return Err(JobError(format!(
-                        "idempotency key {key:?} for job {job_name:?} was already \
-                         used with a different payload; use a new key for a \
-                         different job"
-                    )));
-                }
-                return Ok(EnqueueResult::Duplicate {
-                    id: existing.id.clone(),
-                    idempotency_key: key.clone(),
-                });
-            }
-        }
-        let pending = state
-            .entries
-            .iter()
-            .filter(|e| matches!(e.state, EntryState::Pending | EntryState::Running))
-            .count();
-        if pending >= self.bounds.max_pending {
-            return Err(JobError(format!(
-                "memory queue already holds {pending} pending jobs (maxPending \
-                 {}); drain the queue or raise the bound",
-                self.bounds.max_pending
-            )));
-        }
-        state.counter += 1;
-        let id = options
-            .correlation_id
-            .clone()
-            .unwrap_or_else(|| format!("job-{}", state.counter));
-        state.entries.push(Entry {
-            id: id.clone(),
-            name: job_name.to_string(),
-            payload,
-            attempts: 0,
-            due_at: now_ms.saturating_add(effective_delay_ms),
-            enqueued_at: now_ms,
-            state: EntryState::Pending,
-            idempotency_key: options.idempotency_key,
-            schedule_id,
-            scheduled_at,
-            completed_at: None,
-        });
-        Ok(EnqueueResult::Enqueued {
-            id,
-            effective_delay_ms,
-        })
-    }
-
     pub fn pending_count(&self) -> usize {
         self.state
             .lock()
@@ -298,7 +229,7 @@ impl MemoryQueue {
     }
 }
 
-fn claim_held(entry: &Entry, retain_pending_ms: u64, now_ms: u64) -> bool {
+pub(crate) fn claim_held(entry: &Entry, retain_pending_ms: u64, now_ms: u64) -> bool {
     match entry.state {
         EntryState::Pending | EntryState::Running => {
             retain_pending_ms == 0 || now_ms.saturating_sub(entry.enqueued_at) < retain_pending_ms

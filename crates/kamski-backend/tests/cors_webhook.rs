@@ -184,6 +184,11 @@ fn cors_declaration_errors() {
             name: "session",
             provides: [Capability::new("session", 1)],
         })])
+        .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+            "session",
+            "session",
+            kamski_stores::Scope::Shared,
+        )])
         .output(object(vec![("ok", boolean())]))
         .cors(Cors::new(vec!["https://partner.example"]))
         .build(|_, _| HandlerResult::value(json!({ "ok": true })));
@@ -196,6 +201,11 @@ fn cors_declaration_errors() {
             name: "session",
             provides: [Capability::new("session", 1)],
         })])
+        .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+            "session",
+            "session",
+            kamski_stores::Scope::Shared,
+        )])
         .output(object(vec![("ok", boolean())]))
         .cors(Cors::new(vec!["https://partner.example"]).credentials(true))
         .build(|_, _| HandlerResult::value(json!({ "ok": true })));

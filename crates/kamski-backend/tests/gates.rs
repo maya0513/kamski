@@ -262,6 +262,11 @@ fn session_key_is_hashed_and_renewal_cookies_attach() {
                 .method("POST")
                 .path("/bookings")
                 .requires(vec![Box::new(Session)])
+                .store_scopes(vec![kamski_backend::StoreScopeDeclaration::requirement(
+                    "session",
+                    "session",
+                    kamski_stores::Scope::Shared,
+                )])
                 .output(object(vec![("ok", boolean())]))
                 .rate_limit(RateLimit::new(5, 60, store.clone()).key(RateLimitKey::Session))
                 .build(|_, _| {
