@@ -1,48 +1,30 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { collectBackendInputs } from "./backend-inputs.ts";
-import { checkClientFreshness, type ClientFreshness } from "./client-module.ts";
-import { frameworkAlias, frameworkBackendPaths, frameworkEntries } from "./framework-paths.ts";
-import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
-import { collectDictionaries, validationMessagesFromDictionaries } from "./i18n-messages.ts";
+import { checkClientFreshness } from "./client-module.ts";
+import { frameworkAlias, frameworkDir, frameworkEntries } from "./framework-paths.ts";
+import { generateI18nModule } from "./i18n-messages.ts";
 import { loadAppConfig } from "./prepare-build.ts";
-import { createDiscoveryBundleBuilder } from "./server-bundle.ts";
+import { makeBuildBundle } from "./server-bundle.ts";
 
-export async function checkAppClient(root: string): Promise<ClientFreshness> {
-  assertGeneratedImportsDeclared(root);
-  const config = await loadAppConfig(root),
-    backendInputs = await collectBackendInputs(root, config),
-    workDir = await mkdtemp(join(tmpdir(), "kamski-check-"));
-  try {
-    const framework = frameworkEntries();
-    const alias = frameworkAlias(
-      framework,
-      backendInputs.backend ?? frameworkBackendPaths(),
-      framework.serverClient,
-    );
-    const buildBundle = createDiscoveryBundleBuilder({ alias, root });
-    const validationMessages =
-      config.i18n === undefined
-        ? undefined
-        : validationMessagesFromDictionaries({
-            config: config.i18n,
-            dictionaries: await collectDictionaries({
-              buildBundle,
-              config: config.i18n,
-              root,
-              workDir,
-            }),
-          });
-    return await checkClientFreshness({
-      buildBundle,
-      validationMessages,
-      clientFile: join(root, ".kamski", "client.ts"),
-      endpointsAbsDir: backendInputs.endpointsAbsDir,
-      endpointsFiles: backendInputs.endpointsFiles,
-      workDir,
-    });
-  } finally {
-    await rm(workDir, { force: true, recursive: true });
-  }
+export async function checkAppClient(root: string): Promise<{ fresh: boolean; message: string }> {
+  const config = await loadAppConfig(root);
+  const workDir = join(root, ".kamski");
+  await mkdir(workDir, { recursive: true });
+  const backendInputs = await collectBackendInputs(root, config);
+  const alias = frameworkAlias(frameworkEntries(frameworkDir()), backendInputs.backend);
+  const buildBundle = makeBuildBundle({
+    alias,
+    contentRuntimeFile: join(workDir, "internal", "content-runtime.ts"),
+    root,
+  });
+  const i18n = await generateI18nModule({ buildBundle, config, root, workDir });
+  return checkClientFreshness({
+    buildBundle,
+    clientFile: join(workDir, "client.ts"),
+    endpointsAbsDir: backendInputs.endpointsAbsDir,
+    endpointsFiles: backendInputs.endpointsFiles,
+    validationMessages: i18n.validationMessages,
+    workDir,
+  });
 }

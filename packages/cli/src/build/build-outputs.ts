@@ -1,258 +1,329 @@
-import { join } from "node:path";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import { renderDocument, type ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import { localizePath } from "@kamski-js/i18n";
 import type { BackendInputs } from "./backend-inputs.ts";
-import { alternateHrefs } from "@kamski-js/i18n";
-import {
-  type buildRouteManifest,
-  type FeedOutput,
-  type KamskiConfig,
-  loadOgImageRenderer,
-  navigationSpread,
-  renderDocument,
-} from "@kamski-js/frontend/internal/build";
-import type { FrameworkEntries } from "./framework-paths.ts";
-import type { OpenApiOptions } from "@kamski-js/core";
-import { isErrorPagePath, type RenderedRoute } from "./build-helpers.ts";
-import {
-  copyFileWithDirs,
-  recordWritten,
-  writeFileWithDirs,
-  writeTrackedFile,
-} from "@kamski-js/core/node";
-
-import { routeTypesSource } from "./entry-sources.ts";
-import { pageCacheGenerationId } from "./page-cache-source.ts";
-import type { GeneratedPageMessages } from "./i18n-messages.ts";
-import { serverEntrySource } from "./server-entry.ts";
-
-import { pluginModuleSpecifier } from "./plugin-outputs.ts";
-import { renderSitemapXml, type SitemapAlternate } from "./sitemap.ts";
+import { frameworkShimSource } from "./framework-shim.ts";
+import { markdownShimSource } from "./markdown-shim.ts";
+import { writeStaticHeadersFile } from "./headers-file.ts";
+import type { PageMessages } from "./i18n-messages.ts";
 import { writeOgImage } from "./og-output.ts";
+import { pageCacheModuleSource } from "./page-cache-source.ts";
+import { pluginServerDescriptors } from "./plugin-outputs.ts";
+import { serverEntrySource } from "./server-entry.ts";
+import { isRecord, toPosix } from "./shared.ts";
+import { renderSitemapXml, sitemapPlan } from "./sitemap.ts";
 
-function outputPathFor(outDir: string, path: string): string {
-  if (isErrorPagePath(path)) {
-    return join(outDir, `${path.slice(1)}.html`);
-  }
-  if (path === "/") {
-    return join(outDir, "index.html");
-  }
-  return join(outDir, path.slice(1), "index.html");
+export interface RouteManifestLike {
+  appFile: string | null;
+  errorFile: string | null;
+  layouts: { file: string; pattern: string }[];
+  middlewareFiles: string[];
+  notfoundFile: string | null;
+  routes: {
+    file: string;
+    markdown?: boolean | undefined;
+    markdownFiles?: Record<string, string> | undefined;
+    pattern: string;
+  }[];
 }
 
-export async function writeSitemap(args: {
-  site: string;
-  paths: readonly string[];
-  alternatesByPath?: ReadonlyMap<string, readonly SitemapAlternate[]> | undefined;
-  outDir: string;
+export async function writeServerEntry(args: {
+  backendInputs: BackendInputs & { endpointsAbsDir: string };
+  config: ResolvedKamskiConfig;
+  dev?: boolean | undefined;
+  feedsFiles: readonly string[];
+  framework: { internal: string; markdown: string };
+  generation?: string | undefined;
+  islandFiles: readonly string[];
+  islandsAbs: string;
+  manifest: RouteManifestLike;
+  openapi: { title: string; version: string } | null;
+  pageMessages?: PageMessages | undefined;
   root: string;
-  written: string[];
-}): Promise<void> {
-  await writeTrackedFile({
-    content: renderSitemapXml(args.site, args.paths, args.alternatesByPath),
+  workDir: string;
+}): Promise<string> {
+  const internalDir = join(args.workDir, "internal");
+  await mkdir(internalDir, { recursive: true });
+  const shimFile = join(internalDir, "framework.ts");
+  await writeFile(shimFile, frameworkShimSource());
+  const markdownShimFile = join(internalDir, "markdown.ts");
+  await writeFile(markdownShimFile, markdownShimSource(toPosix(args.framework.markdown)));
+  const pageCacheFile = join(args.workDir, "page-cache.ts");
+  await writeFile(pageCacheFile, pageCacheModuleSource());
+  const pages = args.manifest.routes.map((route) => ({
+    file: route.file,
+    ...(route.markdown === undefined ? {} : { markdown: route.markdown }),
+    ...(route.markdownFiles === undefined ? {} : { markdownFiles: route.markdownFiles }),
+    ...(route.markdownFiles === undefined || args.config.i18n === undefined
+      ? {}
+      : {
+          markdownI18n: {
+            defaultLocale: args.config.i18n.defaultLocale,
+            missingContent: args.config.i18n.missingContent,
+          },
+        }),
+    pattern: route.pattern,
+  }));
+  const source = serverEntrySource({
+    appFile: args.manifest.appFile,
+    dev: args.dev,
+    endpointsAbsDir: args.backendInputs.endpointsAbsDir,
+    endpointsFiles: args.backendInputs.endpointsFiles,
+    errorFile: args.manifest.errorFile,
+    feedsAbsDir: join(args.root, args.config.feedsDir),
+    feedsFiles: args.feedsFiles,
+    frameworkInternal: shimFile,
+    frameworkMarkdown: markdownShimFile,
+    generation: args.generation,
+    imagesManifestFile: join(args.workDir, "images.ts"),
+    islandFiles: args.islandFiles,
+    islandsAbsDir: args.islandsAbs,
+    layouts: args.manifest.layouts,
+    maxBodyBytes: args.config.maxBodyBytes,
+    middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
+    notfoundFile: args.manifest.notfoundFile,
+    openapi: args.openapi,
+    pageCacheFile,
+    pageMessages: args.pageMessages,
+    pages,
+    plugins: pluginServerDescriptors(args.root, args.config),
     root: args.root,
-    target: join(args.outDir, "sitemap.xml"),
-    written: args.written,
+    routesDir: args.config.routesDir,
+    serverFile: args.backendInputs.serverFile,
+    site: args.config.site,
+    siteOverrideEnv: args.config.siteOverrideEnv,
   });
+  const entryFile = join(args.workDir, "entry-server.tsx");
+  await writeFile(entryFile, source);
+  return entryFile;
 }
 
-export async function writeFeedFiles(args: {
-  feeds: readonly FeedOutput[];
-  outDir: string;
-  root: string;
-  written: string[];
-}): Promise<void> {
-  const seen = new Set<string>();
-  const targets = args.feeds.map((feed) => {
-    if (seen.has(feed.path)) {
-      throw new Error(
-        `duplicate feed path ${JSON.stringify(feed.path)}: feed paths are unique, so each feed declares its own path`,
-      );
-    }
-    seen.add(feed.path);
-    const target = join(args.outDir, feed.path.slice(1));
-    return { feed, target };
-  });
-  const writtenFeeds = await Promise.all(
-    targets.map(async ({ feed, target }) => {
-      const recorded = await writeTrackedFile({ content: feed.xml, root: args.root, target });
-      return recorded;
-    }),
-  );
-  args.written.push(...writtenFeeds);
+export interface RenderedRouteLike {
+  alternates?: readonly { href?: string; locale: string; path?: string }[] | undefined;
+  clientPage?: boolean | undefined;
+  locale?: string | undefined;
+  meta?: unknown;
+  navigation?: string | undefined;
+  page: { bodyHtml: string; islands: unknown[] };
+  path: string;
+  pattern?: string | undefined;
+  title: string;
+}
+
+function htmlFileFor(path: string): string {
+  if (path === "/") {
+    return "index.html";
+  }
+  if (path === "/404") {
+    return "404.html";
+  }
+  if (path === "/500") {
+    return "500.html";
+  }
+  return `${path.slice(1)}/index.html`;
 }
 
 export async function writeRenderedPages(args: {
-  routes: readonly RenderedRoute[];
-  config: KamskiConfig;
+  config: ResolvedKamskiConfig;
+  loaderSrc: string | undefined;
   outDir: string;
   publicFiles: readonly string[];
   root: string;
-  loaderSrc: string | undefined;
+  routes: readonly RenderedRouteLike[];
   stylesheets?: readonly string[] | undefined;
   written: string[];
-}): Promise<void> {
-  const renderer = await loadOgImageRenderer(args.root, args.config);
-  const targets = await Promise.all(
-    args.routes.map(async (route) => {
-      const og = await writeOgImage({ ...args, renderer }, route);
-      const meta =
-        route.meta === undefined
-          ? undefined
-          : { ...route.meta, ...(og === undefined ? {} : { image: og }) };
-      const html = renderDocument({
-          ...alternateHrefs(route.alternates, args.config.site, args.config.i18n?.defaultLocale),
-          lang: route.locale,
-          page: route.page,
-          pathname: route.path,
-          title: route.title,
-          ...(meta === undefined ? {} : { meta }),
-          ...(args.config.site === undefined ? {} : { site: args.config.site }),
-          ...(args.config.pwa === undefined ? {} : { pwa: args.config.pwa }),
-          ...(args.loaderSrc === undefined ? {} : { loaderSrc: args.loaderSrc }),
-          ...(args.stylesheets === undefined ? {} : { stylesheets: args.stylesheets }),
-          ...navigationSpread({
-            islandCount: route.page.islands.length,
-            loaderSrc: args.loaderSrc,
-            navigation: route.navigation,
-          }),
-        }),
-        target = outputPathFor(args.outDir, route.path);
-      const recorded = await writeTrackedFile({ content: html, root: args.root, target });
-      return recorded;
-    }),
-  );
-  args.written.push(...targets);
+}): Promise<string[]> {
+  const paths: string[] = [];
+  for (const route of args.routes) {
+    let meta = isRecord(route.meta) ? { ...route.meta } : route.meta;
+    const ogPath = await writeOgImage(
+      {
+        config: args.config,
+        outDir: args.outDir,
+        publicFiles: args.publicFiles,
+        root: args.root,
+        written: args.written,
+      },
+      { meta: route.meta, path: route.path, title: route.title },
+    );
+    if (ogPath !== undefined && isRecord(meta)) {
+      meta = { ...meta, image: ogPath };
+    }
+    const renderedPaths = new Set(args.routes.map((candidate) => candidate.path));
+    const alternates = (route.alternates ?? [])
+      .filter((alternate) => renderedPaths.has(alternate.href ?? alternate.path ?? route.path))
+      .map((alternate) => {
+        const path = alternate.href ?? alternate.path ?? route.path;
+        return {
+          href:
+            args.config.site === undefined || path.startsWith("http")
+              ? path
+              : `${args.config.site.replace(/\/$/u, "")}${path === "/" ? "/" : path}`,
+          locale: alternate.locale,
+        };
+      });
+    const defaultAlternate = alternates.find(
+      (alternate) => alternate.locale === args.config.i18n?.defaultLocale,
+    );
+    const navigationSrc =
+      route.navigation === "swap" && route.page.islands.length === 0 ? args.loaderSrc : undefined;
+    const html = renderDocument({
+      alternates,
+      ...(defaultAlternate === undefined ? {} : { defaultAlternateHref: defaultAlternate.href }),
+      clientPage: route.clientPage === true,
+      lang: route.locale ?? args.config.lang,
+      loaderSrc: args.loaderSrc,
+      meta: meta as never,
+      navigationSrc,
+      page: route.page as never,
+      pathname: route.path,
+      pwa: args.config.pwa,
+      site: args.config.site,
+      stylesheets: args.stylesheets,
+      title: route.title,
+    });
+    const file = htmlFileFor(route.path);
+    const target = join(args.outDir, file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, html);
+    const recorded = toPosix(relative(args.root, target));
+    if (!args.written.includes(recorded)) {
+      args.written.push(recorded);
+    }
+    paths.push(route.path);
+  }
+  return paths;
 }
 
-async function copyGeneratedImages(args: {
-  workDir: string;
-  files: readonly string[];
+export async function writeFeedFiles(args: {
+  feeds: readonly { path: string; xml: string }[];
   outDir: string;
   root: string;
   written: string[];
+}): Promise<string[]> {
+  const paths: string[] = [];
+  for (const feed of args.feeds) {
+    if (paths.includes(feed.path)) {
+      throw new Error(`duplicate feed path ${JSON.stringify(feed.path)}: feed paths are unique`);
+    }
+    const target = join(args.outDir, feed.path.slice(1));
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, feed.xml);
+    const recorded = toPosix(relative(args.root, target));
+    if (!args.written.includes(recorded)) {
+      args.written.push(recorded);
+    }
+    paths.push(feed.path);
+  }
+  return paths;
+}
+
+export async function writeSitemap(args: {
+  alternatesByPath?: ReadonlyMap<string, readonly { locale: string; path: string }[]> | undefined;
+  outDir: string;
+  paths: readonly string[];
+  root: string;
+  site: string;
+  written: string[];
 }): Promise<void> {
-  await Promise.all(
-    args.files.map(async (file) => {
-      await copyFileWithDirs(join(args.workDir, "internal", file), join(args.outDir, file));
-    }),
-  );
-  recordWritten(
-    args.written,
-    args.root,
-    args.files.map((file) => join(args.outDir, file)),
-  );
+  await mkdir(args.outDir, { recursive: true });
+  const target = join(args.outDir, "sitemap.xml");
+  await writeFile(target, renderSitemapXml(args.site, args.paths, args.alternatesByPath));
+  const recorded = toPosix(relative(args.root, target));
+  if (!args.written.includes(recorded)) {
+    args.written.push(recorded);
+  }
 }
 
 export async function writeOutDirExtras(args: {
-  site: string | undefined;
-  pagePaths: readonly string[];
-  alternatesByPath?: ReadonlyMap<string, readonly SitemapAlternate[]> | undefined;
-  feedOutputs: readonly FeedOutput[];
+  config?: ResolvedKamskiConfig | undefined;
+  csp?: string | undefined;
+  declarations?:
+    | Readonly<Record<string, { render: string; sitemap?: boolean | readonly string[] }>>
+    | undefined;
+  feedOutputs: readonly { path: string; xml: string }[];
   imageFiles: readonly string[];
+  imageStagingDir?: string | undefined;
   outDir: string;
+  pagePaths: readonly string[];
+  publicFiles?: readonly string[] | undefined;
+  renderedRoutes?: readonly RenderedRouteLike[] | undefined;
   root: string;
-  written: string[];
+  site: string | undefined;
+  userHeadersSource?: string | null | undefined;
   workDir: string;
-}): Promise<void> {
-  await copyGeneratedImages({
-    files: args.imageFiles,
-    outDir: args.outDir,
-    root: args.root,
-    workDir: args.workDir,
-    written: args.written,
-  });
-  await writeFeedFiles({
+  written: string[];
+}): Promise<{ feedPaths: string[] }> {
+  await mkdir(args.outDir, { recursive: true });
+  if (args.imageStagingDir !== undefined && args.imageFiles.length > 0) {
+    const target = join(args.outDir, "images");
+    await rm(target, { force: true, recursive: true });
+    await cp(join(args.imageStagingDir, "images"), target, { recursive: true });
+    for (const file of args.imageFiles) {
+      const recorded = toPosix(relative(args.root, join(args.outDir, file)));
+      if (!args.written.includes(recorded)) {
+        args.written.push(recorded);
+      }
+    }
+  }
+  const feedPaths = await writeFeedFiles({
     feeds: args.feedOutputs,
     outDir: args.outDir,
     root: args.root,
     written: args.written,
   });
   if (args.site !== undefined) {
+    let paths: string[] | undefined;
+    let alternatesByPath;
+    if (args.declarations !== undefined && args.renderedRoutes !== undefined) {
+      const plan = sitemapPlan({
+        declarations: args.declarations,
+        i18n:
+          args.config?.i18n === undefined
+            ? undefined
+            : {
+                defaultLocale: args.config.i18n.defaultLocale,
+                locales: args.config.i18n.locales,
+                localize: (path: string, locale: string): string =>
+                  localizePath(path, locale, args.config?.i18n as never),
+              },
+        routes: args.renderedRoutes.map((route) => ({
+          alternates: (route.alternates ?? []).map((alternate) => ({
+            locale: alternate.locale,
+            path: alternate.path ?? alternate.href ?? route.path,
+          })),
+          path: route.path,
+          pattern: route.pattern ?? route.path,
+        })),
+      });
+      paths = plan.paths;
+      alternatesByPath = plan.alternatesByPath;
+    } else {
+      paths = args.pagePaths.filter((path) => path !== "/404" && path !== "/500");
+    }
     await writeSitemap({
-      alternatesByPath: args.alternatesByPath,
+      alternatesByPath,
       outDir: args.outDir,
-      paths: args.pagePaths.filter((path) => !isErrorPagePath(path)),
+      paths,
       root: args.root,
       site: args.site,
       written: args.written,
     });
   }
-}
-
-export async function writeServerEntry(args: {
-  root: string;
-  workDir: string;
-  config: KamskiConfig;
-  manifest: ReturnType<typeof buildRouteManifest>;
-  backendInputs: BackendInputs;
-  feedsFiles: string[];
-  framework: Pick<FrameworkEntries, "internal" | "markdown">;
-  islandFiles: string[];
-  islandsAbs: string;
-  openapi: OpenApiOptions | null;
-  dev?: boolean | undefined;
-  pageCacheGeneration?: string | undefined;
-  pageMessages?: GeneratedPageMessages | undefined;
-}): Promise<string> {
-  const serverEntry = join(args.workDir, "internal", "entry-server.tsx"),
-    source = serverEntrySource({
-      appFile: args.manifest.appFile,
-      endpointsAbsDir: args.backendInputs.endpointsAbsDir,
-      endpointsFiles: args.backendInputs.endpointsFiles,
-      feedsAbsDir: join(args.root, args.config.feedsDir),
-      feedsFiles: args.feedsFiles,
-      frameworkInternal: args.framework.internal,
-      frameworkMarkdown: args.framework.markdown,
-      imagesManifestFile: join(args.workDir, "internal", "images.ts"),
-      islandFiles: args.islandFiles,
-      islandsAbsDir: args.islandsAbs,
-      layouts: args.manifest.layouts,
-      errorFile: args.manifest.errorFile,
-      maxBodyBytes: args.config.maxBodyBytes,
-      site: args.config.site,
-      siteOverrideEnv: args.config.siteOverrideEnv,
-      middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
-      notfoundFile: args.manifest.notfoundFile,
-      openapi: args.openapi,
-      plugins: (args.config.plugins ?? []).flatMap((plugin) =>
-        plugin.server === undefined
-          ? []
-          : [
-              {
-                exportName: plugin.server.export ?? "default",
-                name: plugin.name,
-                optionsJson:
-                  plugin.server.options === undefined
-                    ? null
-                    : JSON.stringify(plugin.server.options),
-                specifier: pluginModuleSpecifier(args.root, plugin.server.module),
-              },
-            ],
-      ),
-      pageCacheFile: join(args.workDir, "page-cache.ts"),
-      pageCacheGeneration: args.pageCacheGeneration ?? pageCacheGenerationId(),
-      pageMessages: args.pageMessages,
-      pages: args.manifest.routes,
-      i18n:
-        args.config.i18n === undefined
-          ? undefined
-          : {
-              defaultLocale: args.config.i18n.defaultLocale,
-              missingContent: args.config.i18n.missingContent,
-            },
-      root: args.root,
-      routesDir: args.config.routesDir,
-      serverFile: args.backendInputs.serverFile,
-      dev: args.dev,
-    }),
-    types = routeTypesSource({
-      defaultLocale: args.config.i18n?.defaultLocale,
-      locales: args.config.i18n?.locales,
-      pages: args.manifest.routes,
-      prefixDefaultLocale: args.config.i18n?.prefixDefaultLocale,
-    });
-  await Promise.all([
-    writeFileWithDirs(serverEntry, source),
-    writeFileWithDirs(join(args.workDir, "types.d.ts"), types),
-  ]);
-  return serverEntry;
+  let userHeaders = args.userHeadersSource ?? null;
+  if (userHeaders === null && args.publicFiles?.includes("_headers") === true) {
+    userHeaders = await readFile(
+      join(args.root, args.config?.publicDir ?? "public", "_headers"),
+      "utf8",
+    ).catch(() => null);
+  }
+  await writeStaticHeadersFile({
+    csp: args.csp,
+    outDir: args.outDir,
+    root: args.root,
+    userSource: userHeaders,
+    written: args.written,
+  });
+  return { feedPaths };
 }

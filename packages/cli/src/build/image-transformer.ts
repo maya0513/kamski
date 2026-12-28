@@ -1,34 +1,26 @@
 import { pathToFileURL } from "node:url";
-import { errorMessage } from "@kamski-js/core/internal";
 import type { ImageTransformer } from "@kamski-js/images";
-import { isObjectLike } from "./image-cache.ts";
+import { errorMessage, isRecord } from "./shared.ts";
 
 export function isTransformer(value: unknown): value is ImageTransformer {
-  if (
-    !isObjectLike(value) ||
-    !("decode" in value) ||
-    !("resize" in value) ||
-    !("encode" in value)
-  ) {
-    return false;
-  }
   return (
+    isRecord(value) &&
     typeof value.decode === "function" &&
-    typeof value.resize === "function" &&
-    typeof value.encode === "function"
+    typeof value.encode === "function" &&
+    typeof value.resize === "function"
   );
 }
 
-export async function loadImageTransformer(
-  transformerPath: string,
-  label: string,
-): Promise<ImageTransformer> {
-  const imported = (await import(pathToFileURL(transformerPath).href).catch((error: unknown) => {
+export async function loadImageTransformer(path: string, label: string): Promise<ImageTransformer> {
+  let module: Record<string, unknown> | undefined;
+  try {
+    module = (await import(pathToFileURL(path).href)) as Record<string, unknown>;
+  } catch (error) {
     throw new Error(`images.transformer module ${label} failed to load: ${errorMessage(error)}`, {
       cause: error,
     });
-  })) as { default?: unknown; transformer?: unknown };
-  const candidate = imported.transformer ?? imported.default;
+  }
+  const candidate = module.transformer ?? module.default;
   if (!isTransformer(candidate)) {
     throw new TypeError(
       `images.transformer module ${label} must export a transformer (a "transformer" named export or a default export) with decode/resize/encode functions`,

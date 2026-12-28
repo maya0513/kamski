@@ -1,26 +1,39 @@
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { scanFiles } from "./build-helpers.ts";
+import { measureFileBytes, scanFilesRecursive, type FileMeasure } from "./shared.ts";
 
-export type BundleFileKind = "client" | "island" | "page" | "shared" | "other";
-
-export interface BundleFileReport {
-  path: string;
-  kind: BundleFileKind;
+export interface BundleFile {
   bytes: number;
   gzipBytes: number;
   imports: string[];
+  kind: string;
+  path: string;
 }
 
 export interface BundleReport {
-  files: BundleFileReport[];
+  files: BundleFile[];
   totalBytes: number;
   totalGzipBytes: number;
 }
 
-function kindOf(path: string): BundleFileKind {
+export async function measureFile(path: string): Promise<FileMeasure | null> {
+  return measureFileBytes(path);
+}
+
+export function bundleImports(source: string): string[] {
+  const imports = new Set<string>();
+  const pattern =
+    /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\bexport\s+[^"']*?\bfrom\s*)["'](\.[^"']+)["']/gu;
+  for (const match of source.matchAll(pattern)) {
+    if (match[1] !== undefined) {
+      imports.add(match[1]);
+    }
+  }
+  return [...imports].toSorted();
+}
+
+function kindOf(path: string): string {
   if (path === "client.js") {
     return "client";
   }
@@ -30,41 +43,30 @@ function kindOf(path: string): BundleFileKind {
   if (path.startsWith("pages/")) {
     return "page";
   }
-  if (/^shared-[^/]+\.js$/u.test(path)) {
+  if (/^shared(?:[-.].*)?\.js$/u.test(path)) {
     return "shared";
   }
   return "other";
 }
 
-const IMPORT_PATTERN = /(?:from\s*|import\s*\(\s*|import\s+)["'](?<specifier>\.[^"']+)["']/gu;
-
-export function bundleImports(source: string): string[] {
-  const imports = new Set<string>();
-  for (const match of source.matchAll(IMPORT_PATTERN)) {
-    imports.add(String(match.groups?.specifier));
-  }
-  return [...imports].toSorted();
-}
-
 export async function analyzeBundle(assetsDir: string): Promise<BundleReport> {
-  if (!existsSync(assetsDir)) {
-    return { files: [], totalBytes: 0, totalGzipBytes: 0 };
+  const names = (await scanFilesRecursive(assetsDir)).filter((name) => name.endsWith(".js"));
+  const files: BundleFile[] = [];
+  for (const path of names) {
+    const bytes = await readFile(join(assetsDir, path));
+    files.push({
+      bytes: bytes.byteLength,
+      gzipBytes: gzipSync(bytes).byteLength,
+      imports: bundleImports(bytes.toString("utf8")),
+      kind: kindOf(path),
+      path,
+    });
   }
-  const scanned = await scanFiles(assetsDir),
-    jsFiles = scanned.filter((file) => file.endsWith(".js")).toSorted(),
-    files = await Promise.all(
-      jsFiles.map(async (file): Promise<BundleFileReport> => {
-        const bytes = await readFile(join(assetsDir, file));
-        return {
-          bytes: bytes.byteLength,
-          gzipBytes: gzipSync(bytes).byteLength,
-          imports: bundleImports(bytes.toString("utf8")),
-          kind: kindOf(file),
-          path: file,
-        };
-      }),
-    );
-  files.sort((a, b) => b.gzipBytes - a.gzipBytes || a.path.localeCompare(b.path));
+  files.splice(
+    0,
+    files.length,
+    ...files.toSorted((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path)),
+  );
   return {
     files,
     totalBytes: files.reduce((sum, file) => sum + file.bytes, 0),
@@ -76,46 +78,31 @@ export function formatBundleReport(report: BundleReport): string[] {
   if (report.files.length === 0) {
     return ["bundle: no JavaScript"];
   }
-  const lines = report.files.map(
-    (file) =>
-      `bundle ${file.kind} ${file.path} ${file.bytes} bytes (${file.gzipBytes} gzip)${
-        file.imports.length === 0 ? "" : ` imports ${file.imports.join(", ")}`
-      }`,
-  );
+  const lines = report.files.map((file) => {
+    const imports = file.imports.length === 0 ? "" : ` imports ${file.imports.join(", ")}`;
+    return `bundle ${file.kind} ${file.path}: ${file.bytes} bytes (${file.gzipBytes} gzip)${imports}`;
+  });
   lines.push(
     `bundle total: ${report.files.length} file(s), ${report.totalBytes} bytes (${report.totalGzipBytes} gzip)`,
   );
   return lines;
 }
 
-export interface MeasuredFile {
-  bytes: number;
-  gzipBytes: number;
-}
-
-export async function measureFile(path: string): Promise<MeasuredFile | null> {
-  if (!existsSync(path)) {
-    return null;
-  }
-  const bytes = await readFile(path);
-  return { bytes: bytes.byteLength, gzipBytes: gzipSync(bytes).byteLength };
-}
-
 export interface ServerBundleReport {
-  content: MeasuredFile | null;
-  contentRuntime: MeasuredFile | null;
-  server: MeasuredFile | null;
-  workers: MeasuredFile | null;
+  content: FileMeasure | null;
+  contentRuntime: FileMeasure | null;
+  server: FileMeasure | null;
+  workers: FileMeasure | null;
 }
 
 export async function analyzeServerBundles(root: string): Promise<ServerBundleReport> {
-  const serverDir = join(root, ".kamski", "internal", "server"),
-    [server, workers, content, contentRuntime] = await Promise.all([
-      measureFile(join(serverDir, "entry-server.js")),
-      measureFile(join(serverDir, "entry-server.workers.js")),
-      measureFile(join(root, ".kamski", "content.ts")),
-      measureFile(join(root, ".kamski", "internal", "content-runtime.ts")),
-    ]);
+  const serverDir = join(root, ".kamski", "internal", "server");
+  const [server, workers, content, contentRuntime] = await Promise.all([
+    measureFile(join(serverDir, "entry-server.js")),
+    measureFile(join(serverDir, "entry-server.workers.js")),
+    measureFile(join(root, ".kamski", "content.ts")),
+    measureFile(join(root, ".kamski", "internal", "content-runtime.ts")),
+  ]);
   return { content, contentRuntime, server, workers };
 }
 
@@ -128,11 +115,11 @@ export function formatServerBundleReport(report: ServerBundleReport): string[] {
     lines.push(`bundle workers: ${report.workers.bytes} bytes (${report.workers.gzipBytes} gzip)`);
   }
   if (report.content !== null) {
-    const runtime =
+    lines.push(
       report.contentRuntime === null
-        ? ""
-        : ` (server variant ${report.contentRuntime.bytes} bytes)`;
-    lines.push(`content generated: ${report.content.bytes} bytes${runtime}`);
+        ? `content generated: ${report.content.bytes} bytes`
+        : `content generated: ${report.content.bytes} bytes (server variant ${report.contentRuntime.bytes} bytes)`,
+    );
   }
   return lines;
 }

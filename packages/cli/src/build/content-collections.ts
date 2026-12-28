@@ -1,385 +1,265 @@
-import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
-import { extname, join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { scanFiles } from "./build-helpers.ts";
-import { applyDraftAndSearch, writeContentModules } from "./content-module.ts";
-import type { CollectionSize } from "./size-warnings.ts";
-import { lazy } from "./lazy.ts";
-import { quotedPath } from "./posix-path.ts";
-
-export { contentModuleSource } from "./content-module.ts";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { join, relative } from "node:path";
+import type { AnyCollectionDefinition, CollectionsDefinition } from "@kamski-js/content";
+import {
+  applyDraftAndSearch,
+  type CollectedCollection,
+  type ContentEntry,
+} from "./content-module.ts";
 import {
   collectReferences,
-  formatFieldPath,
   referenceCollectionsOf,
   schemaDescriptionOf,
   validateEntryData,
 } from "./content-validate.ts";
-import type { DiscoveryBundleBuilder } from "./server-bundle.ts";
-import { writeFileWithDirs } from "@kamski-js/core/node";
+import { toPosix } from "./shared.ts";
 import { parseYaml } from "./yaml.ts";
-import {
-  type AnyCollectionDefinition,
-  assertCollectionsModule,
-  type CollectionsDefinition,
-} from "@kamski-js/content/internal";
-import type { ResolvedI18nConfig } from "@kamski-js/i18n";
-import type { parseFrontmatter as parseFrontmatterType } from "@kamski-js/frontend/internal/markdown";
 
-export interface CollectedEntry {
-  id: string;
-  locale?: string;
-  collection: string;
-  data: Record<string, unknown>;
-  draft?: true;
-  body?: string;
+export { contentModuleSource } from "./content-module.ts";
+export type { ContentEntry } from "./content-module.ts";
+
+export interface ContentI18n {
+  defaultLocale: string;
+  locales: readonly string[];
+  missingContent?: string | undefined;
 }
 
-export type CollectedContent = Record<string, CollectedEntry[]>;
+const DATA_EXTENSIONS = [".json", ".yaml", ".yml"];
+const ID_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 
-const ID_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
-const CONTENT_EXTENSIONS = new Set([".md"]);
-const DATA_EXTENSIONS = new Set([".json", ".yaml", ".yml"]);
-
-function entryId(collection: string, file: string, extension: string): string {
-  const stem = file.slice(0, -extension.length);
-  const segments = stem.split("/");
-  if (segments.some((segment) => !ID_SEGMENT_PATTERN.test(segment))) {
-    throw new Error(
-      `kamski content: collection "${collection}" file ${file} produces the id ${JSON.stringify(stem)}: id segments must start with a letter or digit and contain letters, digits, ".", "_" and "-"`,
-    );
-  }
-  return stem;
-}
-
-function entryIdentity(args: {
-  collection: string;
-  definition: AnyCollectionDefinition;
-  file: string;
-  extension: string;
-  i18n: ResolvedI18nConfig | undefined;
-}): { id: string; locale?: string } {
-  const stem = args.file.slice(0, -args.extension.length);
-  if (args.definition.localized !== true) {
-    return { id: entryId(args.collection, args.file, args.extension) };
-  }
-  if (args.i18n === undefined) {
-    throw new Error(
-      `kamski content: collection "${args.collection}" declares localized: true but kamski.config.ts declares no i18n`,
-    );
-  }
-  const dot = stem.lastIndexOf(".");
-  const locale = dot === -1 ? "" : stem.slice(dot + 1);
-  if (!args.i18n.locales.includes(locale)) {
-    throw new Error(
-      `kamski content: collection "${args.collection}" file ${args.definition.dir}/${args.file} must end with a declared locale before the extension (${args.i18n.locales.map((entry) => `.${entry}${args.extension}`).join(", ")})`,
-    );
-  }
-  const idFile = `${stem.slice(0, dot)}${args.extension}`;
-  return { id: entryId(args.collection, idFile, args.extension), locale };
-}
-
-function parseDataValue(source: string, displayFile: string, extension: string): unknown {
-  if (extension !== ".json") {
-    return parseYaml(source, displayFile);
-  }
-  try {
-    const parsed: unknown = JSON.parse(source);
-    return parsed;
-  } catch (error) {
-    throw new Error(
-      `kamski content: ${displayFile} is not valid JSON: fix the JSON syntax in that file`,
-      {
-        cause: error,
-      },
-    );
-  }
-}
-
-interface MarkdownModule {
-  parseFrontmatter: typeof parseFrontmatterType;
-}
-
-const markdownModule = lazy(async (): Promise<MarkdownModule> => {
-  const markdown = await import("@kamski-js/frontend/internal/markdown");
-  return markdown;
-});
-
-async function readEntry(args: {
-  root: string;
-  collection: string;
-  definition: AnyCollectionDefinition;
-  file: string;
-  i18n: ResolvedI18nConfig | undefined;
-}): Promise<CollectedEntry> {
-  const { collection, definition, file, root } = args;
-  const displayFile = `${definition.dir}/${file}`;
-  const source = await readFile(join(root, definition.dir, file), "utf8");
-  if (definition.type === "content") {
-    const { parseFrontmatter } = await markdownModule();
-    const { data, body } = parseFrontmatter(source, displayFile);
-    const identity = entryIdentity({
-      collection,
-      definition,
-      extension: ".md",
-      file,
-      i18n: args.i18n,
-    });
-    return {
-      ...identity,
-      collection,
-      data: validateEntryData({
-        collection,
-        file: displayFile,
-        schema: definition.schema,
-        value: data,
-      }),
-      body,
-    };
-  }
-  const extension = extname(file),
-    value = parseDataValue(source, displayFile, extension);
-  const identity = entryIdentity({ collection, definition, extension, file, i18n: args.i18n });
-  return {
-    ...identity,
-    collection,
-    data: validateEntryData({ collection, file: displayFile, schema: definition.schema, value }),
+async function scanDir(dir: string): Promise<string[]> {
+  const files: string[] = [];
+  const walk = async (current: string): Promise<void> => {
+    const entries = await readdir(current, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) {
+        continue;
+      }
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) {
+        await walk(path);
+      } else if (entry.isFile()) {
+        files.push(path);
+      }
+    }
   };
+  await walk(dir);
+  return files.toSorted();
 }
 
-async function collectCollection(args: {
-  root: string;
+function splitFrontmatter(source: string): { body: string; frontmatter: string | null } {
+  const normalized = source.replaceAll("\r\n", "\n");
+  if (!normalized.startsWith("---\n")) {
+    return { body: source, frontmatter: null };
+  }
+  const end = normalized.indexOf("\n---\n", 4);
+  if (end === -1) {
+    if (normalized.endsWith("\n---")) {
+      return { body: "", frontmatter: normalized.slice(4, -4) };
+    }
+    return { body: source, frontmatter: null };
+  }
+  return { body: normalized.slice(end + 5), frontmatter: normalized.slice(4, end + 1) };
+}
+
+interface EntryFile {
+  file: string;
+  id: string;
+  locale: string | undefined;
+  relativeFile: string;
+}
+
+function entryFileOf(args: {
   collection: string;
   definition: AnyCollectionDefinition;
-  i18n: ResolvedI18nConfig | undefined;
-}): Promise<{ entries: CollectedEntry[]; fileById: Map<string, string> }> {
-  const { collection, definition, root } = args;
-  const dirAbs = join(root, definition.dir);
-  const info = await stat(dirAbs).catch(() => null);
-  if (info === null) {
+  dir: string;
+  file: string;
+  i18n: ContentI18n | undefined;
+  root: string;
+}): EntryFile {
+  const { definition, dir, file, root } = args;
+  const relativeFile = toPosix(relative(root, file));
+  const inDir = toPosix(relative(dir, file));
+  const extension =
+    DATA_EXTENSIONS.find((candidate) => inDir.endsWith(candidate)) ??
+    (inDir.endsWith(".md") ? ".md" : null);
+  const allowed = definition.type === "data" ? DATA_EXTENSIONS : [".md"];
+  if (extension === null || !allowed.includes(extension)) {
     throw new Error(
-      `kamski content: collection "${collection}" dir does not exist: ${definition.dir}`,
+      `kamski content: ${relativeFile} has an unsupported extension: "${definition.type}" collections read ${allowed.join(", ")} files`,
     );
   }
-  if (!info.isDirectory()) {
+  let stem = inDir.slice(0, -extension.length);
+  let locale: string | undefined;
+  if (definition.localized === true) {
+    if (args.i18n === undefined) {
+      throw new Error(
+        `kamski content: collection "${args.collection}" declares localized: true but the config declares no i18n locales`,
+      );
+    }
+    const suffix = stem.split(".").at(-1) ?? "";
+    if (!args.i18n.locales.includes(suffix)) {
+      throw new Error(
+        `kamski content: ${relativeFile} must end with a declared locale (${args.i18n.locales.join(", ")}) before the extension, as in "hello.${args.i18n.defaultLocale}${extension}"`,
+      );
+    }
+    locale = suffix;
+    stem = stem.slice(0, -(suffix.length + 1));
+  }
+  const segments = stem.split("/");
+  if (segments.some((segment) => !ID_SEGMENT.test(segment))) {
     throw new Error(
-      `kamski content: collection "${collection}" dir is not a directory: ${definition.dir}`,
+      `kamski content: ${relativeFile} produces the id "${stem}": entry ids are path segments of letters, digits, "-" and "_"`,
     );
   }
-  const extensions = definition.type === "content" ? CONTENT_EXTENSIONS : DATA_EXTENSIONS;
-  const scanned = await scanFiles(dirAbs);
-  const files = scanned.filter((file) => !file.startsWith(".") && !file.includes("/."));
-  for (const file of files) {
-    if (!extensions.has(extname(file))) {
-      const expected = [...extensions].join(", ");
-      throw new Error(
-        `kamski content: collection "${collection}" file ${definition.dir}/${file} has an unsupported extension: "${definition.type}" collections read ${expected} files`,
-      );
+  return { file, id: stem, locale, relativeFile };
+}
+
+async function readEntryData(
+  definition: AnyCollectionDefinition,
+  entryFile: EntryFile,
+): Promise<{ body: string | undefined; value: unknown }> {
+  const source = await readFile(entryFile.file, "utf8");
+  if (definition.type === "content") {
+    const { body, frontmatter } = splitFrontmatter(source);
+    const value =
+      frontmatter === null || frontmatter.trim() === ""
+        ? {}
+        : parseYaml(frontmatter, entryFile.relativeFile);
+    return { body, value };
+  }
+  if (entryFile.file.endsWith(".json")) {
+    try {
+      return { body: undefined, value: JSON.parse(source) as unknown };
+    } catch (error) {
+      throw new Error(`kamski content: ${entryFile.relativeFile} is not valid JSON`, {
+        cause: error,
+      });
     }
   }
-  const read = await Promise.all(
-    files.map(async (file) => ({
-      entry: await readEntry({ root, collection, definition, file, i18n: args.i18n }),
-      file,
-    })),
-  );
-  const entries: CollectedEntry[] = [];
-  const fileById = new Map<string, string>();
-  for (const { entry, file } of read) {
-    const key = `${entry.locale ?? ""}\0${entry.id}`;
-    const existing = fileById.get(key);
-    if (existing !== undefined) {
-      throw new Error(
-        `kamski content: collection "${collection}" has a duplicate entry id ${JSON.stringify(entry.id)}${entry.locale === undefined ? "" : ` for locale ${entry.locale}`} from ${existing} and ${definition.dir}/${file}`,
-      );
-    }
-    fileById.set(key, `${definition.dir}/${file}`);
-    entries.push(entry);
-  }
-  entries.sort(compareEntries);
-  return { entries, fileById };
-}
-
-function compareEntries(a: CollectedEntry, b: CollectedEntry): number {
-  if (a.id !== b.id) {
-    return a.id < b.id ? -1 : 1;
-  }
-  return String(a.locale).localeCompare(String(b.locale));
-}
-
-function missingVersionNotes(
-  collectedAll: CollectedCollection[],
-  i18n: ResolvedI18nConfig,
-): string[] {
-  return collectedAll.flatMap((collected) => missingNotesForCollection(collected, i18n));
-}
-
-function missingNotesForCollection(
-  collected: CollectedCollection,
-  i18n: ResolvedI18nConfig,
-): string[] {
-  const { definition, entries, name } = collected;
-  if (definition.localized !== true) {
-    return [];
-  }
-  const ids = [...new Set(entries.map((entry) => entry.id))].toSorted();
-  const notes: string[] = [];
-  for (const id of ids) {
-    for (const locale of i18n.locales) {
-      if (!entries.some((entry) => entry.id === id && entry.locale === locale)) {
-        notes.push(
-          `kamski content: collection "${name}" entry ${JSON.stringify(id)} has no ${locale} version${i18n.missingContent === "fallback" ? `; the ${i18n.defaultLocale} version is used` : ""}`,
-        );
-      }
-    }
-  }
-  return notes;
-}
-
-export interface CollectedCollection {
-  name: string;
-  definition: AnyCollectionDefinition;
-  entries: CollectedEntry[];
-  fileById: Map<string, string>;
-}
-
-interface CheckedEntry {
-  entry: CollectedEntry;
-  references: ReturnType<typeof collectReferences>;
-}
-
-function assertTargetReferences(args: {
-  checked: CheckedEntry[];
-  fileById: Map<string, string>;
-  targetIds: Set<string>;
-  targetName: string;
-}): void {
-  const { checked, fileById, targetIds, targetName } = args;
-  for (const { entry, references } of checked) {
-    for (const reference of references) {
-      if (reference.collection === targetName && !targetIds.has(reference.id)) {
-        throw new Error(
-          `kamski content: ${fileById.get(`${entry.locale ?? ""}\0${entry.id}`)}: ${formatFieldPath(reference.path)} references collection "${reference.collection}" id ${JSON.stringify(reference.id)}, which has no entry`,
-        );
-      }
-    }
-  }
-}
-
-function assertReferences(collectedAll: CollectedCollection[]): void {
-  const targetIdsByName = new Map<string, Set<string>>();
-  for (const { name, definition, entries, fileById } of collectedAll) {
-    const description = schemaDescriptionOf(definition.schema);
-    const targetNames = referenceCollectionsOf(description);
-    if (targetNames.length > 0) {
-      const checked = entries.map((entry) => ({
-        entry,
-        references: collectReferences(description, entry.data),
-      }));
-      for (const targetName of targetNames) {
-        const target = collectedAll.find((candidate) => candidate.name === targetName);
-        if (target === undefined) {
-          throw new Error(
-            `kamski content: collection "${name}" references undeclared collection "${targetName}": declare it in the content declaration file`,
-          );
-        }
-        let targetIds = targetIdsByName.get(targetName);
-        if (targetIds === undefined) {
-          targetIds = new Set(target.entries.map((entry) => entry.id));
-          targetIdsByName.set(targetName, targetIds);
-        }
-        assertTargetReferences({ checked, fileById, targetIds, targetName });
-      }
-    }
-  }
+  return { body: undefined, value: parseYaml(source, entryFile.relativeFile) };
 }
 
 export async function collectContentData(args: {
-  root: string;
   declaration: CollectionsDefinition;
-  i18n?: ResolvedI18nConfig | undefined;
+  i18n?: ContentI18n | undefined;
   preview?: boolean | undefined;
+  root: string;
 }): Promise<{
-  content: CollectedContent;
+  collected: CollectedCollection[];
+  content: Record<string, ContentEntry[]>;
   contentDirs: string[];
-  notes: string[];
-  sizes: CollectionSize[];
 }> {
-  const collectedAll = await Promise.all(
-    Object.entries(args.declaration).map(
-      async ([name, definition]): Promise<CollectedCollection> => {
-        const { entries, fileById } = await collectCollection({
-          root: args.root,
-          collection: name,
-          definition,
-          i18n: args.i18n,
-        });
-        return { name, definition, entries, fileById };
-      },
-    ),
-  );
-  for (const collected of collectedAll) {
-    applyDraftAndSearch(collected, args.preview === true);
+  const { declaration, root } = args;
+  const names = Object.keys(declaration);
+  for (const name of names) {
+    const definition = declaration[name] as AnyCollectionDefinition;
+    for (const target of referenceCollectionsOf(schemaDescriptionOf(definition.schema))) {
+      if (!(target in declaration)) {
+        throw new Error(
+          `kamski content: collection "${name}" references undeclared collection "${target}": declare it in kamski.content.ts`,
+        );
+      }
+    }
   }
-  const content: CollectedContent = {};
+  const collected: CollectedCollection[] = [];
   const contentDirs: string[] = [];
-  for (const { name, definition, entries } of collectedAll) {
+  for (const name of names) {
+    const definition = declaration[name] as AnyCollectionDefinition;
     contentDirs.push(definition.dir);
-    content[name] = entries;
+    const dir = join(root, definition.dir);
+    let dirStat;
+    try {
+      dirStat = await stat(dir);
+    } catch {
+      throw new Error(`kamski content: collection "${name}" dir does not exist: ${definition.dir}`);
+    }
+    if (!dirStat.isDirectory()) {
+      throw new Error(
+        `kamski content: collection "${name}" dir is not a directory: ${definition.dir}`,
+      );
+    }
+    const files = await scanDir(dir);
+    const seen = new Map<string, string>();
+    const entries: ContentEntry[] = [];
+    for (const file of files) {
+      const entryFile = entryFileOf({
+        collection: name,
+        definition,
+        dir,
+        file,
+        i18n: args.i18n,
+        root,
+      });
+      const key = `${entryFile.locale ?? ""}\n${entryFile.id}`;
+      const previous = seen.get(key);
+      if (previous !== undefined) {
+        throw new Error(
+          `kamski content: duplicate entry id "${entryFile.id}" from ${previous} and ${entryFile.relativeFile} in collection "${name}"`,
+        );
+      }
+      seen.set(key, entryFile.relativeFile);
+      const { body, value } = await readEntryData(definition, entryFile);
+      const data = validateEntryData({
+        collection: name,
+        file: entryFile.relativeFile,
+        schema: definition.schema,
+        value,
+      });
+      entries.push({
+        ...(body === undefined ? {} : { body }),
+        collection: name,
+        data,
+        id: entryFile.id,
+        ...(entryFile.locale === undefined ? {} : { locale: entryFile.locale }),
+      });
+    }
+    entries.splice(
+      0,
+      entries.length,
+      ...entries.toSorted(
+        (a, b) => a.id.localeCompare(b.id) || (a.locale ?? "").localeCompare(b.locale ?? ""),
+      ),
+    );
+    const collection: CollectedCollection = { definition, entries, name };
+    applyDraftAndSearch(collection, args.preview === true);
+    collected.push(collection);
   }
-  assertReferences(collectedAll);
-  const notes = args.i18n === undefined ? [] : missingVersionNotes(collectedAll, args.i18n);
-  const sizes = collectedAll.map(({ name, definition, entries }) => ({
-    bytes: Buffer.byteLength(JSON.stringify(entries)),
-    entries: entries.length,
-    name,
-    runtime: definition.runtime,
-  }));
-  return { content, contentDirs, notes, sizes };
+  const idsByCollection = new Map<string, Set<string>>();
+  for (const collection of collected) {
+    idsByCollection.set(collection.name, new Set(collection.entries.map((entry) => entry.id)));
+  }
+  for (const collection of collected) {
+    const description = schemaDescriptionOf(collection.definition.schema);
+    for (const entry of collection.entries) {
+      for (const reference of collectReferences(description, entry.data)) {
+        if (reference.collection !== collection.name) {
+          const targetIds = idsByCollection.get(reference.collection);
+          if (targetIds !== undefined && !targetIds.has(reference.id)) {
+            const path = reference.path
+              .map((segment, index) =>
+                typeof segment === "number"
+                  ? `[${segment}]`
+                  : index === 0
+                    ? segment
+                    : `.${segment}`,
+              )
+              .join("");
+            const { dir } = collection.definition;
+            const file = `${dir}/${entry.id}${entry.locale === undefined ? "" : `.${entry.locale}`}${collection.definition.type === "content" ? ".md" : ""}`;
+            throw new Error(
+              `kamski content: ${file}: ${path} references collection "${reference.collection}" id "${reference.id}", which does not exist`,
+            );
+          }
+        }
+      }
+    }
+  }
+  const content: Record<string, ContentEntry[]> = {};
+  for (const collection of collected) {
+    content[collection.name] = collection.entries;
+  }
+  return { collected, content, contentDirs };
 }
 
-export async function generateContentModule(args: {
-  root: string;
-  workDir: string;
-  buildBundle: DiscoveryBundleBuilder;
-  i18n?: ResolvedI18nConfig | undefined;
-  contentFile?: string | undefined;
-  preview?: boolean | undefined;
-}): Promise<{ buildOnly: string[]; contentDirs: string[]; notes: string[] }> {
-  const declarationFile = join(args.root, args.contentFile ?? "kamski.content.ts");
-  if (!existsSync(declarationFile)) {
-    await writeContentModules({ content: null, sizes: [], workDir: args.workDir });
-    return { buildOnly: [], contentDirs: [], notes: [] };
-  }
-  const entry = join(args.workDir, "internal", "entry-content.ts");
-  await writeFileWithDirs(
-    entry,
-    [
-      `import declaration from ${quotedPath(declarationFile)};`,
-      "export default declaration;",
-      "",
-    ].join("\n"),
-  );
-  const outDir = join(args.workDir, "internal", "content-discovery");
-  await args.buildBundle(entry, outDir);
-  const loaded: unknown = await import(
-    `${pathToFileURL(join(outDir, "entry-content.js")).href}?t=${crypto.randomUUID()}`
-  );
-  const declaration = assertCollectionsModule(loaded);
-  const { content, contentDirs, notes, sizes } = await collectContentData({
-    declaration,
-    i18n: args.i18n,
-    preview: args.preview,
-    root: args.root,
-  });
-  const { buildOnly, notes: sizeNotes } = await writeContentModules({
-    content,
-    contentFile: args.contentFile,
-    declaration,
-    i18n: args.i18n,
-    sizes,
-    workDir: args.workDir,
-  });
-  return { buildOnly, contentDirs, notes: [...notes, ...sizeNotes] };
-}
+export { generateContentModule, type GenerateContentResult } from "./content-generate.ts";

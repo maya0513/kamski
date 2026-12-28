@@ -1,9 +1,30 @@
-import { escapeXml, type KamskiConfig } from "@kamski-js/frontend/internal/build";
-import { localizePath } from "@kamski-js/i18n";
-
 export interface SitemapAlternate {
   locale: string;
   path: string;
+}
+
+export interface SitemapDeclaration {
+  render: string;
+  sitemap?: boolean | readonly string[] | undefined;
+}
+
+export interface SitemapRoute {
+  alternates?: readonly SitemapAlternate[] | undefined;
+  path: string;
+  pattern: string;
+}
+
+export interface SitemapPlan {
+  alternatesByPath: Map<string, SitemapAlternate[]>;
+  paths: string[];
+}
+
+function escapeXmlText(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 export function renderSitemapXml(
@@ -13,7 +34,7 @@ export function renderSitemapXml(
 ): string {
   const hasAlternates =
     alternatesByPath !== undefined &&
-    paths.some((path) => (alternatesByPath.get(path)?.length ?? 0) > 0);
+    [...alternatesByPath.values()].some((alternates) => alternates.length > 0);
   const lines = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     hasAlternates
@@ -21,10 +42,10 @@ export function renderSitemapXml(
       : '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
   ];
   for (const path of paths) {
-    lines.push("  <url>", `    <loc>${escapeXml(site + path)}</loc>`);
+    lines.push("  <url>", `    <loc>${escapeXmlText(site + path)}</loc>`);
     for (const alternate of alternatesByPath?.get(path) ?? []) {
       lines.push(
-        `    <xhtml:link rel="alternate" hreflang="${escapeXml(alternate.locale)}" href="${escapeXml(site + alternate.path)}"/>`,
+        `    <xhtml:link rel="alternate" hreflang="${escapeXmlText(alternate.locale)}" href="${escapeXmlText(site + alternate.path)}"/>`,
       );
     }
     lines.push("  </url>");
@@ -33,94 +54,74 @@ export function renderSitemapXml(
   return lines.join("\n");
 }
 
-export interface SitemapRoute {
-  path: string;
-  pattern: string;
-  alternates?: readonly SitemapAlternate[] | undefined;
-}
-
-export interface SitemapDeclarationSummary {
-  render: string;
-  sitemap?: boolean | readonly string[] | undefined;
-}
-
-export interface SitemapPlan {
-  alternatesByPath: Map<string, readonly SitemapAlternate[]>;
-  paths: string[];
-}
-
 export function sitemapPlan(args: {
-  declarations: Readonly<Record<string, SitemapDeclarationSummary>>;
-  i18n: { locales: readonly string[]; localize(path: string, locale: string): string } | undefined;
+  declarations: Readonly<Record<string, SitemapDeclaration>>;
+  i18n:
+    | {
+        defaultLocale?: string | undefined;
+        locales: readonly string[];
+        localize(path: string, locale: string): string;
+      }
+    | undefined;
   routes: readonly SitemapRoute[];
 }): SitemapPlan {
-  const paths: string[] = [],
-    alternatesByPath = new Map<string, readonly SitemapAlternate[]>(),
-    renderedPaths = new Set(args.routes.map((route) => route.path)),
-    { i18n } = args,
-    add = (path: string, alternates?: readonly SitemapAlternate[]): void => {
-      if (!paths.includes(path)) {
-        paths.push(path);
+  const paths: string[] = [];
+  const alternatesByPath = new Map<string, SitemapAlternate[]>();
+  const add = (path: string, alternates?: readonly SitemapAlternate[]): void => {
+    if (!paths.includes(path)) {
+      paths.push(path);
+    }
+    if (alternates !== undefined && alternates.length > 0 && !alternatesByPath.has(path)) {
+      alternatesByPath.set(path, [...alternates]);
+    }
+  };
+  const expand = (path: string): void => {
+    if (args.i18n === undefined) {
+      add(path);
+      return;
+    }
+    const alternates = args.i18n.locales.map((locale) => ({
+      locale,
+      path: (args.i18n as NonNullable<typeof args.i18n>).localize(path, locale),
+    }));
+    for (const alternate of alternates) {
+      add(alternate.path, alternates);
+    }
+  };
+  for (const [pattern, declaration] of Object.entries(args.declarations)) {
+    if (pattern === "/404" || pattern === "/500" || declaration.sitemap === false) {
+      continue;
+    }
+    if (declaration.render === "static") {
+      const rendered = args.routes.filter((route) => route.pattern === pattern);
+      const candidates = Array.isArray(declaration.sitemap)
+        ? rendered.filter((route) =>
+            (declaration.sitemap as readonly string[]).includes(route.path),
+          )
+        : rendered;
+      const renderedPaths = new Set(rendered.map((route) => route.path));
+      for (const route of candidates) {
+        const alternates =
+          route.alternates?.some((alternate) => alternate.path === route.path) === true
+            ? route.alternates.filter((alternate) => renderedPaths.has(alternate.path))
+            : route.alternates;
         if (alternates !== undefined && alternates.length > 0) {
-          alternatesByPath.set(path, alternates);
+          add(route.path, alternates);
+        } else if (args.i18n === undefined) {
+          add(route.path);
+        } else {
+          add(route.path, [
+            { locale: args.i18n.defaultLocale ?? args.i18n.locales[0] ?? "en", path: route.path },
+          ]);
         }
       }
-    };
-  for (const route of args.routes) {
-    const declaration = args.declarations[route.pattern];
-    if (declaration?.sitemap !== false && !Array.isArray(declaration?.sitemap)) {
-      add(route.path, route.alternates);
-    }
-  }
-  for (const [pattern, declaration] of Object.entries(args.declarations)) {
-    const declared = declaredSitemapPaths(pattern, declaration);
-    for (const path of declared) {
-      if (i18n === undefined) {
-        if (declaration.render !== "static" || renderedPaths.has(path)) {
-          add(path);
-        }
-      } else {
-        const variants = i18n.locales
-          .map((locale) => ({ locale, path: i18n.localize(path, locale) }))
-          .filter((variant) => declaration.render !== "static" || renderedPaths.has(variant.path));
-        for (const variant of variants) {
-          add(variant.path, variants);
-        }
+    } else if (declaration.sitemap === true) {
+      expand(pattern);
+    } else if (Array.isArray(declaration.sitemap)) {
+      for (const path of declaration.sitemap) {
+        expand(path);
       }
     }
   }
   return { alternatesByPath, paths };
-}
-
-function declaredSitemapPaths(
-  pattern: string,
-  declaration: SitemapDeclarationSummary,
-): readonly string[] {
-  if (declaration.sitemap === true) {
-    return [pattern];
-  }
-  if (declaration.sitemap === false || declaration.sitemap === undefined) {
-    return [];
-  }
-  return declaration.sitemap;
-}
-
-export function sitemapPlanForConfig(args: {
-  config: KamskiConfig;
-  declarations: Readonly<Record<string, SitemapDeclarationSummary>>;
-  routes: readonly SitemapRoute[];
-}): SitemapPlan {
-  const i18nConfig = args.config.i18n;
-  return sitemapPlan({
-    declarations: args.declarations,
-    i18n:
-      i18nConfig === undefined
-        ? undefined
-        : {
-            locales: i18nConfig.locales,
-            localize: (path: string, locale: string): string =>
-              localizePath(path, locale, i18nConfig),
-          },
-    routes: args.routes,
-  });
 }

@@ -1,39 +1,38 @@
 import { readFile, rm } from "node:fs/promises";
-import { join, relative } from "node:path";
-import { writeFileWithDirs } from "@kamski-js/core/node";
-import { posixPath } from "./posix-path.ts";
+import { join } from "node:path";
+import { relativePosix, writeTextEnsured } from "./shared.ts";
 
 export async function mergeStylesheets(args: {
+  remove?: readonly string[] | undefined;
   sources: readonly string[];
   target: string;
-  remove?: readonly string[] | undefined;
 }): Promise<boolean> {
-  const contents = await Promise.all(
-      args.sources.map(async (source) => {
-        const content = await readFile(source, "utf8");
-        return content;
-      }),
-    ),
-    seen = new Set<string>(),
-    parts: string[] = [];
-  for (const content of contents) {
-    if (content.trim().length > 0 && !seen.has(content)) {
-      seen.add(content);
-      parts.push(content.endsWith("\n") ? content : `${content}\n`);
+  const contents: string[] = [];
+  for (const source of args.sources) {
+    let content: string | undefined;
+    try {
+      content = await readFile(source, "utf8");
+    } catch {
+      continue;
+    }
+    if (content.trim() === "" || contents.includes(content)) {
+      continue;
+    }
+    contents.push(content);
+  }
+  for (const path of args.remove ?? []) {
+    if (path !== args.target) {
+      await rm(path, { force: true });
     }
   }
-  await Promise.all(
-    (args.remove ?? [])
-      .filter((file) => file !== args.target)
-      .map(async (file) => {
-        await rm(file, { force: true });
-      }),
-  );
-  if (parts.length === 0) {
+  if (contents.length === 0) {
     await rm(args.target, { force: true });
     return false;
   }
-  await writeFileWithDirs(args.target, parts.join(""));
+  const merged = contents
+    .map((content) => (content.endsWith("\n") ? content : `${content}\n`))
+    .join("");
+  await writeTextEnsured(args.target, merged);
   return true;
 }
 
@@ -46,29 +45,28 @@ export async function collectBuildStylesheets(args: {
   serverCssFiles: readonly string[];
   written: string[];
 }): Promise<string[]> {
-  const target = join(args.outDir, "assets", "client.css"),
-    hasStylesheet = await mergeStylesheets({
-      remove: args.clientCssFiles,
-      sources: [...args.serverCssFiles, ...args.clientCssFiles],
-      target,
-    });
-  for (const file of args.clientCssFiles) {
-    if (file !== target) {
-      const index = args.written.indexOf(posixPath(relative(args.root, file)));
-      if (index !== -1) {
-        args.written.splice(index, 1);
+  const target = join(args.outDir, "assets", "client.css");
+  const sources = [...args.serverCssFiles, ...args.clientCssFiles];
+  if (args.publicFiles.includes("assets/client.css")) {
+    for (const source of sources) {
+      const content = await readFile(source, "utf8").catch(() => "");
+      if (content.trim() !== "") {
+        throw new Error(
+          "public file assets/client.css collides with the stylesheet collected from CSS imports: rename the public file or remove the CSS imports",
+        );
       }
     }
   }
-  if (!hasStylesheet) {
+  const remove = args.clientCssFiles.filter((file) => file !== target);
+  const merged = await mergeStylesheets({ remove, sources, target });
+  const recorded = relativePosix(args.root, target);
+  if (!merged) {
+    const index = args.written.indexOf(recorded);
+    if (index !== -1) {
+      args.written.splice(index, 1);
+    }
     return [];
   }
-  if (args.publicFiles.includes("assets/client.css")) {
-    throw new Error(
-      "public file assets/client.css collides with the stylesheet collected from CSS imports: rename the public file",
-    );
-  }
-  const recorded = `${args.outDirName}/assets/client.css`;
   if (!args.written.includes(recorded)) {
     args.written.push(recorded);
   }

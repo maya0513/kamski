@@ -1,175 +1,108 @@
-import { stat } from "node:fs/promises";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { errorMessage } from "@kamski-js/core/internal";
-import { writeFileWithDirs } from "@kamski-js/core/node";
-import {
-  matchPrepareInput,
-  resolvePreparePlugin,
-  type KamskiConfig,
-  type PluginDeclaration,
-  type PluginModuleRef,
-  type PluginPrepareContribution,
-} from "@kamski-js/frontend/internal/build";
+import { existsSync } from "node:fs";
+import { join, relative } from "node:path";
+import { matchPrepareInput, resolvePreparePlugin } from "@kamski-js/frontend/internal/build";
+import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
 import type { FrameworkAlias } from "./framework-paths.ts";
-import { pluginEntrySource } from "./plugin-outputs.ts";
-import { buildServerBundle } from "./server-bundle.ts";
+import { loadPluginModule, pluginModuleSpecifier } from "./plugin-outputs.ts";
+import { errorMessage, toPosix } from "./shared.ts";
 
 export interface PreparePluginInfo {
+  inputs: string[];
   name: string;
-  inputs: readonly string[];
-  outputs: readonly string[];
-}
-
-type PreparePluginDeclaration = PluginDeclaration & { prepare: PluginModuleRef };
-
-function preparePluginDeclarations(config: KamskiConfig): PreparePluginDeclaration[] {
-  return (config.plugins ?? []).filter(
-    (plugin): plugin is PreparePluginDeclaration => plugin.prepare !== undefined,
-  );
-}
-
-let preparePluginLoads = 0;
-
-async function loadPreparePlugins(args: {
-  root: string;
-  workDir: string;
-  alias: FrameworkAlias[];
-  plugins: readonly PreparePluginDeclaration[];
-}): Promise<unknown[]> {
-  preparePluginLoads += 1;
-  const entry = join(args.workDir, "internal", `entry-plugin-prepare-${preparePluginLoads}.ts`),
-    outDir = join(args.workDir, "internal", `plugin-prepare-${preparePluginLoads}`);
-  await writeFileWithDirs(
-    entry,
-    pluginEntrySource(
-      args.root,
-      args.plugins.map((plugin) => plugin.prepare),
-    ),
-  );
-  await buildServerBundle({ alias: args.alias, entry, outDir, root: args.root });
-  const url = pathToFileURL(join(outDir, `entry-plugin-prepare-${preparePluginLoads}.js`)).href,
-    loaded: unknown = await import(`${url}?t=${preparePluginLoads}`);
-  return (loaded as { plugins: unknown[] }).plugins;
-}
-
-async function missingOutputs(root: string, outputs: readonly string[]): Promise<string[]> {
-  const missing: string[] = [];
-  for (const output of outputs) {
-    const info = await stat(join(root, output)).catch(() => null);
-    if (info === null) {
-      missing.push(output);
-    }
-  }
-  return missing;
-}
-
-function inputsMatch(inputs: readonly string[], files: readonly string[]): boolean {
-  return files.some((file) => inputs.some((glob) => matchPrepareInput(glob, file)));
-}
-
-interface ResolvedPreparePlugin {
-  declaration: PreparePluginDeclaration;
-  contribution: PluginPrepareContribution;
-}
-
-async function shouldGenerate(args: {
-  root: string;
-  plugin: ResolvedPreparePlugin;
-  changedFiles: readonly string[] | null;
-  generatedOutputs: readonly string[];
-}): Promise<boolean> {
-  const { declaration, contribution } = args.plugin;
-  if (args.changedFiles === null) {
-    return true;
-  }
-  const moduleFile = declaration.prepare.module.startsWith("./")
-    ? declaration.prepare.module.slice(2)
-    : null;
-  if (
-    args.changedFiles.includes("kamski.config.ts") ||
-    (moduleFile !== null && args.changedFiles.includes(moduleFile)) ||
-    inputsMatch(contribution.inputs, args.changedFiles) ||
-    inputsMatch(contribution.inputs, args.generatedOutputs)
-  ) {
-    return true;
-  }
-  const missing = await missingOutputs(args.root, contribution.outputs);
-  return missing.length > 0;
-}
-
-async function generateAndCheck(root: string, plugin: ResolvedPreparePlugin): Promise<void> {
-  const { declaration, contribution } = plugin;
-  try {
-    await contribution.generate({ root });
-  } catch (error) {
-    throw new Error(
-      `kamski plugin: plugin "${declaration.name}" prepare failed: ${errorMessage(error)}`,
-      { cause: error },
-    );
-  }
-  const missing = await missingOutputs(root, contribution.outputs);
-  if (missing.length > 0) {
-    throw new Error(
-      `kamski plugin: plugin "${declaration.name}" prepare did not generate declared output ${missing.join(", ")}: generate must write every declared output`,
-    );
-  }
+  outputs: string[];
 }
 
 export async function runPreparePlugins(args: {
+  alias: FrameworkAlias[];
+  cacheBust?: string | undefined;
+  changedFiles: readonly string[] | null;
+  config: ResolvedKamskiConfig;
   root: string;
   workDir: string;
-  alias: FrameworkAlias[];
-  config: KamskiConfig;
-  changedFiles: readonly string[] | null;
 }): Promise<PreparePluginInfo[]> {
-  const declarations = preparePluginDeclarations(args.config);
-  if (declarations.length === 0) {
-    return [];
+  const infos: PreparePluginInfo[] = [];
+  const contributions: {
+    generate(context: { root: string }): void | Promise<void>;
+    info: PreparePluginInfo;
+    moduleRel: string | null;
+  }[] = [];
+  for (const plugin of args.config.plugins ?? []) {
+    if (plugin.prepare === undefined) {
+      continue;
+    }
+    const specifier = pluginModuleSpecifier(args.root, plugin.prepare.module);
+    const exported = await loadPluginModule({
+      alias: args.alias,
+      cacheBust: args.cacheBust,
+      exportName: plugin.prepare.export,
+      pluginName: plugin.name,
+      realm: "prepare",
+      root: args.root,
+      specifier,
+      workDir: args.workDir,
+    });
+    const contribution = await resolvePreparePlugin(plugin.name, exported, plugin.prepare.options);
+    const info: PreparePluginInfo = {
+      inputs: contribution.inputs,
+      name: plugin.name,
+      outputs: contribution.outputs,
+    };
+    infos.push(info);
+    contributions.push({
+      generate: async (context: { root: string }) => contribution.generate(context),
+      info,
+      moduleRel: plugin.prepare.module.startsWith("./")
+        ? toPosix(relative(args.root, specifier))
+        : null,
+    });
   }
-  const loaded = await loadPreparePlugins({
-    alias: args.alias,
-    plugins: declarations,
-    root: args.root,
-    workDir: args.workDir,
-  });
-  const plugins: ResolvedPreparePlugin[] = [];
-  for (const [index, declaration] of declarations.entries()) {
-    const contribution = await resolvePreparePlugin(
-      declaration.name,
-      loaded[index],
-      declaration.prepare.options,
-    );
-    plugins.push({ contribution, declaration });
-  }
-  const claimed = new Map<string, string>();
-  for (const { contribution, declaration } of plugins) {
-    for (const output of contribution.outputs) {
-      const claimedBy = claimed.get(output);
-      if (claimedBy !== undefined) {
+  const outputOwners = new Map<string, string>();
+  for (const { info } of contributions) {
+    for (const output of info.outputs) {
+      const previous = outputOwners.get(output);
+      if (previous !== undefined) {
         throw new Error(
-          `kamski plugin: plugin "${declaration.name}" prepare output ${output} conflicts with plugin "${claimedBy}": declare the output on a free path`,
+          `plugin "${info.name}" prepare output ${output} conflicts with plugin "${previous}"`,
         );
       }
-      claimed.set(output, declaration.name);
+      outputOwners.set(output, info.name);
     }
   }
-  const generatedOutputs: string[] = [];
-  for (const plugin of plugins) {
-    const run = await shouldGenerate({
-      changedFiles: args.changedFiles,
-      generatedOutputs,
-      plugin,
-      root: args.root,
-    });
-    if (run) {
-      await generateAndCheck(args.root, plugin);
-      generatedOutputs.push(...plugin.contribution.outputs);
+  const changed = args.changedFiles === null ? null : new Set(args.changedFiles.map(toPosix));
+  const regeneratedOutputs = new Set<string>();
+  for (const contribution of contributions) {
+    const { info, moduleRel } = contribution;
+    const missing = info.outputs.some((output) => !existsSync(join(args.root, output)));
+    const inputChanged =
+      changed !== null &&
+      ([...changed].some((file) =>
+        info.inputs.some((pattern) => matchPrepareInput(pattern, file)),
+      ) ||
+        [...regeneratedOutputs].some((file) =>
+          info.inputs.some((pattern) => matchPrepareInput(pattern, file)),
+        ));
+    const declarationChanged =
+      changed !== null &&
+      (changed.has("kamski.config.ts") || (moduleRel !== null && changed.has(moduleRel)));
+    if (changed !== null && !missing && !inputChanged && !declarationChanged) {
+      continue;
+    }
+    try {
+      await contribution.generate({ root: args.root });
+    } catch (error) {
+      throw new Error(`plugin "${info.name}" prepare failed: ${errorMessage(error)}`, {
+        cause: error,
+      });
+    }
+    const stillMissing = info.outputs.filter((output) => !existsSync(join(args.root, output)));
+    if (stillMissing.length > 0) {
+      throw new Error(
+        `plugin "${info.name}" prepare did not generate declared output ${stillMissing.join(", ")}`,
+      );
+    }
+    for (const output of info.outputs) {
+      regeneratedOutputs.add(output);
     }
   }
-  return plugins.map(({ contribution, declaration }) => ({
-    inputs: contribution.inputs,
-    name: declaration.name,
-    outputs: contribution.outputs,
-  }));
+  return infos;
 }

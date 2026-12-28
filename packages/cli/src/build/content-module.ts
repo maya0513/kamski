@@ -1,180 +1,143 @@
-import type { ResolvedI18nConfig } from "@kamski-js/i18n";
-import type { CollectedCollection, CollectedContent } from "./content-collections.ts";
-import type { CollectionsDefinition } from "@kamski-js/content/internal";
-import { writeFileWithDirs } from "@kamski-js/core/node";
-import { join } from "node:path";
-import { contentSizeNotes, type CollectionSize } from "./size-warnings.ts";
+import type { AnyCollectionDefinition } from "@kamski-js/content";
+import { isRecord } from "./shared.ts";
+
+export interface ContentEntry {
+  body?: string;
+  collection: string;
+  data: Record<string, unknown>;
+  draft?: true;
+  id: string;
+  locale?: string;
+}
+
+export interface CollectedCollection {
+  definition: AnyCollectionDefinition;
+  entries: ContentEntry[];
+  name: string;
+}
 
 export function applyDraftAndSearch(collected: CollectedCollection, preview: boolean): void {
   const { definition, name } = collected;
   for (const field of definition.search ?? []) {
-    if (field === "body") {
-      if (definition.type !== "content") {
+    if (field === "body" && definition.type !== "content") {
+      throw new Error(
+        `kamski content: collection "${name}" search field "body" belongs to content collections only`,
+      );
+    }
+    if (field !== "body") {
+      const description = (definition.schema as { description?: unknown } | undefined)?.description;
+      const shape =
+        isRecord(description) && description.kind === "object" && isRecord(description.shape)
+          ? description.shape
+          : null;
+      if (shape !== null && !(field in shape)) {
         throw new Error(
-          `kamski content: collection "${name}" search field "body" belongs to content collections; data collections name data fields`,
+          `kamski content: collection "${name}" search field "${field}" is not a data field of the schema`,
         );
       }
-    } else if (!collected.entries.some((entry) => field in entry.data)) {
-      throw new Error(
-        `kamski content: collection "${name}" search field "${field}" is not a data field of any entry: name a field the schema produces`,
-      );
+      if (
+        shape === null &&
+        collected.entries.length > 0 &&
+        collected.entries.every((entry) => !(field in entry.data))
+      ) {
+        throw new Error(
+          `kamski content: collection "${name}" search field "${field}" is not a data field of the schema`,
+        );
+      }
     }
   }
-  if (definition.draft === undefined) {
-    return;
-  }
-  const field = definition.draft;
-  for (const entry of collected.entries) {
-    const value = entry.data[field];
-    if (typeof value !== "boolean") {
-      throw new TypeError(
-        `kamski content: collection "${name}" entry "${entry.id}" draft field "${field}" must be a boolean in the schema output: declare it as v.boolean() with a default`,
-      );
+  if (definition.draft !== undefined) {
+    const field = definition.draft;
+    for (const entry of collected.entries) {
+      if (typeof entry.data[field] !== "boolean") {
+        throw new TypeError(
+          `kamski content: collection "${name}" draft field "${field}" must be a boolean in the schema output`,
+        );
+      }
     }
-    if (value) {
-      entry.draft = true;
+    if (preview) {
+      for (const entry of collected.entries) {
+        if (entry.data[field] === true) {
+          entry.draft = true;
+        }
+      }
+    } else {
+      collected.entries = collected.entries.filter((entry) => entry.data[field] !== true);
     }
-  }
-  if (!preview) {
-    collected.entries = collected.entries.filter((entry) => entry.draft !== true);
   }
 }
 
-export function contentModuleSource(args: {
-  content: CollectedContent | null;
-  i18n?: ResolvedI18nConfig | undefined;
-  contentFile?: string | undefined;
-  searchFields?: Readonly<Record<string, readonly string[]>> | undefined;
+export interface ContentModuleOptions {
   buildOnly?: readonly string[] | undefined;
-  runtimeVariant?: boolean | undefined;
-}): string {
-  const { content, i18n, searchFields } = args;
-  const contentFile = args.contentFile ?? "kamski.content.ts";
-  const options = {
-    ...(args.buildOnly === undefined || args.buildOnly.length === 0
-      ? {}
-      : { buildOnly: args.buildOnly }),
-    ...(i18n === undefined
-      ? {}
-      : {
-          defaultLocale: i18n.defaultLocale,
-          locales: i18n.locales,
-          missingContent: i18n.missingContent,
-        }),
-    ...(searchFields === undefined || Object.keys(searchFields).length === 0
-      ? {}
-      : { searchFields }),
-  };
-  const needsRenderer =
-    content !== null &&
-    Object.values(content).some((entries) => entries.some((entry) => entry.body !== undefined));
-  let optionsSource = "";
-  if (needsRenderer) {
-    optionsSource = `, { ...${JSON.stringify(options)}, renderHtml: renderMarkdown }`;
-  } else if (Object.keys(options).length > 0) {
-    optionsSource = `, ${JSON.stringify(options)}`;
-  }
-  const head =
-    content === null
-      ? "// Content access generated by kamski build. Do not edit by hand.\n" +
-        'import { createContentAccess } from "@kamski-js/content/internal";\n' +
-        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";\n\n' +
-        "type Collections = Record<string, never>;\n\n" +
-        "const access = createContentAccess<Collections>({});\n\n" +
-        "export type CollectionName = CollectionNameOf<Collections>;\n\n" +
-        "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;\n"
-      : `// Content access generated by kamski build. Do not edit by hand.\n${
-          args.runtimeVariant === true
-            ? '// Server bundle variant: collections declared runtime: "build" carry no entries here.\n'
-            : ""
-        }import type collections from "${args.runtimeVariant === true ? "../.." : ".."}/${contentFile}";\n` +
-        `import { createContentAccess } from "@kamski-js/content/internal";\n${
-          needsRenderer
-            ? `import { renderMarkdown } from "@kamski-js/frontend/internal/markdown";\n`
-            : ""
-        }import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";\n\n` +
-        `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}${optionsSource});\n\n` +
-        `export type CollectionName = CollectionNameOf<typeof collections>;\n\n` +
-        `export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;\n`;
-  return (
-    `${head}\n` +
-    `export const getCollection = access.getCollection;\n` +
-    `export const getEntry = access.getEntry;\n` +
-    `export const resolveReference = access.resolveReference;\n` +
-    `export const searchCollection = access.searchCollection;\n`
-  );
-}
-
-function partitionContentByRuntime(args: {
-  content: CollectedContent;
-  declaration: CollectionsDefinition;
-  searchFields: Readonly<Record<string, readonly string[]>>;
-}): {
-  buildOnly: string[];
-  serverContent: CollectedContent;
-  serverSearchFields: Record<string, readonly string[]>;
-} {
-  const buildOnly = Object.entries(args.declaration)
-    .filter(([, definition]) => definition.runtime === "build")
-    .map(([name]) => name);
-  return {
-    buildOnly,
-    serverContent: Object.fromEntries(
-      Object.entries(args.content).filter(([name]) => !buildOnly.includes(name)),
-    ),
-    serverSearchFields: Object.fromEntries(
-      Object.entries(args.searchFields).filter(([name]) => !buildOnly.includes(name)),
-    ),
-  };
-}
-
-export async function writeContentModules(args: {
-  workDir: string;
-  content: CollectedContent | null;
-  declaration?: CollectionsDefinition | undefined;
-  i18n?: ResolvedI18nConfig | undefined;
+  content: Record<string, ContentEntry[]> | null;
   contentFile?: string | undefined;
-  sizes: readonly CollectionSize[];
-}): Promise<{ buildOnly: string[]; notes: string[] }> {
-  const target = join(args.workDir, "content.ts"),
-    runtimeTarget = join(args.workDir, "internal", "content-runtime.ts");
-  if (args.content === null || args.declaration === undefined) {
-    const empty = contentModuleSource({ content: null });
-    await Promise.all([writeFileWithDirs(target, empty), writeFileWithDirs(runtimeTarget, empty)]);
-    return { buildOnly: [], notes: [] };
+  i18n?:
+    | {
+        defaultLocale: string;
+        locales: readonly string[];
+        missingContent?: string | undefined;
+      }
+    | undefined;
+  runtimeVariant?: boolean | undefined;
+  searchFields?: Readonly<Record<string, readonly string[]>> | undefined;
+}
+
+export function contentModuleSource(options: ContentModuleOptions): string {
+  const buildOnly = [...(options.buildOnly ?? [])];
+  const content = options.content ?? {};
+  const searchFields = options.searchFields ?? {};
+  const accessOptions: Record<string, unknown> = {};
+  if (buildOnly.length > 0) {
+    accessOptions.buildOnly = buildOnly;
   }
-  const searchFields = Object.fromEntries(
-    Object.entries(args.declaration).flatMap(([name, definition]) =>
-      definition.search === undefined ? [] : [[name, definition.search] as const],
-    ),
+  if (Object.keys(searchFields).length > 0) {
+    accessOptions.searchFields = searchFields;
+  }
+  if (options.i18n !== undefined) {
+    accessOptions.defaultLocale = options.i18n.defaultLocale;
+    accessOptions.locales = [...options.i18n.locales];
+    if (options.i18n.missingContent !== undefined) {
+      accessOptions.missingContent = options.i18n.missingContent;
+    }
+  }
+  const optionsSource = JSON.stringify(accessOptions);
+  if (options.content === null) {
+    return [
+      "// Content access generated by kamski build. Do not edit by hand.",
+      'import { createContentAccess } from "@kamski-js/content/internal";',
+      'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";',
+      'import { renderMarkdown } from "@kamski-js/frontend/internal/markdown";',
+      "type Collections = Record<string, never>;",
+      "export type CollectionName = CollectionNameOf<Collections>;",
+      "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;",
+      "const access = createContentAccess<Collections>({});",
+      "export const getCollection = access.getCollection;",
+      "export const getEntry = access.getEntry;",
+      "export const resolveReference = access.resolveReference;",
+      "export const searchCollection = access.searchCollection;",
+      "",
+    ].join("\n");
+  }
+  const declarationPath =
+    options.contentFile ??
+    (options.runtimeVariant === true ? "../../kamski.content.ts" : "../kamski.content.ts");
+  const lines = ["// Content access generated by kamski build. Do not edit by hand."];
+  if (options.runtimeVariant === true) {
+    lines.push('// Runtime variant: collections declared runtime: "build" carry no entries here.');
+  }
+  lines.push(
+    'import { createContentAccess } from "@kamski-js/content/internal";',
+    'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";',
+    'import { renderMarkdown } from "@kamski-js/frontend/internal/markdown";',
+    `import type collections from ${JSON.stringify(declarationPath)};`,
+    "export type CollectionName = CollectionNameOf<typeof collections>;",
+    "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;",
+    `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}, { renderHtml: renderMarkdown, ...${optionsSource} });`,
+    "export const getCollection = access.getCollection;",
+    "export const getEntry = access.getEntry;",
+    "export const resolveReference = access.resolveReference;",
+    "export const searchCollection = access.searchCollection;",
+    "",
   );
-  const { buildOnly, serverContent, serverSearchFields } = partitionContentByRuntime({
-    content: args.content,
-    declaration: args.declaration,
-    searchFields,
-  });
-  await Promise.all([
-    writeFileWithDirs(
-      target,
-      contentModuleSource({
-        buildOnly,
-        content: args.content,
-        contentFile: args.contentFile,
-        i18n: args.i18n,
-        searchFields,
-      }),
-    ),
-    writeFileWithDirs(
-      runtimeTarget,
-      contentModuleSource({
-        buildOnly,
-        content: serverContent,
-        contentFile: args.contentFile,
-        i18n: args.i18n,
-        runtimeVariant: true,
-        searchFields: serverSearchFields,
-      }),
-    ),
-  ]);
-  return { buildOnly, notes: contentSizeNotes(args.sizes) };
+  return lines.join("\n");
 }

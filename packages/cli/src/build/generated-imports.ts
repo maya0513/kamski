@@ -1,116 +1,105 @@
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
-import { isRecord } from "@kamski-js/core/internal";
-import { posixPath } from "./posix-path.ts";
+import { isRecord, toPosix } from "./shared.ts";
 
-const GENERATED_MODULE_NAMES: readonly string[] = [
-  "client",
-  "content",
-  "i18n",
-  "images",
-  "page-cache",
-];
+export const GENERATED_MODULES = ["client", "content", "i18n", "images", "page-cache"] as const;
 
-const DECLARATION = '"imports": { "#kamski/*": "./.kamski/*.ts" }';
+const DECLARATION = '"#kamski/*": "./.kamski/*.ts"';
 
 export function assertGeneratedImportsDeclared(root: string): void {
   const packageFile = join(root, "package.json");
-  if (!existsSync(packageFile)) {
-    throw new Error(
-      `kamski: package.json is missing at ${root}: declare ${DECLARATION} in the app package.json so generated modules import as #kamski/client, #kamski/content, #kamski/i18n, #kamski/images, and #kamski/page-cache`,
-    );
-  }
-  const parsed = parsePackageJson(packageFile);
-  const imports = isRecord(parsed) ? parsed.imports : undefined,
-    target = isRecord(imports) ? imports["#kamski/*"] : undefined;
-  if (target !== "./.kamski/*.ts") {
-    throw new Error(
-      `kamski: package.json must declare ${DECLARATION} so generated modules import as #kamski/client, #kamski/content, #kamski/i18n, #kamski/images, and #kamski/page-cache`,
-    );
-  }
-}
-
-function parsePackageJson(packageFile: string): unknown {
+  let source: string | undefined;
   try {
-    return JSON.parse(readFileSync(packageFile, "utf8")) as unknown;
-  } catch (error) {
+    source = readFileSync(packageFile, "utf8");
+  } catch {
     throw new Error(
-      `kamski: package.json at ${packageFile} is not valid JSON: fix the JSON syntax in that file`,
-      {
-        cause: error,
-      },
+      `package.json is missing in ${root}: add an imports field declaring ${DECLARATION} so generated modules resolve`,
+    );
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source) as unknown;
+  } catch {
+    throw new Error(
+      `package.json in ${root} is not valid JSON: fix it and declare ${DECLARATION} in its imports field`,
+    );
+  }
+  const imports = isRecord(parsed) ? parsed.imports : undefined;
+  if (!isRecord(imports) || imports["#kamski/*"] !== "./.kamski/*.ts") {
+    throw new Error(
+      `package.json must declare ${DECLARATION} in its imports field so generated modules resolve by their #kamski names`,
     );
   }
 }
 
-function bareSpecifier(source: string): string {
-  const queryAt = source.indexOf("?");
-  return queryAt === -1 ? source : source.slice(0, queryAt);
-}
-
-function generatedName(resolved: string, generatedDir: string): string | null {
-  if (resolved !== generatedDir && !resolved.startsWith(`${generatedDir}${sep}`)) {
+function generatedRelative(root: string, importer: string, source: string): string | null {
+  const clean = source.split("?")[0] ?? source;
+  let resolved: string | undefined;
+  if (clean.startsWith("/@fs/")) {
+    resolved = `/${clean.slice("/@fs/".length)}`;
+  } else if (clean.startsWith("/")) {
+    resolved = clean;
+  } else if (clean.startsWith(".")) {
+    resolved = toPosix(resolve(dirname(importer), clean));
+  } else {
     return null;
   }
-  return posixPath(relative(generatedDir, resolved));
-}
-
-function moduleStem(name: string): string {
-  return name.replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "");
+  const generatedDir = `${toPosix(root)}/.kamski`;
+  if (resolved === generatedDir) {
+    return "";
+  }
+  if (resolved.startsWith(`${generatedDir}/`)) {
+    return resolved.slice(generatedDir.length + 1);
+  }
+  return null;
 }
 
 export function assertGeneratedImportName(args: {
+  checkAbsolutePaths?: boolean | undefined;
+  importer: string | undefined;
   root: string;
   source: string;
-  importer: string | undefined;
-  checkAbsolutePaths?: boolean | undefined;
 }): void {
-  if (args.importer === undefined) {
+  const { importer, root, source } = args;
+  if (importer === undefined) {
     return;
   }
-  const bare = bareSpecifier(args.source),
-    importer = bareSpecifier(args.importer),
-    generatedDir = join(resolve(args.root), ".kamski");
-  if (bare.startsWith("#kamski/")) {
-    const name = bare.slice("#kamski/".length);
-    if (!GENERATED_MODULE_NAMES.includes(name)) {
+  const clean = source.split("?")[0] ?? source;
+  if (clean.startsWith("#kamski/")) {
+    const name = clean.slice("#kamski/".length);
+    if (!(GENERATED_MODULES as readonly string[]).includes(name)) {
       throw new Error(
-        `kamski build: "${args.source}" is not a generated module: generated modules import as ${GENERATED_MODULE_NAMES.map((known) => `#kamski/${known}`).join(", ")} (imported from ${importer})`,
+        `"${source}" is not a generated module: the generated modules are ${GENERATED_MODULES.map((module) => `#kamski/${module}`).join(", ")}`,
       );
     }
+  }
+  if (args.checkAbsolutePaths === false && (clean.startsWith("/") || clean.startsWith("/@fs/"))) {
     return;
   }
-  const path = bare.startsWith("/@fs/") ? bare.slice("/@fs".length) : bare;
-  if (!path.startsWith(".") && !isAbsolute(path)) {
+  const relative = generatedRelative(root, importer, source);
+  if (relative === null) {
     return;
   }
-  if (isAbsolute(path) && args.checkAbsolutePaths === false) {
+  const importerRelative = generatedRelative(root, join(root, "x.ts"), toPosix(importer));
+  if (importerRelative !== null) {
     return;
   }
-  if (generatedName(resolve(importer), generatedDir) !== null) {
-    return;
-  }
-  const name = generatedName(resolve(dirname(importer), path), generatedDir);
-  if (name === null) {
-    return;
-  }
-  const stem = moduleStem(name);
-  if (GENERATED_MODULE_NAMES.includes(stem)) {
+  const name = relative.replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "");
+  if ((GENERATED_MODULES as readonly string[]).includes(name)) {
     throw new Error(
-      `kamski build: generated modules import by name: use "#kamski/${stem}" instead of "${args.source}" (imported from ${importer})`,
+      `use "#kamski/${name}" instead of "${source}": generated modules are imported by their #kamski names`,
     );
   }
   throw new Error(
-    `kamski build: generated module ".kamski/${name}" is framework-owned and has no app import name (imported from ${importer})`,
+    `"${source}" reaches into the framework-owned generated directory: import generated modules by their #kamski names (${GENERATED_MODULES.map((module) => `#kamski/${module}`).join(", ")})`,
   );
 }
 
 export function generatedImportsPlugin(root: string, checkAbsolutePaths = true): Plugin {
   return {
-    enforce: "pre",
     name: "kamski-generated-imports",
-    resolveId(source: string, importer: string | undefined): null {
+    resolveId(source: string, importer: string | undefined): string | null {
       assertGeneratedImportName({ checkAbsolutePaths, importer, root, source });
       return null;
     },

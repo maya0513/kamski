@@ -1,0 +1,40 @@
+import type { buildRouteManifest, ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import type { clientIslandFiles, clientLoaderPlan } from "./client-assets.ts";
+import type { collectBackendInputs } from "./backend-inputs.ts";
+import type { partitionRendered } from "./build-helpers.ts";
+import type { frameworkAlias, frameworkEntries } from "./framework-paths.ts";
+import type { generateI18nModule } from "./i18n-messages.ts";
+import type { generateImages } from "./image-generation.ts";
+import type { loadVitePlugins } from "./vite-plugins.ts";
+import type { prepareWorkersVariants } from "./workers-variants.ts";
+import type { prepareWorkDir } from "../server/cloudflare-files.ts";
+import type { ServerEntryLike } from "./build.ts";
+
+export interface BuildContext {
+  alias: ReturnType<typeof frameworkAlias>;
+  backendInputs: Awaited<ReturnType<typeof collectBackendInputs>>;
+  clientIslands: ReturnType<typeof clientIslandFiles>;
+  config: ResolvedKamskiConfig;
+  entries: ReturnType<typeof frameworkEntries>;
+  entry: ServerEntryLike;
+  i18n: Awaited<ReturnType<typeof generateI18nModule>>;
+  images: Awaited<ReturnType<typeof generateImages>>;
+  imageStagingDir: string;
+  islandFiles: string[];
+  islandsAbs: string;
+  manifest: ReturnType<typeof buildRouteManifest>;
+  notes: string[];
+  outDir: string;
+  partitioned: ReturnType<typeof partitionRendered>;
+  plan: ReturnType<typeof clientLoaderPlan>;
+  publicFiles: string[];
+  renderEntry: ServerEntryLike;
+  root: string;
+  routes: Record<string, unknown>[];
+  serverDir: string;
+  stash: Awaited<ReturnType<typeof prepareWorkDir>>;
+  variantPairs: Awaited<ReturnType<typeof prepareWorkersVariants>>;
+  vitePlugins: Awaited<ReturnType<typeof loadVitePlugins>>;
+  workDir: string;
+  written: string[];
+}

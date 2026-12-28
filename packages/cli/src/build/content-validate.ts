@@ -1,253 +1,256 @@
 import type { SchemaDescription } from "@kamski-js/validation";
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord } from "./shared.ts";
 
-type PathSegment = string | number;
+const DESCRIPTION_KINDS = new Set([
+  "array",
+  "boolean",
+  "coerce-boolean",
+  "coerce-number",
+  "file",
+  "literal",
+  "null",
+  "number",
+  "object",
+  "optional",
+  "reference",
+  "string",
+  "union",
+]);
 
-interface ValidationIssue {
-  path: PathSegment[];
-  message: string;
-}
-
-export function formatFieldPath(path: readonly PathSegment[]): string {
-  let out = "";
-  for (const segment of path) {
-    if (typeof segment === "number") {
-      out += `[${segment}]`;
-    } else {
-      out += out === "" ? segment : `.${segment}`;
-    }
+export function schemaDescriptionOf(schema: unknown): SchemaDescription | undefined {
+  if ((typeof schema !== "object" || schema === null) && typeof schema !== "function") {
+    return undefined;
   }
-  return out;
+  const { description } = schema as { description?: unknown };
+  if (!isRecord(description) || typeof description.kind !== "string") {
+    return undefined;
+  }
+  if (!DESCRIPTION_KINDS.has(description.kind)) {
+    return undefined;
+  }
+  return description as SchemaDescription;
 }
 
-function issueLine(file: string, issue: ValidationIssue): string {
-  const field = formatFieldPath(issue.path);
-  return field === "" ? `${file}: ${issue.message}` : `${file}: ${field}: ${issue.message}`;
-}
-
-function validationError(file: string, collection: string, issues: ValidationIssue[]): Error {
-  const lines = issues.map((issue) => `  ${issueLine(file, issue)}`);
-  return new Error(
-    `kamski content: collection "${collection}" entry failed validation:\n${lines.join("\n")}`,
-  );
-}
-
-function unknownKeyIssues(description: SchemaDescription, value: unknown): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  const visit = (desc: SchemaDescription, current: unknown, path: PathSegment[]): void => {
-    if (desc.kind === "optional") {
-      if (current !== undefined) {
-        visit(desc.inner, current, path);
+export function referenceCollectionsOf(description: SchemaDescription | undefined): string[] {
+  const found: string[] = [];
+  const visit = (current: SchemaDescription | undefined): void => {
+    if (current === undefined) {
+      return;
+    }
+    if (current.kind === "reference") {
+      if (!found.includes(current.collection)) {
+        found.push(current.collection);
       }
-      return;
-    }
-    if (desc.kind === "array") {
-      if (Array.isArray(current)) {
-        for (const [index, item] of current.entries()) {
-          path.push(index);
-          visit(desc.item, item, path);
-          path.pop();
-        }
+    } else if (current.kind === "object") {
+      for (const field of Object.values(current.shape)) {
+        visit(field);
       }
-      return;
-    }
-    if (desc.kind !== "object" || !isRecord(current)) {
-      return;
-    }
-    for (const key of Object.keys(current)) {
-      const field = desc.shape[key];
-      if (field === undefined) {
-        issues.push({
-          path: [...path, key],
-          message: `unknown field "${key}" is not declared in the collection schema: declared fields are ${Object.keys(desc.shape).join(", ")}`,
-        });
-      } else {
-        path.push(key);
-        visit(field, current[key], path);
-        path.pop();
+    } else if (current.kind === "array") {
+      visit(current.item);
+    } else if (current.kind === "optional") {
+      visit(current.inner);
+    } else if (current.kind === "union") {
+      for (const option of current.options) {
+        visit(option);
       }
     }
   };
-  visit(description, value, []);
-  return issues;
+  visit(description);
+  return found;
 }
 
-function serializableIssues(value: unknown): ValidationIssue[] {
-  const issues: ValidationIssue[] = [],
-    seen = new Set<object>();
-  const visit = (current: unknown, path: PathSegment[]): void => {
-    if (
-      current === null ||
-      typeof current === "string" ||
-      typeof current === "boolean" ||
-      (typeof current === "number" && Number.isFinite(current))
-    ) {
-      return;
-    }
-    if (typeof current !== "object") {
-      issues.push({
-        path: [...path],
-        message: `schema output must be JSON data (string, number, boolean, null, array, or plain object), got ${typeof current}`,
-      });
-      return;
-    }
-    if (seen.has(current)) {
-      issues.push({
-        path: [...path],
-        message: "schema output must be JSON data without circular references",
-      });
-      return;
-    }
-    seen.add(current);
-    visitChildren(current, path);
-    seen.delete(current);
-  };
-  const visitChildren = (current: object, path: PathSegment[]): void => {
-    if (Array.isArray(current)) {
-      for (const [index, item] of current.entries()) {
-        path.push(index);
-        visit(item, path);
-        path.pop();
-      }
-      return;
-    }
-    const prototype: unknown = Object.getPrototypeOf(current);
-    if (isRecord(current) && (prototype === Object.prototype || prototype === null)) {
-      for (const key of Object.keys(current)) {
-        path.push(key);
-        visit(current[key], path);
-        path.pop();
-      }
-      return;
-    }
-    issues.push({
-      path: [...path],
-      message:
-        "schema output must be JSON data (string, number, boolean, null, array, or plain object)",
-    });
-  };
-  visit(value, []);
-  return issues;
+export interface CollectedReference {
+  collection: string;
+  id: string;
+  path: (number | string)[];
 }
 
-function standardIssuePath(path: unknown): PathSegment[] {
-  if (!Array.isArray(path)) {
+export function collectReferences(
+  description: SchemaDescription | undefined,
+  value: unknown,
+  path: (number | string)[] = [],
+): CollectedReference[] {
+  if (description === undefined) {
     return [];
   }
-  const segments: PathSegment[] = [];
+  if (description.kind === "reference") {
+    if (
+      isRecord(value) &&
+      value.collection === description.collection &&
+      typeof value.id === "string"
+    ) {
+      return [{ collection: value.collection, id: value.id, path: [...path] }];
+    }
+    return [];
+  }
+  if (description.kind === "object") {
+    if (!isRecord(value)) {
+      return [];
+    }
+    return Object.entries(description.shape).flatMap(([key, field]) =>
+      key in value ? collectReferences(field, value[key], [...path, key]) : [],
+    );
+  }
+  if (description.kind === "array") {
+    if (!Array.isArray(value)) {
+      return [];
+    }
+    return value.flatMap((entry, index) =>
+      collectReferences(description.item, entry, [...path, index]),
+    );
+  }
+  if (description.kind === "optional") {
+    return value === undefined ? [] : collectReferences(description.inner, value, path);
+  }
+  if (description.kind === "union") {
+    const seen = new Set<string>();
+    const found: CollectedReference[] = [];
+    for (const option of description.options) {
+      for (const reference of collectReferences(option, value, path)) {
+        const key = JSON.stringify(reference);
+        if (!seen.has(key)) {
+          seen.add(key);
+          found.push(reference);
+        }
+      }
+    }
+    return found;
+  }
+  return [];
+}
+
+interface EntryIssue {
+  message: string;
+  path: (number | string)[];
+}
+
+function formatPath(path: readonly (number | string)[]): string {
+  let formatted = "";
   for (const segment of path) {
+    if (typeof segment === "number") {
+      formatted += `[${segment}]`;
+    } else {
+      formatted += formatted === "" ? segment : `.${segment}`;
+    }
+  }
+  return formatted;
+}
+
+function normalizePath(raw: unknown): (number | string)[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const path: (number | string)[] = [];
+  for (const segment of raw) {
     if (typeof segment === "string" || typeof segment === "number") {
-      segments.push(segment);
+      path.push(segment);
     } else if (
       isRecord(segment) &&
       (typeof segment.key === "string" || typeof segment.key === "number")
     ) {
-      segments.push(segment.key);
+      path.push(segment.key);
     }
   }
-  return segments;
+  return path;
 }
 
-function issuesFrom(rawIssues: readonly unknown[]): ValidationIssue[] {
-  return rawIssues.map((issue): ValidationIssue => {
-    if (isRecord(issue) && typeof issue.message === "string") {
-      return { path: standardIssuePath(issue.path), message: issue.message };
+function normalizeIssues(raw: readonly unknown[]): EntryIssue[] {
+  return raw.map((issue) => {
+    if (typeof issue === "string") {
+      return { message: issue, path: [] };
     }
-    return { path: [], message: String(issue) };
+    if (isRecord(issue) && typeof issue.message === "string") {
+      return { message: issue.message, path: normalizePath(issue.path) };
+    }
+    return { message: String(issue), path: [] };
   });
 }
 
-interface SchemaRunArgs {
-  schema: unknown;
-  value: unknown;
-  file: string;
-  collection: string;
-}
-
-function isCallable(value: unknown): value is (input: unknown, path: PathSegment[]) => unknown {
-  return typeof value === "function";
-}
-
-function runStandardSchema(args: SchemaRunArgs): unknown {
-  const { collection, file, schema, value } = args;
-  const standard: unknown = isRecord(schema) ? schema["~standard"] : undefined;
-  const validate: unknown = isRecord(standard) ? standard.validate : undefined;
-  if (!isCallable(validate)) {
-    throw new TypeError(
-      `kamski content: collection "${collection}" schema must be a v.* schema or a Standard Schema validator`,
+function unknownKeyIssues(
+  description: SchemaDescription | undefined,
+  value: unknown,
+  path: (number | string)[],
+): EntryIssue[] {
+  if (description === undefined) {
+    return [];
+  }
+  if (description.kind === "object") {
+    if (!isRecord(value)) {
+      return [];
+    }
+    const issues: EntryIssue[] = [];
+    for (const key of Object.keys(value)) {
+      if (!(key in description.shape)) {
+        issues.push({ message: `unknown field "${key}"`, path: [...path, key] });
+      }
+    }
+    for (const [key, field] of Object.entries(description.shape)) {
+      if (key in value) {
+        issues.push(...unknownKeyIssues(field, value[key], [...path, key]));
+      }
+    }
+    return issues;
+  }
+  if (description.kind === "array" && Array.isArray(value)) {
+    return value.flatMap((entry, index) =>
+      unknownKeyIssues(description.item, entry, [...path, index]),
     );
   }
-  const result = validate(value, []);
-  if (result instanceof Promise) {
-    throw new TypeError(
-      `kamski content: collection "${collection}" schema in ${file} validates asynchronously: content schemas must validate synchronously at build time`,
-    );
+  if (description.kind === "optional" && value !== undefined) {
+    return unknownKeyIssues(description.inner, value, path);
   }
-  if (!isRecord(result)) {
-    throw new Error(
-      `kamski content: collection "${collection}" schema returned an invalid Standard Schema result for ${file}`,
-    );
-  }
-  if (Array.isArray(result.issues) && result.issues.length > 0) {
-    throw validationError(file, collection, issuesFrom(result.issues));
-  }
-  if (!("value" in result)) {
-    throw new Error(
-      `kamski content: collection "${collection}" schema returned an invalid Standard Schema result for ${file}`,
-    );
-  }
-  return result.value;
+  return [];
 }
 
-interface KamskiSchemaLike {
-  runAt(input: unknown, path: PathSegment[]): unknown;
-}
-
-function isKamskiSchema(schema: unknown): schema is KamskiSchemaLike {
-  return isRecord(schema) && isCallable(schema.runAt);
-}
-
-function runKamskiSchema(args: SchemaRunArgs & { schema: KamskiSchemaLike }): unknown {
-  const { collection, file, schema, value } = args;
-  const result = schema.runAt(value, []);
-  if (!isRecord(result) || typeof result.ok !== "boolean") {
-    throw new Error(
-      `kamski content: collection "${collection}" schema returned an invalid validation result for ${file}`,
-    );
+function jsonIssues(
+  value: unknown,
+  path: (number | string)[],
+  ancestors: Set<object>,
+): EntryIssue[] {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return [];
   }
-  if (!result.ok) {
-    const rawIssues = Array.isArray(result.issues) ? result.issues : [];
-    throw validationError(file, collection, issuesFrom(rawIssues));
+  if (typeof value === "number") {
+    return Number.isFinite(value)
+      ? []
+      : [{ message: "schema output must be JSON data (got a non-finite number)", path }];
   }
-  return result.value;
+  if (typeof value !== "object") {
+    return [{ message: `schema output must be JSON data (got ${typeof value})`, path }];
+  }
+  if (ancestors.has(value)) {
+    return [
+      {
+        message: "schema output must be JSON data without circular references",
+        path,
+      },
+    ];
+  }
+  const prototype = Object.getPrototypeOf(value) as unknown;
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
+    return [
+      {
+        message: `schema output must be JSON data (got ${value.constructor.name})`,
+        path,
+      },
+    ];
+  }
+  ancestors.add(value);
+  const issues = Array.isArray(value)
+    ? value.flatMap((entry, index) => jsonIssues(entry, [...path, index], ancestors))
+    : Object.entries(value).flatMap(([key, entry]) => jsonIssues(entry, [...path, key], ancestors));
+  ancestors.delete(value);
+  return issues;
 }
 
-const DESCRIPTION_KINDS = new Set([
-  "string",
-  "number",
-  "boolean",
-  "null",
-  "literal",
-  "file",
-  "reference",
-  "coerce-boolean",
-  "coerce-number",
-  "optional",
-  "array",
-  "object",
-  "union",
-]);
-
-function isSchemaDescription(value: unknown): value is SchemaDescription {
-  return isRecord(value) && typeof value.kind === "string" && DESCRIPTION_KINDS.has(value.kind);
-}
-
-export function schemaDescriptionOf(schema: unknown): SchemaDescription | undefined {
-  if (!isRecord(schema) && typeof schema !== "function") {
-    return undefined;
-  }
-  const description: unknown = Reflect.get(schema, "description");
-  return isSchemaDescription(description) ? description : undefined;
+function throwIssues(collection: string, file: string, issues: readonly EntryIssue[]): never {
+  const lines = issues.map((issue) => {
+    const path = formatPath(issue.path);
+    return path === "" ? `  ${file}: ${issue.message}` : `  ${file}: ${path}: ${issue.message}`;
+  });
+  throw new Error(
+    `kamski content: collection "${collection}" entry failed validation:\n${lines.join("\n")}`,
+  );
 }
 
 export function validateEntryData(args: {
@@ -257,127 +260,80 @@ export function validateEntryData(args: {
   value: unknown;
 }): Record<string, unknown> {
   const { collection, file, schema, value } = args;
-  const description = schemaDescriptionOf(schema);
-  if (description !== undefined) {
-    const unknown = unknownKeyIssues(description, value);
-    if (unknown.length > 0) {
-      throw validationError(file, collection, unknown);
+  const schemaRecord =
+    (typeof schema === "object" && schema !== null) || typeof schema === "function"
+      ? (schema as Record<string, unknown>)
+      : null;
+  let output: unknown;
+  let issues: EntryIssue[] = [];
+  if (schemaRecord !== null && typeof schemaRecord.runAt === "function") {
+    const result = (schemaRecord.runAt as (input: unknown, path: unknown[]) => unknown)(value, []);
+    if (!isRecord(result) || typeof result.ok !== "boolean") {
+      throw new Error(
+        `kamski content: collection "${collection}" schema returned an invalid validation result for ${file}`,
+      );
+    }
+    if (result.ok) {
+      output = result.value;
+    } else {
+      issues = Array.isArray(result.issues) ? normalizeIssues(result.issues) : [];
+      if (issues.length === 0) {
+        throw new Error(`kamski content: collection "${collection}" entry failed validation:\n`);
+      }
+    }
+  } else {
+    const standard = schemaRecord?.["~standard"];
+    const validate =
+      isRecord(standard) && typeof standard.validate === "function"
+        ? (standard.validate as (input: unknown, path: unknown[]) => unknown)
+        : null;
+    if (validate === null) {
+      throw new Error(
+        `kamski content: collection "${collection}" schema must be a v.* schema or a Standard Schema validator`,
+      );
+    }
+    const result = validate(value, []);
+    if (result instanceof Promise) {
+      throw new TypeError(
+        `kamski content: collection "${collection}" schema validates asynchronously: content schemas must validate synchronously`,
+      );
+    }
+    if (!isRecord(result)) {
+      throw new Error(
+        `kamski content: collection "${collection}" schema returned an invalid Standard Schema result for ${file}`,
+      );
+    }
+    if (Array.isArray(result.issues) && result.issues.length > 0) {
+      issues = normalizeIssues(result.issues);
+    } else if ("value" in result) {
+      output = result.value;
+    } else {
+      throw new Error(
+        `kamski content: collection "${collection}" schema returned an invalid Standard Schema result for ${file}`,
+      );
     }
   }
-  const runArgs: SchemaRunArgs = { collection, file, schema, value };
-  const output = isKamskiSchema(schema)
-    ? runKamskiSchema({ ...runArgs, schema })
-    : runStandardSchema(runArgs);
-  if (!isRecord(output)) {
-    throw validationError(file, collection, [
-      { path: [], message: "entry data must be an object produced by the collection schema" },
-    ]);
+  const unknown = unknownKeyIssues(schemaDescriptionOf(schema), value, []);
+  const allIssues = [...issues, ...unknown];
+  if (allIssues.length > 0) {
+    throwIssues(collection, file, allIssues);
   }
-  const serializable = serializableIssues(output);
-  if (serializable.length > 0) {
-    throw validationError(file, collection, serializable);
+  const prototype =
+    typeof output === "object" && output !== null
+      ? (Object.getPrototypeOf(output) as unknown)
+      : undefined;
+  if (
+    !isRecord(output) ||
+    Array.isArray(output) ||
+    (prototype !== Object.prototype && prototype !== null)
+  ) {
+    throw new Error(
+      `kamski content: collection "${collection}" entry data must be an object (${file})`,
+    );
+  }
+  const outputIssues = jsonIssues(output, [], new Set());
+  if (outputIssues.length > 0) {
+    throwIssues(collection, file, outputIssues);
   }
   return output;
-}
-
-export interface CollectedReference {
-  collection: string;
-  id: string;
-  path: PathSegment[];
-}
-
-export function referenceCollectionsOf(description: SchemaDescription | undefined): string[] {
-  return [...new Set(referenceCollections(description))];
-}
-
-function referenceCollections(description: SchemaDescription | undefined): string[] {
-  if (description === undefined) {
-    return [];
-  }
-  if (description.kind === "reference") {
-    return [description.collection];
-  }
-  if (description.kind === "optional") {
-    return referenceCollections(description.inner);
-  }
-  if (description.kind === "array") {
-    return referenceCollections(description.item);
-  }
-  if (description.kind === "object") {
-    return Object.values(description.shape).flatMap((field) => referenceCollections(field));
-  }
-  if (description.kind === "union") {
-    return description.options.flatMap((option) => referenceCollections(option));
-  }
-  return [];
-}
-
-function dedupeReferences(found: CollectedReference[], out: CollectedReference[]): void {
-  const seen = new Set<string>();
-  for (const reference of found) {
-    const key = `${reference.collection}\n${reference.id}\n${formatFieldPath(reference.path)}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(reference);
-    }
-  }
-}
-
-export function collectReferences(
-  description: SchemaDescription | undefined,
-  value: unknown,
-  initialPath: PathSegment[] = [],
-): CollectedReference[] {
-  const found: CollectedReference[] = [],
-    path = [...initialPath];
-  const visit = (desc: SchemaDescription | undefined, current: unknown): void => {
-    if (desc === undefined || current === undefined) {
-      return;
-    }
-    if (desc.kind === "reference") {
-      if (
-        isRecord(current) &&
-        current.collection === desc.collection &&
-        typeof current.id === "string"
-      ) {
-        found.push({ collection: desc.collection, id: current.id, path: [...path] });
-      }
-      return;
-    }
-    if (desc.kind === "optional") {
-      visit(desc.inner, current);
-      return;
-    }
-    if (desc.kind === "array") {
-      if (Array.isArray(current)) {
-        for (const [index, item] of current.entries()) {
-          path.push(index);
-          visit(desc.item, item);
-          path.pop();
-        }
-      }
-      return;
-    }
-    if (desc.kind === "object") {
-      if (isRecord(current)) {
-        for (const key of Object.keys(desc.shape)) {
-          path.push(key);
-          visit(desc.shape[key], current[key]);
-          path.pop();
-        }
-      }
-      return;
-    }
-    if (desc.kind === "union") {
-      const start = found.length;
-      for (const option of desc.options) {
-        visit(option, current);
-      }
-      const deduped: CollectedReference[] = [];
-      dedupeReferences(found.slice(start), deduped);
-      found.splice(start, found.length - start, ...deduped);
-    }
-  };
-  visit(description, value);
-  return found;
 }

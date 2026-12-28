@@ -1,45 +1,13 @@
-import { stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { EndpointSummary } from "./build-helpers.ts";
 import type { BuildResult } from "./build.ts";
 import { analyzeBundle, measureFile } from "./bundle-report.ts";
 
-export interface BundleSize {
-  bytes: number;
-  files: number;
-  gzipBytes: number;
-}
-
-export interface NoteGroup {
-  count: number;
-  kind: string;
-  messages: string[];
-}
-
-export interface NotesSummary {
-  byKind: NoteGroup[];
+export interface NoteSummary {
+  byKind: { count: number; kind: string; messages: string[] }[];
   total: number;
   unique: number;
 }
-
-export interface BuildReport {
-  bundles: {
-    client: BundleSize;
-    server: BundleSize | null;
-    workers: BundleSize | null;
-  };
-  endpoints: EndpointSummary[];
-  feedPaths: string[];
-  notes: NotesSummary;
-  pages: number;
-  pluginPaths: string[];
-  skipped: string[];
-  version: 1;
-  written: string[];
-  writtenBytes: number;
-}
-
-const NOTE_CAP = 3;
 
 export function noteKind(note: string): string {
   if (note.startsWith("kamski content:")) {
@@ -48,96 +16,110 @@ export function noteKind(note: string): string {
   if (note.startsWith("kamski i18n:")) {
     return "i18n";
   }
-  if (note.startsWith("kamski size:")) {
-    return "size";
-  }
-  if (note.startsWith("workers variant ")) {
+  if (note.startsWith("workers variant")) {
     return "workers-variant";
   }
-  if (note.startsWith("openapi output was skipped")) {
+  if (note.startsWith("openapi ")) {
     return "openapi";
   }
-  if (note.includes("declares file fields totaling")) {
+  if (note.startsWith("endpoint ") && note.includes("file fields")) {
     return "body-limit";
   }
-  if (note.startsWith("load for ")) {
+  if (note.startsWith("load for ") && note.includes("skipped")) {
     return "skipped-page";
+  }
+  if (note.startsWith("kamski size:")) {
+    return "size";
   }
   return "other";
 }
 
-export function summarizeNotes(notes: readonly string[]): NotesSummary {
-  const seen = new Set<string>(),
-    byKind: NoteGroup[] = [],
-    groups = new Map<string, NoteGroup>();
+export function summarizeNotes(notes: readonly string[]): NoteSummary {
+  const seen = new Set<string>();
+  const byKind: NoteSummary["byKind"] = [];
   for (const note of notes) {
-    if (!seen.has(note)) {
-      seen.add(note);
-      const kind = noteKind(note);
-      let group = groups.get(kind);
-      if (group === undefined) {
-        group = { count: 0, kind, messages: [] };
-        groups.set(kind, group);
-        byKind.push(group);
-      }
-      group.count += 1;
-      group.messages.push(note);
+    if (seen.has(note)) {
+      continue;
     }
+    seen.add(note);
+    const kind = noteKind(note);
+    let group = byKind.find((entry) => entry.kind === kind);
+    if (group === undefined) {
+      group = { count: 0, kind, messages: [] };
+      byKind.push(group);
+    }
+    group.count += 1;
+    group.messages.push(note);
   }
   return { byKind, total: notes.length, unique: seen.size };
 }
 
 export function formatNoteLines(
-  notes: NotesSummary,
+  summary: NoteSummary,
   verbose: boolean,
-  verboseHint: boolean,
+  hasVerboseFlag: boolean,
 ): string[] {
-  if (notes.total === 0) {
+  if (summary.total === 0) {
     return ["notes: 0"];
   }
-  const kinds = notes.byKind.map((group) => `${group.kind}: ${group.count}`).join(", "),
-    lines = [`notes: ${notes.total} (${notes.unique} unique) — ${kinds}`];
-  for (const group of notes.byKind) {
-    const shown = verbose ? group.messages : group.messages.slice(0, NOTE_CAP);
+  const kinds = summary.byKind.map((group) => `${group.kind}: ${group.count}`).join(", ");
+  const lines = [`notes: ${summary.total} (${summary.unique} unique) — ${kinds}`];
+  for (const group of summary.byKind) {
+    const shown = verbose ? group.messages : group.messages.slice(0, 3);
     for (const message of shown) {
       lines.push(`note [${group.kind}] ${message}`);
     }
-    if (shown.length < group.messages.length) {
+    const hidden = group.messages.length - shown.length;
+    if (hidden > 0) {
       lines.push(
-        `note [${group.kind}] … and ${group.messages.length - shown.length} more ${group.kind} note(s)${verboseHint ? "; run with --verbose to see all" : ""}`,
+        `note [${group.kind}] … and ${hidden} more ${group.kind} note(s)${hasVerboseFlag ? "; run with --verbose to see all" : ""}`,
       );
     }
   }
   return lines;
 }
 
-async function measureBundleFile(path: string): Promise<BundleSize | null> {
-  const measured = await measureFile(path);
-  return measured === null ? null : { ...measured, files: 1 };
+export interface BundleMeasure {
+  bytes: number;
+  files: number;
+  gzipBytes: number;
 }
 
-async function writtenBytes(root: string, written: readonly string[]): Promise<number> {
-  const sizes = await Promise.all(
-    written.map(async (file) => {
-      try {
-        const info = await stat(join(root, file));
-        return info.size;
-      } catch {
-        return 0;
-      }
-    }),
-  );
-  return sizes.reduce((sum, size) => sum + size, 0);
+export interface BuildReport {
+  bundles: {
+    client: BundleMeasure;
+    server: BundleMeasure | null;
+    workers: BundleMeasure | null;
+  };
+  endpoints: { file: string; method: string; path: string }[];
+  feedPaths: string[];
+  notes: NoteSummary;
+  pages: number;
+  pluginPaths: string[];
+  skipped: string[];
+  version: 1;
+  written: string[];
+  writtenBytes: number;
+}
+
+async function singleFileMeasure(path: string): Promise<BundleMeasure | null> {
+  const measure = await measureFile(path);
+  return measure === null ? null : { bytes: measure.bytes, files: 1, gzipBytes: measure.gzipBytes };
 }
 
 export async function collectBuildReport(root: string, result: BuildResult): Promise<BuildReport> {
-  const serverDir = join(root, ".kamski", "internal", "server"),
-    [client, server, workers, bytes] = await Promise.all([
-      analyzeBundle(join(result.outDir, "assets")),
-      measureBundleFile(join(serverDir, "entry-server.js")),
-      measureBundleFile(join(serverDir, "entry-server.workers.js")),
-      writtenBytes(root, result.written),
-    ]);
+  const client = await analyzeBundle(join(result.outDir, "assets"));
+  const serverDir = join(root, ".kamski", "internal", "server");
+  const [server, workers] = await Promise.all([
+    singleFileMeasure(join(serverDir, "entry-server.js")),
+    singleFileMeasure(join(serverDir, "entry-server.workers.js")),
+  ]);
+  let writtenBytes = 0;
+  for (const file of result.written) {
+    try {
+      writtenBytes += (await readFile(join(root, file))).byteLength;
+    } catch {}
+  }
   return {
     bundles: {
       client: {
@@ -156,12 +138,12 @@ export async function collectBuildReport(root: string, result: BuildResult): Pro
     skipped: result.skipped,
     version: 1,
     written: result.written,
-    writtenBytes: bytes,
+    writtenBytes,
   };
 }
 
-function bundleLine(name: string, size: BundleSize): string {
-  return `bundle ${name}: ${size.files} file(s), ${size.bytes} bytes (${size.gzipBytes} gzip)`;
+function bundleLine(label: string, measure: BundleMeasure): string {
+  return `bundle ${label}: ${measure.files} file(s), ${measure.bytes} bytes (${measure.gzipBytes} gzip)`;
 }
 
 export function formatBuildReport(report: BuildReport, verbose: boolean): string[] {
@@ -183,8 +165,8 @@ export function formatBuildReport(report: BuildReport, verbose: boolean): string
     for (const endpoint of report.endpoints) {
       lines.push(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})`);
     }
-    for (const pattern of report.skipped) {
-      lines.push(`skipped (rendered at request time): ${pattern}`);
+    for (const skipped of report.skipped) {
+      lines.push(`skipped (rendered at request time): ${skipped}`);
     }
   }
   return lines;

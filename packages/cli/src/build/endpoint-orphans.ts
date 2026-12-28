@@ -1,347 +1,379 @@
-import { readFile } from "node:fs/promises";
-import { join, posix } from "node:path";
-import { errorMessage, isRecord } from "@kamski-js/core/internal";
-import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
-import { isNode, type AstNode } from "./ast-node.ts";
-import { isSkippedScanDirectory, scanFilesSkipping } from "./build-helpers.ts";
-import { lazy } from "./lazy.ts";
-import { posixPath } from "./posix-path.ts";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import { childNodes, isNode, type AstNode } from "./ast-node.ts";
+import { parseModuleProgram } from "./parse-module.ts";
+import { isRecord, toPosix } from "./shared.ts";
 
-const DECLARATIONS: ReadonlyMap<string, readonly string[]> = new Map([
-  ["@kamski-js/backend", ["defineEndpoint"]],
-  [
-    "@kamski-js/auth",
-    [
-      "defineLoginEndpoint",
-      "defineLogoutEndpoint",
-      "defineOAuthEndpoints",
-      "definePasskeyEndpoints",
-      "definePasswordResetConfirmEndpoint",
-      "definePasswordResetRequestEndpoint",
-    ],
-  ],
-]);
+const CODE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mts", ".mjs", ".cts", ".cjs"];
+const SCRIPT_TO_TS: Readonly<Record<string, string>> = {
+  ".cjs": ".cts",
+  ".js": ".ts",
+  ".jsx": ".tsx",
+  ".mjs": ".mts",
+};
+const DECLARATION_NAME = /^define(?:[A-Z][A-Za-z0-9]*)?Endpoint$/u;
+const MENTIONS_DECLARATION = /define(?:[A-Z][A-Za-z0-9]*)?Endpoint/u;
+const DECLARATION_SOURCES = new Set(["@kamski-js/auth", "@kamski-js/backend"]);
 
-const DECLARATION_NAMES: readonly string[] = [...DECLARATIONS.values()].flat();
-const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs)$/u;
-const TEST_FILE = /\.(?:test|spec|test-helpers|test-contract)\.[^.]+$/u;
-const RESOLVE_EXTENSIONS: readonly string[] = [
-  ".ts",
-  ".tsx",
-  ".js",
-  ".jsx",
-  ".mts",
-  ".mjs",
-  ".cts",
-  ".cjs",
-  ".json",
-];
-const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set(["dist", "public", "test", "tests"]);
+function isCodeFile(path: string): boolean {
+  return CODE_EXTENSIONS.some((extension) => path.endsWith(extension));
+}
+
+function isTestFile(path: string): boolean {
+  const basename = path.split("/").at(-1) ?? path;
+  return /\.(?:spec|test)\.[^.]+$/u.test(basename) || basename.includes(".test-helpers.");
+}
+
+function skippedDirectory(name: string, config: ResolvedKamskiConfig): boolean {
+  return (
+    name.startsWith(".") ||
+    name === "node_modules" ||
+    name === "coverage" ||
+    name === "test" ||
+    name === "tests" ||
+    name === config.outDir.split("/").at(-1) ||
+    name === config.publicDir.split("/").at(-1)
+  );
+}
+
+function scanCodeFiles(root: string, config: ResolvedKamskiConfig): string[] {
+  const files: string[] = [];
+  const walk = (dir: string): void => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!skippedDirectory(entry.name, config)) {
+          walk(path);
+        }
+      } else if (entry.isFile() && isCodeFile(entry.name) && !isTestFile(entry.name)) {
+        files.push(path);
+      }
+    }
+  };
+  walk(root);
+  return files.toSorted();
+}
+
+function literalValue(node: unknown): string | null {
+  if (!isNode(node)) {
+    return null;
+  }
+  if (node.type === "Literal" && typeof node.value === "string") {
+    return node.value;
+  }
+  if (
+    node.type === "TemplateLiteral" &&
+    Array.isArray(node.expressions) &&
+    node.expressions.length === 0 &&
+    Array.isArray(node.quasis) &&
+    node.quasis.length === 1
+  ) {
+    const quasi = node.quasis[0];
+    const cooked = isNode(quasi)
+      ? (quasi.value as { cooked?: unknown } | undefined)?.cooked
+      : undefined;
+    return typeof cooked === "string" ? cooked : null;
+  }
+  return null;
+}
+
+function identifierName(node: unknown): string | null {
+  return isNode(node) && node.type === "Identifier" && typeof node.name === "string"
+    ? node.name
+    : null;
+}
 
 interface ModuleInfo {
-  bindings: Map<string, string>;
-  namespaces: Map<string, string>;
-  specifiers: string[];
-  identifierCalls: Set<string>;
-  memberCalls: { object: string; property: string }[];
+  declarations: string[];
+  imports: string[];
 }
 
-function child(node: AstNode, key: string): AstNode {
-  return node[key] as AstNode;
-}
-
-function identifierName(node: AstNode): string | null {
-  return node.type === "Identifier" ? (node.name as string) : null;
-}
-
-function literalText(node: AstNode): string | null {
-  return node.type === "Literal" && typeof node.value === "string" ? node.value : null;
-}
-
-function memberName(node: AstNode): string | null {
-  const property = child(node, "property");
-  return node.computed === true ? literalText(property) : identifierName(property);
-}
-
-function emptyInfo(): ModuleInfo {
-  return {
-    bindings: new Map(),
-    identifierCalls: new Set(),
-    memberCalls: [],
-    namespaces: new Map(),
-    specifiers: [],
-  };
-}
-
-function collectImport(node: AstNode, info: ModuleInfo): void {
-  const source = literalText(child(node, "source"))!;
-  info.specifiers.push(source);
-  const declarations = DECLARATIONS.get(source);
-  if (declarations === undefined) {
-    return;
-  }
-  for (const specifier of node.specifiers as AstNode[]) {
-    const local = identifierName(child(specifier, "local"))!;
-    if (specifier.type === "ImportNamespaceSpecifier") {
-      info.namespaces.set(local, source);
-    } else if (specifier.type === "ImportSpecifier") {
-      const imported = child(specifier, "imported"),
-        name = identifierName(imported) ?? literalText(imported);
-      if (name !== null && declarations.includes(name)) {
-        info.bindings.set(local, name);
+function analyzeModule(program: AstNode): ModuleInfo {
+  const aliases = new Map<string, string>();
+  const namespaces = new Set<string>();
+  const imports: string[] = [];
+  const declarations: string[] = [];
+  const body = Array.isArray(program.body) ? program.body : [];
+  for (const entry of body) {
+    if (!isNode(entry)) {
+      continue;
+    }
+    if (entry.type === "ImportDeclaration") {
+      const source = literalValue(entry.source);
+      if (source !== null && entry.importKind !== "type") {
+        imports.push(source);
       }
-    }
-  }
-}
-
-function collectNode(node: AstNode, info: ModuleInfo): void {
-  switch (node.type) {
-    case "ImportDeclaration": {
-      collectImport(node, info);
-      return;
-    }
-    case "ExportNamedDeclaration":
-    case "ExportAllDeclaration": {
-      const { source } = node;
-      if (isNode(source)) {
-        info.specifiers.push(literalText(source)!);
-      }
-      return;
-    }
-    case "ImportExpression": {
-      const source = literalText(child(node, "source"));
-      if (source !== null) {
-        info.specifiers.push(source);
-      }
-      return;
-    }
-    case "CallExpression": {
-      const callee = child(node, "callee"),
-        name = identifierName(callee);
-      if (name !== null) {
-        info.identifierCalls.add(name);
-      } else if (callee.type === "MemberExpression") {
-        const object = identifierName(child(callee, "object")),
-          property = memberName(callee);
-        if (object !== null && property !== null) {
-          info.memberCalls.push({ object, property });
+      if (source !== null && DECLARATION_SOURCES.has(source) && Array.isArray(entry.specifiers)) {
+        for (const specifier of entry.specifiers) {
+          if (!isNode(specifier)) {
+            continue;
+          }
+          const local = identifierName(specifier.local);
+          if (local === null) {
+            continue;
+          }
+          if (specifier.type === "ImportNamespaceSpecifier") {
+            namespaces.add(local);
+          } else if (specifier.type === "ImportSpecifier") {
+            const imported = identifierName(specifier.imported) ?? literalValue(specifier.imported);
+            if (imported !== null && DECLARATION_NAME.test(imported)) {
+              aliases.set(local, imported);
+            }
+          }
         }
       }
-      break;
     }
-    default: {
-      break;
-    }
-  }
-}
-
-function walkValue(value: unknown, info: ModuleInfo): void {
-  if (isNode(value)) {
-    walk(value, info);
-  } else if (Array.isArray(value)) {
-    for (const element of value) {
-      walkValue(element, info);
+    if (
+      (entry.type === "ExportAllDeclaration" || entry.type === "ExportNamedDeclaration") &&
+      entry.source !== null &&
+      entry.source !== undefined
+    ) {
+      const source = literalValue(entry.source);
+      if (source !== null) {
+        imports.push(source);
+      }
     }
   }
-}
-
-function walk(node: AstNode, info: ModuleInfo): void {
-  collectNode(node, info);
-  for (const key in node) {
-    if (key !== "loc" && key !== "start" && key !== "end") {
-      walkValue(node[key], info);
+  const visit = (node: AstNode): void => {
+    if (node.type === "ImportExpression") {
+      const source = literalValue(node.source);
+      if (source !== null) {
+        imports.push(source);
+      }
     }
-  }
+    if (node.type === "CallExpression") {
+      const callee = isNode(node.callee) ? node.callee : null;
+      const direct = identifierName(callee);
+      let declared: string | null = direct === null ? null : (aliases.get(direct) ?? null);
+      if (declared === null && callee?.type === "MemberExpression") {
+        const object = identifierName(callee.object);
+        const property =
+          callee.computed === true
+            ? literalValue(callee.property)
+            : identifierName(callee.property);
+        if (
+          object !== null &&
+          namespaces.has(object) &&
+          property !== null &&
+          DECLARATION_NAME.test(property)
+        ) {
+          declared = property;
+        }
+      }
+      if (declared !== null && !declarations.includes(declared)) {
+        declarations.push(declared);
+      }
+    }
+    for (const child of childNodes(node)) {
+      visit(child);
+    }
+  };
+  visit(program);
+  return { declarations, imports };
 }
 
-const loadParse = lazy(async () => {
-  const parser = await import("./parse-module.ts");
-  return parser.parseModuleProgram;
-});
-
-async function parseModule(file: string, source: string, reason: string): Promise<ModuleInfo> {
-  const parse = await loadParse();
+function fileExists(path: string): boolean {
   try {
-    const info = emptyInfo();
-    walk(parse(source, file), info);
-    return info;
-  } catch (error) {
-    throw new Error(
-      `kamski build: the endpoint orphan check cannot parse "${file}" (${reason}): ${errorMessage(error)}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/" if it is a fixture or template that is not meant to be built`,
-      { cause: error },
-    );
-  }
-}
-
-function declarationsCalled(info: ModuleInfo): string[] {
-  const called = new Set<string>();
-  for (const local of info.identifierCalls) {
-    const name = info.bindings.get(local);
-    if (name !== undefined) {
-      called.add(name);
-    }
-  }
-  for (const call of info.memberCalls) {
-    const source = info.namespaces.get(call.object);
-    if (source !== undefined && DECLARATIONS.get(source)!.includes(call.property)) {
-      called.add(call.property);
-    }
-  }
-  return [...called].toSorted();
-}
-
-async function packageImports(root: string): Promise<Map<string, string>> {
-  const file = join(root, "package.json");
-  try {
-    const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
-    const imports = isRecord(parsed) ? parsed.imports : undefined;
-    if (!isRecord(imports)) {
-      return new Map();
-    }
-    return new Map(
-      Object.entries(imports).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string",
-      ),
-    );
+    return statSync(path).isFile();
   } catch {
-    return new Map();
+    return false;
   }
 }
 
-function importsTarget(specifier: string, imports: ReadonlyMap<string, string>): string | null {
-  for (const [key, target] of imports) {
-    const star = key.indexOf("*");
-    if (star === -1) {
-      if (key === specifier && target.startsWith("./")) {
-        return target.slice(2);
+function resolveCandidate(candidate: string): string | null {
+  if (fileExists(candidate)) {
+    return candidate;
+  }
+  for (const [script, ts] of Object.entries(SCRIPT_TO_TS)) {
+    if (candidate.endsWith(script)) {
+      const mapped = `${candidate.slice(0, -script.length)}${ts}`;
+      if (fileExists(mapped)) {
+        return mapped;
       }
-    } else {
-      const prefix = key.slice(0, star),
-        suffix = key.slice(star + 1);
-      if (
-        specifier.startsWith(prefix) &&
-        specifier.endsWith(suffix) &&
-        target.startsWith("./") &&
-        target.includes("*")
-      ) {
-        return target
-          .slice(2)
-          .replace("*", specifier.slice(prefix.length, -suffix.length || undefined));
-      }
+    }
+  }
+  for (const extension of CODE_EXTENSIONS) {
+    if (fileExists(`${candidate}${extension}`)) {
+      return `${candidate}${extension}`;
+    }
+  }
+  for (const extension of CODE_EXTENSIONS) {
+    const index = join(candidate, `index${extension}`);
+    if (fileExists(index)) {
+      return index;
     }
   }
   return null;
 }
 
-function resolveBase(base: string, files: ReadonlySet<string>): string | null {
-  const candidates = [
-    base,
-    ...RESOLVE_EXTENSIONS.map((extension) => `${base}${extension}`),
-    ...RESOLVE_EXTENSIONS.map((extension) => `${base}/index${extension}`),
-  ];
-  if (/\.(?:js|jsx|mjs|cjs)$/u.test(base)) {
-    candidates.push(
-      base.replace(/\.js$/u, ".ts"),
-      base.replace(/\.jsx$/u, ".tsx"),
-      base.replace(/\.mjs$/u, ".mts"),
-      base.replace(/\.cjs$/u, ".cts"),
-    );
+function packageImports(root: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as unknown;
+    if (isRecord(parsed) && isRecord(parsed.imports)) {
+      return parsed.imports;
+    }
+  } catch {
+    return {};
   }
-  return candidates.find((candidate) => files.has(candidate)) ?? null;
+  return {};
 }
 
-function resolveSpecifier(args: {
-  from: string;
-  specifier: string;
-  files: ReadonlySet<string>;
-  imports: ReadonlyMap<string, string>;
-}): string | null {
-  if (args.specifier.startsWith("./") || args.specifier.startsWith("../")) {
-    const base = posix.normalize(posix.join(posix.dirname(args.from), args.specifier));
-    return resolveBase(base, args.files);
+function resolveSpecifier(
+  root: string,
+  importer: string,
+  specifier: string,
+  imports: Record<string, unknown>,
+): string | null {
+  if (specifier.startsWith(".")) {
+    return resolveCandidate(resolve(dirname(importer), specifier));
   }
-  if (args.specifier.startsWith("#")) {
-    const target = importsTarget(args.specifier, args.imports);
-    return target === null ? null : resolveBase(posix.normalize(target), args.files);
+  if (!specifier.startsWith("#")) {
+    return null;
+  }
+  for (const [key, target] of Object.entries(imports)) {
+    if (typeof target !== "string" || !target.startsWith("./")) {
+      continue;
+    }
+    if (!key.includes("*")) {
+      if (key === specifier) {
+        return resolveCandidate(join(root, target));
+      }
+    }
+    const [prefix = "", suffix = ""] = key.split("*", 2);
+    if (!target.includes("*")) {
+      continue;
+    }
+    if (
+      specifier.startsWith(prefix) &&
+      specifier.endsWith(suffix) &&
+      specifier.length >= prefix.length + suffix.length
+    ) {
+      const captured = specifier.slice(prefix.length, specifier.length - suffix.length);
+      return resolveCandidate(join(root, target.replace("*", captured)));
+    }
   }
   return null;
 }
 
-function variantCounterpart(file: string): string | null {
-  if (/\.workers\.(?:ts|tsx)$/u.test(file)) {
-    return file.replace(/\.workers\.(?<ext>ts|tsx)$/u, ".$<ext>");
+function variantOf(path: string): string | null {
+  for (const extension of CODE_EXTENSIONS) {
+    if (path.endsWith(extension)) {
+      return `${path.slice(0, -extension.length)}.workers${extension}`;
+    }
   }
-  if (/\.(?:ts|tsx)$/u.test(file)) {
-    return file.replace(/\.(?<ext>ts|tsx)$/u, ".workers.$<ext>");
+  return null;
+}
+
+function baseOf(path: string): string | null {
+  for (const extension of CODE_EXTENSIONS) {
+    if (path.endsWith(`.workers${extension}`)) {
+      return `${path.slice(0, -`.workers${extension}`.length)}${extension}`;
+    }
   }
   return null;
 }
 
 export async function assertNoOrphanEndpointDeclarations(args: {
-  root: string;
-  config: KamskiConfig;
+  config: ResolvedKamskiConfig;
   endpointsFiles: readonly string[];
+  root: string;
 }): Promise<void> {
-  const { root, config } = args,
-    endpointsDir = posixPath(config.endpointsDir),
-    registered = new Set(
-      args.endpointsFiles.map((file) => posix.join(endpointsDir, posixPath(file))),
-    ),
-    scanned = await scanFilesSkipping(root, (relDir) => {
-      const name = relDir.slice(relDir.lastIndexOf("/") + 1);
-      return SKIPPED_DIR_NAMES.has(name) || isSkippedScanDirectory(relDir, config);
-    }),
-    files = new Set(scanned),
-    imports = await packageImports(root);
-  const sourceOf = async (file: string): Promise<string> => readFile(join(root, file), "utf8");
-  const infoOf = async (file: string): Promise<ModuleInfo | null> =>
-    CODE_FILE.test(file)
-      ? parseModule(file, await sourceOf(file), "reachable from a registered endpoint module")
-      : null;
-  const reachable = new Set<string>(registered);
-  let frontier = [...registered];
-  while (frontier.length > 0) {
-    const found = await Promise.all(
-      frontier.map(async (file) => {
-        const info = await infoOf(file);
-        return (info?.specifiers ?? []).flatMap((specifier) => {
-          const resolved = resolveSpecifier({ files, from: file, imports, specifier });
-          return resolved === null ? [] : [resolved];
-        });
-      }),
-    );
-    const next: string[] = [];
-    for (const file of found.flat()) {
-      for (const candidate of [file, variantCounterpart(file)]) {
-        if (candidate !== null && files.has(candidate) && !reachable.has(candidate)) {
-          reachable.add(candidate);
-          next.push(candidate);
-        }
-      }
+  const { config, endpointsFiles, root } = args;
+  const files = scanCodeFiles(root, config);
+  const imports = packageImports(root);
+  const infos = new Map<string, ModuleInfo>();
+  const parseFailures = new Map<string, Error>();
+  const infoOf = (path: string): ModuleInfo | null => {
+    const cached = infos.get(path);
+    if (cached !== undefined) {
+      return cached;
     }
-    frontier = next;
+    let source: string | undefined;
+    try {
+      source = readFileSync(path, "utf8");
+    } catch {
+      return null;
+    }
+    try {
+      const info = analyzeModule(parseModuleProgram(source, path));
+      infos.set(path, info);
+      return info;
+    } catch (error) {
+      parseFailures.set(path, error instanceof Error ? error : new Error(String(error)));
+      return null;
+    }
+  };
+  const reachable = new Set<string>();
+  const queue: string[] = [];
+  const mark = (path: string | null): void => {
+    if (path === null || reachable.has(path)) {
+      return;
+    }
+    reachable.add(path);
+    queue.push(path);
+    mark(variantOf(path) !== null && existsSync(variantOf(path) ?? "") ? variantOf(path) : null);
+    mark(baseOf(path) !== null && existsSync(baseOf(path) ?? "") ? baseOf(path) : null);
+  };
+  for (const file of endpointsFiles) {
+    mark(join(root, config.endpointsDir, file));
   }
-  const candidates = scanned.filter(
-    (file) => CODE_FILE.test(file) && !TEST_FILE.test(file) && !reachable.has(file),
-  );
-  const checked = await Promise.all(
-    candidates.map(async (file) => {
-      const source = await sourceOf(file);
-      if (!DECLARATION_NAMES.some((name) => source.includes(name))) {
-        return null;
-      }
-      const info = await parseModule(file, source, "mentions an endpoint declaration name"),
-        called = declarationsCalled(info);
-      return called.length === 0 ? null : { called, file };
-    }),
-  );
-  const orphans = checked.filter((entry) => entry !== null);
+  while (queue.length > 0) {
+    const path = queue.shift() ?? "";
+    if (!isCodeFile(path)) {
+      continue;
+    }
+    const info = infoOf(path);
+    if (info === null) {
+      continue;
+    }
+    for (const specifier of info.imports) {
+      mark(resolveSpecifier(root, path, specifier, imports));
+    }
+  }
+  const relativeOf = (path: string): string => toPosix(relative(root, path));
+  for (const path of [...reachable].toSorted()) {
+    const failure = parseFailures.get(path);
+    if (failure !== undefined && isCodeFile(path)) {
+      throw new Error(
+        `the endpoint orphan check cannot parse "${relativeOf(path)}" (reachable from a registered endpoint module): ${failure.message}; fix the syntax error so the module can be checked for unregistered endpoint declarations`,
+        { cause: failure },
+      );
+    }
+  }
+  const orphans: string[] = [];
+  for (const path of files) {
+    if (reachable.has(path)) {
+      continue;
+    }
+    let source: string | undefined;
+    try {
+      source = readFileSync(path, "utf8");
+    } catch {}
+    if (source === undefined || !MENTIONS_DECLARATION.test(source)) {
+      continue;
+    }
+    const info = infoOf(path);
+    if (info === null) {
+      const failure = parseFailures.get(path);
+      throw new Error(
+        `the endpoint orphan check cannot parse "${relativeOf(path)}" (mentions an endpoint declaration name): ${failure?.message ?? "parse failure"}; fix the syntax error so the module can be checked for unregistered endpoint declarations, or move the file under a skipped directory such as "test/"`,
+        { cause: failure },
+      );
+    }
+    if (info.declarations.length > 0) {
+      orphans.push(`"${relativeOf(path)}" (${info.declarations.join(", ")})`);
+    }
+  }
   if (orphans.length > 0) {
-    const list = orphans
-      .map((orphan) => `"${orphan.file}" (${orphan.called.join(", ")})`)
-      .join(", ");
     throw new Error(
-      `kamski build: endpoint declarations that endpoint discovery cannot reach are not registered: ${list}; endpoints are discovered by scanning ".ts" modules in "${endpointsDir}", so move each declaration into "${endpointsDir}" as a ".ts" module, or import and re-export it from a module there`,
+      `endpoint declarations that endpoint discovery cannot reach are not registered: ${orphans.join(", ")}; endpoint discovery registers declarations by scanning ".ts" modules in "${config.endpointsDir}": move each declaration into "${config.endpointsDir}" as a ".ts" module, or import and re-export it from a module there`,
     );
   }
 }

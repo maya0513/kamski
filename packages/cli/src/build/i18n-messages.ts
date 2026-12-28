@@ -1,307 +1,328 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { scanFiles } from "./build-helpers.ts";
-import type { DiscoveryBundleBuilder } from "./server-bundle.ts";
-import { quotedPath } from "./posix-path.ts";
-import { validationMessageTemplates } from "@kamski-js/validation";
-import { isRecord } from "@kamski-js/core/internal";
-import { writeFileWithDirs } from "@kamski-js/core/node";
+import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import { pageMessageKeys } from "@kamski-js/frontend/internal/build";
 import {
   assertMessageDictionary,
   checkDictionaries,
-  type MessageDictionaries,
-} from "@kamski-js/i18n/internal";
-import { pageMessageKeys, type KamskiConfig } from "@kamski-js/frontend/internal/build";
-import type { ResolvedI18nConfig } from "@kamski-js/i18n";
+  validateI18nConfig,
+  type ResolvedI18nConfig,
+} from "@kamski-js/i18n";
+import { validationMessageTemplates } from "@kamski-js/validation";
+import { isRecord, toPosix } from "./shared.ts";
 
-export function i18nModuleSource(args: {
+export type Dictionaries = Record<string, Record<string, string>>;
+
+export interface ValidationMessages {
+  defaultLocale: string;
+  messageFormat: "icu" | "simple";
+  messages: Record<string, Record<string, string>>;
+}
+
+export interface PageMessages {
+  defaultLocale: string;
+  messages: Record<string, Record<string, string>>;
+}
+
+function extractPrefixed(args: {
   config: ResolvedI18nConfig;
-  dictionaries: MessageDictionaries;
-}): string {
-  const keys = Object.keys(args.dictionaries[args.config.defaultLocale] ?? {}).toSorted();
-  const keyUnion = keys.length === 0 ? "never" : keys.map((key) => JSON.stringify(key)).join(" | ");
-  const localeUnion = args.config.locales.map((locale) => JSON.stringify(locale)).join(" | ");
-  return [
-    'import { createFormatters, createTranslator, localizePath, splitLocalePath } from "@kamski-js/i18n";',
-    'import type { LocaleFormatters, MessageValues, ResolvedI18nConfig } from "@kamski-js/i18n";',
-    "",
-    `export type Locale = ${localeUnion};`,
-    `export type MessageKey = ${keyUnion};`,
-    `export const i18nConfig: ResolvedI18nConfig = ${JSON.stringify(args.config)};`,
-    `export const locales: readonly Locale[] = ${JSON.stringify(args.config.locales)};`,
-    `export const defaultLocale: Locale = ${JSON.stringify(args.config.defaultLocale)};`,
-    `const translator = createTranslator({ config: i18nConfig, dictionaries: ${JSON.stringify(args.dictionaries)} });`,
-    "",
-    "export function t(locale: Locale, key: MessageKey, values?: MessageValues): string {",
-    "  return translator.t(locale, key, values);",
-    "}",
-    "",
-    "export function hasMessage(locale: Locale, key: MessageKey): boolean {",
-    "  return translator.has(locale, key);",
-    "}",
-    "",
-    "export function localizedPath(path: string, locale: Locale): string {",
-    "  return localizePath(path, locale, i18nConfig);",
-    "}",
-    "",
-    "export function unlocalizedPath(pathname: string): string {",
-    "  const split = splitLocalePath(pathname, i18nConfig);",
-    "  return split === null ? pathname : split.path;",
-    "}",
-    "",
-    "export function localeFromPath(pathname: string): Locale | null {",
-    "  const split = splitLocalePath(pathname, i18nConfig);",
-    "  return split === null ? null : (locales.find((locale) => locale === split.locale) ?? null);",
-    "}",
-    "",
-    "export function formatters(locale: Locale): LocaleFormatters {",
-    "  return createFormatters(locale);",
-    "}",
-    "",
-  ].join("\n");
-}
-
-function emptyI18nModuleSource(): string {
-  return [
-    "export type Locale = never;",
-    "export type MessageKey = never;",
-    "export const locales: readonly Locale[] = [];",
-    "",
-  ].join("\n");
-}
-
-async function loadDictionaryFile(args: {
-  root: string;
-  workDir: string;
-  buildBundle: DiscoveryBundleBuilder;
-  file: string;
-  locale: string;
-}): Promise<unknown> {
-  if (args.file.endsWith(".json")) {
-    const source = await readFile(args.file, "utf8");
-    try {
-      const parsed: unknown = JSON.parse(source);
-      return parsed;
-    } catch (error) {
-      throw new Error(
-        `kamski i18n: ${args.file} is not valid JSON: fix the JSON syntax in that file`,
-        {
-          cause: error,
-        },
-      );
+  dictionaries: Dictionaries;
+  known: readonly string[];
+  label: string;
+  prefix: string;
+}): Record<string, Record<string, string>> | undefined {
+  const messages: Record<string, Record<string, string>> = {};
+  for (const locale of args.config.locales) {
+    const dictionary = args.dictionaries[locale] ?? {};
+    for (const [key, message] of Object.entries(dictionary)) {
+      if (!key.startsWith(args.prefix)) {
+        continue;
+      }
+      const name = key.slice(args.prefix.length);
+      if (!args.known.includes(name)) {
+        throw new Error(
+          `kamski i18n: unknown ${args.label} "${name}" in the ${locale} dictionary: known ${args.label}s are ${args.known.join(", ")}`,
+        );
+      }
+      messages[locale] = { ...messages[locale], [name]: message };
     }
   }
-  const entry = join(args.workDir, "internal", `entry-messages-${args.locale}.ts`);
-  await writeFileWithDirs(
-    entry,
-    [`import dictionary from ${quotedPath(args.file)};`, "export default dictionary;", ""].join(
-      "\n",
-    ),
-  );
-  const outDir = join(args.workDir, "internal", `messages-discovery-${args.locale}`);
-  await args.buildBundle(entry, outDir);
-  const loaded: unknown = await import(
-    `${pathToFileURL(join(outDir, `entry-messages-${args.locale}.js`)).href}?t=${crypto.randomUUID()}`
-  );
-  if (!isRecord(loaded) || !("default" in loaded)) {
-    throw new TypeError(
-      `kamski i18n: messages file for ${args.locale} must default-export an object`,
-    );
-  }
-  return loaded.default;
-}
-
-export async function collectDictionaries(args: {
-  root: string;
-  workDir: string;
-  buildBundle: DiscoveryBundleBuilder;
-  config: ResolvedI18nConfig;
-}): Promise<MessageDictionaries> {
-  const loaded = await Promise.all(
-    args.config.locales.map(async (locale) => {
-      const candidates = [".ts", ".js", ".json"].map((extension) =>
-        join(args.root, args.config.messagesDir, `${locale}${extension}`),
-      );
-      const found = candidates.filter((candidate) => existsSync(candidate));
-      if (found.length === 0) {
-        throw new Error(
-          `kamski i18n: missing messages file for locale ${locale}: expected ${args.config.messagesDir}/${locale}.ts (or .js / .json)`,
-        );
-      }
-      if (found.length > 1) {
-        throw new Error(
-          `kamski i18n: multiple messages files for locale ${locale}: ${found.join(", ")}`,
-        );
-      }
-      const value = await loadDictionaryFile({
-        buildBundle: args.buildBundle,
-        file: String(found[0]),
-        locale,
-        root: args.root,
-        workDir: args.workDir,
-      });
-      return [locale, assertMessageDictionary(locale, value)] as const;
-    }),
-  );
-  return Object.fromEntries(loaded);
-}
-
-export interface GeneratedValidationMessages {
-  defaultLocale: string;
-  messageFormat: "simple" | "icu";
-  messages: Record<string, Record<string, string>>;
+  return Object.keys(messages).length === 0 ? undefined : messages;
 }
 
 export function validationMessagesFromDictionaries(args: {
   config: ResolvedI18nConfig;
-  dictionaries: MessageDictionaries;
-}): GeneratedValidationMessages | undefined {
-  const messages: Record<string, Record<string, string>> = {};
-  for (const locale of args.config.locales) {
-    const dictionary = args.dictionaries[locale] ?? {},
-      entries: Record<string, string> = {};
-    const overrides = Object.entries(dictionary).filter(([key]) => key.startsWith("validation."));
-    for (const [key, value] of overrides) {
-      const code = key.slice("validation.".length);
-      if (!Object.hasOwn(validationMessageTemplates, code)) {
-        throw new Error(
-          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} names an unknown validation code: the code after "validation." is one of ${Object.keys(validationMessageTemplates).toSorted().join(", ")}`,
-        );
-      }
-      entries[code] = value;
-    }
-    if (Object.keys(entries).length > 0) {
-      messages[locale] = entries;
-    }
+  dictionaries: Dictionaries;
+}): ValidationMessages | undefined {
+  const messages = extractPrefixed({
+    config: args.config,
+    dictionaries: args.dictionaries,
+    known: Object.keys(validationMessageTemplates),
+    label: "validation code",
+    prefix: "validation.",
+  });
+  if (messages === undefined) {
+    return undefined;
   }
-  return Object.keys(messages).length === 0
-    ? undefined
-    : {
-        defaultLocale: args.config.defaultLocale,
-        messageFormat: args.config.messageFormat,
-        messages,
-      };
-}
-
-export interface GeneratedPageMessages {
-  defaultLocale: string;
-  messages: Record<string, Record<string, string>>;
+  return {
+    defaultLocale: args.config.defaultLocale,
+    messageFormat: args.config.messageFormat,
+    messages,
+  };
 }
 
 export function pageMessagesFromDictionaries(args: {
   config: ResolvedI18nConfig;
-  dictionaries: MessageDictionaries;
-}): GeneratedPageMessages | undefined {
-  const messages: Record<string, Record<string, string>> = {};
-  for (const locale of args.config.locales) {
-    const dictionary = args.dictionaries[locale] ?? {},
-      entries: Record<string, string> = {};
-    const overrides = Object.entries(dictionary).filter(([key]) => key.startsWith("page."));
-    for (const [key, value] of overrides) {
-      const name = key.slice("page.".length);
-      if (!(pageMessageKeys as readonly string[]).includes(name)) {
-        throw new Error(
-          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} names an unknown page message: the name after "page." is one of ${pageMessageKeys.join(", ")}`,
-        );
-      }
-      entries[name] = value;
-    }
-    if (Object.keys(entries).length > 0) {
-      messages[locale] = entries;
-    }
+  dictionaries: Dictionaries;
+}): PageMessages | undefined {
+  const messages = extractPrefixed({
+    config: args.config,
+    dictionaries: args.dictionaries,
+    known: pageMessageKeys,
+    label: "page message",
+    prefix: "page.",
+  });
+  if (messages === undefined) {
+    return undefined;
   }
-  return Object.keys(messages).length === 0
-    ? undefined
-    : { defaultLocale: args.config.defaultLocale, messages };
+  return { defaultLocale: args.config.defaultLocale, messages };
 }
 
-const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".md"]);
+export async function collectDictionaries(args: {
+  buildBundle(entry: string, outDir: string): Promise<unknown>;
+  config: ResolvedI18nConfig;
+  root: string;
+  workDir: string;
+}): Promise<Dictionaries> {
+  const { config, root, workDir } = args;
+  const messagesDir = join(root, config.messagesDir);
+  const dictionaries: Dictionaries = {};
+  for (const locale of config.locales) {
+    const candidates = [`${locale}.ts`, `${locale}.json`].filter((name) =>
+      existsSync(join(messagesDir, name)),
+    );
+    if (candidates.length === 0) {
+      throw new Error(
+        `kamski i18n: missing messages file for locale ${locale}: add ${config.messagesDir}/${locale}.ts or ${config.messagesDir}/${locale}.json`,
+      );
+    }
+    if (candidates.length > 1) {
+      throw new Error(
+        `kamski i18n: multiple messages files for locale ${locale}: keep one of ${candidates.join(", ")}`,
+      );
+    }
+    const fileName = candidates[0] ?? "";
+    const file = join(messagesDir, fileName);
+    if (fileName.endsWith(".json")) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(await readFile(file, "utf8")) as unknown;
+      } catch (error) {
+        throw new Error(`kamski i18n: ${config.messagesDir}/${fileName} is not valid JSON`, {
+          cause: error,
+        });
+      }
+      dictionaries[locale] = { ...assertMessageDictionary(locale, parsed) };
+      continue;
+    }
+    const outDir = join(workDir, "internal", `messages-${locale}`);
+    await mkdir(outDir, { recursive: true });
+    const entry = join(outDir, `entry-messages-${locale}.ts`);
+    await writeFile(
+      entry,
+      `import dictionary from ${JSON.stringify(toPosix(file))};\nexport default dictionary;\n`,
+    );
+    await args.buildBundle(entry, outDir);
+    const bundled = join(outDir, `entry-messages-${locale}.js`);
+    const module = (await import(
+      `${pathToFileURL(bundled).href}?t=${Date.now()}-${Math.random()}`
+    )) as unknown;
+    if (!isRecord(module) || !isRecord(module.default)) {
+      throw new Error(
+        `kamski i18n: ${config.messagesDir}/${fileName} must default-export an object of message strings`,
+      );
+    }
+    dictionaries[locale] = { ...assertMessageDictionary(locale, module.default) };
+  }
+  return dictionaries;
+}
+
+export function i18nModuleSource(args: {
+  config: ResolvedI18nConfig;
+  dictionaries: Dictionaries;
+}): string {
+  const { config, dictionaries } = args;
+  const defaultDictionary = dictionaries[config.defaultLocale] ?? {};
+  const keys = Object.keys(defaultDictionary).filter(
+    (key) => !key.startsWith("validation.") && !key.startsWith("page."),
+  );
+  const localeType = config.locales.map((locale) => JSON.stringify(locale)).join(" | ");
+  const keyType = keys.length === 0 ? "never" : keys.map((key) => JSON.stringify(key)).join(" | ");
+  return [
+    "// Messages generated by kamski build. Do not edit by hand.",
+    'import { createFormatters, createTranslator, localizePath, type MessageValues } from "@kamski-js/i18n";',
+    `export type Locale = ${localeType};`,
+    `export type MessageKey = ${keyType};`,
+    `export const locales: readonly Locale[] = ${JSON.stringify(config.locales)};`,
+    `export const defaultLocale: Locale = ${JSON.stringify(config.defaultLocale)};`,
+    `const config = ${JSON.stringify(config)};`,
+    `const dictionaries = ${JSON.stringify(dictionaries)};`,
+    "const translator = createTranslator({ config, dictionaries });",
+    "export function t(locale: Locale, key: MessageKey, values?: MessageValues): string {",
+    "  return translator.t(locale, key, values);",
+    "}",
+    "export function hasMessage(locale: Locale, key: MessageKey): boolean {",
+    "  return translator.has(locale, key);",
+    "}",
+    "export function formatters(locale: Locale) {",
+    "  return createFormatters(locale);",
+    "}",
+    "export function localizedPath(path: string, locale: Locale): string {",
+    "  return localizePath(path, locale, config);",
+    "}",
+    "",
+  ].join("\n");
+}
+
+const SKIP_DIRS = new Set([
+  ".git",
+  ".kamski",
+  "coverage",
+  "dist",
+  "node_modules",
+  "public",
+  "test",
+]);
+
+async function sourceTexts(root: string, messagesDir: string): Promise<string> {
+  const texts: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      const relativePath = toPosix(relative(root, path));
+      if (entry.isDirectory()) {
+        if (
+          !SKIP_DIRS.has(entry.name) &&
+          !entry.name.startsWith(".") &&
+          relativePath !== messagesDir
+        ) {
+          await walk(path);
+        }
+      } else if (/\.(?:ts|tsx|js|jsx|md)$/u.test(entry.name) && !entry.name.includes(".test.")) {
+        texts.push(await readFile(path, "utf8"));
+      }
+    }
+  };
+  await walk(root);
+  return texts.join("\n");
+}
 
 export async function unusedMessageNotes(args: {
+  config: ResolvedKamskiConfig;
+  dictionaries: Dictionaries;
   root: string;
-  config: KamskiConfig;
-  dictionaries: MessageDictionaries;
 }): Promise<string[]> {
   const { i18n } = args.config;
   if (i18n === undefined) {
     return [];
   }
-  const keys = Object.keys(args.dictionaries[i18n.defaultLocale] ?? {});
+  const defaultDictionary = args.dictionaries[i18n.defaultLocale] ?? {};
+  const keys = Object.keys(defaultDictionary).filter(
+    (key) => !key.startsWith("validation.") && !key.startsWith("page."),
+  );
   if (keys.length === 0) {
     return [];
   }
-  const files = await scanFiles(args.root);
-  const readable = files.filter((file) => {
-    const segments = file.split("/");
-    return (
-      !segments.some(
-        (segment) =>
-          segment.startsWith(".") || segment === "node_modules" || segment === "coverage",
-      ) &&
-      !file.startsWith(`${i18n.messagesDir}/`) &&
-      !file.startsWith(`${args.config.outDir}/`) &&
-      !file.startsWith("test/") &&
-      SOURCE_EXTENSIONS.has(file.slice(file.lastIndexOf(".")))
-    );
-  });
-  const sources = await Promise.all(
-    readable.map(async (file) => {
-      const source = await readFile(join(args.root, file), "utf8");
-      return source;
-    }),
-  );
-  const joined = sources.join("\n");
+  const text = await sourceTexts(args.root, i18n.messagesDir);
   return keys
-    .filter((key) => !key.startsWith("validation.") && !key.startsWith("page."))
     .filter(
       (key) =>
-        !joined.includes(JSON.stringify(key)) &&
-        !joined.includes(`'${key}'`) &&
-        !joined.includes(`\`${key}\``),
+        !text.includes(JSON.stringify(key)) &&
+        !text.includes(`'${key}'`) &&
+        !text.includes(`\`${key}\``),
     )
-    .toSorted()
     .map((key) => `kamski i18n: message ${JSON.stringify(key)} is defined but never used`);
 }
 
+export interface GenerateI18nResult {
+  config: ResolvedI18nConfig;
+  dictionaries: Dictionaries;
+  notes: string[];
+  pageMessages: PageMessages | undefined;
+  validationMessages: ValidationMessages | undefined;
+}
+
 export async function generateI18nModule(args: {
+  buildBundle(entry: string, outDir: string): Promise<unknown>;
+  config: ResolvedKamskiConfig;
   root: string;
   workDir: string;
-  buildBundle: DiscoveryBundleBuilder;
-  config: KamskiConfig;
-}): Promise<{
-  notes: string[];
-  pageMessages?: GeneratedPageMessages;
-  validationMessages?: GeneratedValidationMessages;
-}> {
-  const target = join(args.workDir, "i18n.ts");
-  if (args.config.i18n === undefined) {
-    await writeFileWithDirs(target, emptyI18nModuleSource());
-    return { notes: [] };
+}): Promise<GenerateI18nResult> {
+  const { config, root, workDir } = args;
+  await mkdir(workDir, { recursive: true });
+  if (config.i18n === undefined) {
+    const emptyConfig = validateI18nConfig({ locales: [config.lang] }, config.lang);
+    const dictionaries: Dictionaries = { [config.lang]: {} };
+    await writeFile(
+      join(workDir, "i18n.ts"),
+      i18nModuleSource({ config: emptyConfig, dictionaries }),
+    );
+    return {
+      config: emptyConfig,
+      dictionaries,
+      notes: [],
+      pageMessages: undefined,
+      validationMessages: undefined,
+    };
   }
   const dictionaries = await collectDictionaries({
-    buildBundle: args.buildBundle,
-    config: args.config.i18n,
-    root: args.root,
-    workDir: args.workDir,
+    buildBundle: async (entry: string, outDir: string) => args.buildBundle(entry, outDir),
+    config: config.i18n,
+    root,
+    workDir,
   });
-  const notes = [
-    ...checkDictionaries({ config: args.config.i18n, dictionaries }),
-    ...(await unusedMessageNotes({ config: args.config, dictionaries, root: args.root })),
-  ];
-  await writeFileWithDirs(target, i18nModuleSource({ config: args.config.i18n, dictionaries }));
+  if (config.i18n.missingTranslation === "error") {
+    const fallback = dictionaries[config.i18n.defaultLocale] ?? {};
+    for (const locale of config.i18n.locales) {
+      if (locale === config.i18n.defaultLocale) {
+        continue;
+      }
+      for (const key of Object.keys(fallback)) {
+        if (key.startsWith("validation.") || key.startsWith("page.")) {
+          continue;
+        }
+        if (dictionaries[locale]?.[key] === undefined) {
+          throw new Error(
+            `kamski i18n: missing translation ${JSON.stringify(key)} for locale ${locale}`,
+          );
+        }
+      }
+    }
+  }
+  const notes = checkDictionaries({
+    config: config.i18n,
+    dictionaries,
+  });
   const validationMessages = validationMessagesFromDictionaries({
-      config: args.config.i18n,
-      dictionaries,
-    }),
-    pageMessages = pageMessagesFromDictionaries({
-      config: args.config.i18n,
-      dictionaries,
-    });
-  return {
-    notes,
-    ...(pageMessages === undefined ? {} : { pageMessages }),
-    ...(validationMessages === undefined ? {} : { validationMessages }),
-  };
+    config: config.i18n,
+    dictionaries,
+  });
+  const pageMessages = pageMessagesFromDictionaries({
+    config: config.i18n,
+    dictionaries,
+  });
+  await writeFile(
+    join(workDir, "i18n.ts"),
+    i18nModuleSource({ config: config.i18n, dictionaries }),
+  );
+  notes.push(...(await unusedMessageNotes({ config, dictionaries, root })));
+  return { config: config.i18n, dictionaries, notes, pageMessages, validationMessages };
 }

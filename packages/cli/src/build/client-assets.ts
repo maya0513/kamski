@@ -1,292 +1,144 @@
 import { join } from "node:path";
-import type { Plugin } from "vite";
-import {
-  clientPageSlug,
-  clientRouteTable,
-  type ClientRoute,
-  islandNameFromFile,
-  type KamskiConfig,
-  layoutPatternsFor,
-  type PageDeclarationSummary,
-} from "@kamski-js/frontend/internal/build";
-import { recordWritten, writeFileWithDirs } from "@kamski-js/core/node";
-import {
-  clientBoundaryOptions,
-  clientBoundaryPlugin,
-  type ClientBoundaryOptions,
-} from "./client-boundary.ts";
-import {
-  clientEntrySibling,
-  islandEntrySource,
-  loaderEntrySource,
-  pageEntrySource,
-  type LoaderEntryOptions,
-} from "./entry-sources.ts";
+import { clientPageSlug, type ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
 import type { BackendInputs } from "./backend-inputs.ts";
-import { posixPath } from "./posix-path.ts";
-import { frameworkModuleSideEffects, type FrameworkAlias } from "./framework-paths.ts";
+import type { ClientBoundaryOptions } from "./client-boundary.ts";
+import type { LoaderRoute } from "./entry-sources.ts";
+import type { PageMessages } from "./i18n-messages.ts";
 import { declaredPluginModules } from "./plugin-outputs.ts";
-import type { GeneratedPageMessages } from "./i18n-messages.ts";
-import { loadVite } from "./lazy-vite.ts";
-import { baseViteOptions, type ViteBuildOutput } from "./server-bundle.ts";
 
 export function appClientBoundary(
   root: string,
-  config: KamskiConfig,
+  config: ResolvedKamskiConfig,
   backendInputs: BackendInputs,
 ): ClientBoundaryOptions {
-  const plugins = declaredPluginModules(root, config);
+  const pluginModules = declaredPluginModules(root, config);
   return {
     contentFile: config.contentFile,
     endpointsAbsDir: backendInputs.endpointsAbsDir,
-    pluginPaths: plugins.paths,
-    pluginSpecifiers: plugins.specifiers,
+    pluginPaths: pluginModules.paths,
+    pluginSpecifiers: pluginModules.specifiers,
     root,
-    serverAbsDir: posixPath(join(root, config.serverDir)),
+    serverAbsDir: join(root, config.serverDir),
     serverFile: backendInputs.serverFile,
   };
 }
 
-export interface ClientEntries {
-  loaderEntry: string;
-  islandInputs: Record<string, string>;
-  pageInputs: Record<string, string>;
-}
-
-export interface ClientPageFile {
-  pattern: string;
-  file: string;
-  layoutFiles: string[];
-}
-
-export interface ClientLoaderPlan {
-  pageFiles: ClientPageFile[];
-  loader: LoaderEntryOptions;
-}
-
-export function clientLoaderPlan(args: {
-  islandCount?: number | undefined;
-  config: KamskiConfig;
-  pages: readonly { pattern: string; file: string }[];
-  layouts: readonly { pattern: string; file: string }[];
-  declarations: Readonly<Record<string, PageDeclarationSummary>>;
-  layoutDeclarations?: Readonly<Record<string, boolean>> | undefined;
-  pageMessages?: GeneratedPageMessages | undefined;
-}): ClientLoaderPlan {
-  const layoutPatterns = args.layouts.map((layout) => layout.pattern),
-    routes = clientRouteTable({
-      swapNavigation: args.config.swapNavigation,
-      declarations: args.declarations,
-      pages: args.pages.map((page) => ({
-        layout: layoutPatternsFor(layoutPatterns, page.pattern).join("\n"),
-        pattern: page.pattern,
-      })),
-    }),
-    layoutFileByPattern = new Map(
-      args.layouts
-        .filter((layout) => args.layoutDeclarations?.[layout.pattern] === true)
-        .map((layout) => [layout.pattern, layout.file]),
-    ),
-    pageFiles = args.pages
-      .filter((page) => args.declarations[page.pattern]?.render === "client")
-      .map((page) => ({
-        file: page.file,
-        layoutFiles: layoutPatternsFor(layoutPatterns, page.pattern).flatMap((pattern) => {
-          const file = layoutFileByPattern.get(pattern);
-          return file === undefined ? [] : [file];
-        }),
-        pattern: page.pattern,
-      })),
-    needsNavigation =
-      pageFiles.length > 0 || routes.some((route: ClientRoute) => route.navigation !== "document");
-  return {
-    loader: needsNavigation
-      ? {
-          mountIslands: args.islandCount !== 0,
-          ...(args.config.i18n === undefined
-            ? {}
-            : {
-                i18n: {
-                  defaultLocale: args.config.i18n.defaultLocale,
-                  locales: args.config.i18n.locales,
-                  prefixDefaultLocale: args.config.i18n.prefixDefaultLocale,
-                },
-              }),
-          lang: args.config.lang,
-          ...(args.pageMessages === undefined ? {} : { pageMessages: args.pageMessages }),
-          routes,
-          title: args.config.title,
-        }
-      : {},
-    pageFiles,
-  };
-}
-
-export async function writeClientEntries(args: {
-  workDir: string;
-  islandFiles: readonly string[];
-  islandsAbs: string;
-  pageFiles: readonly ClientPageFile[];
-  routesAbs: string;
-  frameworkClient: string;
-  loader: LoaderEntryOptions;
-}): Promise<ClientEntries> {
-  const islandInputs: Record<string, string> = {},
-    pageInputs: Record<string, string> = {};
-  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx"),
-    imageManifestFile = args.loader.imageManifestFile ?? join(args.workDir, "images.ts");
-  await Promise.all([
-    ...args.islandFiles.map(async (file) => {
-      const name = islandNameFromFile(file);
-      const entry = join(args.workDir, "internal", `entry-island-${name}.tsx`);
-      islandInputs[`islands/${name}`] = entry;
-      await writeFileWithDirs(entry, islandEntrySource(join(args.islandsAbs, file)));
-    }),
-    ...args.pageFiles.map(async (page) => {
-      const slug = clientPageSlug(page.pattern);
-      const entry = join(args.workDir, "internal", `entry-page-${slug}.tsx`);
-      pageInputs[`pages/${slug}`] = entry;
-      await writeFileWithDirs(
-        entry,
-        pageEntrySource(
-          join(args.routesAbs, page.file),
-          page.layoutFiles.map((file) => join(args.routesAbs, file)),
-        ),
-      );
-    }),
-    writeFileWithDirs(
-      loaderEntry,
-      loaderEntrySource(args.frameworkClient, {
-        ...args.loader,
-        imageManifestFile,
-      }),
-    ),
-  ]);
-  return { islandInputs, loaderEntry, pageInputs };
-}
-
-export async function bundleClientAssets(args: {
-  root: string;
-  outDir: string;
-  entries: ClientEntries;
-  frameworkClient: string;
-  alias: FrameworkAlias[];
-  minify: boolean;
-  boundary: ClientBoundaryOptions;
-  plugins: Plugin[];
-  written?: string[] | undefined;
-}): Promise<string[]> {
-  const { build: viteBuild } = await loadVite();
-  const clientAlias = [
-      {
-        find: /^@kamski-js\/frontend$/u,
-        replacement: clientEntrySibling(args.frameworkClient, "frontend"),
-      },
-      {
-        find: /^preact\/jsx-(?:dev-)?runtime$/u,
-        replacement: clientEntrySibling(args.frameworkClient, "jsx-runtime"),
-      },
-      ...args.alias,
-    ],
-    clientBuild = (await viteBuild({
-      ...baseViteOptions(args.root, clientAlias),
-      envPrefix: [],
-      plugins: [
-        clientBoundaryPlugin(clientBoundaryOptions(args.boundary, args.alias)),
-        ...args.plugins,
-      ],
-      build: {
-        outDir: args.outDir,
-        emptyOutDir: true,
-        cssCodeSplit: false,
-        lib: {
-          cssFileName: "client",
-          entry: {
-            client: args.entries.loaderEntry,
-            ...args.entries.islandInputs,
-            ...args.entries.pageInputs,
-          },
-          formats: ["es"],
-        },
-        rolldownOptions: {
-          preserveEntrySignatures: "allow-extension",
-          output: {
-            entryFileNames: "[name].js",
-            chunkFileNames: "shared-[hash].js",
-            ...(args.minify ? { minify: true } : {}),
-          },
-          ...(args.minify
-            ? { treeshake: { moduleSideEffects: frameworkModuleSideEffects(clientAlias) } }
-            : {}),
-        },
-      },
-    })) as ViteBuildOutput[];
-  const outputFiles = clientBuild.flatMap((built) =>
-    built.output.map((item) => join(args.outDir, item.fileName)),
-  );
-  if (args.written !== undefined) {
-    recordWritten(args.written, args.root, outputFiles);
-  }
-  return outputFiles.filter((file) => file.endsWith(".css"));
+function islandName(file: string): string {
+  const base = file.split("/").at(-1) ?? file;
+  return base.replace(/\.(?:tsx|ts|jsx|js)$/u, "");
 }
 
 export function clientIslandFiles(
   islandFiles: readonly string[],
-  islandTriggers: Record<string, string>,
+  triggers: Readonly<Record<string, string>>,
 ): string[] {
-  return islandFiles.filter((file) => {
-    const name = islandNameFromFile(file),
-      trigger = islandTriggers[name];
+  const files: string[] = [];
+  for (const file of islandFiles) {
+    const name = islandName(file);
+    const trigger = triggers[name];
     if (trigger === undefined) {
       throw new Error(
         `island "${name}" (${file}) has no declared hydrate trigger in the server entry`,
       );
     }
-    return trigger !== "none";
-  });
+    if (trigger !== "none") {
+      files.push(file);
+    }
+  }
+  return files;
 }
 
-export async function buildClientLoader(args: {
-  root: string;
-  workDir: string;
-  outDir: string;
-  islandFiles: readonly string[];
-  islandsAbs: string;
-  pageFiles: readonly ClientPageFile[];
-  routesAbs: string;
-  frameworkClient: string;
-  alias: FrameworkAlias[];
-  written: string[];
-  loader: LoaderEntryOptions;
-  boundary: ClientBoundaryOptions;
-  loadPlugins(): Promise<Plugin[]>;
-}): Promise<{ cssFiles: string[]; loaderSrc: string | undefined }> {
-  if (
-    args.islandFiles.length === 0 &&
-    args.pageFiles.length === 0 &&
-    args.loader.routes === undefined
-  ) {
-    return { cssFiles: [], loaderSrc: undefined };
+export interface PageDeclarationLike {
+  navigation?: string | undefined;
+  render: string;
+}
+
+export interface ClientLoaderPlan {
+  loader: {
+    i18n?: { defaultLocale: string; locales: string[]; prefixDefaultLocale: boolean } | undefined;
+    lang: string;
+    pageMessages?: PageMessages | undefined;
+    routes: LoaderRoute[];
+    title: string;
+  };
+  needsLoader: boolean;
+  pageFiles: { file: string; layoutFiles: string[]; pattern: string }[];
+}
+
+export function clientLoaderPlan(args: {
+  config: ResolvedKamskiConfig;
+  declarations: Readonly<Record<string, PageDeclarationLike>>;
+  islandCount?: number | undefined;
+  layoutDeclarations?: Readonly<Record<string, boolean>> | undefined;
+  layouts: readonly { file: string; pattern: string }[];
+  pageMessages?: PageMessages | undefined;
+  pages: readonly { file: string; pattern: string }[];
+}): ClientLoaderPlan {
+  const routes: LoaderRoute[] = [];
+  const pageFiles: ClientLoaderPlan["pageFiles"] = [];
+  let hasClient = false;
+  let hasSwap = false;
+  for (const page of args.pages) {
+    const declaration = args.declarations[page.pattern];
+    if (declaration === undefined) {
+      throw new Error(`missing page declaration for ${page.pattern}`);
+    }
+    const navigation =
+      declaration.navigation ??
+      (declaration.render === "client"
+        ? "spa"
+        : args.config.swapNavigation === true
+          ? "swap"
+          : "document");
+    const chain = args.layouts.filter(
+      (layout) =>
+        layout.pattern === "/" ||
+        page.pattern === layout.pattern ||
+        page.pattern.startsWith(`${layout.pattern}/`),
+    );
+    const layout = chain.at(-1)?.pattern ?? "/";
+    const route: LoaderRoute = {
+      layout,
+      navigation,
+      pattern: page.pattern,
+      render: declaration.render,
+      ...(declaration.render === "client"
+        ? { src: `/assets/pages/${clientPageSlug(page.pattern)}.js` }
+        : {}),
+    };
+    routes.push(route);
+    if (declaration.render === "client") {
+      hasClient = true;
+      pageFiles.push({
+        file: page.file,
+        layoutFiles: chain
+          .filter((entry) => args.layoutDeclarations?.[entry.pattern] === true)
+          .map((entry) => entry.file),
+        pattern: page.pattern,
+      });
+    }
+    if (navigation === "swap" || navigation === "spa") {
+      hasSwap = true;
+    }
   }
-  const entries = await writeClientEntries({
-    frameworkClient: args.frameworkClient,
-    islandFiles: args.islandFiles,
-    islandsAbs: args.islandsAbs,
-    loader: args.loader,
-    pageFiles: args.pageFiles,
-    routesAbs: args.routesAbs,
-    workDir: args.workDir,
-  });
-  const cssFiles = await bundleClientAssets({
-    alias: args.alias,
-    boundary: args.boundary,
-    entries,
-    frameworkClient: args.frameworkClient,
-    minify: true,
-    outDir: join(args.outDir, "assets"),
-    plugins: await args.loadPlugins(),
-    root: args.root,
-    written: args.written,
-  });
-  return { cssFiles, loaderSrc: "/assets/client.js" };
+  const needsLoader = hasClient || hasSwap || (args.islandCount ?? 0) > 0;
+  return {
+    loader: {
+      ...(args.config.i18n === undefined
+        ? {}
+        : {
+            i18n: {
+              defaultLocale: args.config.i18n.defaultLocale,
+              locales: [...args.config.i18n.locales],
+              prefixDefaultLocale: args.config.i18n.prefixDefaultLocale,
+            },
+          }),
+      lang: args.config.lang,
+      ...(args.pageMessages === undefined ? {} : { pageMessages: args.pageMessages }),
+      routes: hasClient || hasSwap ? routes : [],
+      title: args.config.title,
+    },
+    needsLoader,
+    pageFiles,
+  };
 }

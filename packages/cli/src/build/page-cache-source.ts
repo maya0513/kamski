@@ -1,7 +1,55 @@
-import { quotedPath } from "./posix-path.ts";
+import { toPosix } from "./shared.ts";
 
-export function pageCacheGenerationId(): string {
-  return crypto.randomUUID();
+export function pageCacheImportLine(pageCacheFile: string): string {
+  return `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${JSON.stringify(toPosix(pageCacheFile))};`;
+}
+
+export function pageCacheDeclLines(generation: string): string[] {
+  return [
+    `const pageCacheGeneration = ${JSON.stringify(generation)};`,
+    "const pageCacheDecls = new Map<string, { declaration: NormalizedPageCache; keyPrefix: string }>();",
+  ];
+}
+
+export function pageCacheSource(args: {
+  dev?: boolean | undefined;
+  hasServerFile: boolean;
+}): string[] {
+  if (!args.hasServerFile) {
+    return [
+      "function ensurePageCacheStore(): PageCacheStore {",
+      "  return currentPageCacheStore();",
+      "}",
+      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+      "  ensurePageCacheStore();",
+      "  await invalidateBoundPageCache(tags);",
+      "}",
+    ];
+  }
+  const bind =
+    args.dev === true
+      ? "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));"
+      : "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));";
+  return [
+    "const pageCacheStoreDeclaration: unknown = serverDeclaration.pageCacheStore;",
+    ...(args.dev === true
+      ? ['const devPageCachePrefix = "dev:" + crypto.randomUUID() + ":";']
+      : []),
+    "let pageCacheStoreResolved = false;",
+    "function ensurePageCacheStore(): PageCacheStore {",
+    "  if (!pageCacheStoreResolved) {",
+    "    pageCacheStoreResolved = true;",
+    "    if (pageCacheStoreDeclaration !== undefined) {",
+    bind,
+    "    }",
+    "  }",
+    "  return currentPageCacheStore();",
+    "}",
+    "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+    "  ensurePageCacheStore();",
+    "  await invalidateBoundPageCache(tags);",
+    "}",
+  ];
 }
 
 export function pageCacheModuleSource(): string {
@@ -20,57 +68,4 @@ export function pageCacheModuleSource(): string {
     "}",
     "",
   ].join("\n");
-}
-
-export function pageCacheImportLine(pageCacheFile: string): string {
-  return `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${quotedPath(pageCacheFile)};`;
-}
-
-export function pageCacheDeclLines(generation: string): string[] {
-  return [
-    `const pageCacheGeneration = ${JSON.stringify(generation)};`,
-    "const pageCacheDecls = new Map<string, { declaration: NormalizedPageCache; keyPrefix: string }>();",
-  ];
-}
-
-export function pageCacheSource(options: {
-  hasServerFile: boolean;
-  dev?: boolean | undefined;
-}): string[] {
-  const lines: string[] = [];
-  if (options.hasServerFile) {
-    lines.push("const pageCacheStoreDeclaration: unknown = serverDeclaration.pageCacheStore;");
-    const bindLine =
-      options.dev === true
-        ? "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));"
-        : "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));";
-    lines.push(
-      "let pageCacheStoreResolved = false;",
-      ...(options.dev === true
-        ? ['const devPageCachePrefix = "dev:" + crypto.randomUUID() + ":";']
-        : []),
-      "function ensurePageCacheStore(): PageCacheStore {",
-      "  if (!pageCacheStoreResolved) {",
-      "    pageCacheStoreResolved = true;",
-      "    if (pageCacheStoreDeclaration !== undefined) {",
-      bindLine,
-      "    }",
-      "  }",
-      "  return currentPageCacheStore();",
-      "}",
-    );
-  } else {
-    lines.push(
-      "function ensurePageCacheStore(): PageCacheStore {",
-      "  return currentPageCacheStore();",
-      "}",
-    );
-  }
-  lines.push(
-    "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-    "  ensurePageCacheStore();",
-    "  await invalidateBoundPageCache(tags);",
-    "}",
-  );
-  return lines;
 }

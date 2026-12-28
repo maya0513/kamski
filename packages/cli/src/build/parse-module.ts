@@ -1,31 +1,48 @@
 import { parseSync } from "vite";
 import type { AstNode } from "./ast-node.ts";
 
-interface OxcLabel {
+interface ParseLabel {
+  end: number;
   start: number;
 }
 
-interface OxcError {
-  labels: OxcLabel[];
+interface ParseErrorEntry {
+  labels?: ParseLabel[] | undefined;
   message: string;
 }
 
-function errorText(code: string, error: OxcError): string {
-  const [label] = error.labels;
-  if (label === undefined) {
-    return error.message;
+function langFor(filename: string): "js" | "jsx" | "ts" | "tsx" {
+  if (filename.endsWith(".tsx")) {
+    return "tsx";
   }
-  const before = code.slice(0, label.start),
-    line = before.split("\n").length,
-    column = label.start - (before.lastIndexOf("\n") + 1);
-  return `${error.message} (${line}:${column})`;
+  if (filename.endsWith(".jsx")) {
+    return "jsx";
+  }
+  if (/\.(?:ts|mts|cts)$/u.test(filename)) {
+    return "ts";
+  }
+  return "js";
+}
+
+function positionOf(code: string, offset: number): string {
+  const before = code.slice(0, offset);
+  const line = before.split("\n").length;
+  const column = offset - (before.lastIndexOf("\n") + 1);
+  return `${line}:${column}`;
 }
 
 export function parseModuleProgram(code: string, filename: string): AstNode {
-  const result = parseSync(filename, code, { preserveParens: false, sourceType: "module" });
-  const [failure] = result.errors as OxcError[];
-  if (failure !== undefined) {
-    throw new Error(errorText(code, failure));
+  const result = parseSync(filename, code, {
+    lang: langFor(filename),
+    preserveParens: false,
+    sourceType: "module",
+  }) as unknown as { errors: ParseErrorEntry[]; program: AstNode };
+  const [first] = result.errors;
+  if (first !== undefined) {
+    const label = first.labels?.[0];
+    throw new Error(
+      label === undefined ? first.message : `${first.message} (${positionOf(code, label.start)})`,
+    );
   }
-  return result.program as unknown as AstNode;
+  return result.program;
 }

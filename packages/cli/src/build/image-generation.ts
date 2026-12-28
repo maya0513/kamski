@@ -1,311 +1,231 @@
-import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { scanFiles } from "./build-helpers.ts";
-import { quotedPath } from "./posix-path.ts";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
+import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
 import {
-  copyImageCache,
-  imageCacheDir,
-  imageCacheKey,
-  readImageCache,
-  writeImageCache,
-} from "./image-cache.ts";
-import { loadImageTransformer } from "./image-transformer.ts";
-import { imageTransformerHash } from "./image-transformer-hash.ts";
-import { prepareRemoteSource } from "./image-remote.ts";
-import { writeFileWithDirs } from "@kamski-js/core/node";
-import {
-  type ImageFormat,
-  type ImageTransformer,
   defaultImageTransformer,
   imageFormatFromPath,
+  type ImageTransformer,
 } from "@kamski-js/images";
-import type {
-  ImageManifest,
-  ImageManifestEntry,
-  KamskiConfig,
-} from "@kamski-js/frontend/internal/build";
-
-import { imageWorkerCount, imageWorkerUrl, runWorkerPool } from "./image-pool.ts";
 import {
-  generateVariants,
-  type GeneratedVariants,
+  readImageCache,
+  restoreImageCache,
+  writeImageCache,
+  type ImageManifestEntry,
+} from "./image-cache.ts";
+import { imageWorkerCount, imageWorkerUrl, runWorkerPool } from "./image-pool.ts";
+import { fetchRemoteImage } from "./image-remote.ts";
+import { loadImageTransformer } from "./image-transformer.ts";
+import { imageTransformerHash } from "./image-transformer-hash.ts";
+import {
+  runImageWorkerTask,
+  type ImageWorkerResult,
   type ImageWorkerTask,
 } from "./image-variants.ts";
-
-const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
-
-const DEFAULT_IMAGE_QUALITY = 80;
-
-export interface GeneratedImages {
-  manifest: ImageManifest;
-  files: string[];
-}
-
-interface ResolvedImageTransformer {
-  path: string | null;
-  transformer: ImageTransformer;
-}
-
-async function resolveImageTransformerModule(
-  root: string,
-  config: KamskiConfig,
-): Promise<ResolvedImageTransformer> {
-  const specifier = config.images?.transformer;
-  if (specifier === undefined) {
-    return { path: null, transformer: defaultImageTransformer };
-  }
-  const path = join(root, specifier);
-  const transformer = await loadImageTransformer(path, specifier);
-  return { path, transformer };
-}
+import { toPosix } from "./shared.ts";
 
 export async function resolveImageTransformer(
   root: string,
-  config: KamskiConfig,
+  config: ResolvedKamskiConfig,
 ): Promise<ImageTransformer> {
-  const resolved = await resolveImageTransformerModule(root, config);
-  return resolved.transformer;
+  const declared = config.images?.transformer;
+  if (declared === undefined) {
+    return defaultImageTransformer;
+  }
+  return loadImageTransformer(join(root, declared), declared);
 }
 
-function normalizedWidths(config: KamskiConfig): number[] {
-  const widths = config.images?.widths ?? DEFAULT_IMAGE_WIDTHS;
-  return [...new Set(widths)].toSorted((a, b) => a - b);
-}
+const DEFAULT_WIDTHS = [320, 640, 960, 1280];
+const IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif"];
 
-interface PreparedSourceImage {
-  cache: { dir: string; key: string } | null;
-  cached: boolean;
-  file: string;
-  format: ImageFormat;
-  generated: GeneratedVariants | null;
-  sourcePath: string;
-}
-
-async function prepareSourceImage(args: {
-  cacheDir: string | null;
-  transformerKey: string;
-  file: string;
-  format: ImageFormat;
-  sourcePath: string;
-  sourceBytes?: Uint8Array;
-  formats: readonly ImageFormat[];
-  quality: number;
-  stagingDir: string;
-  widths: number[];
-}): Promise<PreparedSourceImage> {
-  const {
-    cacheDir,
-    file,
-    format,
-    formats,
-    quality,
-    sourcePath,
-    stagingDir,
-    transformerKey,
-    widths,
-  } = args;
-  const source = args.sourceBytes ?? (await readFile(sourcePath));
-  const cache =
-    cacheDir === null
-      ? null
-      : {
-          dir: cacheDir,
-          key: imageCacheKey({ format, formats, quality, source, transformerKey, widths }),
-        };
-  const hit = cache === null ? null : await readImageCache(cache.dir, cache.key);
-  const generated =
-    cache !== null &&
-    hit !== null &&
-    (await copyImageCache({ dir: cache.dir, files: hit.files, key: cache.key, stagingDir }))
-      ? hit
-      : null;
-  return { cache, cached: generated !== null, file, format, generated, sourcePath };
-}
-
-async function generateInProcess(args: {
-  prepared: PreparedSourceImage;
-  formats: readonly ImageFormat[];
-  quality: number;
-  stagingDir: string;
-  transformer: ImageTransformer;
-  widths: number[];
-}): Promise<GeneratedVariants> {
-  const { prepared } = args;
-  const source = await readFile(prepared.sourcePath);
-  const decoded = await args.transformer.decode(source, prepared.format);
-  const generated = await generateVariants({
-    decoded,
-    file: prepared.file,
-    format: prepared.format,
-    formats: args.formats,
-    quality: args.quality,
-    stagingDir: args.stagingDir,
-    transformer: args.transformer,
-    widths: args.widths,
-  });
-  return generated;
-}
-
-async function generateMisses(args: {
-  misses: PreparedSourceImage[];
-  formats: readonly ImageFormat[];
-  quality: number;
-  stagingDir: string;
-  transformer: ImageTransformer;
-  transformerPath: string | null;
-  widths: number[];
-}): Promise<void> {
-  const { formats, misses, quality, stagingDir, transformer, transformerPath, widths } = args;
-  const workerUrl = imageWorkerUrl();
-  const workerCount = imageWorkerCount(misses.length);
-  if (workerUrl !== null && misses.length > 1 && workerCount > 1) {
-    const tasks: ImageWorkerTask[] = misses.map((prepared) => ({
-      file: prepared.file,
-      format: prepared.format,
-      formats: [...formats],
-      quality,
-      sourcePath: prepared.sourcePath,
-      stagingDir,
-      transformerPath,
-      widths,
-    }));
-    const results = await runWorkerPool<GeneratedVariants>({
-      tasks,
-      workerCount,
-      workerUrl,
-    });
-    for (const [index, prepared] of misses.entries()) {
-      prepared.generated = results[index] as GeneratedVariants;
+async function scanImages(dir: string): Promise<string[]> {
+  const files: string[] = [];
+  const walk = async (current: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(current, { withFileTypes: true });
+    } catch {
+      return;
     }
-    return;
-  }
-  await Promise.all(
-    misses.map(async (prepared) => {
-      prepared.generated = await generateInProcess({
-        formats,
-        prepared,
-        quality,
-        stagingDir,
-        transformer,
-        widths,
-      });
-    }),
-  );
-}
-
-async function finishSourceImage(args: {
-  prepared: PreparedSourceImage;
-  stagingDir: string;
-}): Promise<{ entry: ImageManifestEntry; file: string; files: string[] }> {
-  const { prepared, stagingDir } = args;
-  const generated = prepared.generated as GeneratedVariants;
-  if (prepared.cache !== null && !prepared.cached) {
-    await writeImageCache({
-      dir: prepared.cache.dir,
-      generated,
-      key: prepared.cache.key,
-      stagingDir,
-    });
-  }
-  return {
-    entry: generated.entry,
-    file: prepared.file,
-    files: generated.files,
+    for (const entry of entries) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) {
+        await walk(path);
+      } else if (
+        entry.isFile() &&
+        IMAGE_EXTENSIONS.some((extension) => entry.name.toLowerCase().endsWith(extension))
+      ) {
+        files.push(toPosix(relative(dir, path)));
+      }
+    }
   };
+  await walk(dir);
+  return files.toSorted();
 }
 
-function imageManifestSource(from: string, manifest: ImageManifest): string {
-  return [
-    "// Image manifest generated by kamski build. Do not edit by hand.",
-    `import type { ImageManifest } from ${quotedPath(from)};`,
-    `export const imageManifest: ImageManifest = ${JSON.stringify(manifest)};`,
-    "",
-  ].join("\n");
+export interface GenerateImagesResult {
+  files: string[];
+  manifest: Record<string, ImageManifestEntry>;
+  notes: string[];
 }
 
-export async function generateImages(args: {
-  root: string;
-  config: KamskiConfig;
-  stagingDir: string;
-  manifestFile: string;
+interface GenerateImagesArgs {
+  config: ResolvedKamskiConfig;
   frameworkInternal: string;
-}): Promise<GeneratedImages> {
+  manifestFile: string;
+  root: string;
+  stagingDir: string;
+}
+
+async function prepareImages(args: GenerateImagesArgs) {
   const { config, root, stagingDir } = args;
-  const imagesAbs = join(root, config.imagesDir);
-  const scanned = await scanFiles(imagesAbs);
-  const localSources = scanned.flatMap((file) => {
-    const format = imageFormatFromPath(file);
-    return format === null ? [] : [{ file, format, remoteUrl: undefined as string | undefined }];
-  });
-  const remoteSources = Object.entries(config.images?.remote ?? {}).map(([file, remoteUrl]) => {
-    if (localSources.some((source) => source.file === file)) {
+  const imagesDir = join(root, config.imagesDir);
+  const localFiles = await scanImages(imagesDir);
+  const remote = config.images?.remote ?? {};
+  for (const name of Object.keys(remote)) {
+    if (localFiles.includes(name)) {
       throw new Error(
-        `remote image "${file}" collides with the local image of the same name: rename one of them`,
+        `remote image "${name}" collides with the local image ${config.imagesDir}/${name}: rename one of them`,
       );
     }
-    return { file, format: imageFormatFromPath(file) as ImageFormat, remoteUrl };
-  });
-  const sources = [...localSources, ...remoteSources];
+  }
+  const widths = config.images?.widths ?? DEFAULT_WIDTHS;
+  const quality = config.images?.quality ?? 80;
+  const formats = config.images?.formats ?? ["webp"];
+  const transformerPath =
+    config.images?.transformer === undefined ? null : join(root, config.images.transformer);
+  if (transformerPath !== null) {
+    await loadImageTransformer(transformerPath, config.images?.transformer ?? "");
+  }
+  const transformerHash =
+    transformerPath === null ? "default" : await imageTransformerHash(transformerPath);
+  const cacheDir = existsSync(join(root, "node_modules"))
+    ? join(root, "node_modules", ".cache", "kamski", "images")
+    : null;
+  interface Pending {
+    cacheKey: string | null;
+    file: string;
+    task: ImageWorkerTask;
+  }
   const manifest: Record<string, ImageManifestEntry> = {};
-  const written: string[] = [];
-  if (sources.length > 0) {
-    const { path: transformerPath, transformer } = await resolveImageTransformerModule(
-      root,
-      config,
-    );
-    const widths = normalizedWidths(config);
-    const quality = config.images?.quality ?? DEFAULT_IMAGE_QUALITY;
-    const formats: ImageFormat[] = config.images?.formats ?? ["webp"];
-    const cacheDir = imageCacheDir(root);
-    const transformerKey =
-      transformerPath === null ? "default" : await imageTransformerHash(transformerPath);
-    const prepared = await Promise.all(
-      sources.map(async ({ file, format, remoteUrl }) => {
-        const remote =
-          remoteUrl === undefined
-            ? null
-            : await prepareRemoteSource({ file, stagingDir, url: remoteUrl });
-        const sourcePath = remote?.sourcePath ?? join(imagesAbs, file);
-        const sourceBytes = remote?.sourceBytes;
-        const item = await prepareSourceImage({
-          cacheDir,
-          transformerKey,
-          file,
-          format,
-          formats,
-          quality,
-          sourcePath,
-          ...(sourceBytes === undefined ? {} : { sourceBytes }),
-          stagingDir,
-          widths,
-        });
-        return item;
-      }),
-    );
-    await generateMisses({
-      formats,
-      misses: prepared.filter((item) => item.generated === null),
-      quality,
-      stagingDir,
-      transformer,
-      transformerPath,
-      widths,
+  const allFiles: string[] = [];
+  const pending: Pending[] = [];
+  const sources: { data: Uint8Array | undefined; file: string; sourcePath: string }[] =
+    localFiles.map((file) => ({
+      data: undefined,
+      file,
+      sourcePath: join(imagesDir, file),
+    }));
+  for (const [name, url] of Object.entries(remote)) {
+    sources.push({
+      data: await fetchRemoteImage(name, url),
+      file: name,
+      sourcePath: join(imagesDir, name),
     });
-    const generated = await Promise.all(
-      prepared.map(async (item) => {
-        const done = await finishSourceImage({ prepared: item, stagingDir });
-        return done;
-      }),
-    );
-    for (const item of generated) {
-      manifest[item.file] = item.entry;
-      written.push(...item.files);
+  }
+  sources.splice(0, sources.length, ...sources.toSorted((a, b) => a.file.localeCompare(b.file)));
+  for (const source of sources) {
+    const format = imageFormatFromPath(source.file);
+    if (format === null) {
+      continue;
+    }
+    const data = source.data ?? new Uint8Array(await readFile(source.sourcePath));
+    const cacheKey =
+      cacheDir === null
+        ? null
+        : createHash("sha256")
+            .update(
+              JSON.stringify({
+                data: createHash("sha256").update(data).digest("hex"),
+                file: source.file,
+                format,
+                formats,
+                quality,
+                transformerHash,
+                widths,
+              }),
+            )
+            .digest("hex");
+    if (cacheDir !== null && cacheKey !== null) {
+      const cached = await readImageCache(cacheDir, cacheKey);
+      if (
+        cached !== null &&
+        (await restoreImageCache({ cacheDir, cached, key: cacheKey, stagingDir }))
+      ) {
+        manifest[source.file] = cached.entry;
+        allFiles.push(...cached.files);
+        continue;
+      }
+    }
+    pending.push({
+      cacheKey,
+      file: source.file,
+      task: {
+        data: source.data,
+        file: source.file,
+        format,
+        formats,
+        quality,
+        sourcePath: source.sourcePath,
+        stagingDir,
+        transformerLabel: config.images?.transformer,
+        transformerPath,
+        widths,
+      },
+    });
+  }
+  return { allFiles, cacheDir, manifest, pending, stagingDir };
+}
+
+export async function generateImages(args: GenerateImagesArgs): Promise<GenerateImagesResult> {
+  const { allFiles, cacheDir, manifest, pending, stagingDir } = await prepareImages(args);
+  let results: ImageWorkerResult[];
+  const workerUrl = pending.length > 1 ? imageWorkerUrl() : null;
+  try {
+    if (workerUrl !== null && pending.length > 1) {
+      results = await runWorkerPool<ImageWorkerResult>({
+        tasks: pending.map((entry) => entry.task),
+        workerCount: imageWorkerCount(pending.length),
+        workerUrl,
+      });
+    } else {
+      results = [];
+      for (const entry of pending) {
+        results.push(await runImageWorkerTask(entry.task));
+      }
+    }
+  } catch (error) {
+    await rm(join(stagingDir, "images"), { force: true, recursive: true });
+    throw error;
+  }
+  for (const [index, entry] of pending.entries()) {
+    const result = results[index] as ImageWorkerResult;
+    manifest[entry.file] = result.entry;
+    allFiles.push(...result.files);
+    if (cacheDir !== null && entry.cacheKey !== null) {
+      await writeImageCache({
+        cacheDir,
+        entry: result.entry,
+        files: result.files,
+        key: entry.cacheKey,
+        stagingDir,
+      });
     }
   }
-  const browserManifestFile = join(dirname(dirname(args.manifestFile)), "images.ts");
-  await Promise.all([
-    writeFileWithDirs(args.manifestFile, imageManifestSource(args.frameworkInternal, manifest)),
-    writeFileWithDirs(browserManifestFile, imageManifestSource("@kamski-js/frontend", manifest)),
-  ]);
-  return { files: written.toSorted(), manifest };
+  const sortedManifest: Record<string, ImageManifestEntry> = {};
+  for (const file of Object.keys(manifest).toSorted()) {
+    sortedManifest[file] = manifest[file] as ImageManifestEntry;
+  }
+  await mkdir(dirname(args.manifestFile), { recursive: true });
+  await writeFile(
+    args.manifestFile,
+    [
+      "// Image manifest generated by kamski build. Do not edit by hand.",
+      `import type { ImageManifest } from ${JSON.stringify(toPosix(args.frameworkInternal))};`,
+      `export const imageManifest: ImageManifest = ${JSON.stringify(sortedManifest)};`,
+      "",
+    ].join("\n"),
+  );
+  return { files: [...new Set(allFiles)].toSorted(), manifest: sortedManifest, notes: [] };
 }

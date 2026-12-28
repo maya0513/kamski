@@ -1,80 +1,112 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rm } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 import type { Plugin } from "vite";
-import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
-import { isSkippedScanDirectory, scanFilesSkipping, stripQuery } from "./build-helpers.ts";
-import { posixPath, quotedPath } from "./posix-path.ts";
-import { writeFileWithDirs } from "@kamski-js/core/node";
+import type { ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import { toPosix } from "./shared.ts";
 
 export interface WorkersVariantPair {
   base: string;
-  variant: string;
   baseRelative: string;
+  variant: string;
   variantRelative: string;
 }
 
-const VARIANT_FILE = /\.workers\.(?:ts|tsx)$/u;
-const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set(["dist", "public"]);
-const NODE_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']node:[^"']+["']/gu;
+const VARIANT_PATTERN = /\.workers\.(ts|tsx)$/u;
 
-function conventionDirOf(
-  variantRelative: string,
-  config: KamskiConfig,
-): { label: string; dir: string } | null {
-  const dirs = [
-    { dir: config.routesDir, label: "routes" },
-    { dir: config.islandsDir, label: "islands" },
-    { dir: config.endpointsDir, label: "endpoints" },
-    { dir: config.feedsDir, label: "feeds" },
-  ];
-  for (const entry of dirs) {
-    if (variantRelative.startsWith(`${entry.dir}/`)) {
-      return entry;
-    }
-  }
-  return null;
+function skippedDirectory(
+  name: string,
+  relativePath: string,
+  config: ResolvedKamskiConfig,
+): boolean {
+  const partial = config as { outDir?: string; publicDir?: string };
+  return (
+    name.startsWith(".") ||
+    name === "node_modules" ||
+    name === "dist" ||
+    name === "coverage" ||
+    name === "test" ||
+    relativePath === config.outDir ||
+    relativePath === config.publicDir ||
+    name === partial.outDir?.split("/").at(-1) ||
+    name === partial.publicDir?.split("/").at(-1)
+  );
 }
 
 export async function scanWorkersVariants(args: {
+  config: ResolvedKamskiConfig;
   root: string;
-  config: KamskiConfig;
 }): Promise<WorkersVariantPair[]> {
-  const scanned = await scanFilesSkipping(args.root, (relDir) => {
-      const name = relDir.slice(relDir.lastIndexOf("/") + 1);
-      return SKIPPED_DIR_NAMES.has(name) || isSkippedScanDirectory(relDir, args.config);
-    }),
-    files = scanned
-      .filter((file) => VARIANT_FILE.test(file))
-      .map((file) => join(args.root, file))
-      .toSorted();
-  const pairs: WorkersVariantPair[] = [];
-  for (const variant of files) {
-    const variantRelative = posixPath(relative(args.root, variant)),
-      convention = conventionDirOf(variantRelative, args.config);
-    if (convention !== null) {
-      throw new Error(
-        `workers variant "${variantRelative}" is inside the ${convention.label} directory ("${convention.dir}"), where the framework assigns meaning to file names: platform variants are not supported there, so move the module outside that directory`,
-      );
+  const { config, root } = args;
+  const variantFiles: string[] = [];
+  const walk = async (dir: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
     }
-    const base = variant.replace(/\.workers\.(?<ext>ts|tsx)$/u, ".$<ext>"),
-      baseRelative = posixPath(relative(args.root, base));
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      const relativePath = toPosix(relative(root, path));
+      if (entry.isDirectory()) {
+        if (!skippedDirectory(entry.name, relativePath, config)) {
+          await walk(path);
+        }
+      } else if (VARIANT_PATTERN.test(entry.name)) {
+        variantFiles.push(relativePath);
+      }
+    }
+  };
+  await walk(root);
+  variantFiles.splice(0, variantFiles.length, ...variantFiles.toSorted());
+  const conventionDirs: [string, string][] = [
+    ["routes", config.routesDir],
+    ["islands", config.islandsDir],
+    ["endpoints", config.endpointsDir],
+    ["feeds", config.feedsDir],
+  ];
+  const pairs: WorkersVariantPair[] = [];
+  for (const variantRelative of variantFiles) {
+    for (const [label, dir] of conventionDirs) {
+      if (variantRelative === dir || variantRelative.startsWith(`${dir}/`)) {
+        throw new Error(
+          `workers variant "${variantRelative}" is inside the ${label} directory ("${dir}"): variants belong with the server modules they replace, outside the convention directories`,
+        );
+      }
+    }
+    const baseRelative = variantRelative.replace(/\.workers(\.(?:ts|tsx))$/u, "$1");
+    const base = join(root, baseRelative);
     if (!existsSync(base)) {
       throw new Error(
-        `workers variant "${variantRelative}" has no base module: a variant replaces the module whose path drops the ".workers" infix ("${baseRelative}"), so create that base module or remove the variant`,
+        `workers variant "${variantRelative}" has no base module: add "${baseRelative}" or remove the variant`,
       );
     }
-    pairs.push({ base, baseRelative, variant, variantRelative });
+    pairs.push({
+      base,
+      baseRelative,
+      variant: join(root, variantRelative),
+      variantRelative,
+    });
   }
+  pairs.splice(
+    0,
+    pairs.length,
+    ...pairs.toSorted((a, b) => a.baseRelative.localeCompare(b.baseRelative)),
+  );
   return pairs;
 }
 
 export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plugin {
-  const byBase = new Map(pairs.map((pair) => [posixPath(pair.base), pair.variant]));
+  const byBase = new Map(pairs.map((pair) => [toPosix(pair.base), pair.variant]));
   return {
     enforce: "pre",
     name: "kamski-workers-variants",
-    async resolveId(source, importer, options): Promise<string | null> {
+    async resolveId(
+      source: string,
+      importer: string | undefined,
+      options: object,
+    ): Promise<string | null> {
       if (importer === undefined) {
         return null;
       }
@@ -82,7 +114,8 @@ export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plug
       if (resolved === null) {
         return null;
       }
-      return byBase.get(posixPath(stripQuery(resolved.id))) ?? null;
+      const id = toPosix(resolved.id.split("?")[0] ?? resolved.id);
+      return byBase.get(id) ?? null;
     },
   };
 }
@@ -90,105 +123,20 @@ export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plug
 export function moduleRecorderPlugin(used: Set<string>): Plugin {
   return {
     name: "kamski-module-recorder",
-    transform(_code, id): null {
-      used.add(posixPath(stripQuery(id)));
+    transform(_code: string, id: string): null {
+      used.add(id.split("?")[0] ?? id);
       return null;
     },
   };
 }
 
-export function unusedVariantNotes(
-  pairs: readonly WorkersVariantPair[],
-  usedModules: ReadonlySet<string>,
-): string[] {
-  return pairs
-    .filter((pair) => !usedModules.has(posixPath(pair.base)))
-    .map(
-      (pair) =>
-        `workers variant "${pair.variantRelative}" is not used: its base module "${pair.baseRelative}" is not part of the server module graph`,
-    );
-}
-
-export function variantCheckSource(pair: WorkersVariantPair): string {
-  return [
-    "// Workers variant type assertions generated by kamski build. Do not edit by hand.",
-    `import * as baseModule from ${quotedPath(pair.base)};`,
-    `import * as workersModule from ${quotedPath(pair.variant)};`,
-    "const baseMatchesWorkers: typeof workersModule = baseModule;",
-    "const workersMatchesBase: typeof baseModule = workersModule;",
-    "export { baseMatchesWorkers, workersMatchesBase };",
-    "",
-  ].join("\n");
-}
-
-function checkFileName(baseRelative: string, usedNames: Set<string>): string {
-  const stem = baseRelative.replace(/\.(?:ts|tsx)$/u, "").replaceAll(/[^a-zA-Z0-9]+/gu, "-");
-  let name = stem;
-  let counter = 2;
-  while (usedNames.has(name)) {
-    name = `${stem}-${counter}`;
-    counter += 1;
-  }
-  usedNames.add(name);
-  return `${name}.ts`;
-}
-
-export async function writeVariantCheckFiles(args: {
-  pairs: readonly WorkersVariantPair[];
-  workDir: string;
-}): Promise<void> {
-  const dir = join(args.workDir, "internal", "variant-checks");
-  if (args.pairs.length === 0) {
-    await rm(dir, { force: true, recursive: true });
-    return;
-  }
-  await mkdir(dir, { recursive: true });
-  const usedNames = new Set<string>(),
-    writes = args.pairs.map((pair) => ({
-      file: join(dir, checkFileName(pair.baseRelative, usedNames)),
-      source: variantCheckSource(pair),
-    })),
-    expected = new Set(writes.map((write) => write.file.slice(dir.length + 1))),
-    existing = await readdir(dir);
-  await Promise.all([
-    ...existing
-      .filter((name) => !expected.has(name))
-      .map(async (name): Promise<void> => {
-        await rm(join(dir, name), { force: true, recursive: true });
-      }),
-    ...writes.map(async (write) => {
-      await writeFileWithDirs(write.file, write.source);
-    }),
-  ]);
-}
-
-export async function prepareWorkersVariants(args: {
-  root: string;
-  config: KamskiConfig;
-  workDir: string;
-}): Promise<WorkersVariantPair[]> {
-  const pairs = await scanWorkersVariants({ config: args.config, root: args.root });
-  await writeVariantCheckFiles({ pairs, workDir: args.workDir });
-  return pairs;
-}
-
-export async function buildWorkersVariantBundle(args: {
-  buildBundle(entry: string, plugins: Plugin[], emptyOutDir: boolean): Promise<readonly string[]>;
-  entry: string;
-  pairs: readonly WorkersVariantPair[];
-  workDir: string;
-}): Promise<readonly string[]> {
-  const workersEntry = join(args.workDir, "internal", "entry-server.workers.tsx");
-  await writeFileWithDirs(workersEntry, await readFile(args.entry, "utf8"));
-  const files = await args.buildBundle(workersEntry, [workersVariantPlugin(args.pairs)], false);
-  return files;
-}
-
 export function findNodeSpecifiers(source: string): string[] {
   const found = new Set<string>();
-  for (const match of source.matchAll(NODE_IMPORT)) {
-    const [text] = match;
-    found.add(text.slice(text.indexOf("node:"), -1));
+  const pattern = /\b(?:from|import|require)\s*\(?\s*["'](node:[^"']+)["']/gu;
+  for (const match of source.matchAll(pattern)) {
+    if (match[1] !== undefined) {
+      found.add(match[1]);
+    }
   }
   return [...found].toSorted();
 }
@@ -197,18 +145,102 @@ export async function assertWorkersBundleFreeOfNodeBuiltins(args: {
   bundleDir: string;
   files: readonly string[];
 }): Promise<void> {
-  const found = new Set<string>();
-  await Promise.all(
-    args.files.map(async (file) => {
-      const source = await readFile(join(args.bundleDir, file), "utf8");
-      for (const specifier of findNodeSpecifiers(source)) {
-        found.add(specifier);
-      }
-    }),
-  );
-  if (found.size > 0) {
+  const specifiers = new Set<string>();
+  for (const file of args.files) {
+    const source = await readFile(join(args.bundleDir, file), "utf8");
+    for (const specifier of findNodeSpecifiers(source)) {
+      specifiers.add(specifier);
+    }
+  }
+  if (specifiers.size > 0) {
     throw new Error(
-      `the Cloudflare Workers bundle imports Node.js builtins (${[...found].toSorted().join(", ")}), which do not exist on Workers: give the importing module a *.workers.ts(x) variant that avoids them, or remove the import`,
+      `the Cloudflare Workers bundle imports Node.js builtins (${[...specifiers].toSorted().join(", ")}): move the Node-only code behind a .workers.ts variant or remove the import`,
     );
   }
+}
+
+export function variantCheckSource(pair: WorkersVariantPair): string {
+  return [
+    `import * as baseModule from ${JSON.stringify(toPosix(pair.base))};`,
+    `import * as workersModule from ${JSON.stringify(toPosix(pair.variant))};`,
+    "const baseMatchesWorkers: typeof workersModule = baseModule;",
+    "const workersMatchesBase: typeof baseModule = workersModule;",
+    "export { baseMatchesWorkers, workersMatchesBase };",
+    "",
+  ].join("\n");
+}
+
+function checkFileName(pair: WorkersVariantPair, taken: Set<string>): string {
+  const slug = pair.baseRelative
+    .replace(/\.(?:ts|tsx)$/u, "")
+    .replaceAll(/[^A-Za-z0-9]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "");
+  let name = `${slug}.ts`;
+  let counter = 2;
+  while (taken.has(name)) {
+    name = `${slug}-${counter}.ts`;
+    counter += 1;
+  }
+  taken.add(name);
+  return name;
+}
+
+export async function writeVariantCheckFiles(args: {
+  pairs: readonly WorkersVariantPair[];
+  workDir: string;
+}): Promise<void> {
+  const dir = join(args.workDir, "internal", "variant-checks");
+  await rm(dir, { force: true, recursive: true });
+  if (args.pairs.length === 0) {
+    return;
+  }
+  await mkdir(dir, { recursive: true });
+  const taken = new Set<string>();
+  const planned = args.pairs.map((pair) => ({
+    name: checkFileName(pair, taken),
+    source: variantCheckSource(pair),
+  }));
+  for (const file of planned) {
+    await writeFile(join(dir, file.name), file.source);
+  }
+}
+
+export async function prepareWorkersVariants(args: {
+  config: ResolvedKamskiConfig;
+  root: string;
+  workDir: string;
+}): Promise<WorkersVariantPair[]> {
+  const pairs = await scanWorkersVariants({ config: args.config, root: args.root });
+  await writeVariantCheckFiles({ pairs, workDir: args.workDir });
+  return pairs;
+}
+
+export async function buildWorkersVariantBundle(args: {
+  buildBundle(
+    entry: string,
+    pairs: readonly WorkersVariantPair[],
+    main: boolean,
+  ): Promise<readonly string[]>;
+  entry: string;
+  pairs: readonly WorkersVariantPair[];
+  workDir: string;
+}): Promise<readonly string[]> {
+  const source = await readFile(args.entry, "utf8");
+  const workersEntry = join(args.workDir, "internal", "entry-server.workers.tsx");
+  await mkdir(dirname(workersEntry), { recursive: true });
+  await writeFile(workersEntry, Buffer.from(source));
+  return args.buildBundle(workersEntry, args.pairs, false);
+}
+
+export function unusedVariantNotes(
+  pairs: readonly WorkersVariantPair[],
+  usedModules: ReadonlySet<string>,
+): string[] {
+  const used = new Set([...usedModules].map((path) => toPosix(path)));
+  return pairs
+    .filter((pair) => !used.has(toPosix(pair.base)))
+    .map(
+      (pair) =>
+        `workers variant "${pair.variantRelative}" is not used: its base module "${pair.baseRelative}" is not part of the server module graph`,
+    );
 }
