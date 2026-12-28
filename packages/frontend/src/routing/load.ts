@@ -27,18 +27,20 @@ export interface ClientLoadContext<
 }
 
 const RESULT_BRAND = Symbol.for("kamski.loadResult");
-
 export interface RedirectResult {
+  kamskiLoadResult: "redirect";
   status: number;
   url: string;
   [RESULT_BRAND]: "redirect";
 }
 
 export interface NotFoundResult {
+  kamskiLoadResult: "notfound";
   [RESULT_BRAND]: "notfound";
 }
 
 export interface CacheTaggedResult<Props> {
+  kamskiLoadResult: "cache-tags";
   props: Props;
   tags: readonly string[];
   [RESULT_BRAND]: "cache-tags";
@@ -101,18 +103,18 @@ export function redirect(url: string, status = 302): RedirectResult {
   if (!REDIRECT_STATUSES.has(status)) {
     throw new Error(`redirect status must be 301, 302, 303, 307, or 308: ${status}`);
   }
-  return { status, url, [RESULT_BRAND]: "redirect" };
+  return { kamskiLoadResult: "redirect", status, url, [RESULT_BRAND]: "redirect" };
 }
 
 export function notFound(): NotFoundResult {
-  return { [RESULT_BRAND]: "notfound" };
+  return { kamskiLoadResult: "notfound", [RESULT_BRAND]: "notfound" };
 }
 
 export function withCacheTags<Props>(
   props: Props,
   tags: readonly string[],
 ): CacheTaggedResult<Props> {
-  return { props, tags: [...tags], [RESULT_BRAND]: "cache-tags" };
+  return { kamskiLoadResult: "cache-tags", props, tags: [...tags], [RESULT_BRAND]: "cache-tags" };
 }
 
 function brandOf(value: unknown): unknown {
