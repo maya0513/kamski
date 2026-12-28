@@ -14,8 +14,10 @@
 //!
 //! Also here: the static-file resolver (pure judgment over a supply
 //! trait), config validation, the page-cache runtime over a backend
-//! seam, form field metadata, and the generated TypeScript client as
-//! a pure function of endpoint declaration metadata.
+//! seam, form field metadata, and the generated TypeScript client,
+//! generated directly from backend endpoint declarations
+//! (`Endpoint::declaration` / `Router::declarations`) with only
+//! the client function name supplied by the caller.
 //!
 //! Out of scope, explicitly: streaming rendering (no async boundary /
 //! fallback patching), client-side hydration and navigation
@@ -24,8 +26,10 @@
 //! File writing for static generation is the caller's job;
 //! [`Frontend::generate_static`] returns the rendered pages.
 
+mod client_convert;
 mod client_gen;
 mod client_meta;
+mod client_prelude;
 mod client_types;
 mod config;
 mod ctx;
@@ -46,11 +50,8 @@ mod static_files;
 mod static_gen;
 mod static_path;
 
-pub use client_gen::generate_client;
-pub use client_meta::{
-    BodyMeta, ClientAuth, ClientGenOptions, DeclaredErrorMeta, EndpointMeta, OutputMeta,
-    ResponseHeaderMeta,
-};
+pub use client_gen::{generate_client, generate_client_from_router};
+pub use client_meta::{ClientEndpoint, ClientGenOptions};
 pub use config::{FrontendConfig, OpenApiConfig, validate_config};
 pub use ctx::{LoadCtx, Navigation, PageError, RenderCtx, RenderMode};
 pub use decl::{ChangeFreq, PageCache, Sitemap};
