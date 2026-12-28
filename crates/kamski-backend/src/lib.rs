@@ -1,87 +1,86 @@
+//! Backend endpoint declarations and dispatch for kamski (Rust core).
+//!
+//! An endpoint declares its method, path, input, output, and
+//! authentication; dangerous or inert combinations are declaration
+//! errors naming the place, the cause, and the fix (spec section 2).
+//! The dispatch order is fixed in `dispatch` and in the specification
+//! (B-46): health, CORS preflight, actual-request CORS, body cap,
+//! webhook verification, socket upgrade, requirements, media type,
+//! input validation, the idempotency replay check, the rate-limit
+//! gate, the idempotency claim, handler, output validation, and the
+//! failure/reset and completion accounting after it.
+
+mod body;
+mod builder;
+mod builder_build;
+mod cors;
+mod cron;
 mod declare;
+mod declare_headers;
+mod declare_more;
+mod declare_output;
+mod deferred;
 mod dispatch;
+mod dispatch_cookies;
+mod dispatch_finish;
+mod dispatch_guard;
+mod dispatch_input;
+mod hash;
+mod hooks;
+mod idempotency;
+mod idempotency_gate;
+mod jobs;
+mod openapi;
+mod openapi_more;
+mod output;
+mod pagination;
+mod producer;
+mod queue;
+mod queue_fire;
+mod queue_run;
+mod rate_gate;
+mod rate_limit;
+mod site_env;
+mod transport;
+mod types;
 
-use declare::{check_errors, check_params, check_status};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
-use kamski_core::{
-    DeclarationError, Method, Requirement, Resolved, RoutePattern, check_requirement_dependencies,
+use kamski_core::{DeclarationError, Method, Resolved, RoutePattern};
+use kamski_validation::Schema;
+
+pub use builder::EndpointBuilder;
+pub use cron::CronExpr;
+pub use deferred::{Deferred, bind_deferred};
+pub use hooks::{
+    DispatchContext, ErrorEvent, Health, MemorySink, ObservabilitySink, RequestSnapshot, SinkEvent,
+    client_ip_bucket, normalize_client_ip,
 };
-use kamski_validation::{Schema, Value};
+pub use idempotency::EndpointIdempotency;
+pub use jobs::{
+    CatchUp, DelayPolicy, Delivery, JobContext, JobDecl, JobError, JobIdempotency, Jobs, Overlap,
+    PayloadMismatch, Schedule,
+};
+pub use output::{SocketDirection, validate_socket_message};
+pub use pagination::{
+    Page, Pagination, extra_page_numbers, paginate, paginate_query, paginated_output,
+    pagination_query,
+};
+pub use producer::{
+    EnqueueOptions, EnqueueResult, JobProducer, WrappedProducer, wrap_job_producer,
+};
+pub use queue::{DeadLetter, FireResult, JobRunOutcome, MemoryQueue, MemoryQueueBounds};
+pub use rate_limit::{OnMissingIp, RateCounting, RateLimit, RateLimitKey, RateLimitKeyInfo};
+pub use site_env::{EnvDecl, EnvKind, EnvValues, EnvVar, Site, absolute_site_url, resolve_site};
+pub use transport::{TransportDeclaration, TransportScope};
+pub use types::{
+    Auth, BodyKind, Cors, CsvColumn, CsvOutput, DeclaredError, HandlerResult, Input, Output,
+    ResponseHeader, SocketOutput, SseEvent, SseOutput, Webhook, WebhookVerify,
+};
 
 pub const DEFAULT_MAX_BODY_BYTES: usize = 1024 * 1024;
 const ALLOWED_METHODS: &str = "GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE";
-
-pub enum Auth {
-    Public,
-    Requires(Vec<Box<dyn Requirement>>),
-}
-
-pub enum Output {
-    Schema(Schema),
-    NoContent,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Input {
-    pub params: Value,
-    pub query: Value,
-    pub body: Value,
-    pub headers: Value,
-}
-
-pub enum HandlerResult {
-    Value(Value),
-    WithResponse {
-        value: Option<Value>,
-        headers: Vec<(String, String)>,
-        set_cookies: Vec<String>,
-    },
-    Error {
-        status: u16,
-        body: Value,
-        headers: Vec<(String, String)>,
-        set_cookies: Vec<String>,
-    },
-}
-
-impl HandlerResult {
-    pub fn value(value: Value) -> Self {
-        HandlerResult::Value(value)
-    }
-
-    pub fn no_content() -> Self {
-        HandlerResult::WithResponse {
-            value: None,
-            headers: Vec::new(),
-            set_cookies: Vec::new(),
-        }
-    }
-
-    pub fn with_cookies(value: Value, set_cookies: Vec<String>) -> Self {
-        HandlerResult::WithResponse {
-            value: Some(value),
-            headers: Vec::new(),
-            set_cookies,
-        }
-    }
-
-    pub fn with_headers(value: Value, headers: Vec<(String, String)>) -> Self {
-        HandlerResult::WithResponse {
-            value: Some(value),
-            headers,
-            set_cookies: Vec::new(),
-        }
-    }
-
-    pub fn error(status: u16, body: Value) -> Self {
-        HandlerResult::Error {
-            status,
-            body,
-            headers: Vec::new(),
-            set_cookies: Vec::new(),
-        }
-    }
-}
 
 /// A handler is retained by the router and called concurrently from
 /// many threads, so it must be `Fn + Send + Sync + 'static`.
@@ -95,12 +94,19 @@ pub struct Endpoint {
     pub(crate) params: Option<Schema>,
     pub(crate) query: Option<Schema>,
     pub(crate) body: Option<Schema>,
+    pub(crate) body_kind: BodyKind,
     pub(crate) headers: Option<Schema>,
     pub(crate) output: Output,
     pub(crate) status: u16,
-    pub(crate) errors: Vec<(u16, Schema)>,
+    pub(crate) errors: Vec<DeclaredError>,
+    pub(crate) response_headers: Vec<ResponseHeader>,
     pub(crate) auth: Auth,
     pub(crate) max_body_bytes: usize,
+    pub(crate) cors: Option<Cors>,
+    pub(crate) webhook: Option<Webhook>,
+    pub(crate) requirement_headers: Vec<String>,
+    pub(crate) rate_limits: Vec<RateLimit>,
+    pub(crate) idempotency: Option<EndpointIdempotency>,
     pub(crate) handler: Handler,
 }
 
@@ -119,171 +125,15 @@ impl Endpoint {
 }
 
 #[derive(Default)]
-pub struct EndpointBuilder {
-    method: Option<String>,
-    path: Option<String>,
-    params: Option<Schema>,
-    query: Option<Schema>,
-    body: Option<Schema>,
-    headers: Option<Schema>,
-    output: Option<Output>,
-    status: Option<u16>,
-    errors: Vec<(u16, Schema)>,
-    auth: Option<Auth>,
-    max_body_bytes: Option<usize>,
-}
-
-impl EndpointBuilder {
-    pub fn method(mut self, method: &str) -> Self {
-        self.method = Some(method.to_string());
-        self
-    }
-
-    pub fn path(mut self, path: &str) -> Self {
-        self.path = Some(path.to_string());
-        self
-    }
-
-    pub fn params(mut self, schema: Schema) -> Self {
-        self.params = Some(schema);
-        self
-    }
-
-    pub fn query(mut self, schema: Schema) -> Self {
-        self.query = Some(schema);
-        self
-    }
-
-    pub fn body(mut self, schema: Schema) -> Self {
-        self.body = Some(schema);
-        self
-    }
-
-    pub fn headers(mut self, schema: Schema) -> Self {
-        self.headers = Some(schema);
-        self
-    }
-
-    pub fn output(mut self, schema: Schema) -> Self {
-        self.output = Some(Output::Schema(schema));
-        self
-    }
-
-    pub fn output_no_content(mut self) -> Self {
-        self.output = Some(Output::NoContent);
-        self
-    }
-
-    pub fn status(mut self, status: u16) -> Self {
-        self.status = Some(status);
-        self
-    }
-
-    pub fn error(mut self, status: u16, schema: Schema) -> Self {
-        self.errors.push((status, schema));
-        self
-    }
-
-    pub fn errors(mut self, errors: Vec<(u16, Schema)>) -> Self {
-        self.errors.extend(errors);
-        self
-    }
-
-    pub fn auth(mut self, auth: Auth) -> Self {
-        self.auth = Some(auth);
-        self
-    }
-
-    pub fn public(self) -> Self {
-        self.auth(Auth::Public)
-    }
-
-    pub fn requires(self, requirements: Vec<Box<dyn Requirement>>) -> Self {
-        self.auth(Auth::Requires(requirements))
-    }
-
-    pub fn max_body_bytes(mut self, max_body_bytes: usize) -> Self {
-        self.max_body_bytes = Some(max_body_bytes);
-        self
-    }
-
-    pub fn build<F>(self, handler: F) -> Result<Endpoint, DeclarationError>
-    where
-        F: Fn(&Input, &Resolved) -> HandlerResult + Send + Sync + 'static,
-    {
-        let path = self.path.clone().unwrap_or_else(|| "<missing path>".into());
-        let label = format!(
-            "{} {}",
-            self.method.as_deref().unwrap_or("<missing method>"),
-            path
-        );
-        let fail = |message: String| DeclarationError(format!("endpoint {label}: {message}"));
-
-        let method_raw = self.method.ok_or_else(|| {
-            fail(format!(
-                "method is not declared; declare one of {ALLOWED_METHODS}"
-            ))
-        })?;
-        let method = Method::parse(&method_raw).ok_or_else(|| {
-            fail(format!(
-                "method {method_raw:?} is not allowed; declare one of {ALLOWED_METHODS}"
-            ))
-        })?;
-        let path = self.path.ok_or_else(|| {
-            fail("path is not declared; declare a path such as \"/api/bookings\"".into())
-        })?;
-        let pattern = RoutePattern::parse(&path)
-            .map_err(|e| fail(format!("path is invalid ({e}); fix the path pattern")))?;
-
-        let auth = self.auth.ok_or_else(|| {
-            fail(
-                "auth is not declared; declare public access explicitly or list the \
-                 requirements that must resolve before the handler runs"
-                    .into(),
-            )
-        })?;
-        if let Auth::Requires(requirements) = &auth
-            && requirements.is_empty()
-        {
-            return Err(fail(
-                "auth requires an empty list of requirements; declare public access \
-                 explicitly or list at least one requirement"
-                    .into(),
-            ));
-        }
-        if let Auth::Requires(requirements) = &auth {
-            check_requirement_dependencies(&format!("endpoint {label}"), requirements)?;
-        }
-
-        let output = self.output.ok_or_else(|| {
-            fail("output is not declared; declare an output schema or a no-content output".into())
-        })?;
-        let status = check_status(&label, method, &output, self.status)?;
-        check_errors(&label, status, &self.errors)?;
-        check_params(&label, &pattern, self.params.as_ref())?;
-
-        Ok(Endpoint {
-            method,
-            method_name: method_raw.to_ascii_uppercase(),
-            path,
-            pattern,
-            params: self.params,
-            query: self.query,
-            body: self.body,
-            headers: self.headers,
-            output,
-            status,
-            errors: self.errors,
-            auth,
-            max_body_bytes: self.max_body_bytes.unwrap_or(DEFAULT_MAX_BODY_BYTES),
-            handler: Box::new(handler),
-        })
-    }
-}
-
-#[derive(Default)]
 pub struct Router {
-    endpoints: Vec<Endpoint>,
+    pub(crate) endpoints: Vec<Endpoint>,
+    pub(crate) hooks: hooks::Hooks,
+    pub(crate) sink: Option<Arc<dyn ObservabilitySink>>,
+    pub(crate) health: Option<Health>,
+    pub(crate) site: Option<Site>,
+    pub(crate) shutdown: Arc<AtomicBool>,
+    pub(crate) request_id_generator: Option<Arc<dyn Fn() -> String + Send + Sync>>,
+    pub(crate) transport: Option<TransportDeclaration>,
 }
 
 impl Router {
@@ -298,10 +148,26 @@ impl Router {
             .any(|e| e.method == endpoint.method && e.path == endpoint.path)
         {
             return Err(DeclarationError(format!(
-                "endpoint {} {} is registered twice; remove one registration so routing \
-                 does not depend on which copy wins",
+                "endpoint {} {} is registered twice; remove one registration so \
+                 routing does not depend on which copy wins",
                 endpoint.method_name, endpoint.path
             )));
+        }
+        if let Some(health) = &self.health
+            && (endpoint.pattern.match_path(&health.liveness_path).is_some()
+                || endpoint
+                    .pattern
+                    .match_path(&health.readiness_path)
+                    .is_some())
+        {
+            return Err(DeclarationError(format!(
+                "endpoint {} {} collides with a health path; health answers \
+                 before endpoints, so move one of them",
+                endpoint.method_name, endpoint.path
+            )));
+        }
+        if let Some(transport) = &self.transport {
+            transport::check_endpoint_transport(&endpoint, transport)?;
         }
         self.endpoints.push(endpoint);
         // Route order is specificity order (static > parameter > rest,
@@ -311,5 +177,101 @@ impl Router {
         self.endpoints
             .sort_by(|a, b| a.pattern.specificity_cmp(&b.pattern));
         Ok(())
+    }
+
+    pub fn on_request<F>(&mut self, hook: F)
+    where
+        F: Fn(&RequestSnapshot) + Send + Sync + 'static,
+    {
+        self.hooks.on_request = Some(Arc::new(hook));
+    }
+
+    pub fn on_response<F>(&mut self, hook: F)
+    where
+        F: Fn(&RequestSnapshot, &kamski_core::Response) + Send + Sync + 'static,
+    {
+        self.hooks.on_response = Some(Arc::new(hook));
+    }
+
+    /// Report handler/requirement panics, response validation
+    /// failures, webhook verification exceptions, and dropped SSE
+    /// events (spec B-36). Hook exceptions are swallowed.
+    pub fn on_error<F>(&mut self, hook: F)
+    where
+        F: Fn(&ErrorEvent) + Send + Sync + 'static,
+    {
+        self.hooks.on_error = Some(Arc::new(hook));
+    }
+
+    pub fn observability(&mut self, sink: Arc<dyn ObservabilitySink>) {
+        self.sink = Some(sink);
+    }
+
+    pub fn health(&mut self, health: Health) -> Result<(), DeclarationError> {
+        for path in [&health.liveness_path, &health.readiness_path] {
+            if !path.starts_with('/') || path.contains(['?', '#']) {
+                return Err(DeclarationError(format!(
+                    "health path {path:?} is not an absolute path; declare health \
+                     paths such as \"/health/live\""
+                )));
+            }
+            if self
+                .endpoints
+                .iter()
+                .any(|e| e.pattern.match_path(path).is_some())
+            {
+                return Err(DeclarationError(format!(
+                    "health path {path:?} collides with a registered endpoint; \
+                     health answers before endpoints, so move one of them"
+                )));
+            }
+        }
+        if health.liveness_path == health.readiness_path {
+            return Err(DeclarationError(
+                "liveness and readiness share one health path; declare two paths \
+                 so liveness can stay up while readiness falls"
+                    .into(),
+            ));
+        }
+        let mut names: Vec<&str> = Vec::new();
+        for (name, _) in &health.checks {
+            if name.is_empty() || names.contains(&name.as_str()) {
+                return Err(DeclarationError(format!(
+                    "readiness check {name:?} is empty or declared twice; name \
+                     each check once"
+                )));
+            }
+            names.push(name);
+        }
+        self.health = Some(health);
+        Ok(())
+    }
+
+    /// The declared site origin, used for OpenAPI `servers` and
+    /// available to app code (spec B-34).
+    pub fn site(&mut self, site: Site) {
+        self.site = Some(site);
+    }
+
+    pub fn site_origin(&self) -> Option<&Site> {
+        self.site.as_ref()
+    }
+
+    /// Begin shutdown: readiness falls, liveness stays (spec B-38).
+    /// Draining in-flight work belongs to the transport.
+    pub fn begin_shutdown(&self) {
+        self.shutdown
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn is_shutting_down(&self) -> bool {
+        self.shutdown.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn request_id_generator<F>(&mut self, generator: F)
+    where
+        F: Fn() -> String + Send + Sync + 'static,
+    {
+        self.request_id_generator = Some(Arc::new(generator));
     }
 }
