@@ -54,28 +54,28 @@ fn memory_store_values_are_isolated_by_clone() {
 fn vector_34_memory_session_store() {
     let store = MemorySessionStore::new();
     assert_eq!(store.scope(), Scope::Process);
-    store.set("a", json!({ "user": "mina" }), Some(10));
-    let record = store.get("a").unwrap();
+    store.set("a", json!({ "user": "mina" }), Some(10)).unwrap();
+    let record = store.get("a").unwrap().unwrap();
     assert_eq!(record.data, json!({ "user": "mina" }));
     assert!(record.expires_at_ms.is_some());
-    store.delete("a");
-    assert_eq!(store.get("a"), None);
-    assert_eq!(store.get("missing"), None);
+    store.delete("a").unwrap();
+    assert_eq!(store.get("a").unwrap(), None);
+    assert_eq!(store.get("missing").unwrap(), None);
 }
 
 #[test]
 fn session_store_expiry_and_no_ttl() {
     let store = MemorySessionStore::new();
     // ttl 0 expires immediately; expired records are not returned.
-    store.set("gone", json!(1), Some(0));
-    assert_eq!(store.get("gone"), None);
+    store.set("gone", json!(1), Some(0)).unwrap();
+    assert_eq!(store.get("gone").unwrap(), None);
     // No ttl: no expiry recorded.
-    store.set("kept", json!(2), None);
-    let record = store.get("kept").unwrap();
+    store.set("kept", json!(2), None).unwrap();
+    let record = store.get("kept").unwrap().unwrap();
     assert_eq!(record.expires_at_ms, None);
     // Overwrite replaces data and expiry.
-    store.set("kept", json!(3), Some(60));
-    let record = store.get("kept").unwrap();
+    store.set("kept", json!(3), Some(60)).unwrap();
+    let record = store.get("kept").unwrap().unwrap();
     assert_eq!(record.data, json!(3));
     assert!(record.expires_at_ms.is_some());
 }
@@ -83,7 +83,7 @@ fn session_store_expiry_and_no_ttl() {
 #[test]
 fn session_store_usable_through_trait_object() {
     let store: Box<dyn SessionStore> = Box::new(MemorySessionStore::new());
-    store.set("s", json!({}), None);
-    assert!(store.get("s").is_some());
+    store.set("s", json!({}), None).unwrap();
+    assert!(store.get("s").unwrap().is_some());
     assert_eq!(store.scope(), Scope::Process);
 }

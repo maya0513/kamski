@@ -6,5 +6,15 @@ license.workspace = true
 
 [dependencies]
 kamski-core = { path = "../kamski-core" }
+# Bundled SQLite: the amalgamation is compiled in, so the host needs no
+# system SQLite and the version is pinned by Cargo.lock. This is the
+# host-scope implementation behind the transactional store contracts
+# (password reset/change, mail outbox) and the other store contracts.
+rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+# Tests corrupt rows through a second connection to prove the
+# corrupt-row contract; the library itself never exposes its handle.
+rusqlite = { version = "0.37", features = ["bundled"] }
