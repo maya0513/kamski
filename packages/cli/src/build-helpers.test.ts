@@ -152,7 +152,7 @@ describe("backendSource", () => {
       pages: [],
     }).join("\n");
     expect(lines).toContain("rateLimitRejectsMissingIp: (found.endpoint.rateLimits ?? []).some(");
-    expect(lines).toContain('rateLimit.keyKind === "ip" && rateLimit.onMissingIp === "reject"');
+    expect(lines).toContain('rateLimit.key === "ip" && rateLimit.onMissingIp === "reject"');
   });
 });
 

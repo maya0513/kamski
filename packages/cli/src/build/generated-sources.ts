@@ -295,7 +295,7 @@ export function backendSource(args: {
     "  method: found.endpoint.method,",
     "  path: found.endpoint.path,",
     "  rateLimitRejectsMissingIp: (found.endpoint.rateLimits ?? []).some(",
-    '    (rateLimit: { keyKind?: string; onMissingIp?: string }) => rateLimit.keyKind === "ip" && rateLimit.onMissingIp === "reject",',
+    '    (rateLimit) => rateLimit.key === "ip" && rateLimit.onMissingIp === "reject",',
     "  ),",
     "})).toSorted((a, b) => a.method.localeCompare(b.method) || a.path.localeCompare(b.path));",
     args.openapi === null
