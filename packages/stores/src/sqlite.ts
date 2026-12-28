@@ -37,3 +37,4 @@ export {
   type SqliteMigrations,
 } from "./sqlite-schema.ts";
 export { sqliteStoreScope } from "./sqlite-scope.ts";
+export { storeEncryption, type StoreEncryptionDeclaration } from "./store-encryption.ts";
