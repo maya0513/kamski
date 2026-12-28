@@ -99,3 +99,36 @@ fn login_failures_are_rate_limited_per_email_and_reset_on_success() {
     assert!(denied.header("retry-after").is_some());
     assert_eq!(login("aya@example.com", "correct-too").status, 200);
 }
+
+#[test]
+fn login_logout_are_the_auth_endpoints_with_the_same_endpoint_count() {
+    let router = build_router().unwrap();
+    let declarations = router.declarations();
+    let paths: Vec<(&str, &str)> = declarations
+        .iter()
+        .map(|d| (d.method_name.as_str(), d.path.as_str()))
+        .collect();
+    assert_eq!(router.endpoint_count(), 5);
+    for expected in [
+        ("GET", "/api/halls"),
+        ("POST", "/api/login"),
+        ("GET", "/api/bookings"),
+        ("POST", "/api/bookings"),
+        ("POST", "/api/logout"),
+    ] {
+        assert!(paths.contains(&expected), "{paths:?}");
+    }
+    let login = declarations
+        .iter()
+        .find(|d| d.path == "/api/login")
+        .unwrap();
+    assert_eq!(login.rate_limits.len(), 1);
+    assert_eq!(login.rate_limits[0].limit, 5);
+    assert!(login.rate_limits[0].reset_on_success);
+    let logout = declarations
+        .iter()
+        .find(|d| d.path == "/api/logout")
+        .unwrap();
+    assert!(logout.auth.has_session());
+    assert!(logout.auth.has_csrf());
+}

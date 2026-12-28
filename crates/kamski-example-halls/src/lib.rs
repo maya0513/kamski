@@ -1,12 +1,14 @@
 use std::sync::{Arc, Mutex};
 
-use kamski_auth::{Clock, SessionConfig, SessionManager, csrf_requirement, session_requirement};
-use kamski_backend::{Endpoint, HandlerResult, RateCounting, RateLimit, RateLimitKey, Router};
+use kamski_auth::{
+    Clock, LoginConfig, LoginSuccess, LogoutConfig, SessionConfig, SessionManager,
+    csrf_requirement, login_endpoint, login_rate_limit, logout_endpoint, session_requirement,
+    session_requirement_store_scope,
+};
+use kamski_backend::{Endpoint, HandlerResult, Router};
 use kamski_core::DeclarationError;
 use kamski_stores::{MemoryRateLimitStore, MemorySessionStore, MemoryStore};
-use kamski_validation::{
-    Schema, Value, array, boolean, date, email, literal, number, object, string, union,
-};
+use kamski_validation::{Schema, Value, array, date, literal, number, object, string, union};
 use serde_json::json;
 
 struct User {
@@ -186,50 +188,25 @@ fn build_router_inner(
             })?,
     )?;
 
-    let login_sessions = sessions.clone();
-    let login_rate_store = Arc::new(MemoryRateLimitStore::new());
-    router.register(
-        Endpoint::builder()
-            .method("POST")
-            .path("/api/login")
-            .public()
-            .body(object(vec![("email", email()), ("password", string())]))
-            .output(object(vec![("name", string())]))
-            .error(401, error_output("invalid_credentials"))
-            .error(500, error_output("internal_error"))
-            // Failed logins are limited per normalized email; a
-            // success clears the window (spec A-10/B-17).
-            .rate_limit(
-                RateLimit::new(5, 900, login_rate_store)
-                    .counting(RateCounting::Failures)
-                    .reset_on_success(true)
-                    .key(RateLimitKey::custom(|info| {
-                        info.input.body["email"]
-                            .as_str()
-                            .map(|email| email.trim().to_ascii_lowercase())
-                    })),
-            )
-            .build(move |input, _| {
-                let email = input.body["email"].as_str().unwrap_or_default();
-                let password = input.body["password"].as_str().unwrap_or_default();
-                let user = USERS
-                    .iter()
-                    .find(|user| user.email == email && user.password == password);
-                let Some(user) = user else {
-                    return HandlerResult::error(401, json!({ "error": "invalid_credentials" }));
-                };
-                match login_sessions.create_session(json!({ "userId": user.id, "name": user.name }))
-                {
-                    Ok(created) => HandlerResult::with_cookies(
-                        json!({ "name": user.name }),
-                        vec![created.set_cookie, created.csrf_set_cookie],
-                    ),
-                    // A store failure issues no cookie and is not
-                    // disguised as a credential failure.
-                    Err(_) => HandlerResult::error(500, json!({ "error": "internal_error" })),
-                }
-            })?,
-    )?;
+    // Login/logout are the auth crate's endpoints: uniform 401,
+    // the recommended email-keyed failure limit (5 per 900s,
+    // cleared on success), destruction of any presented session,
+    // and session + CSRF on logout.
+    let mut login_config = LoginConfig::new(
+        sessions.clone(),
+        Arc::new(|attempt, _input| {
+            let user = USERS
+                .iter()
+                .find(|user| user.email == attempt.email && user.password == attempt.password);
+            Ok(user.map(|user| LoginSuccess {
+                session_data: json!({ "userId": user.id, "name": user.name }),
+                output: json!({ "name": user.name }),
+            }))
+        }),
+        vec![login_rate_limit(Arc::new(MemoryRateLimitStore::new()))],
+    );
+    login_config.output = object(vec![("name", string())]);
+    router.register(login_endpoint(login_config)?)?;
 
     let list_state = state.clone();
     router.register(
@@ -237,6 +214,7 @@ fn build_router_inner(
             .method("GET")
             .path("/api/bookings")
             .requires(vec![Box::new(session_requirement(sessions.clone()))])
+            .store_scopes(vec![session_requirement_store_scope(&sessions)])
             .output(object(vec![("bookings", array(booking_output()))]))
             .build(move |_, resolved| {
                 let user_id = &resolved
@@ -260,6 +238,7 @@ fn build_router_inner(
                 Box::new(session_requirement(sessions.clone())),
                 Box::new(csrf_requirement(sessions.clone())),
             ])
+            .store_scopes(vec![session_requirement_store_scope(&sessions)])
             .body(object(vec![
                 ("hallId", string().min_length(1)?),
                 ("date", date()),
@@ -298,28 +277,7 @@ fn build_router_inner(
             })?,
     )?;
 
-    let logout_sessions = sessions.clone();
-    router.register(
-        Endpoint::builder()
-            .method("POST")
-            .path("/api/logout")
-            .requires(vec![
-                Box::new(session_requirement(sessions.clone())),
-                Box::new(csrf_requirement(sessions.clone())),
-            ])
-            .output(object(vec![("ok", boolean())]))
-            .error(500, error_output("internal_error"))
-            .build(move |_, resolved| {
-                let session_id = resolved
-                    .get("session")
-                    .and_then(|session| session["id"].as_str())
-                    .unwrap_or_default();
-                match logout_sessions.destroy_session_by_id(session_id) {
-                    Ok(clearing) => HandlerResult::with_cookies(json!({ "ok": true }), clearing),
-                    Err(_) => HandlerResult::error(500, json!({ "error": "internal_error" })),
-                }
-            })?,
-    )?;
+    router.register(logout_endpoint(LogoutConfig::new(sessions.clone()))?)?;
 
     Ok(router)
 }
