@@ -80,11 +80,14 @@ export default defineConfig({
       },
     },
     {
-      // 宣言由来の型と実行時の変換の接続点はこのファイルの1か所だけ。
-      // CSRF トークンの読み取りは document.cookie が仕組みそのもの。
       files: ["src/client/api-client.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      files: ["src/client/csrf-cookie.ts"],
+      rules: {
         "unicorn/no-document-cookie": "off",
       },
     },

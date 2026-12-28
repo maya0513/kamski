@@ -1,11 +1,14 @@
-import {
-  createApiClient as createBrowserApiClient,
-  type ApiClient,
-  type ApiClientOptions,
-} from "./api-client.ts";
+import type { ApiClient, ApiClientOptions } from "./api-client.ts";
+import { isDeclaredApiError } from "./api-error.ts";
 import type { ApiRouteData } from "./api-routes.ts";
 import type { SignInFormOptions, SignInFormState } from "./auth.ts";
-import type { FormControls, FormFieldType, FormFieldTypesOf, FormValuesOf } from "./form.ts";
+import {
+  createFormControls,
+  type FormControls,
+  type FormFieldType,
+  type FormFieldTypesOf,
+  type FormValuesOf,
+} from "./form.ts";
 
 export * from "./client-shared.ts";
 export type {
@@ -27,19 +30,51 @@ function browserOnly(name: string): Error {
 
 export function createApiClient<
   Endpoints extends Record<string, unknown> = Record<string, unknown>,
->(routes: readonly ApiRouteData[], options: ApiClientOptions = {}): ApiClient<Endpoints> {
-  const client = createBrowserApiClient<Endpoints>(routes, options);
+>(routes: readonly ApiRouteData[], _options: ApiClientOptions = {}): ApiClient<Endpoints> {
+  const byKey = new Map<string, ApiRouteData>();
+  for (const route of routes) {
+    if (byKey.has(route.key)) {
+      throw new Error(`duplicate endpoint key "${route.key}": endpoint keys are unique`);
+    }
+    byKey.set(route.key, route);
+  }
+  const routeFor = (key: string): ApiRouteData => {
+    const route = byKey.get(key);
+    if (route === undefined) {
+      throw new Error(
+        `unknown endpoint key "${key}": declared endpoint keys are ${[...byKey.keys()].join(", ")}`,
+      );
+    }
+    return route;
+  };
   return {
     form<Key extends keyof Endpoints & string>(
       key: Key,
     ): FormControls<FormValuesOf<Endpoints[Key]>, FormFieldTypesOf<Endpoints[Key]>> {
-      const controls = client.form(key);
+      const route = routeFor(key);
+      if (route.webhook === true) {
+        throw new Error(
+          `endpoint ${key} is a signed webhook endpoint: declare a separate endpoint for browser use`,
+        );
+      }
+      if (route.formUnavailable === true) {
+        throw new Error(
+          `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
+        );
+      }
+      const controls = createFormControls(route.bodyFields);
       return {
         bind: (): (() => void) => noop,
-        fields: controls.fields,
+        fields: controls.fields as FormControls<
+          FormValuesOf<Endpoints[Key]>,
+          FormFieldTypesOf<Endpoints[Key]>
+        >["fields"],
       };
     },
-    isDeclaredError: (key, error) => client.isDeclaredError(key, error),
+    isDeclaredError(key, error): error is never {
+      routeFor(key);
+      return isDeclaredApiError(error) && error.key === key;
+    },
     request: async (): Promise<never> => {
       await Promise.resolve();
       throw browserOnly("client request");

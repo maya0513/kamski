@@ -24,8 +24,7 @@ export type {
   ApiSocketReceive,
   ApiSocketSend,
 } from "./api-types.ts";
-export { clearCsrfToken } from "./api-client.ts";
-export { readCsrfToken } from "./csrf-cookie.ts";
+export { clearCsrfToken, readCsrfToken } from "./csrf-cookie.ts";
 export type {
   FormBindOptions,
   FormControls,

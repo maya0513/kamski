@@ -52,6 +52,7 @@ const routes = [
   },
   { formUnavailable: true, key: "POST /api/raw", method: "POST", path: "/api/raw" },
   { key: "GET /api/items", method: "GET", path: "/api/items" },
+  { key: "POST /api/hook", method: "POST", path: "/api/hook", webhook: true },
 ];
 
 describe("server client entry", () => {
@@ -96,6 +97,7 @@ describe("server client entry", () => {
     expect(client.isDeclaredError("GET /api/items", error)).toBe(false);
     expect(client.isDeclaredError("POST /api/login", new Error("x"))).toBe(false);
     expect(() => client.form("POST /api/raw")).toThrow("form controls are unavailable");
+    expect(() => client.form("POST /api/hook")).toThrow("signed webhook endpoint");
     expect(() => client.form("POST /api/missing")).toThrow("unknown endpoint key");
     expect(() => client.isDeclaredError("POST /api/missing", error)).toThrow(
       "unknown endpoint key",

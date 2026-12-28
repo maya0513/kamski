@@ -30,7 +30,6 @@ import type {
   ApiSocketSend,
 } from "./api-types.ts";
 import { buildUrl, type ApiCallInputData } from "./api-url.ts";
-import { DEFAULT_CSRF_COOKIE } from "./csrf-cookie.ts";
 import {
   createFormControls,
   type FormControls,
@@ -72,15 +71,7 @@ export type {
   ApiCallResult,
   ApiCallStreamError,
 } from "./api-types.ts";
-export { readCsrfToken } from "./csrf-cookie.ts";
-
-export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE): void {
-  if (typeof document === "undefined") {
-    return;
-  }
-  const secure = cookieName.startsWith("__Host-") ? "; Secure" : "";
-  document.cookie = `${cookieName}=; Max-Age=0; Path=/${secure}`;
-}
+export { clearCsrfToken, readCsrfToken } from "./csrf-cookie.ts";
 
 export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
 

@@ -14,3 +14,11 @@ export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE): string 
   }
   return null;
 }
+
+export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const secure = cookieName.startsWith("__Host-") ? "; Secure" : "";
+  document.cookie = `${cookieName}=; Max-Age=0; Path=/${secure}`;
+}
