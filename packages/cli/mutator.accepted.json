@@ -9,7 +9,7 @@
   },
   "13jtx8b6tb8": {
     "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
-    "where": "src/build/client-boundary.ts:231:47 \".dev.vars\" -> \"\""
+    "where": "src/build/client-boundary.ts:145:18 \".dev.vars\" -> \"\""
   },
   "13lfxpsg3nq": {
     "reason": "等価: 拡張子置換はいずれも末尾アンカー付きで、置換が起きるのは元の条件が真の場合だけのため、条件の変異は観測できない",
@@ -153,7 +153,7 @@
   },
   "25xfd7g2ykg": {
     "reason": "等価: basename が ENV_FILE に一致すれば specifier は必ず .env か .dev.vars を含むため、includes の事前判定は結果を変えない",
-    "where": "src/build/client-boundary.ts:231:22 \".env\" -> \"\""
+    "where": "src/build/client-boundary.ts:143:18 \".env\" -> \"\""
   },
   "27bgcg1u8uf": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -201,7 +201,7 @@
   },
   "5f3shxb6q8": {
     "reason": "等価: FORBIDDEN_SPECIFIERS はすべて @kamski-js/ で始まる形にアンカーされているため、接頭辞の事前判定は結果を変えない",
-    "where": "src/build/client-boundary.ts:241:21 \"@kamski-js/\" -> \"\""
+    "where": "src/build/client-boundary.ts:291:31 \"@kamski-js/\" -> \"\""
   },
   "5wo3zvll3l": {
     "reason": "等価: パーサが生成する loc は type を持たない位置オブジェクト、start/end は数値であり、走査対象にしても walkValue が何もしないため結果は変わらない",
@@ -233,7 +233,7 @@
   },
   "bcivl120v0": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+    "where": "src/build/client-boundary.ts:274:14 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
   "cm4brc9wmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -305,7 +305,7 @@
   },
   "rrwvfzyyv4": {
     "reason": "等価: literalText が読む位置（import source、computed member property）に現れるノードで文字列 value を持つのは Literal だけであり、型判定の変異は観測できない",
-    "where": "src/build/endpoint-orphans.ts:58:10 node.type === \"Literal\" -> true"
+    "where": "src/build/endpoint-orphans.ts:68:7 node.type === \"Literal\" -> true"
   },
   "tgg4vk7k02": {
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
