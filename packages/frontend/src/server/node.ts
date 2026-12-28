@@ -282,10 +282,6 @@ async function handleHttp(args: {
     setClientIp(request, ip as string);
     await sendResponse(res, await handler(request));
   } catch {
-    if (res.headersSent) {
-      res.end();
-      return;
-    }
     res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
     res.end("internal error");
   }
