@@ -1,51 +1,22 @@
-import {
-  absoluteSiteUrl,
-  defineEndpoint,
-  json,
-  type Endpoint,
-  type InputOf,
-  type RateLimitDeclaration,
-  type RateLimitKeyInfo,
-  type RateLimitedErrors,
-} from "@kamski-js/backend";
+import { json, type Endpoint } from "@kamski-js/backend";
+import { absoluteSiteUrl } from "@kamski-js/core";
 import {
   assertPasswordResetStore,
   createPasswordResetToken,
   hashPasswordResetToken,
   type PasswordResetStore,
 } from "@kamski-js/stores";
-import { v, type Schema } from "@kamski-js/validation";
+import { v } from "@kamski-js/validation";
 import {
-  assertRateLimitsOption,
-  authRateLimitDeclarations,
-  type AuthRateLimit,
+  assertPasswordPolicy,
+  assertRateLimits,
+  defineAuthEndpoint,
+  toRateLimitDeclarations,
+  type AuthRateLimitOptions,
+  type PasswordPolicy,
 } from "./rate-limit-options.ts";
 
-type PasswordResetRequestRateLimitKey<Ctx> = (
-  email: string,
-  ctx: Readonly<Ctx>,
-  info: RateLimitKeyInfo,
-) => Promise<string> | string;
-
-export type PasswordResetRequestRateLimit<Ctx> = AuthRateLimit<
-  Ctx,
-  PasswordResetRequestRateLimitKey<Ctx>
->;
-
-type PasswordResetConfirmRateLimitKey<Ctx> = (
-  ctx: Readonly<Ctx>,
-  info: RateLimitKeyInfo,
-) => Promise<string> | string;
-
-export type PasswordResetConfirmRateLimit<Ctx> = AuthRateLimit<
-  Ctx,
-  PasswordResetConfirmRateLimitKey<Ctx>
->;
-
-export interface PasswordResetMail {
-  body: string;
-  subject: string;
-}
+export type PasswordResetRequestRateLimitKey = "ip" | ((email: string) => Promise<string> | string);
 
 export interface PasswordResetRequestEndpointOptions<Ctx, User> {
   afterIssue?(ctx: Readonly<Ctx>): Promise<void> | void;
@@ -53,13 +24,10 @@ export interface PasswordResetRequestEndpointOptions<Ctx, User> {
     email: string,
     ctx: Readonly<Ctx>,
   ): Promise<User | null | undefined> | User | null | undefined;
-  mail(user: User, link: string): PasswordResetMail;
+  mail(user: User, link: string): { body: string; subject: string };
   now?: (() => number) | undefined;
   path?: string | undefined;
-  rateLimits: readonly [
-    PasswordResetRequestRateLimit<Ctx>,
-    ...PasswordResetRequestRateLimit<Ctx>[],
-  ];
+  rateLimits: readonly AuthRateLimitOptions<Ctx, PasswordResetRequestRateLimitKey>[];
   recipient(user: User): string;
   resetPath?: string | undefined;
   site(ctx: Readonly<Ctx>): string | undefined;
@@ -68,13 +36,10 @@ export interface PasswordResetRequestEndpointOptions<Ctx, User> {
   userId(user: User): string;
 }
 
-export interface PasswordPolicy {
-  maxLength: number;
-  minLength: number;
-}
+export type PasswordResetConfirmRateLimitKey = "ip" | (() => Promise<string> | string);
 
 export interface PasswordResetConfirmEndpointOptions<Ctx> {
-  hashPassword(password: string, ctx: Readonly<Ctx>): Promise<string>;
+  hashPassword(password: string): Promise<string> | string;
   now?: (() => number) | undefined;
   onRedeemed?(
     redeemed: { epoch: number; userId: string },
@@ -82,106 +47,86 @@ export interface PasswordResetConfirmEndpointOptions<Ctx> {
   ): Promise<void> | void;
   passwordPolicy: PasswordPolicy;
   path?: string | undefined;
-  rateLimits: readonly [
-    PasswordResetConfirmRateLimit<Ctx>,
-    ...PasswordResetConfirmRateLimit<Ctx>[],
-  ];
+  rateLimits: readonly AuthRateLimitOptions<Ctx, PasswordResetConfirmRateLimitKey>[];
   store(ctx: Readonly<Ctx>): PasswordResetStore;
 }
 
-const requestInput = {
-  body: v.object({ email: v.string({ maxLength: 254, minLength: 3 }) }),
-};
+const okOutput = v.object({ ok: v.boolean() });
 
-type RequestInputSpec = typeof requestInput;
-
-const okSchema = v.object({ ok: v.literal(true) });
-const invalidTokenSchema = v.object({ error: v.literal("invalid_token") });
-
-export type PasswordResetRequestEndpointErrors<Ctx> =
-  PasswordResetRequestRateLimit<Ctx> extends PasswordResetRequestRateLimit<Ctx>
-    ? { 429: RateLimitedErrors[429] }
-    : never;
-export type PasswordResetConfirmEndpointErrors<Ctx> =
-  PasswordResetConfirmRateLimit<Ctx> extends PasswordResetConfirmRateLimit<Ctx>
-    ? { 400: typeof invalidTokenSchema; 429: RateLimitedErrors[429] }
-    : never;
-
-function assertRateLimitsDeclared(rateLimits: readonly unknown[], subject: string): void {
-  if (!Array.isArray(rateLimits) || rateLimits.length === 0) {
-    throw new Error(`${subject} must declare at least one rate limit in rateLimits`);
+function assertResetPath(resetPath: string): string {
+  if (
+    !resetPath.startsWith("/") ||
+    resetPath.startsWith("//") ||
+    resetPath === "/" ||
+    resetPath.includes("?") ||
+    resetPath.includes("#") ||
+    resetPath.includes("\\") ||
+    /\s/u.test(resetPath)
+  ) {
+    throw new Error(
+      "password reset request endpoint resetPath must be a same-origin path without a query or fragment",
+    );
   }
-}
-
-function requestRateLimits<Ctx>(
-  rateLimits: readonly PasswordResetRequestRateLimit<Ctx>[],
-): RateLimitDeclaration<RequestInputSpec, Ctx>[] {
-  return authRateLimitDeclarations<RequestInputSpec, Ctx, PasswordResetRequestRateLimitKey<Ctx>>({
-    count: "requests",
-    keyFor: (rateLimit) => {
-      const declaredKey = rateLimit.key;
-      return (
-        input: InputOf<RequestInputSpec>,
-        ctx: Readonly<Ctx>,
-        info: RateLimitKeyInfo,
-      ): Promise<string> | string =>
-        declaredKey === undefined
-          ? input.body.email.trim().toLowerCase()
-          : declaredKey(input.body.email, ctx, info);
-    },
-    rateLimits,
-  });
+  return resetPath;
 }
 
 export function definePasswordResetRequestEndpoint<Ctx, User>(
   options: PasswordResetRequestEndpointOptions<Ctx, User>,
-): Endpoint<RequestInputSpec, { ok: true }, PasswordResetRequestEndpointErrors<Ctx>>;
-export function definePasswordResetRequestEndpoint<Ctx, User>(
-  options: PasswordResetRequestEndpointOptions<Ctx, User>,
-): Endpoint<RequestInputSpec, { ok: true }> {
-  assertRateLimitsOption(options, "password reset request endpoint");
-  assertRateLimitsDeclared(options.rateLimits, "password reset request endpoint");
-  const ttlMs = options.ttlMs ?? 30 * 60 * 1000,
-    resetPath = options.resetPath ?? "/reset-password";
+): Endpoint {
+  assertRateLimits("password reset request endpoint", options);
+  const ttlMs = options.ttlMs ?? 30 * 60 * 1000;
   if (!Number.isInteger(ttlMs) || ttlMs <= 0) {
     throw new Error("password reset request endpoint ttlMs must be a positive integer");
   }
-  if (!/^\/[^/?#][^?#]*$/u.test(resetPath)) {
-    throw new Error(
-      `password reset request endpoint resetPath must be a site-relative path without a query or fragment, got ${JSON.stringify(resetPath)}`,
+  const resetPath = assertResetPath(options.resetPath ?? "/reset-password"),
+    input = {
+      body: v.object({ email: v.string({ maxLength: 254, minLength: 3 }) }),
+    },
+    rateLimits = toRateLimitDeclarations<typeof input, Ctx, PasswordResetRequestRateLimitKey>(
+      options.rateLimits,
+      {
+        count: "requests",
+        defaultIsSession: false,
+        defaultKey: (value) =>
+          (value as { body: { email: string } }).body.email.trim().toLowerCase(),
+        keyFunction:
+          (key): ((value: never) => Promise<string>) =>
+          async (value) =>
+            key((value as { body: { email: string } }).body.email),
+        resetOnSuccess: false,
+      },
     );
-  }
-  return defineEndpoint(
+  return defineAuthEndpoint(
     {
       auth: "public",
-      input: requestInput,
+      input,
       method: "POST",
-      output: okSchema,
+      output: okOutput,
       path: options.path ?? "/api/password-reset/request",
-      rateLimits: requestRateLimits(options.rateLimits),
+      rateLimits,
     },
-    async (input, ctx: Readonly<Ctx>) => {
+    async (value: { body: { email: string } }, ctx: Readonly<Ctx>) => {
       const site = options.site(ctx);
       if (site === undefined || site === "") {
         throw new Error(
-          "password reset request endpoint requires a site base URL: declare site in kamski.config.ts and pass it through the ctx, or return it from site(ctx)",
+          "password reset request endpoint requires a site base URL: declare site(ctx) returning the app origin so reset links are never built from the request host",
         );
       }
-      const now = options.now?.() ?? Date.now(),
+      const user = await options.findUser(value.body.email, ctx);
+      if (user === null || user === undefined) {
+        return { ok: true };
+      }
+      const store = assertPasswordResetStore(options.store(ctx)),
         token = createPasswordResetToken(),
         tokenHash = await hashPasswordResetToken(token),
-        user = await options.findUser(input.body.email, ctx);
-      if (user === null || user === undefined) {
-        return { ok: true as const };
-      }
-      const link = absoluteSiteUrl(site, `${resetPath}?token=${token}`),
+        link = absoluteSiteUrl(site, `${resetPath}?token=${token}`),
         mail = options.mail(user, link),
-        store = assertPasswordResetStore(options.store(ctx));
+        now = options.now?.() ?? Date.now();
       await store.issueReplacingPreviousAndEnqueueingMailAtomically({
         expiresAt: now + ttlMs,
         mail: {
           body: mail.body,
-          idempotencyKey: `password-reset:${crypto.randomUUID()}`,
+          idempotencyKey: `password-reset:${tokenHash}`,
           recipient: options.recipient(user),
           subject: mail.subject,
         },
@@ -192,89 +137,62 @@ export function definePasswordResetRequestEndpoint<Ctx, User>(
       try {
         await options.afterIssue?.(ctx);
       } catch {
-        return { ok: true as const };
+        return { ok: true };
       }
-      return { ok: true as const };
+      return { ok: true };
     },
   );
 }
 
-function confirmInput(policy: PasswordPolicy): {
-  body: Schema<{ password: string; token: string }>;
-} {
-  return {
-    body: v.object({
-      password: v.string({ maxLength: policy.maxLength, minLength: policy.minLength }),
-      token: v.string({ maxLength: 512, minLength: 1 }),
-    }),
-  };
-}
-
-type ConfirmInputSpec = ReturnType<typeof confirmInput>;
-
 export function definePasswordResetConfirmEndpoint<Ctx>(
   options: PasswordResetConfirmEndpointOptions<Ctx>,
-): Endpoint<ConfirmInputSpec, { ok: true }, PasswordResetConfirmEndpointErrors<Ctx>>;
-export function definePasswordResetConfirmEndpoint<Ctx>(
-  options: PasswordResetConfirmEndpointOptions<Ctx>,
-): Endpoint<ConfirmInputSpec, { ok: true }> {
-  assertRateLimitsOption(options, "password reset confirm endpoint");
-  assertRateLimitsDeclared(options.rateLimits, "password reset confirm endpoint");
-  const { maxLength, minLength } = options.passwordPolicy;
-  if (
-    !Number.isInteger(minLength) ||
-    !Number.isInteger(maxLength) ||
-    minLength < 1 ||
-    maxLength < minLength
-  ) {
-    throw new Error(
-      "password reset confirm endpoint passwordPolicy must declare integer lengths with 1 <= minLength <= maxLength",
-    );
-  }
-  const input = confirmInput(options.passwordPolicy),
-    rateLimits = authRateLimitDeclarations<
-      typeof input,
-      Ctx,
-      PasswordResetConfirmRateLimitKey<Ctx>
-    >({
-      count: "failures",
-      keyFor: (rateLimit) => {
-        const declaredKey = rateLimit.key;
-        return (
-          _input: InputOf<typeof input>,
-          ctx: Readonly<Ctx>,
-          info: RateLimitKeyInfo,
-        ): Promise<string> | string =>
-          declaredKey === undefined ? "password-reset-confirm" : declaredKey(ctx, info);
+): Endpoint {
+  assertRateLimits("password reset confirm endpoint", options);
+  const policy = assertPasswordPolicy("password reset confirm endpoint", options.passwordPolicy),
+    input = {
+      body: v.object({
+        password: v.string({ maxLength: policy.maxLength, minLength: policy.minLength }),
+        token: v.string({ maxLength: 512, minLength: 1 }),
+      }),
+    },
+    rateLimits = toRateLimitDeclarations<typeof input, Ctx, PasswordResetConfirmRateLimitKey>(
+      options.rateLimits,
+      {
+        count: "failures",
+        defaultIsSession: false,
+        defaultKey: () => "password-reset-confirm",
+        keyFunction:
+          (key): (() => Promise<string>) =>
+          async () =>
+            key(),
+        resetOnSuccess: true,
       },
-      rateLimits: options.rateLimits,
-      resetOnSuccess: true,
-    });
-  return defineEndpoint(
+    );
+  return defineAuthEndpoint(
     {
       auth: "public",
-      errors: { 400: invalidTokenSchema },
+      errors: {
+        400: v.object({ error: v.literal("invalid_token") }),
+      },
       input,
       method: "POST",
-      output: okSchema,
+      output: okOutput,
       path: options.path ?? "/api/password-reset/confirm",
       rateLimits,
     },
-    async (inputValue, ctx: Readonly<Ctx>) => {
-      const now = options.now?.() ?? Date.now(),
-        tokenHash = await hashPasswordResetToken(inputValue.body.token),
-        passwordHash = await options.hashPassword(inputValue.body.password, ctx),
-        store = assertPasswordResetStore(options.store(ctx)),
+    async (value: { body: { password: string; token: string } }, ctx: Readonly<Ctx>) => {
+      const store = assertPasswordResetStore(options.store(ctx)),
+        passwordHash = await options.hashPassword(value.body.password),
         result = await store.redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
-          now,
+          now: options.now?.() ?? Date.now(),
           passwordHash,
-          tokenHash,
+          tokenHash: await hashPasswordResetToken(value.body.token),
         });
       if (result.kind === "invalid") {
         return json(400, { error: "invalid_token" });
       }
       await options.onRedeemed?.({ epoch: result.epoch, userId: result.userId }, ctx);
-      return { ok: true as const };
+      return { ok: true };
     },
   );
 }

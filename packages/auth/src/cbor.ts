@@ -1,135 +1,110 @@
-const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
-
 export type CborValue =
+  | boolean
+  | Map<number | string, CborValue>
+  | null
   | number
   | string
   | Uint8Array
-  | boolean
-  | null
-  | CborValue[]
-  | Map<number | string, CborValue>;
+  | CborValue[];
 
-interface Reader {
-  bytes: Uint8Array;
-  offset: number;
-}
-
-function readByte(reader: Reader): number {
-  const byte = reader.bytes[reader.offset];
-  if (byte === undefined) {
-    throw new TypeError("CBOR data ends before the value is complete");
-  }
-  reader.offset += 1;
-  return byte;
-}
-
-function readBytes(reader: Reader, length: number): Uint8Array {
-  if (reader.offset + length > reader.bytes.length) {
-    throw new TypeError("CBOR data ends before the value is complete");
-  }
-  const slice = reader.bytes.slice(reader.offset, reader.offset + length);
-  reader.offset += length;
-  return slice;
-}
-
-function readArgument(reader: Reader, info: number): number {
-  if (info < 24) {
-    return info;
-  }
-  if (info === 24) {
-    return readByte(reader);
-  }
-  if (info === 25) {
-    const bytes = readBytes(reader, 2);
-    return ((bytes[0] as number) << 8) | (bytes[1] as number);
-  }
-  if (info === 26) {
-    const bytes = readBytes(reader, 4);
-    return (
-      (bytes[0] as number) * 2 ** 24 +
-      ((bytes[1] as number) << 16) +
-      ((bytes[2] as number) << 8) +
-      (bytes[3] as number)
-    );
-  }
-  if (info === 27) {
-    const bytes = readBytes(reader, 8);
-    let value = 0;
-    for (const byte of bytes) {
-      value = value * 256 + byte;
-    }
-    if (!Number.isSafeInteger(value)) {
-      throw new TypeError("CBOR integer is outside the safe integer range");
-    }
-    return value;
-  }
-  throw new TypeError(
-    `CBOR additional information ${info} is not supported: indefinite-length and reserved encodings are not accepted`,
-  );
+export interface CborDecoded {
+  rest: Uint8Array;
+  value: CborValue;
 }
 
 const MAX_DEPTH = 64;
 
-function readValue(reader: Reader, depth: number): CborValue {
-  if (depth > MAX_DEPTH) {
-    throw new TypeError(`CBOR nesting exceeds the maximum depth of ${MAX_DEPTH}`);
-  }
-  const initial = readByte(reader),
-    major = initial >> 5,
-    info = initial & 0x1f;
-  if (major === 0) {
-    return readArgument(reader, info);
-  }
-  if (major === 1) {
-    return -1 - readArgument(reader, info);
-  }
-  if (major === 2) {
-    return readBytes(reader, readArgument(reader, info));
-  }
-  if (major === 3) {
-    return utf8Decoder.decode(readBytes(reader, readArgument(reader, info)));
-  }
-  if (major === 4) {
-    const length = readArgument(reader, info),
-      values: CborValue[] = [];
-    for (let index = 0; index < length; index += 1) {
-      values.push(readValue(reader, depth + 1));
-    }
-    return values;
-  }
-  if (major === 5) {
-    const length = readArgument(reader, info),
-      map = new Map<number | string, CborValue>();
-    for (let index = 0; index < length; index += 1) {
-      const key = readValue(reader, depth + 1);
-      if (typeof key !== "number" && typeof key !== "string") {
-        throw new TypeError("CBOR map key must be a number or string");
-      }
-      if (map.has(key)) {
-        throw new TypeError("CBOR map key is duplicated");
-      }
-      map.set(key, readValue(reader, depth + 1));
-    }
-    return map;
-  }
-  if (major === 7) {
-    if (info === 20) {
-      return false;
-    }
-    if (info === 21) {
-      return true;
-    }
-    if (info === 22) {
-      return null;
-    }
-  }
-  throw new TypeError(
-    `CBOR major type ${major} is not supported: unsigned and negative integers, byte and text strings, arrays, maps, and false, true, and null are accepted`,
-  );
+function truncated(): Error {
+  return new Error("CBOR data ends before the value is complete");
 }
 
-export function decodeCbor(bytes: Uint8Array): { rest: Uint8Array; value: CborValue } {
-  const reader: Reader = { bytes, offset: 0 },
-    value = readValue(reader, 0);
-  return { rest: bytes.slice(reader.offset), value };
+function readArgument(bytes: Uint8Array, offset: number, additional: number): [number, number] {
+  if (additional < 24) {
+    return [additional, offset];
+  }
+  const widths: Record<number, number> = { 24: 1, 25: 2, 26: 4, 27: 8 };
+  const width = widths[additional];
+  if (width === undefined) {
+    throw new Error(`CBOR additional information ${additional} is not supported`);
+  }
+  if (offset + width > bytes.length) {
+    throw truncated();
+  }
+  let value = 0;
+  for (let index = 0; index < width; index += 1) {
+    value = value * 256 + (bytes[offset + index] as number);
+    if (!Number.isSafeInteger(value)) {
+      throw new TypeError("CBOR integer is outside the safe integer range");
+    }
+  }
+  return [value, offset + width];
+}
+
+function readBytes(bytes: Uint8Array, offset: number, length: number): [Uint8Array, number] {
+  if (offset + length > bytes.length) {
+    throw truncated();
+  }
+  return [bytes.slice(offset, offset + length), offset + length];
+}
+
+function decodeAt(bytes: Uint8Array, offset: number, depth: number): [CborValue, number] {
+  if (depth > MAX_DEPTH) {
+    throw new Error(`CBOR nesting exceeds the maximum depth of ${MAX_DEPTH}`);
+  }
+  if (offset >= bytes.length) {
+    throw truncated();
+  }
+  const head = bytes[offset] as number,
+    major = head >> 5,
+    additional = head & 0x1f;
+  if (major === 6 || major === 7) {
+    if (major === 7 && additional >= 20 && additional <= 22) {
+      return [{ 20: false, 21: true, 22: null }[additional] as boolean | null, offset + 1];
+    }
+    throw new Error(`CBOR major type ${major} is not supported`);
+  }
+  const [argument, afterArgument] = readArgument(bytes, offset + 1, additional);
+  if (major === 0) {
+    return [argument, afterArgument];
+  }
+  if (major === 1) {
+    return [-1 - argument, afterArgument];
+  }
+  if (major === 2) {
+    return readBytes(bytes, afterArgument, argument);
+  }
+  if (major === 3) {
+    const [raw, after] = readBytes(bytes, afterArgument, argument);
+    return [new TextDecoder("utf-8", { fatal: true }).decode(raw), after];
+  }
+  if (major === 4) {
+    const items: CborValue[] = [];
+    let cursor = afterArgument;
+    for (let index = 0; index < argument; index += 1) {
+      const [item, after] = decodeAt(bytes, cursor, depth + 1);
+      items.push(item);
+      cursor = after;
+    }
+    return [items, cursor];
+  }
+  const map = new Map<number | string, CborValue>();
+  let cursor = afterArgument;
+  for (let index = 0; index < argument; index += 1) {
+    const [key, afterKey] = decodeAt(bytes, cursor, depth + 1),
+      [entry, afterEntry] = decodeAt(bytes, afterKey, depth + 1);
+    if (typeof key !== "number" && typeof key !== "string") {
+      throw new TypeError("CBOR map key must be an integer or a text string");
+    }
+    if (map.has(key)) {
+      throw new Error(`CBOR map key ${JSON.stringify(key)} is duplicated`);
+    }
+    map.set(key, entry);
+    cursor = afterEntry;
+  }
+  return [map, cursor];
+}
+
+export function decodeCbor(bytes: Uint8Array): CborDecoded {
+  const [value, after] = decodeAt(bytes, 0, 0);
+  return { rest: bytes.slice(after), value };
 }

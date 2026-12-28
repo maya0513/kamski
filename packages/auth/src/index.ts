@@ -2,49 +2,11 @@ export {
   defineLoginEndpoint,
   defineLogoutEndpoint,
   defineRoleRequirement,
-  type LoginCredentials,
-  type LoginEndpointErrors,
   type LoginEndpointOptions,
-  type LoginRateLimit,
+  type LoginRateLimitKey,
   type LogoutEndpointOptions,
   type RoleRequirementOptions,
 } from "./auth-endpoints.ts";
-export {
-  defineOAuthEndpoints,
-  type OAuthCallbackInputSpec,
-  type OAuthEndpoints,
-  type OAuthEndpointsOptions,
-  type OAuthExchange,
-  type OAuthProvider,
-  type OAuthState,
-} from "./oauth-endpoints.ts";
-export {
-  verifyPasskeyAssertion,
-  verifyPasskeyRegistration,
-  type AssertionResponse,
-  type PasskeyCredential,
-  type PasskeyPolicy,
-  type RegistrationResponse,
-} from "./passkey.ts";
-export {
-  definePasskeyEndpoints,
-  type PasskeyAuthenticateVerifyInputSpec,
-  type PasskeyChallenge,
-  type PasskeyEndpoints,
-  type PasskeyEndpointsOptions,
-  type PasskeyEndpointsPolicy,
-  type PasskeyUser,
-} from "./passkey-endpoints.ts";
-export {
-  createSessionManager,
-  CSRF_TOKEN_HEADER,
-  type Session,
-  type SessionContext,
-  type SessionGuardResult,
-  type SessionManager,
-  type SessionManagerOptions,
-  type SessionVersionOptions,
-} from "./session.ts";
 export {
   defineDeferredSessionManager,
   defineDeferredSessionStore,
@@ -53,35 +15,57 @@ export {
   type DeferredSessionStore,
 } from "./deferred-session.ts";
 export {
-  resolveSessionCookieOptions,
-  type ResolvedSessionCookieOptions,
-  type SessionCookieOptions,
-  type SessionSameSite,
-} from "./session-cookies.ts";
-export type { SlidingExpirationOptions } from "./session-sliding.ts";
+  defineOAuthEndpoints,
+  type OAuthCallbackInputSpec,
+  type OAuthEndpointsOptions,
+  type OAuthExchangeArgs,
+  type OAuthProvider,
+  type OAuthState,
+} from "./oauth-endpoints.ts";
+export {
+  verifyPasskeyAssertion,
+  verifyPasskeyRegistration,
+  type PasskeyAssertionResponse,
+  type PasskeyCredential,
+  type PasskeyPolicy,
+  type PasskeyRegistrationResponse,
+} from "./passkey.ts";
+export {
+  definePasskeyEndpoints,
+  type PasskeyAuthenticateVerifyInputSpec,
+  type PasskeyEndpointsOptions,
+  type PasskeyEndpointsPolicy,
+  type PasskeyUser,
+} from "./passkey-endpoints.ts";
+export {
+  definePasswordChangeEndpoint,
+  type PasswordChangeEndpointOptions,
+  type PasswordChangeRateLimitKey,
+} from "./password-change-endpoints.ts";
 export {
   definePasswordHasher,
   WORKERS_PBKDF2_MAX_ITERATIONS,
-  type PasswordHashAlgorithm,
   type PasswordHasher,
   type PasswordHasherOptions,
-  type PasswordHasherTransport,
 } from "./password-hasher.ts";
 export {
   definePasswordResetConfirmEndpoint,
   definePasswordResetRequestEndpoint,
-  type PasswordPolicy,
-  type PasswordResetConfirmEndpointErrors,
   type PasswordResetConfirmEndpointOptions,
-  type PasswordResetConfirmRateLimit,
-  type PasswordResetMail,
-  type PasswordResetRequestEndpointErrors,
+  type PasswordResetConfirmRateLimitKey,
   type PasswordResetRequestEndpointOptions,
-  type PasswordResetRequestRateLimit,
+  type PasswordResetRequestRateLimitKey,
 } from "./password-reset-endpoints.ts";
+export type { PasswordPolicy } from "./rate-limit-options.ts";
+export type { SessionContext } from "./session-requirements.ts";
 export {
-  definePasswordChangeEndpoint,
-  type PasswordChangeEndpointErrors,
-  type PasswordChangeEndpointOptions,
-  type PasswordChangeRateLimit,
-} from "./password-change-endpoints.ts";
+  createSessionManager,
+  type CreatedSession,
+  type Session,
+  type SessionCookies,
+  type SessionGuard,
+  type SessionManager,
+  type SessionManagerOptions,
+} from "./session.ts";
+export type { ResolvedSlidingExpiration, SlidingExpirationOptions } from "./session-sliding.ts";
+export type { SessionVersionOptions } from "./session-version.ts";

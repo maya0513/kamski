@@ -1,71 +1,112 @@
-import type {
-  InputSpec,
-  RateLimitDeclaration,
-  RateLimitKey,
-  RateLimitMissingIp,
+import {
+  defineEndpoint,
+  type Endpoint,
+  type InputSpec,
+  type RateLimitDeclaration,
 } from "@kamski-js/backend";
 import type { RateLimitStore } from "@kamski-js/stores";
+import { isRecord } from "./auth-state.ts";
 
-export function assertRateLimitsOption(options: object, subject: string): void {
-  if ("rateLimit" in options) {
-    throw new Error(
-      `${subject} declares rateLimit: declare rateLimits as an array of rate limit declarations, one per independent limit`,
-    );
-  }
+export interface PasswordPolicy {
+  maxLength: number;
+  minLength: number;
 }
 
-interface AuthRateLimitBase<Ctx> {
+export function assertPasswordPolicy(subject: string, policy: PasswordPolicy): PasswordPolicy {
+  if (
+    !isRecord(policy) ||
+    !Number.isInteger(policy.minLength) ||
+    !Number.isInteger(policy.maxLength) ||
+    policy.minLength < 1 ||
+    policy.maxLength < policy.minLength
+  ) {
+    throw new Error(
+      `${subject} passwordPolicy must declare integer lengths with 1 <= minLength <= maxLength`,
+    );
+  }
+  return policy;
+}
+
+export type AuthRateLimitKey<Ctx> =
+  | "ip"
+  | "session"
+  | ((ctx: Readonly<Ctx>) => Promise<string> | string);
+
+export interface AuthRateLimitOptions<Ctx, Key> {
+  key?: Key | undefined;
   limit: number;
+  onMissingIp?: "reject" | "shared" | undefined;
   store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
   windowSeconds: number;
 }
 
-type CustomAuthRateLimit<
-  Ctx,
-  Key extends (...args: never[]) => Promise<string> | string,
-> = AuthRateLimitBase<Ctx> & { key?: Key | undefined; onMissingIp?: never };
-
-export type AuthRateLimit<Ctx, Key extends (...args: never[]) => Promise<string> | string> =
-  | (AuthRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
-  | (AuthRateLimitBase<Ctx> & { key: "session"; onMissingIp?: never })
-  | CustomAuthRateLimit<Ctx, Key>;
-
-function isIpRateLimit<Ctx, Key extends (...args: never[]) => Promise<string> | string>(
-  rateLimit: AuthRateLimit<Ctx, Key>,
-): rateLimit is AuthRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp } {
-  return rateLimit.key === "ip";
+export function assertRateLimits(subject: string, options: object): void {
+  if ("rateLimit" in options) {
+    throw new Error(`${subject} declares rateLimit: declare rateLimits as an array`);
+  }
+  const { rateLimits } = options as { rateLimits?: unknown };
+  if (!Array.isArray(rateLimits) || rateLimits.length === 0) {
+    throw new Error(`${subject} must declare at least one rate limit in rateLimits`);
+  }
 }
 
-function isSessionRateLimit<Ctx, Key extends (...args: never[]) => Promise<string> | string>(
-  rateLimit: AuthRateLimit<Ctx, Key>,
-): rateLimit is AuthRateLimitBase<Ctx> & { key: "session"; onMissingIp?: never } {
-  return rateLimit.key === "session";
-}
-
-export function authRateLimitDeclarations<
-  Spec extends InputSpec,
-  Ctx,
-  Key extends (...args: never[]) => Promise<string> | string,
->(args: {
-  count: "failures" | "requests";
-  keyFor(rateLimit: CustomAuthRateLimit<Ctx, Key>): Exclude<RateLimitKey<Spec, Ctx>, "ip">;
-  rateLimits: readonly AuthRateLimit<Ctx, Key>[];
-  resetOnSuccess?: boolean;
-}): RateLimitDeclaration<Spec, Ctx>[] {
-  return args.rateLimits.map((rateLimit): RateLimitDeclaration<Spec, Ctx> => {
+export function toRateLimitDeclarations<S extends InputSpec, Ctx, Key>(
+  rateLimits: readonly AuthRateLimitOptions<Ctx, Key>[] | undefined,
+  settings: {
+    count: "failures" | "requests";
+    defaultIsSession: boolean;
+    defaultKey?(input: never, ctx: Readonly<Ctx>): Promise<string> | string;
+    keyFunction(
+      key: Exclude<Key, "ip" | "session">,
+    ): (input: never, ctx: Readonly<Ctx>) => Promise<string> | string;
+    resetOnSuccess: boolean;
+  },
+): readonly RateLimitDeclaration<S, Ctx>[] | undefined {
+  if (rateLimits === undefined) {
+    return undefined;
+  }
+  return rateLimits.map((rateLimit) => {
     const base = {
-      count: args.count,
+      count: settings.count,
       limit: rateLimit.limit,
-      ...(args.resetOnSuccess === true ? { resetOnSuccess: true } : {}),
+      resetOnSuccess: settings.resetOnSuccess,
       store: rateLimit.store,
       windowSeconds: rateLimit.windowSeconds,
     };
-    if (isIpRateLimit(rateLimit)) {
-      return { ...base, key: "ip", onMissingIp: rateLimit.onMissingIp };
+    if (rateLimit.key === "ip") {
+      return {
+        ...base,
+        key: "ip" as const,
+        onMissingIp: rateLimit.onMissingIp as "reject" | "shared",
+      };
     }
-    if (isSessionRateLimit(rateLimit)) {
-      return { ...base, key: "session" };
+    if (rateLimit.key === "session") {
+      return { ...base, key: "session" as const };
     }
-    return { ...base, key: args.keyFor(rateLimit) };
-  });
+    if (rateLimit.key === undefined) {
+      return settings.defaultIsSession
+        ? { ...base, key: "session" as const }
+        : {
+            ...base,
+            key: (input: never, ctx: Readonly<Ctx>) => settings.defaultKey?.(input, ctx) as string,
+          };
+    }
+    return {
+      ...base,
+      key: settings.keyFunction(rateLimit.key as Exclude<Key, "ip" | "session">),
+    };
+  }) as readonly RateLimitDeclaration<S, Ctx>[];
+}
+
+export function assertNoSingularRateLimit(subject: string, options: object): void {
+  if ("rateLimit" in options) {
+    throw new Error(`${subject} declares rateLimit: declare rateLimits as an array`);
+  }
+}
+
+export function defineAuthEndpoint(
+  options: object,
+  handler: (input: never, ctx: never, resolved: never) => unknown,
+): Endpoint {
+  return defineEndpoint(options as never, handler as never) as Endpoint;
 }

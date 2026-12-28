@@ -1,307 +1,173 @@
-import { isHttpToken } from "@kamski-js/core/internal";
 import { base64UrlEncode } from "./auth-state.ts";
-
-export const CSRF_TOKEN_HEADER = "x-csrf-token";
-
-const DEFAULT_COOKIE_NAME = "kamski_session";
-
-export const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
-
-export type SessionSameSite = "Lax" | "Strict";
-
-export interface SessionCookieOptions {
-  cookieName?: string | undefined;
-  csrfCookieName?: string | undefined;
-  secure?: boolean | undefined;
-  sameSite?: SessionSameSite | undefined;
-  hostPrefix?: boolean | undefined;
-}
-
-export interface ResolvedSessionCookieOptions {
-  cookieName: string;
-  csrfCookieName: string;
-  secure: boolean;
-  sameSite: SessionSameSite;
-}
-
-function hasCookiePrefix(name: string, prefix: string): boolean {
-  return name.toLowerCase().startsWith(prefix);
-}
-
-function assertCookieNameTokens(options: SessionCookieOptions): void {
-  for (const name of [options.cookieName, options.csrfCookieName]) {
-    if (name !== undefined && typeof name !== "string") {
-      throw new TypeError(
-        `cookie name ${JSON.stringify(name)} must be an RFC 6265 token: letters, digits, and RFC 6265 punctuation without separators or whitespace`,
-      );
-    }
-    if (name !== undefined && !isHttpToken(name)) {
-      throw new Error(
-        `cookie name ${JSON.stringify(name)} must be an RFC 6265 token: letters, digits, and RFC 6265 punctuation without separators or whitespace`,
-      );
-    }
-  }
-}
-
-export function resolveSessionCookieOptions(
-  options: SessionCookieOptions,
-): ResolvedSessionCookieOptions {
-  assertCookieNameTokens(options);
-  const declaredSameSite: unknown = options.sameSite;
-  if (declaredSameSite !== undefined && typeof declaredSameSite !== "string") {
-    throw new TypeError('sameSite must be "Lax" or "Strict"');
-  }
-  if (
-    declaredSameSite !== undefined &&
-    declaredSameSite !== "Lax" &&
-    declaredSameSite !== "Strict"
-  ) {
-    throw new Error('sameSite must be "Lax" or "Strict"');
-  }
-  if (options.hostPrefix !== undefined && typeof options.hostPrefix !== "boolean") {
-    throw new TypeError("hostPrefix must be a boolean");
-  }
-  const secure = options.secure ?? true,
-    baseCookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
-    baseCsrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME;
-  if (
-    options.hostPrefix === true &&
-    (hasCookiePrefix(baseCookieName, "__host-") || hasCookiePrefix(baseCsrfCookieName, "__host-"))
-  ) {
-    throw new Error(
-      "hostPrefix adds the __Host- prefix; declare cookieName and csrfCookieName without it",
-    );
-  }
-  const cookieName = options.hostPrefix === true ? `__Host-${baseCookieName}` : baseCookieName,
-    csrfCookieName =
-      options.hostPrefix === true ? `__Host-${baseCsrfCookieName}` : baseCsrfCookieName;
-  if (cookieName === csrfCookieName) {
-    throw new Error("session and CSRF cookie names must differ");
-  }
-  if (
-    !secure &&
-    [cookieName, csrfCookieName].some(
-      (name) => hasCookiePrefix(name, "__host-") || hasCookiePrefix(name, "__secure-"),
-    )
-  ) {
-    throw new Error("__Host- and __Secure- cookie names require secure cookies");
-  }
-  return { cookieName, csrfCookieName, sameSite: options.sameSite ?? "Lax", secure };
-}
-
-const SIGN_CACHE_LIMIT = 1024;
-
-const textEncoder = new TextEncoder();
 
 export const SIGNATURE_LENGTH = 43;
 
-export function timingSafeEqual(presented: string, expected: string): boolean {
-  let diff = presented.length === SIGNATURE_LENGTH ? 0 : 1;
-  for (let i = 0; i < SIGNATURE_LENGTH; i += 1) {
-    diff += Math.abs(presented.charCodeAt(i) - expected.charCodeAt(i));
-  }
-  return diff === 0;
-}
+export type Signer = (payload: string) => Promise<string>;
 
-export function cookieValue(request: Request, name: string): string | undefined {
-  return cookieHeaderValue(request.headers.get("cookie"), name);
-}
+const SIGN_CACHE_LIMIT = 1000;
+const COOKIE_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+const SESSION_ID_PATTERN =
+  /^(?:[0-9]+\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-export function cookieHeaderValue(
-  header: string | null | undefined,
-  name: string,
-): string | undefined {
-  if (header === null || header === undefined) {
-    return undefined;
-  }
-  let found: string | null = null;
-  let start = 0;
-  for (;;) {
-    const semi = header.indexOf(";", start),
-      end = semi === -1 ? header.length : semi,
-      eq = header.indexOf("=", start);
-    if (eq !== -1 && eq < end && header.slice(start, eq).trim() === name) {
-      if (found !== null) {
-        return undefined;
-      }
-      found = header.slice(eq + 1, end).trim();
+export function assertCookieName(name: unknown): asserts name is string {
+  if (typeof name !== "string" || !COOKIE_NAME_PATTERN.test(name)) {
+    const message = `cookie name ${JSON.stringify(name)} must be an RFC 6265 token`;
+    if (typeof name !== "string") {
+      throw new TypeError(message);
     }
-    if (semi === -1) {
-      return found ?? undefined;
-    }
-    start = semi + 1;
+    throw new Error(message);
   }
 }
 
-function serializeCookie(
-  name: string,
-  value: string,
-  options: {
-    httpOnly?: boolean;
-    maxAge: number | undefined;
-    sameSite: SessionSameSite;
-    secure: boolean;
-  },
-): string {
+export interface CookieNames {
+  csrfCookieName: string;
+  sessionCookieName: string;
+}
+
+export function resolveCookieNames(options: {
+  cookieName?: string | undefined;
+  csrfCookieName?: string | undefined;
+  hostPrefix?: boolean | undefined;
+  secure?: boolean | undefined;
+}): CookieNames {
+  if (options.hostPrefix !== undefined && typeof options.hostPrefix !== "boolean") {
+    throw new TypeError("hostPrefix must be a boolean");
+  }
+  const declaredSession = options.cookieName ?? "kamski_session",
+    declaredCsrf = options.csrfCookieName ?? "kamski_csrf";
+  assertCookieName(declaredSession);
+  assertCookieName(declaredCsrf);
+  if (
+    options.hostPrefix === true &&
+    (/^__host-/iu.test(declaredSession) || /^__host-/iu.test(declaredCsrf))
+  ) {
+    throw new Error(
+      "hostPrefix adds the __Host- prefix: declare cookieName and csrfCookieName without it",
+    );
+  }
+  const sessionCookieName =
+      options.hostPrefix === true ? `__Host-${declaredSession}` : declaredSession,
+    csrfCookieName = options.hostPrefix === true ? `__Host-${declaredCsrf}` : declaredCsrf;
+  if (sessionCookieName === csrfCookieName) {
+    throw new Error("session and CSRF cookie names must differ");
+  }
+  if (
+    options.secure === false &&
+    (/^__(?:host|secure)-/iu.test(sessionCookieName) ||
+      /^__(?:host|secure)-/iu.test(csrfCookieName))
+  ) {
+    throw new Error("__Host- and __Secure- cookie names require secure cookies");
+  }
+  return { csrfCookieName, sessionCookieName };
+}
+
+export interface CookieAttributes {
+  httpOnly: boolean;
+  maxAgeSeconds?: number | undefined;
+  sameSite: "Lax" | "Strict";
+  secure: boolean;
+}
+
+export function setCookieValue(name: string, value: string, attributes: CookieAttributes): string {
   const parts = [`${name}=${value}`, "Path=/"];
-  if (options.httpOnly !== false) {
+  if (attributes.httpOnly) {
     parts.push("HttpOnly");
   }
-  parts.push(`SameSite=${options.sameSite}`);
-  if (options.maxAge !== undefined) {
-    parts.push(`Max-Age=${Math.floor(options.maxAge)}`);
+  parts.push(`SameSite=${attributes.sameSite}`);
+  if (attributes.maxAgeSeconds !== undefined) {
+    parts.push(`Max-Age=${Math.floor(attributes.maxAgeSeconds)}`);
   }
-  if (options.secure) {
+  if (attributes.secure) {
     parts.push("Secure");
   }
   return parts.join("; ");
 }
 
-export function createSigner(secret: string): (payload: string) => Promise<string> {
-  const keyPromise = crypto.subtle.importKey(
+export function cookieHeaderValue(header: string, name: string): string | undefined {
+  let found: string | null = null;
+  for (const segment of header.split(";")) {
+    const equals = segment.indexOf("=");
+    if (equals !== -1 && segment.slice(0, equals).trim() === name) {
+      if (found !== null) {
+        return undefined;
+      }
+      found = segment.slice(equals + 1).trim();
+    }
+  }
+  return found ?? undefined;
+}
+
+export function cookieValue(request: Request, name: string): string | undefined {
+  const header = request.headers.get("cookie");
+  return header === null ? undefined : cookieHeaderValue(header, name);
+}
+
+export function timingSafeEqual(left: string, right: string): boolean {
+  let difference = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let index = 0; index < length; index += 1) {
+    difference |= (left.codePointAt(index) ?? 0) ^ (right.codePointAt(index) ?? 0);
+  }
+  return difference === 0;
+}
+
+export function createSigner(secret: string): Signer {
+  const key = crypto.subtle.importKey(
       "raw",
-      textEncoder.encode(secret),
+      new TextEncoder().encode(secret),
       { hash: "SHA-256", name: "HMAC" },
       false,
       ["sign"],
     ),
-    signCache = new Map<string, string>();
+    cache = new Map<string, string>();
   return async (payload: string): Promise<string> => {
-    const cached = signCache.get(payload);
+    const cached = cache.get(payload);
     if (cached !== undefined) {
       return cached;
     }
-    const key = await keyPromise,
-      signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(payload)),
-      result = base64UrlEncode(new Uint8Array(signature));
-    if (signCache.size >= SIGN_CACHE_LIMIT) {
-      signCache.clear();
+    const signature = base64UrlEncode(
+      new Uint8Array(
+        await crypto.subtle.sign("HMAC", await key, new TextEncoder().encode(payload)),
+      ),
+    );
+    if (cache.size >= SIGN_CACHE_LIMIT) {
+      cache.clear();
     }
-    signCache.set(payload, result);
-    return result;
+    cache.set(payload, signature);
+    return signature;
   };
-}
-
-export type Signer = (payload: string) => Promise<string>;
-
-export type Signers = readonly [Signer, ...Signer[]];
-
-async function verifyAgainstSigners(
-  signers: Signers,
-  payload: string,
-  presented: string,
-): Promise<boolean> {
-  if (signers.length === 1) {
-    return timingSafeEqual(presented, await signers[0](payload));
-  }
-  const expected = await Promise.all(signers.map((sign) => sign(payload)));
-  let ok = false;
-  for (const candidate of expected) {
-    ok = timingSafeEqual(presented, candidate) || ok;
-  }
-  return ok;
 }
 
 export function createVerifiedSessionId(
   cookieName: string,
-  signers: Signers,
+  signers: readonly Signer[],
 ): (request: Request) => Promise<string | null> {
-  const verifiedIds = new WeakMap<Request, Promise<string | null>>();
-  const verifySessionId = async (request: Request): Promise<string | null> => {
+  const cache = new WeakMap<Request, Promise<string | null>>();
+  const verify = async (request: Request): Promise<string | null> => {
     const value = cookieValue(request, cookieName);
-    if (value === undefined) {
+    if (value === undefined || value.length <= SIGNATURE_LENGTH) {
       return null;
     }
-    const dot = value.lastIndexOf(".");
-    if (dot === -1) {
+    const separator = value.length - SIGNATURE_LENGTH - 1,
+      id = value.slice(0, separator),
+      signature = value.slice(separator + 1);
+    if (value[separator] !== "." || !SESSION_ID_PATTERN.test(id)) {
       return null;
     }
-    const id = value.slice(0, dot);
-    if (!/^(?:\d+\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(id)) {
-      return null;
+    for (const sign of signers) {
+      if (timingSafeEqual(await sign(`session:${id}`), signature)) {
+        return id;
+      }
     }
-    const presented = value.slice(dot + 1);
-    return (await verifyAgainstSigners(signers, `session:${id}`, presented)) ? id : null;
+    return null;
   };
-  return async (request: Request): Promise<string | null> => {
-    let pending = verifiedIds.get(request);
-    if (pending === undefined) {
-      pending = verifySessionId(request);
-      verifiedIds.set(request, pending);
+  return (request: Request): Promise<string | null> => {
+    const cached = cache.get(request);
+    if (cached !== undefined) {
+      return cached;
     }
+    const pending = verify(request);
+    cache.set(request, pending);
     return pending;
-  };
-}
-
-export interface SessionCookiePair {
-  setCookie: string;
-  csrfSetCookie: string;
-}
-
-export interface SessionCookies {
-  csrfCookieFor(sessionId: string, maxAge?: number): Promise<string>;
-  sessionCookieFor(sessionId: string, maxAge?: number): Promise<string>;
-  clearedCookies(): SessionCookiePair;
-}
-
-export function createSessionCookies(args: {
-  cookieName: string;
-  csrfCookieName: string;
-  sameSite: SessionSameSite;
-  secure: boolean;
-  ttlSeconds: number | undefined;
-  sign: Signer;
-  issueCsrfToken(sessionId: string): Promise<string>;
-}): SessionCookies {
-  const { cookieName, csrfCookieName, sameSite, secure, ttlSeconds, sign } = args;
-  const clearedCsrf = serializeCookie(csrfCookieName, "", {
-      httpOnly: false,
-      maxAge: 0,
-      sameSite,
-      secure,
-    }),
-    clearedSession = serializeCookie(cookieName, "", { maxAge: 0, sameSite, secure });
-  return {
-    clearedCookies: (): SessionCookiePair => ({
-      csrfSetCookie: clearedCsrf,
-      setCookie: clearedSession,
-    }),
-    csrfCookieFor: async (
-      sessionId: string,
-      maxAge: number | undefined = ttlSeconds,
-    ): Promise<string> =>
-      serializeCookie(csrfCookieName, await args.issueCsrfToken(sessionId), {
-        httpOnly: false,
-        maxAge,
-        sameSite,
-        secure,
-      }),
-    sessionCookieFor: async (
-      sessionId: string,
-      maxAge: number | undefined = ttlSeconds,
-    ): Promise<string> =>
-      serializeCookie(cookieName, `${sessionId}.${await sign(`session:${sessionId}`)}`, {
-        maxAge,
-        sameSite,
-        secure,
-      }),
-  };
-}
-
-export function createCsrfVerifier(
-  signers: Signers,
-): (sessionId: string, token: string) => Promise<boolean> {
-  return (sessionId: string, token: string): Promise<boolean> =>
-    verifyAgainstSigners(signers, `csrf:${sessionId}`, token);
-}
-
-export function createSessionSigners(
-  secret: string,
-  previousSecrets: readonly string[] | undefined,
-): { sign: Signer; verifySigners: Signers } {
-  const sign = createSigner(secret);
-  return {
-    sign,
-    verifySigners: [sign, ...(previousSecrets ?? []).map((previous) => createSigner(previous))],
   };
 }

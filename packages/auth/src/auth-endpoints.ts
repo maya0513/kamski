@@ -1,192 +1,155 @@
+import { defineRequirement, json, type Endpoint, type Requirement } from "@kamski-js/backend";
 import { v, type Schema } from "@kamski-js/validation";
 import {
-  defineEndpoint,
-  defineRequirement,
-  json,
-  withResponse,
-  type Endpoint,
-  type InputOf,
-  type InputSpec,
-  type Requirement,
-  type RateLimitKeyInfo,
-  type RateLimitedErrors,
-} from "@kamski-js/backend";
-import {
-  assertRateLimitsOption,
-  authRateLimitDeclarations,
-  type AuthRateLimit,
+  assertNoSingularRateLimit,
+  defineAuthEndpoint,
+  toRateLimitDeclarations,
+  type AuthRateLimitOptions,
 } from "./rate-limit-options.ts";
+import { assertRequirementPair, type SessionContext } from "./session-requirements.ts";
+import type { SessionManager } from "./session.ts";
 
-import type { SessionContext, SessionManager } from "./session.ts";
+export type LoginRateLimitKey = "ip" | ((email: string) => Promise<string> | string);
 
-export interface LoginCredentials {
-  email: string;
-  password: string;
-}
-
-type LoginRateLimitKey<Ctx> = (
-  email: string,
-  ctx: Readonly<Ctx>,
-  info: RateLimitKeyInfo,
-) => Promise<string> | string;
-
-export type LoginRateLimit<Ctx> = AuthRateLimit<Ctx, LoginRateLimitKey<Ctx>>;
-
-export interface LoginEndpointOptions<
-  Ctx,
-  Principal,
-  SessionData,
-  Output,
-  Rate extends readonly LoginRateLimit<Ctx>[] | undefined = undefined,
-> {
+export interface LoginEndpointOptions<Ctx, Principal, Data, Output> {
   authenticate(
-    credentials: LoginCredentials,
+    credentials: { email: string; password: string },
     ctx: Readonly<Ctx>,
   ): Promise<Principal | null> | Principal | null;
   onFailure?(email: string, ctx: Readonly<Ctx>): Promise<void> | void;
   onSuccess?(email: string, principal: Principal, ctx: Readonly<Ctx>): Promise<void> | void;
   output: Schema<Output>;
-  path?: string;
+  path?: string | undefined;
   present(principal: Principal): Output;
-  rateLimits?: Rate;
-  session(principal: Principal): SessionData;
-  sessions: SessionManager<SessionData>;
+  rateLimits?: readonly AuthRateLimitOptions<Ctx, LoginRateLimitKey>[] | undefined;
+  session(principal: Principal): Data;
+  sessions: SessionManager<Data, Ctx, boolean>;
 }
 
 const loginInput = {
   body: v.object({
     email: v.email(),
-    password: v.string({ minLength: 1 }),
+    password: v.string({ maxLength: 1024, minLength: 1 }),
   }),
 };
 
-type LoginInputSpec = typeof loginInput;
-
-const invalidCredentialsSchema = v.object({ error: v.literal("invalid_credentials") });
-
-export type LoginEndpointErrors<Rate> = Rate extends readonly LoginRateLimit<never>[]
-  ? { 401: typeof invalidCredentialsSchema; 429: RateLimitedErrors[429] }
-  : { 401: typeof invalidCredentialsSchema };
-
-export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
-  options: LoginEndpointOptions<Ctx, Principal, SessionData, Output> & {
-    rateLimits?: undefined;
-  },
-): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<undefined>>;
-export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
-  options: LoginEndpointOptions<
-    Ctx,
-    Principal,
-    SessionData,
-    Output,
-    readonly LoginRateLimit<Ctx>[]
-  > & {
-    rateLimits: readonly LoginRateLimit<Ctx>[];
-  },
-): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<readonly LoginRateLimit<Ctx>[]>>;
-export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
-  options: LoginEndpointOptions<
-    Ctx,
-    Principal,
-    SessionData,
-    Output,
-    readonly LoginRateLimit<Ctx>[] | undefined
-  >,
-): Endpoint<LoginInputSpec, Output> {
-  const handler = async (
-    input: InputOf<LoginInputSpec>,
-    ctx: Readonly<Ctx>,
-  ): Promise<Output | Response | ReturnType<typeof withResponse<Output>>> => {
-    const { email, password } = input.body,
-      principal = await options.authenticate({ email, password }, ctx);
-    if (principal === null) {
-      await options.onFailure?.(email, ctx);
-      return json(401, { error: "invalid_credentials" });
-    }
-    await options.onSuccess?.(email, principal, ctx);
-    const { csrfSetCookie, setCookie } = await options.sessions.createSession(
-      options.session(principal),
+export function defineLoginEndpoint<Ctx, Principal, Data, Output>(
+  options: LoginEndpointOptions<Ctx, Principal, Data, Output>,
+): Endpoint {
+  assertNoSingularRateLimit("login endpoint", options);
+  const requestRequirement = defineRequirement<Request, Ctx>("login-request", async (request) => ({
+      ok: true,
+      value: request,
+    })),
+    rateLimits = toRateLimitDeclarations<typeof loginInput, Ctx, LoginRateLimitKey>(
+      options.rateLimits,
+      {
+        count: "failures",
+        defaultIsSession: false,
+        defaultKey: (input) =>
+          (input as { body: { email: string } }).body.email.trim().toLowerCase(),
+        keyFunction:
+          (key): ((input: never) => Promise<string>) =>
+          async (input) =>
+            key((input as { body: { email: string } }).body.email),
+        resetOnSuccess: true,
+      },
     );
-    return withResponse(options.present(principal), {
-      setCookie: [setCookie, csrfSetCookie],
-    });
-  };
-  const declaration = {
-    auth: "public" as const,
-    errors: { 401: invalidCredentialsSchema },
-    input: loginInput,
-    method: "POST" as const,
-    output: options.output,
-    path: options.path ?? "/api/login",
-  };
-  assertRateLimitsOption(options, "login endpoint");
-  if (options.rateLimits === undefined) {
-    return defineEndpoint(declaration, handler);
-  }
-  const rateLimits = authRateLimitDeclarations<LoginInputSpec, Ctx, LoginRateLimitKey<Ctx>>({
-    count: "failures",
-    keyFor: (rateLimit) => {
-      const loginKey = rateLimit.key;
-      return (
-        input: InputOf<LoginInputSpec>,
-        ctx: Readonly<Ctx>,
-        info: RateLimitKeyInfo,
-      ): Promise<string> | string =>
-        loginKey === undefined
-          ? input.body.email.trim().toLowerCase()
-          : loginKey(input.body.email, ctx, info);
-    },
-    rateLimits: options.rateLimits,
-    resetOnSuccess: true,
-  });
-  return defineEndpoint({ ...declaration, rateLimits }, handler);
-}
-
-export interface LogoutEndpointOptions<Ctx, SessionData> {
-  csrfRequirement: Requirement<true, Ctx>;
-  onLogout?(session: SessionContext<SessionData>, ctx: Readonly<Ctx>): Promise<void> | void;
-  path?: string;
-  sessionRequirement: Requirement<SessionContext<SessionData>, Ctx>;
-}
-
-export function defineLogoutEndpoint<Ctx, SessionData>(
-  options: LogoutEndpointOptions<Ctx, SessionData>,
-): Endpoint<InputSpec, { ok: true }> {
-  return defineEndpoint(
+  return defineAuthEndpoint(
     {
-      auth: { requires: [options.sessionRequirement, options.csrfRequirement] },
+      auth: { requires: [requestRequirement] },
+      errors: {
+        401: v.object({ error: v.literal("invalid_credentials") }),
+      },
+      input: loginInput,
       method: "POST",
-      output: v.object({ ok: v.literal(true) }),
-      path: options.path ?? "/api/logout",
+      output: options.output,
+      path: options.path ?? "/api/login",
+      rateLimits,
     },
-    async (_input, ctx: Readonly<Ctx>, [session]) => {
-      await options.onLogout?.(session, ctx);
-      await session.destroy();
-      return { ok: true as const };
+    async (
+      input: { body: { email: string; password: string } },
+      ctx: Readonly<Ctx>,
+      [request]: [Request],
+    ) => {
+      const principal = await options.authenticate(input.body, ctx);
+      if (principal === null) {
+        await options.onFailure?.(input.body.email, ctx);
+        return json(401, { error: "invalid_credentials" });
+      }
+      const presented = await options.sessions.destroyPresentedSession(request),
+        created = await options.sessions.createSession(options.session(principal));
+      await options.onSuccess?.(input.body.email, principal, ctx);
+      const response = json(200, options.present(principal));
+      if (presented !== null) {
+        response.headers.append("set-cookie", presented.setCookie);
+        response.headers.append("set-cookie", presented.csrfSetCookie);
+      }
+      response.headers.append("set-cookie", created.setCookie);
+      response.headers.append("set-cookie", created.csrfSetCookie);
+      return response;
     },
   );
 }
 
-export interface RoleRequirementOptions<SessionData, Role extends string> {
-  minimum: Role;
-  order: readonly Role[];
-  roleOf(session: SessionContext<SessionData>): Role;
+export interface LogoutEndpointOptions<Ctx, Data> {
+  csrfRequirement: Requirement<true, Ctx>;
+  onLogout?(session: SessionContext<Data>, ctx: Readonly<Ctx>): Promise<void> | void;
+  path?: string | undefined;
+  sessionRequirement: Requirement<SessionContext<Data>, Ctx>;
 }
 
-export function defineRoleRequirement<SessionData, Role extends string, Ctx = unknown>(
-  sessionRequirement: Requirement<SessionContext<SessionData>, Ctx>,
-  options: RoleRequirementOptions<SessionData, Role>,
-): Requirement<SessionContext<SessionData>, Ctx> {
-  const minimumRank = options.order.indexOf(options.minimum);
-  if (minimumRank === -1 || new Set(options.order).size !== options.order.length) {
+export function defineLogoutEndpoint<Ctx, Data>(
+  options: LogoutEndpointOptions<Ctx, Data>,
+): Endpoint {
+  assertRequirementPair(options.sessionRequirement, options.csrfRequirement, "logout endpoint");
+  return defineAuthEndpoint(
+    {
+      auth: { requires: [options.sessionRequirement, options.csrfRequirement] },
+      method: "POST",
+      output: v.object({ ok: v.boolean() }),
+      path: options.path ?? "/api/logout",
+    },
+    async (_input: unknown, ctx: Readonly<Ctx>, [session]: [SessionContext<Data>]) => {
+      try {
+        await options.onLogout?.(session, ctx);
+      } finally {
+        await session.destroy();
+      }
+      return { ok: true };
+    },
+  );
+}
+
+export interface RoleRequirementOptions<Data> {
+  minimum: string;
+  order: readonly string[];
+  roleOf(session: SessionContext<Data>): string;
+}
+
+export function defineRoleRequirement<Data, Ctx>(
+  sessionRequirement: Requirement<SessionContext<Data>, Ctx>,
+  options: RoleRequirementOptions<Data>,
+): Requirement<SessionContext<Data>, Ctx> {
+  if (sessionRequirement.kamskiKind !== "session") {
     throw new Error(
-      `role order must list each role once and include the minimum role ${JSON.stringify(options.minimum)}`,
+      "role requirement session dependency does not provide a session capability: declare it with sessionRequirement() on a session manager instance",
     );
   }
-  return defineRequirement(
+  const minimumIndex = options.order.indexOf(options.minimum);
+  if (minimumIndex === -1 || new Set(options.order).size !== options.order.length) {
+    throw new Error("role order must list each role once and include the minimum role");
+  }
+  const order = [...options.order];
+  return defineRequirement<
+    SessionContext<Data>,
+    Ctx,
+    readonly [Requirement<SessionContext<Data>, Ctx>]
+  >(
     `role:${options.minimum}`,
-    (_request, _ctx, [session]) => {
-      if (options.order.indexOf(options.roleOf(session)) < minimumRank) {
+    async (_request, _ctx, [session]) => {
+      const roleIndex = order.indexOf(options.roleOf(session));
+      if (roleIndex === -1 || roleIndex < minimumIndex) {
         return { ok: false, response: json(403, { error: "forbidden" }) };
       }
       return { ok: true, value: session };
@@ -195,7 +158,12 @@ export function defineRoleRequirement<SessionData, Role extends string, Ctx = un
       deps: [sessionRequirement],
       openapi: {
         description: `Requires the ${options.minimum} role or above.`,
-        responses: { 403: v.object({ error: v.literal("forbidden") }) },
+        responses: {
+          403: {
+            description: "Forbidden",
+            schema: v.object({ error: v.literal("forbidden") }),
+          },
+        },
       },
     },
   );

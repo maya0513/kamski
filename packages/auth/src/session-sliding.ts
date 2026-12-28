@@ -1,22 +1,12 @@
 export interface SlidingExpirationOptions {
-  renewWithinSeconds?: number | undefined;
   maxLifetimeSeconds?: number | undefined;
+  renewWithinSeconds?: number | undefined;
 }
 
 export interface ResolvedSlidingExpiration {
-  renewWithinMs: number;
   maxLifetimeMs: number | undefined;
+  renewWithinMs: number;
   ttlSeconds: number;
-}
-
-function assertSlidingTtl(ttlSeconds: number | undefined): number {
-  if (ttlSeconds !== undefined && typeof ttlSeconds !== "number") {
-    throw new TypeError("slidingExpiration requires a positive ttlSeconds");
-  }
-  if (ttlSeconds === undefined || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
-    throw new Error("slidingExpiration requires a positive ttlSeconds");
-  }
-  return ttlSeconds;
 }
 
 export function resolveSlidingExpiration(
@@ -26,59 +16,65 @@ export function resolveSlidingExpiration(
   if (sliding === undefined || sliding === false) {
     return undefined;
   }
-  const ttl = assertSlidingTtl(ttlSeconds);
-  const renewWithinSeconds = sliding === true ? ttl / 2 : (sliding.renewWithinSeconds ?? ttl / 2);
-  if (typeof renewWithinSeconds !== "number") {
-    throw new TypeError(
-      "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds",
-    );
+  const options = sliding === true ? {} : sliding;
+  if (ttlSeconds === undefined) {
+    throw new Error("slidingExpiration requires a positive ttlSeconds");
   }
+  if (typeof ttlSeconds !== "number") {
+    throw new TypeError("slidingExpiration requires a positive ttlSeconds");
+  }
+  if (!Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    throw new Error("slidingExpiration requires a positive ttlSeconds");
+  }
+  const renewWithinSeconds = options.renewWithinSeconds ?? ttlSeconds / 2;
   if (
-    !Number.isFinite(renewWithinSeconds) ||
-    renewWithinSeconds <= 0 ||
-    renewWithinSeconds >= ttl
+    typeof renewWithinSeconds !== "number" ||
+    !(renewWithinSeconds > 0) ||
+    !(renewWithinSeconds < ttlSeconds)
   ) {
-    throw new Error(
-      "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds",
-    );
+    const message =
+      "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds";
+    if (typeof renewWithinSeconds !== "number") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
   }
-  const maxLifetimeSeconds = sliding === true ? undefined : sliding.maxLifetimeSeconds;
-  if (maxLifetimeSeconds !== undefined && typeof maxLifetimeSeconds !== "number") {
-    throw new TypeError("slidingExpiration maxLifetimeSeconds must be greater than ttlSeconds");
-  }
+  const { maxLifetimeSeconds } = options;
   if (
     maxLifetimeSeconds !== undefined &&
-    (!Number.isFinite(maxLifetimeSeconds) || maxLifetimeSeconds <= ttl)
+    (typeof maxLifetimeSeconds !== "number" ||
+      !Number.isFinite(maxLifetimeSeconds) ||
+      !(maxLifetimeSeconds > ttlSeconds))
   ) {
-    throw new Error("slidingExpiration maxLifetimeSeconds must be greater than ttlSeconds");
+    const message = "slidingExpiration maxLifetimeSeconds must be greater than ttlSeconds";
+    if (typeof maxLifetimeSeconds !== "number") {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
   }
   return {
     maxLifetimeMs: maxLifetimeSeconds === undefined ? undefined : maxLifetimeSeconds * 1000,
     renewWithinMs: renewWithinSeconds * 1000,
-    ttlSeconds: ttl,
+    ttlSeconds,
   };
 }
 
-function sessionCreatedAtMs(id: string): number | undefined {
-  const dot = id.indexOf(".");
-  if (dot <= 0 || dot === id.length - 1) {
-    return undefined;
-  }
-  const prefix = id.slice(0, dot);
-  if (!/^\d+$/u.test(prefix)) {
-    return undefined;
+export function capRemainingMsAt(sessionId: string, maxLifetimeMs: number, now: number): number {
+  const dot = sessionId.indexOf("."),
+    prefix = dot === -1 ? "" : sessionId.slice(0, dot),
+    suffix = dot === -1 ? "" : sessionId.slice(dot + 1);
+  if (!/^[0-9]+$/u.test(prefix) || suffix === "") {
+    return 0;
   }
   const createdAt = Number(prefix);
-  return Number.isSafeInteger(createdAt) && createdAt > 0 ? createdAt : undefined;
+  if (!Number.isSafeInteger(createdAt) || createdAt === 0) {
+    return 0;
+  }
+  return createdAt + maxLifetimeMs - now;
 }
 
-export function capRemainingMsAt(id: string, capMs: number, now: number): number {
-  const createdAt = sessionCreatedAtMs(id);
-  return createdAt === undefined ? 0 : createdAt + capMs - now;
-}
-
-export function capRemainingMs(id: string, capMs: number): number {
-  return capRemainingMsAt(id, capMs, Date.now());
+export function capRemainingMs(sessionId: string, maxLifetimeMs: number): number {
+  return capRemainingMsAt(sessionId, maxLifetimeMs, Date.now());
 }
 
 export type SessionReadDecision =
@@ -93,23 +89,20 @@ export function sessionReadDecision(args: {
   remainingMs: number | undefined;
   sliding: ResolvedSlidingExpiration | undefined;
 }): SessionReadDecision {
-  const { alreadyRenewed, expiresAt, now, remainingMs, sliding } = args;
-  if (remainingMs !== undefined && remainingMs <= 0) {
+  if (args.remainingMs !== undefined && args.remainingMs <= 0) {
     return { kind: "cap-exceeded" };
   }
   if (
-    sliding === undefined ||
-    expiresAt === undefined ||
-    expiresAt - now > sliding.renewWithinMs ||
-    alreadyRenewed
+    args.sliding === undefined ||
+    args.alreadyRenewed ||
+    args.expiresAt === undefined ||
+    args.expiresAt - args.now > args.sliding.renewWithinMs
   ) {
     return { kind: "keep" };
   }
-  return {
-    kind: "renew",
-    ttlSeconds:
-      remainingMs === undefined
-        ? sliding.ttlSeconds
-        : Math.min(sliding.ttlSeconds, remainingMs / 1000),
-  };
+  const ttlSeconds =
+    args.remainingMs === undefined
+      ? args.sliding.ttlSeconds
+      : Math.min(args.sliding.ttlSeconds, args.remainingMs / 1000);
+  return { kind: "renew", ttlSeconds };
 }
