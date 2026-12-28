@@ -43,7 +43,7 @@ describe("requirement instance wiring", () => {
       defineRoleRequirement(plain as never, {
         minimum: "member",
         order: ["viewer", "member"],
-        roleOf: (session) => session.data.userId,
+        roleOf: (session: { data: SessionData }) => session.data.userId,
       }),
     ).toThrow("does not provide a session");
   });
