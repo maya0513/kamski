@@ -31,12 +31,12 @@
     "@expo-google-fonts/zen-kaku-gothic-new": "0.4.2",
     "@kamski-js/cli": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
-    "cf": "^1.1.0",
+    "cf": "^1.4.0",
     "happy-dom": "^21.0.4",
     "preact-render-to-string": "^6.8.4",
     "typescript": "^7.1.2",
     "vite-plus": "^1.12.0",
     "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.177.0"
   }
 }

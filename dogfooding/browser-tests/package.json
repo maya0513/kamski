@@ -1,7 +1,7 @@
 {
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
-    "axe-core": "4.11.0",
+    "@playwright/test": "^1.66.1",
+    "axe-core": "4.14.1",
     "typescript": "^7.1.2"
   },
   "name": "@kamski-dogfooding/browser-tests",

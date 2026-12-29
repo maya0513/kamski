@@ -24,9 +24,9 @@
     "release:dry-run": "node scripts/release.ts publish --dry-run"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "autocannon": "^9.0.0",
-    "tla": "0.0.21",
+    "tla": "0.0.33",
     "typescript": "^7.1.2",
     "vite-plus": "^1.12.0"
   },
