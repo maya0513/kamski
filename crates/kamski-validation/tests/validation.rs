@@ -237,3 +237,45 @@ fn issue_json_shape() {
         })
     );
 }
+
+#[test]
+fn array_pattern_and_reference_issue_messages_and_params() {
+    let short = validate(&array(string()).min_length(2).unwrap(), &json!(["x"])).unwrap_err();
+    assert_eq!(short.len(), 1);
+    assert_eq!(short[0].code, "array_too_short");
+    assert_eq!(short[0].message, "value must contain at least 2 items");
+    assert_eq!(
+        Value::Object(short[0].params.clone()),
+        json!({ "field": "value", "minLength": 2 })
+    );
+    let long = validate(&array(string()).max_length(1).unwrap(), &json!(["x", "y"])).unwrap_err();
+    assert_eq!(long.len(), 1);
+    assert_eq!(long[0].code, "array_too_long");
+    assert_eq!(long[0].message, "value must contain at most 1 items");
+    assert_eq!(
+        Value::Object(long[0].params.clone()),
+        json!({ "field": "value", "maxLength": 1 })
+    );
+    let patterned = validate(&string().pattern("^a").unwrap(), &json!("bca")).unwrap_err();
+    assert_eq!(patterned.len(), 1);
+    assert_eq!(patterned[0].code, "pattern_mismatch");
+    assert_eq!(
+        patterned[0].message,
+        "value does not match the required format"
+    );
+    assert_eq!(
+        Value::Object(patterned[0].params.clone()),
+        json!({ "field": "value" })
+    );
+    let reference = validate(&reference("halls").unwrap(), &json!(1)).unwrap_err();
+    assert_eq!(reference.len(), 1);
+    assert_eq!(reference[0].code, "not_a_reference");
+    assert_eq!(
+        reference[0].message,
+        "value must be the id of an entry in the halls collection"
+    );
+    assert_eq!(
+        Value::Object(reference[0].params.clone()),
+        json!({ "field": "value", "collection": "halls" })
+    );
+}

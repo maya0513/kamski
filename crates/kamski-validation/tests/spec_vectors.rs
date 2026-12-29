@@ -248,7 +248,7 @@ fn vector_1_8_message_catalog() {
             p
         })
         .unwrap(),
-        "name must be one of text/plain, image/png"
+        "name must be a file of one of these types: text/plain, image/png"
     );
 }
 

@@ -66,12 +66,7 @@ fn check(
             if let Some(pattern) = pattern
                 && !pattern_matches(pattern, s)
             {
-                push(
-                    issues,
-                    path,
-                    "pattern_mismatch",
-                    &[("pattern", json!(pattern))],
-                );
+                push(issues, path, "pattern_mismatch", &[]);
                 ok = false;
             }
             ok.then(|| value.clone())
@@ -248,10 +243,15 @@ fn check(
             }
         }
         Schema::File { max_size, types } => check_file(*max_size, types, value, path, issues),
-        Schema::Reference { .. } => match value.as_str() {
+        Schema::Reference { collection } => match value.as_str() {
             Some(id) if !id.trim().is_empty() => Some(value.clone()),
             _ => {
-                push(issues, path, "not_a_reference", &[]);
+                push(
+                    issues,
+                    path,
+                    "not_a_reference",
+                    &[("collection", json!(collection))],
+                );
                 None
             }
         },
