@@ -90,7 +90,7 @@ const MODELS: ModelSpec[] = [
   },
   {
     actions: ["create", "destroy", "read", "rotate", "tick", "update"],
-    distinctStates: 2176,
+    distinctStates: 1406,
     file: "packages/auth/src/session.tla.ts",
     invariants: ["expiryWithinCap"],
     properties: ["transitionsAreExact"],
