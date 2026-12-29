@@ -278,6 +278,7 @@ export default definePasswordResetRequestEndpoint<AppCtx, User>({
   findUser: (email, ctx) => ctx.users.find((user) => normalizeEmail(user.email) === normalizeEmail(email)),
   mail: (user, link) => ({
     body: `Hello ${user.name}, reset your password: ${link}`,
+    html: `<p>Reset your password: <a href="${link}">Reset your password</a></p>`,
     subject: "Reset your password",
   }),
   rateLimits: [
@@ -345,7 +346,7 @@ export default definePasswordChangeEndpoint<AppCtx, SessionData>({
 
 store 契約は、要求する原子性を名前で明示します。パスワード再設定 store は `atomicity: "transactional"` を宣言し、`issueReplacingPreviousAndEnqueueingMailAtomically` と `redeemClaimingTokenUpdatingPasswordAndEpochAtomically` を提供します。これらを原子的にできない store は、単一プロセスのメモリ store を含め、黙って弱められるのではなく拒否されます。発行は、そのユーザーの以前のトークンをすべて無効化し、新しいトークンを記録し、メールを outbox に挿入するまでを1つのトランザクションで行います。引き換えは、トークンの claim、そのユーザーの他のトークンの無効化、新しいパスワードハッシュの書き込み、credential epoch の増加を1つのトランザクションで行うので、引き換えに勝つのはちょうど1つだけで、既存セッションは古いバージョンを見ることになります。トークンはプラットフォームの CSPRNG による32バイトで、単回使用・期限付きであり、保存されるのは SHA-256 ハッシュだけです。credential テーブルはアプリのもののままです。store 宣言はそのテーブル名と、ユーザーID・パスワードハッシュ・epoch の各カラム、そして最初の再設定前に credential が持つ epoch を名指しします。
 
-メール outbox は、再設定を除いた同じ契約です。`insertIfAbsent` は呼び出し側が選んだ冪等キーの下にメッセージを記録し、同じキーを再び挿入すると2つ目ではなく既存のエントリが返ります。メールの原因となった業務更新と同一トランザクションで outbox 行を挿入することがこのパターンの要点です。両方がコミットされるか、どちらもされず、配送は後から relay が行います。store は `atomicity: "transactional"` か `"single-process"` を宣言します。メモリ store は単一プロセスのもので、原子的に claim できない store は拒否されます。
+メール outbox は、再設定を除いた同じ契約です。`insertIfAbsent` は呼び出し側が選んだ冪等キーの下にメッセージを記録し、同じキーを再び挿入すると2つ目ではなく既存のエントリが返ります。メールの原因となった業務更新と同一トランザクションで outbox 行を挿入することがこのパターンの要点です。両方がコミットされるか、どちらもされず、配送は後から relay が行います。store は `atomicity: "transactional"` か `"single-process"` を宣言します。メモリ store は単一プロセスのもので、原子的に claim できない store は拒否されます。メッセージは必須のテキスト `body` を持ち、その代替として `html` を添えられます。`multipart/alternative` と同じ形で、送信者は両方を受け取り、どちらか一方から他方が生成されることはなく、html だけのメールは受け付けません。再設定エンドポイントの `mail` 宣言も同じ組を返します。
 
 配送は、宣言されたポリシーの上の relay です。
 
@@ -363,7 +364,7 @@ export const mailOutboxPolicy = defineMailOutboxPolicy({
 await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
 ```
 
-relay は期限の来たエントリを lease の下で claim するので、lease が生きている間は2つの relay が同じエントリを送ることはなく、結果を記録できるのは lease の保持者だけです。失敗した試行は試行ごとに倍になる `backoffBaseMs`（上限 `backoffMaxMs`）だけ待ち、試行回数の予算を使い切るとエントリは dead letter になります。dead letter は本文が保存されている間、同じ冪等キーで再投入できます。送信者はメッセージと一緒に冪等キーを受け取ります。配送は at-least-once だからです。遅い送信の途中で lease が切れたり、送信後・記録前にプロセスが死んだりすると、relay は再び送ります。メールプロバイダが重複排除できる場合はキーを渡してください。`bodyRetention` は保存された本文の扱いを宣言します。`"clear-on-terminal"` は送信・dead・キャンセルの時点で消し、`"clear-on-sent"` は調査のために dead letter とキャンセルでは残し、`"retain"` は常時残します。再設定リンクのような秘密を含むメールは `"clear-on-terminal"` を宣言します。relay の guard は、後の変更に置き換えられたメールについて、claim したエントリを送信せずキャンセルできます。期限が来ていてフィールドがテーブルスキーマに合わない行は配送失敗ではなく壊れた行です。`claimDue` はその行を、行を特定するエラーを `last_error` に記録した dead letter として隔離し、読める claim 済みエントリを壊れた行のメッセージと一緒に返します。relay は claim の残りを配送してから、隔離した各行を id・冪等キー・rowid で名指しし、直すか削除すべきテーブルを示す例外を投げます。そのため毒行1つで relay 全体や後続のメールが止まることはなく、次の relay は進みます。壊れた行自体を読む場合、たとえば `list` 経由では、その行を直すか削除するまで行を特定する例外が投げられます。パスワード再設定の引き換えが読み戻す壊れた credential 行も、同じく行を特定する形で名指しされます。
+relay は期限の来たエントリを lease の下で claim するので、lease が生きている間は2つの relay が同じエントリを送ることはなく、結果を記録できるのは lease の保持者だけです。失敗した試行は試行ごとに倍になる `backoffBaseMs`（上限 `backoffMaxMs`）だけ待ち、試行回数の予算を使い切るとエントリは dead letter になります。dead letter は本文が保存されている間、同じ冪等キーで再投入できます。送信者はメッセージと一緒に冪等キーを受け取ります。配送は at-least-once だからです。遅い送信の途中で lease が切れたり、送信後・記録前にプロセスが死んだりすると、relay は再び送ります。メールプロバイダが重複排除できる場合はキーを渡してください。`bodyRetention` は保存された本文と html 代替の扱いを宣言します。`"clear-on-terminal"` は送信・dead・キャンセルの時点で消し、`"clear-on-sent"` は調査のために dead letter とキャンセルでは残し、`"retain"` は常時残します。再設定リンクのような秘密を含むメールは `"clear-on-terminal"` を宣言します。relay の guard は、後の変更に置き換えられたメールについて、claim したエントリを送信せずキャンセルできます。期限が来ていてフィールドがテーブルスキーマに合わない行は配送失敗ではなく壊れた行です。`claimDue` はその行を、行を特定するエラーを `last_error` に記録した dead letter として隔離し、読める claim 済みエントリを壊れた行のメッセージと一緒に返します。relay は claim の残りを配送してから、隔離した各行を id・冪等キー・rowid で名指しし、直すか削除すべきテーブルを示す例外を投げます。そのため毒行1つで relay 全体や後続のメールが止まることはなく、次の relay は進みます。壊れた行自体を読む場合、たとえば `list` 経由では、その行を直すか削除するまで行を特定する例外が投げられます。パスワード再設定の引き換えが読み戻す壊れた credential 行も、同じく行を特定する形で名指しされます。
 
 SQLite と D1 の実装は `@kamski-js/stores/sqlite` と `@kamski-js/stores/d1` に `createSqliteMailOutboxStore`、`createSqlitePasswordResetStore`、`createSqlitePasswordChangeStore`、`createD1MailOutboxStore`、`createD1PasswordResetStore`、`createD1PasswordChangeStore` として入っています。SQLite store は `path` か、包むデータベースがメモリ上（`"process"`）かこのマシンのファイル（`"host"`）かを宣言する `createSqliteDriver(db, scope)` による共有 `driver` を取るので、outbox、再設定トークン、アプリの credential テーブルを1つのデータベースファイルと1つのトランザクションに置けます。D1 では原子的な操作はそれぞれ1つの `batch` であり、D1 はそれを isolate をまたいで単一トランザクションとして実行します。フレームワークのテーブルは `kamski_mail_outbox` と `kamski_password_reset_tokens` で、無ければ作られます。
 
