@@ -59,10 +59,6 @@
     "reason": "等価: bumpKvGenerationでrawがnullのときNumber(null)=0はstored>=base判定で弾かれてcurrentがbaseになるため、storedのnull判定をfalseにしてもcurrentは変わらない",
     "where": "src/page-cache-store-kv.ts:164:14 raw === null -> false"
   },
-  "192nt26b5fk": {
-    "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-d1.ts:77:20 \"password_reset\" -> \"\""
-  },
   "1993cqbn3ad": {
     "reason": "等価: getのcatchでentryは既にundefinedのため、catchを空にしても返すentryは変わらない",
     "where": "src/session-store-d1.ts:51:19 { entry = undefined; } -> {}"
@@ -114,10 +110,6 @@
   "1gw27xeql5l": {
     "reason": "等価: tagIndexに空のSetが残ってもinvalidateTagsは空集合を走査するだけで、setで同じtagへ再追加されるため、空Setの削除有無は観測結果を変えない",
     "where": "src/page-cache-store.ts:168:11 keys?.size === 0 -> false"
-  },
-  "1gzblyhefld": {
-    "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-d1.ts:99:20 \"password_change\" -> \"\""
   },
   "1gzognrunp3": {
     "reason": "等価: listAllKeysの余分なnameはpruneKvTagIndexでkv.getがnullを返して戻るかgeneration走査でrawがnullのため飛ばされ、削除・書き換え対象にならない",
@@ -287,10 +279,6 @@
     "reason": "等価: importKeyのcache有無とextractableは同じkey materialから同じAES-GCM鍵を作るだけで、CryptoKey自体は公開されないため、encodeとdecodeの結果は変わらない",
     "where": "src/store-encryption.ts:121:7 imported.set(key, pending); -> ;"
   },
-  "24lnntktcty": {
-    "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-sqlite.ts:94:30 \"password_reset\" -> \"\""
-  },
   "25qmlt2bfsk": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、getのdecodeStoredPageがexpires_atを独立に判定するため、sweepの有無や頻度はget・setの結果を変えない",
     "where": "src/page-cache-store-sqlite.ts:170:11 tracker.reset( driver.prepare(\"SELECT MIN(expires_at) AS ea… -> ;"
@@ -311,10 +299,6 @@
     "reason": "等価: addToKvTagIndexでrawがnullのときindex.keysは空でkey追加により長さが変わるため、unchanged判定のraw!==nullをtrueにしても書き換え判定は変わらない",
     "where": "src/page-cache-store-kv.ts:237:7 raw !== null -> true"
   },
-  "27v09blcut4": {
-    "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-sqlite.ts:124:30 \"password_change\" -> \"\""
-  },
   "2858pgxphp2": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、claimのexisting.expires_at判定・peekのexpires_at判定が期限を独立に判定し、cap退避はexpires_at昇順で期限切れ行を先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの結果を変えない",
     "where": "src/endpoint-idempotency-store-sqlite.ts:53:13 tracker.isDue(now) -> false"
@@ -322,10 +306,6 @@
   "28x94ec3eeq": {
     "reason": "等価: createStoreValueCodecは生成時にassertSecretSpecでsecretを検証し、SecretSpecはreadonlyのため、resolveKeys内の再検証を消してもencodeとdecodeの結果は変わらない",
     "where": "src/store-encryption.ts:93:11 assertSecretSpec(declaration.secret); -> ;"
-  },
-  "28yhxv7bs3y": {
-    "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-d1.ts:55:50 \"mail_outbox\" -> \"\""
   },
   "28ywmoh2vj2": {
     "reason": "等価: decodeStoredPageでdecodedがundefinedのときdecodeCachedPageRow(undefined, expiresAt)もtypeof判定でundefinedを返すため、条件をfalseにしても結果は変わらない",
@@ -382,10 +362,6 @@
   "2f3jk7krhce": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、getとupdateIfPresentのexpires_at判定が期限を独立に判定するため、sweepの有無や頻度はget・set・updateIfPresentの結果を変えない",
     "where": "src/session-store-d1.ts:105:11 updated -> false"
-  },
-  "2g994h6sze9": {
-    "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-sqlite.ts:65:30 \"mail_outbox\" -> \"\""
   },
   "2p8aa6x7oz": {
     "reason": "等価: peekで空になったwindowを削除しなくてもmakeRoomが空windowを先に掃除し、consumeとpeekは空stateから同じdecisionを出すため、観測結果は変わらない",
