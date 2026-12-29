@@ -171,16 +171,13 @@ function visit(
       );
     }
   }
-  if (node.type === "CallExpression") {
+  if (node.type === "CallExpression" || node.type === "NewExpression") {
     const callee = unwrapChain(nodeOf(node.callee));
     if (callee?.type === "MemberExpression") {
       const { object } = memberParts(callee);
       const name = propertyName(callee);
       if (isImportMeta(object) && (name === "glob" || name === "globEager")) {
         checkGlob(state, node);
-      }
-      if (isGlobalObject(object) && (name === "eval" || name === "Function")) {
-        failCodegen(state, name);
       }
     }
   }
@@ -191,8 +188,8 @@ function visit(
     }
     const { object } = memberParts(node);
     const name = propertyName(node);
-    if (isGlobalObject(object) && name === "eval") {
-      failCodegen(state, "eval");
+    if (isGlobalObject(object) && (name === "eval" || name === "Function")) {
+      failCodegen(state, name);
     }
   }
   if (node.type === "VariableDeclarator") {
@@ -216,9 +213,13 @@ function visit(
         parent.computed !== true) ||
       ((parent.type === "Property" ||
         parent.type === "MethodDefinition" ||
-        parent.type === "PropertyDefinition") &&
+        parent.type === "PropertyDefinition" ||
+        parent.type === "TSMethodSignature" ||
+        parent.type === "TSPropertySignature" ||
+        parent.type === "ImportAttribute") &&
         parentKey === "key" &&
         parent.computed !== true) ||
+      (parent.type === "TSEnumMember" && parentKey === "id") ||
       parent.type === "ImportSpecifier" ||
       parent.type === "ImportDefaultSpecifier" ||
       parent.type === "ImportNamespaceSpecifier" ||
