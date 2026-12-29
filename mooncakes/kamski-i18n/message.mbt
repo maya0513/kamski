@@ -5,7 +5,7 @@
 /// styles. A parse error names the reason; a type mismatch at render
 /// time is an error, never a coerced guess. The simple format is a
 /// separate declared mode and is never read as ICU.
-enum MessagePart {
+priv enum MessagePart {
   TextPart(String)
   ArgPart(String)
   NumberPart(String, NumberStyle)
@@ -16,13 +16,13 @@ enum MessagePart {
 }
 
 ///|
-enum PluralSelector {
+priv enum PluralSelector {
   ExactSelector(Double)
   CategorySelector(String)
 }
 
 ///|
-struct MessageParser {
+priv struct MessageParser {
   chars : Array[Char]
   mut pos : Int32
   location : String

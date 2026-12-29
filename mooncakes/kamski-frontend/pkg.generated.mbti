@@ -233,8 +233,6 @@ pub struct LayoutDecl {
   wrap : (Html) -> Html
 }
 
-type LoadOutcome
-
 pub(all) enum LoadResult {
   PropsResult(@json.Json, Array[String])
   NotFoundResult
@@ -319,10 +317,6 @@ pub(all) enum RenderMode {
   ServerRender
   ClientRender
 }
-
-type RenderedContent
-
-type RequestMode
 
 pub(all) struct SitemapDecl {
   paths : Array[String]

@@ -213,7 +213,7 @@ fn plural_category_builtin(
 
 ///|
 /// Civil date and time in UTC from epoch milliseconds.
-struct Civil {
+priv struct Civil {
   year : Int64
   month : Int64
   day : Int64

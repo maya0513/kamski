@@ -8,11 +8,6 @@ fn[T] must(result : Result[T, @validation.DeclarationError]) -> T {
 }
 
 ///|
-fn str(value : String) -> @json.Json {
-  @json.Json::string(value)
-}
-
-///|
 fn obj(pairs : Array[(String, @json.Json)]) -> @json.Json {
   @validation.json_object(pairs)
 }
@@ -253,7 +248,7 @@ async test "RV-04 middleware order, next once, short-circuit, panic" {
       ),
     ),
   )
-  short_builder.middleware(async fn(_, _) {
+  short_builder.middleware(fn(_, _) {
     @core.Response::error_json(403, "forbidden")
   })
   let short_app = must(short_builder.build())
@@ -280,7 +275,7 @@ async test "RV-04 middleware order, next once, short-circuit, panic" {
       response
     }
   })
-  panic_builder.middleware(async fn(_, _) {
+  panic_builder.middleware(fn(_, _) raise {
     @backend.raise_failure("boom")
   })
   let panic_app = must(panic_builder.build())

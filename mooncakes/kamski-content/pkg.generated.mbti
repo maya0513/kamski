@@ -134,8 +134,6 @@ pub(all) struct FeedItem {
   author : String?
 }
 
-type InlineState
-
 pub(all) struct ReferenceField {
   field : String
   collection : String

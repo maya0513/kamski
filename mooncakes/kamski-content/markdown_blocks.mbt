@@ -22,9 +22,8 @@ fn heading_level(line : String) -> Int32 {
 fn is_hr(line : String) -> Bool {
   let trimmed = trim_ws(line)
   ["---", "***", "___"].contains(trimmed) ||
-  (trimmed.length() > 3 &&
-    trimmed.all(fn(c) { c == '-' }) ||
-    trimmed.length() > 3 && trimmed.all(fn(c) { c == '*' }))
+  ((trimmed.length() > 3 && trimmed.all(fn(c) { c == '-' })) ||
+    (trimmed.length() > 3 && trimmed.all(fn(c) { c == '*' })))
 }
 
 ///|

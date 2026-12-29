@@ -5,7 +5,7 @@
 /// layout scope match; anything else is a full document that says
 /// so. The page cache serves only document responses for cache-
 /// declared server pages, and a nonce source makes the cache inert.
-enum RequestMode {
+priv enum RequestMode {
   DocumentMode
   SwapMode
   SpaMode

@@ -33,14 +33,14 @@ fn json_string(value : @json.Json?) -> String? {
 }
 
 ///|
-struct Hall {
+priv struct Hall {
   id : String
   name : String
   capacity : Int32
 }
 
 ///|
-struct Booking {
+priv struct Booking {
   id : String
   hall_id : String
   user_id : String

@@ -53,7 +53,7 @@ fn neutralize_raw_html(html : String) -> String {
 }
 
 ///|
-struct InlineState {
+priv struct InlineState {
   allow_raw_html : Bool
   footnotes : Array[String]
 }

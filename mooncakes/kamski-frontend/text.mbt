@@ -121,7 +121,7 @@ fn percent_encode_segment(text : String) -> String {
   let out : Array[String] = []
   for byte in @utf8.encode(text) {
     let value = byte.to_int()
-    let c = Char::from_int(value)
+    let c = value.unsafe_to_char()
     if c.is_ascii_alphabetic() ||
       c.is_ascii_digit() ||
       c == '-' ||

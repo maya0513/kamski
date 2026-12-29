@@ -14,10 +14,6 @@ pub async fn halls_app(secret~ : Bytes, site? : @kamski-core.SiteOrigin?, origin
 // Errors
 
 // Types and methods
-type Booking
-
-type Hall
-
 pub struct HallsApp {
   app : @kamski-runtime.App
 }

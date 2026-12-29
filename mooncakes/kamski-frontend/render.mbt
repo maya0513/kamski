@@ -14,7 +14,7 @@ pub fn frontend_context(now_ms~ : Int64) -> FrontendContext {
 }
 
 ///|
-enum LoadOutcome {
+priv enum LoadOutcome {
   LoadedProps(@json.Json, Array[String])
   LoadNotFound
   LoadRedirect(String, Int32)
@@ -55,7 +55,7 @@ fn run_load(
 }
 
 ///|
-struct RenderedContent {
+priv struct RenderedContent {
   head : MergedHead
   content : Html
   wrapped : Html

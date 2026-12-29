@@ -44,8 +44,6 @@ pub fn Catalog::resolve_locale(Self, String) -> Result[Locale, @kamski-validatio
 
 type CatalogEntry
 
-type Civil
-
 #derive(Eq, @debug.Debug)
 pub(all) enum DateStyle {
   ShortStyle
@@ -94,10 +92,6 @@ pub(all) enum MessageFormatKind {
   SimpleFormat
 }
 
-type MessageParser
-
-type MessagePart
-
 #derive(Eq, @debug.Debug)
 pub(all) enum MissingPolicy {
   MissingError
@@ -111,8 +105,6 @@ pub(all) enum NumberStyle {
   IntegerStyle
   PercentStyle
 }
-
-type PluralSelector
 
 #derive(Eq, @debug.Debug)
 pub(all) enum TextDirection {

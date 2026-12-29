@@ -5,7 +5,7 @@
 /// used as key material never reaches the store raw.
 
 ///|
-fn email_key(context : @backend.KeyContext) -> Result[String, String] raise {
+fn email_key(context : @backend.KeyContext) -> Result[String, String] {
   let body = @validation.json_field(context.input, "body")
   match json_string(body.bind(fn(b) { @validation.json_field(b, "email") })) {
     Some(email) => Ok("email:" + normalize_email(email))
@@ -47,7 +47,7 @@ pub fn login_rate_limits(
       store,
       10,
       900L,
-      @backend.RateKey::CustomKey(email_key),
+      @backend.RateKey::CustomKey(fn(context) { email_key(context) }),
       @backend.RateCounting::CountFailures,
       true,
     ),
@@ -71,7 +71,7 @@ pub fn reset_request_rate_limits(
       store,
       5,
       3600L,
-      @backend.RateKey::CustomKey(email_key),
+      @backend.RateKey::CustomKey(fn(context) { email_key(context) }),
       @backend.RateCounting::CountRequests,
       false,
     ),
