@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { canonicalLocaleTag, validateI18nConfig } from "./config.ts";
+import { formatDate, formatList, formatRelativeTime } from "./format.ts";
 import { formatIcuMessage, parseIcuMessage } from "./icu.ts";
 import { checkDictionaries, createTranslator } from "./message.ts";
 
@@ -220,5 +221,158 @@ describe("mutation selection anchors", () => {
         dictionaries: { en: { a: "{count" }, ja: { a: "{count", "validation.required": "{field" } },
       }),
     ).toEqual([]);
+  });
+});
+
+describe("config shape and messagesDir", () => {
+  it("rejects a function config and accepts a drive-like later segment", () => {
+    expect(() => validateI18nConfig(() => undefined, "en")).toThrow(TypeError);
+    expect(() => validateI18nConfig(() => undefined, "en")).toThrow("i18n must be an object");
+    expect(validateI18nConfig({ locales: ["en"], messagesDir: "aC:/x" }, "en").messagesDir).toBe(
+      "aC:/x",
+    );
+  });
+});
+
+describe("formatter cache keys", () => {
+  it("keeps date, relative time, and list formatters apart by locale", () => {
+    const date = new Date("2026-01-02T03:04:05Z");
+    expect(formatDate("en-US", date, { dateStyle: "full", timeZone: "UTC" })).toBe(
+      "Friday, January 2, 2026",
+    );
+    expect(formatDate("ja-JP", date, { dateStyle: "full", timeZone: "UTC" })).toContain("2026");
+    expect(formatDate("ja-JP", date, { dateStyle: "full", timeZone: "UTC" })).not.toContain(
+      "Friday",
+    );
+    expect(formatRelativeTime("en", -1, { numeric: "auto", unit: "day" })).toBe("yesterday");
+    expect(formatRelativeTime("ja", -1, { numeric: "auto", unit: "day" })).toBe("昨日");
+    expect(formatList("en", ["a", "b"])).toBe("a and b");
+    expect(formatList("ja", ["a", "b"])).toBe("a、b");
+  });
+});
+
+describe("ICU parsing edges", () => {
+  it("reads selectors without surrounding spaces and two-digit offsets", () => {
+    expect(formatIcuMessage("en", "{n, plural, other{x}}", { n: 2 })).toBe("x");
+    expect(formatIcuMessage("en", "{n, plural, offset:12 other {#}}", { n: 20 })).toBe("8");
+  });
+
+  it("names the exact character for unclosed styles and options", () => {
+    expect(() => parseIcuMessage("{n, number, integer")).toThrow(
+      "invalid message at character 19: unclosed argument",
+    );
+    expect(() => parseIcuMessage("{n, plural, other}")).toThrow(
+      'invalid message at character 17: option "other" of n must start with {',
+    );
+    expect(() => parseIcuMessage("{n, plural, other")).toThrow(
+      'invalid message at character 17: option "other" of n must start with {',
+    );
+  });
+
+  it("uppercases currency styles and keeps select nodes offset-free", () => {
+    expect(parseIcuMessage("{price, number, currency/eur}")).toEqual([
+      { kind: "number", name: "price", style: { currency: "EUR", kind: "currency" } },
+    ]);
+    expect(parseIcuMessage("{kind, select, a {A} other {B}}")).toEqual([
+      {
+        kind: "select",
+        name: "kind",
+        options: {
+          all: [
+            { message: [{ kind: "text", value: "A" }], selector: "a" },
+            { message: [{ kind: "text", value: "B" }], selector: "other" },
+          ],
+          other: { message: [{ kind: "text", value: "B" }], selector: "other" },
+        },
+      },
+    ]);
+  });
+});
+
+describe("dictionary checks", () => {
+  const icu = validateI18nConfig({ locales: ["en", "ja"], messageFormat: "icu" }, "en");
+  const simple = validateI18nConfig({ locales: ["en", "ja"] }, "en");
+
+  it("compares placeholders at the top level and inside choices", () => {
+    expect(() =>
+      checkDictionaries({
+        config: icu,
+        dictionaries: { en: { hello: "Hello {name}" }, ja: { hello: "こんにちは {other}" } },
+      }),
+    ).toThrow("must use the same placeholders");
+    expect(() =>
+      checkDictionaries({
+        config: icu,
+        dictionaries: {
+          en: { notes: "{n, plural, other {{name} and {count}}}" },
+          ja: { notes: "{n, plural, other {{other} and {count}}}" },
+        },
+      }),
+    ).toThrow("must use the same placeholders");
+    expect(() =>
+      checkDictionaries({
+        config: icu,
+        dictionaries: {
+          en: { notes: "{n, selectordinal, other {{name}}}" },
+          ja: { notes: "{n, selectordinal, other {{other}}}" },
+        },
+      }),
+    ).toThrow("must use the same placeholders");
+    expect(() =>
+      checkDictionaries({
+        config: icu,
+        dictionaries: {
+          en: { label: "{kind, select, a {{name}} other {{name}}}" },
+          ja: { label: "{kind, select, a {{other}} other {{other}}}" },
+        },
+      }),
+    ).toThrow("must use the same placeholders");
+  });
+
+  it("lists expected and actual placeholder names in the error", () => {
+    expect(() =>
+      checkDictionaries({
+        config: simple,
+        dictionaries: { en: { pair: "{a} {b}" }, ja: { pair: "{c} {d}" } },
+      }),
+    ).toThrow(
+      'message "pair" for locale ja must use the same placeholders as the en message (a, b), got (c, d)',
+    );
+  });
+
+  it("exempts validation and page partial overrides", () => {
+    expect(
+      checkDictionaries({
+        config: simple,
+        dictionaries: {
+          en: { hello: "Hello", "page.title": "Title", "validation.required": "Required" },
+          ja: { hello: "こんにちは", "validation.extra": "追加" },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("rejects invalid ICU messages in dictionaries", () => {
+    expect(() =>
+      checkDictionaries({
+        config: icu,
+        dictionaries: {
+          en: { hello: "{n, plural, other {x}" },
+          ja: { hello: "{n, plural, other {x}" },
+        },
+      }),
+    ).toThrow('invalid message "hello" for locale en');
+  });
+
+  it("falls back to the default dictionary, not the last locale", () => {
+    const config = validateI18nConfig(
+      { locales: ["en", "ja"], missingTranslation: "fallback" },
+      "en",
+    );
+    const translator = createTranslator({
+      config,
+      dictionaries: { en: { hello: "Hello" }, ja: {} },
+    });
+    expect(translator.t("ja", "hello")).toBe("Hello");
   });
 });
