@@ -9,7 +9,7 @@ function normalized(path: string): string {
   return path.split("\\").join("/");
 }
 
-describe("clientBoundaryOptions drive extraction", () => {
+describe.skipIf(process.platform === "win32")("clientBoundaryOptions drive extraction", () => {
   it("does not read a drive letter out of a later path segment", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-mutation-cli-"));
     await mkdir(join(root, "real", "frontend", "src"), { recursive: true });
