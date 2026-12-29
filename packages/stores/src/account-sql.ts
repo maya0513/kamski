@@ -26,10 +26,11 @@ export const MAIL_OUTBOX_MIGRATIONS: readonly (readonly string[])[] = [
     "CREATE TABLE IF NOT EXISTS kamski_mail_outbox (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT, status TEXT NOT NULL, attempts INTEGER NOT NULL, created_at INTEGER NOT NULL, next_attempt_at INTEGER, lease_token TEXT, lease_expires_at INTEGER, sent_at INTEGER, last_error TEXT)",
     "CREATE INDEX IF NOT EXISTS kamski_mail_outbox_due ON kamski_mail_outbox (status, next_attempt_at)",
   ],
+  ["ALTER TABLE kamski_mail_outbox ADD COLUMN html TEXT"],
 ];
 
 export const MAIL_OUTBOX_COLUMNS =
-  "id, idempotency_key AS idempotencyKey, recipient, subject, body, status, attempts, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt, last_error AS lastError, rowid AS rowId";
+  "id, idempotency_key AS idempotencyKey, recipient, subject, body, html, status, attempts, created_at AS createdAt, next_attempt_at AS nextAttemptAt, lease_expires_at AS leaseExpiresAt, sent_at AS sentAt, last_error AS lastError, rowid AS rowId";
 
 const STATUSES: ReadonlySet<string> = new Set(["cancelled", "dead", "pending", "sent"]);
 
@@ -78,7 +79,7 @@ export function decodeMailOutboxRow(
       corrupt(field);
     }
   }
-  for (const field of ["body", "lastError"]) {
+  for (const field of ["body", "html", "lastError"]) {
     if (
       typeof row[field] !== "string" &&
       (row[field] !== null || (field === "body" && options.requireBody === true))
@@ -107,6 +108,7 @@ export function decodeMailOutboxRow(
     attempts: row.attempts as number,
     body: row.body as string | null,
     createdAt: row.createdAt as number,
+    html: row.html as string | null,
     id: row.id as string,
     idempotencyKey: row.idempotencyKey as string,
     lastError: row.lastError as string | null,
@@ -198,7 +200,7 @@ export function createSqlMailOutboxStore(
       const results = await executor.transact([
         {
           params: [clearBody ? 1 : 0, idempotencyKey, now],
-          sql: "UPDATE kamski_mail_outbox SET status = 'cancelled', body = CASE WHEN ? THEN NULL ELSE body END, lease_token = NULL, lease_expires_at = NULL WHERE idempotency_key = ? AND status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= ?) RETURNING id",
+          sql: "UPDATE kamski_mail_outbox SET status = 'cancelled', body = CASE WHEN ?1 THEN NULL ELSE body END, html = CASE WHEN ?1 THEN NULL ELSE html END, lease_token = NULL, lease_expires_at = NULL WHERE idempotency_key = ?2 AND status = 'pending' AND (lease_expires_at IS NULL OR lease_expires_at <= ?3) RETURNING id",
         },
       ]);
       return (results[0] as Record<string, unknown>[]).length > 0;
@@ -233,7 +235,7 @@ export function createSqlMailOutboxStore(
             leaseToken,
             now,
           ],
-          sql: "UPDATE kamski_mail_outbox SET status = ?, body = CASE WHEN ? THEN NULL ELSE body END, sent_at = COALESCE(?, sent_at), last_error = CASE WHEN ? THEN NULL ELSE COALESCE(?, last_error) END, next_attempt_at = ?, lease_token = NULL, lease_expires_at = NULL WHERE id = ? AND lease_token = ? AND status = 'pending' AND lease_expires_at > ? RETURNING id",
+          sql: "UPDATE kamski_mail_outbox SET status = ?1, body = CASE WHEN ?2 THEN NULL ELSE body END, html = CASE WHEN ?2 THEN NULL ELSE html END, sent_at = COALESCE(?3, sent_at), last_error = CASE WHEN ?4 THEN NULL ELSE COALESCE(?5, last_error) END, next_attempt_at = ?6, lease_token = NULL, lease_expires_at = NULL WHERE id = ?7 AND lease_token = ?8 AND status = 'pending' AND lease_expires_at > ?9 RETURNING id",
         },
       ]);
       return (results[0] as Record<string, unknown>[]).length > 0;
@@ -254,10 +256,11 @@ export function createSqlMailOutboxStore(
               message.recipient,
               message.subject,
               message.body,
+              message.html ?? null,
               now,
               now,
             ],
-            sql: "INSERT INTO kamski_mail_outbox (id, idempotency_key, recipient, subject, body, status, attempts, created_at, next_attempt_at) VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id, status",
+            sql: "INSERT INTO kamski_mail_outbox (id, idempotency_key, recipient, subject, body, html, status, attempts, created_at, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?) ON CONFLICT(idempotency_key) DO NOTHING RETURNING id, status",
           },
           {
             params: [message.idempotencyKey],

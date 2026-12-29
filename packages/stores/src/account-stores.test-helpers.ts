@@ -26,6 +26,7 @@ export const accountCredentials = {
 export interface AccountStores {
   change: PasswordChangeStore;
   close(): void;
+  corruptOutboxHtml(idempotencyKey: string): void;
   corruptOutboxSubject(idempotencyKey: string): void;
   outbox: MailOutboxStore;
   readCredential(userId: string): { auth_version: number; password_hash: string } | undefined;
@@ -40,6 +41,11 @@ export function sqliteAccountStores(): AccountStores {
     change: createSqlitePasswordChangeStore({ credentials: accountCredentials, driver }),
     close: () => {
       db.close();
+    },
+    corruptOutboxHtml: (idempotencyKey) => {
+      db.prepare("UPDATE kamski_mail_outbox SET html = x'00ff' WHERE idempotency_key = ?").run(
+        idempotencyKey,
+      );
     },
     corruptOutboxSubject: (idempotencyKey) => {
       db.prepare("UPDATE kamski_mail_outbox SET subject = x'00ff' WHERE idempotency_key = ?").run(
@@ -62,6 +68,11 @@ export function d1AccountStores(): AccountStores {
     change: createD1PasswordChangeStore(compat.db, { credentials: accountCredentials }),
     close: () => {
       compat.close();
+    },
+    corruptOutboxHtml: (idempotencyKey) => {
+      compat.raw
+        .prepare("UPDATE kamski_mail_outbox SET html = x'00ff' WHERE idempotency_key = ?")
+        .run(idempotencyKey);
     },
     corruptOutboxSubject: (idempotencyKey) => {
       compat.raw

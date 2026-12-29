@@ -80,10 +80,11 @@ export function createSqlPasswordResetStore(
             input.mail.recipient,
             input.mail.subject,
             input.mail.body,
+            input.mail.html ?? null,
             input.now,
             input.now,
           ],
-          sql: "INSERT INTO kamski_mail_outbox (id, idempotency_key, recipient, subject, body, status, attempts, created_at, next_attempt_at) VALUES (?, ?, ?, ?, ?, 'pending', 0, ?, ?)",
+          sql: "INSERT INTO kamski_mail_outbox (id, idempotency_key, recipient, subject, body, html, status, attempts, created_at, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)",
         },
       ]);
     },

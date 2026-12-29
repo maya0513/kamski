@@ -3,6 +3,7 @@ import { assertStoreShape } from "./session-store.ts";
 
 export interface MailOutboxMessage {
   body: string;
+  html?: string;
   idempotencyKey: string;
   recipient: string;
   subject: string;
@@ -14,6 +15,7 @@ export interface MailOutboxEntry {
   attempts: number;
   body: string | null;
   createdAt: number;
+  html: string | null;
   id: string;
   idempotencyKey: string;
   lastError: string | null;
@@ -75,6 +77,12 @@ export function assertMailOutboxMessage(message: MailOutboxMessage): MailOutboxM
     if (typeof value !== "string" || value.length === 0) {
       throw new Error(`mail outbox message ${field} must be a non-empty string`);
     }
+  }
+  if (
+    message.html !== undefined &&
+    (typeof message.html !== "string" || message.html.length === 0)
+  ) {
+    throw new Error("mail outbox message html must be a non-empty string");
   }
   if (message.idempotencyKey.length > 512) {
     throw new Error("mail outbox message idempotencyKey must be at most 512 characters");
@@ -167,6 +175,7 @@ export function createMemoryMailOutboxStore(
       entry.leaseExpiresAt = null;
       if (clearBody) {
         entry.body = null;
+        entry.html = null;
       }
       leases.delete(entry.id);
       return true;
@@ -217,6 +226,7 @@ export function createMemoryMailOutboxStore(
       entry.leaseExpiresAt = null;
       if (clearBody) {
         entry.body = null;
+        entry.html = null;
       }
       if (outcome.kind === "sent") {
         entry.status = "sent";
@@ -252,6 +262,7 @@ export function createMemoryMailOutboxStore(
         attempts: 0,
         body: message.body,
         createdAt: now,
+        html: message.html ?? null,
         id: crypto.randomUUID(),
         idempotencyKey: message.idempotencyKey,
         lastError: null,
@@ -337,6 +348,7 @@ export async function relayMailOutbox(
       } else {
         await send({
           body: entry.body as string,
+          ...(entry.html === null ? {} : { html: entry.html }),
           idempotencyKey: entry.idempotencyKey,
           recipient: entry.recipient,
           subject: entry.subject,

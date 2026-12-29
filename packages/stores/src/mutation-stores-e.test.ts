@@ -11,6 +11,7 @@ const validRow: Record<string, unknown> = {
   attempts: 1,
   body: "reset link",
   createdAt: 1000,
+  html: null,
   id: "entry-1",
   idempotencyKey: "key-1",
   lastError: null,

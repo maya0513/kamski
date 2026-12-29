@@ -33,14 +33,15 @@ function resolveDriver(options: SqliteAccountStoreOptions): SqliteDriver {
 
 function sqliteExecutor(
   driver: SqliteDriver,
-  schemaName: string,
-  migrations: readonly (readonly string[])[],
+  schemas: readonly { migrations: readonly (readonly string[])[]; name: string }[],
 ): AccountSqlExecutor {
   let ensured = false;
   return {
     ensure: async (): Promise<void> => {
       if (!ensured) {
-        migrateSqliteSchema(driver, schemaName, migrations);
+        for (const schema of schemas) {
+          migrateSqliteSchema(driver, schema.name, schema.migrations);
+        }
         ensured = true;
       }
     },
@@ -62,7 +63,7 @@ export function createSqliteMailOutboxStore(
 ): SqliteMailOutboxStore {
   const driver = resolveDriver(options),
     store = createSqlMailOutboxStore(
-      sqliteExecutor(driver, "mail_outbox", MAIL_OUTBOX_MIGRATIONS),
+      sqliteExecutor(driver, [{ migrations: MAIL_OUTBOX_MIGRATIONS, name: "mail_outbox" }]),
       { scope: driver.scope },
     );
   return {
@@ -81,12 +82,17 @@ export function createSqlitePasswordResetStore(
   const credentials = assertPasswordResetCredentialTable(options.credentials),
     driver = resolveDriver(options),
     store = createSqlPasswordResetStore(
-      sqliteExecutor(driver, "password_reset", [
-        [
-          ...(MAIL_OUTBOX_MIGRATIONS[0] as string[]),
-          ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
-          credentialTableStatement(credentials),
-        ],
+      sqliteExecutor(driver, [
+        { migrations: MAIL_OUTBOX_MIGRATIONS, name: "mail_outbox" },
+        {
+          migrations: [
+            [
+              ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
+              credentialTableStatement(credentials),
+            ],
+          ],
+          name: "password_reset",
+        },
       ]),
       credentials,
       { scope: driver.scope },
@@ -107,11 +113,16 @@ export function createSqlitePasswordChangeStore(
   const credentials = assertPasswordResetCredentialTable(options.credentials),
     driver = resolveDriver(options),
     store = createSqlPasswordChangeStore(
-      sqliteExecutor(driver, "password_change", [
-        [
-          ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
-          credentialTableStatement(credentials),
-        ],
+      sqliteExecutor(driver, [
+        {
+          migrations: [
+            [
+              ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
+              credentialTableStatement(credentials),
+            ],
+          ],
+          name: "password_change",
+        },
       ]),
       credentials,
       { scope: driver.scope },

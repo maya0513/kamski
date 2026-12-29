@@ -21,11 +21,17 @@ import {
 
 function d1Executor(
   db: D1DatabaseLike,
-  schemaName: string,
-  migrations: readonly (readonly string[])[],
+  schemas: readonly { migrations: readonly (readonly string[])[]; name: string }[],
 ): AccountSqlExecutor {
+  const gates = schemas.map((schema) =>
+    createD1SchemaGate(db, schema.name, { migrations: schema.migrations }),
+  );
   return {
-    ensure: createD1SchemaGate(db, schemaName, { migrations }),
+    ensure: async (): Promise<void> => {
+      for (const gate of gates) {
+        await gate();
+      }
+    },
     query: async (sql, params = []): Promise<Record<string, unknown>[]> => {
       const result = await db
         .prepare(sql)
@@ -45,9 +51,12 @@ function d1Executor(
 }
 
 export function createD1MailOutboxStore(db: D1DatabaseLike): MailOutboxStore {
-  return createSqlMailOutboxStore(d1Executor(db, "mail_outbox", MAIL_OUTBOX_MIGRATIONS), {
-    scope: "shared",
-  });
+  return createSqlMailOutboxStore(
+    d1Executor(db, [{ migrations: MAIL_OUTBOX_MIGRATIONS, name: "mail_outbox" }]),
+    {
+      scope: "shared",
+    },
+  );
 }
 
 export function createD1PasswordResetStore(
@@ -56,12 +65,17 @@ export function createD1PasswordResetStore(
 ): PasswordResetStore {
   const credentials = assertPasswordResetCredentialTable(options.credentials);
   return createSqlPasswordResetStore(
-    d1Executor(db, "password_reset", [
-      [
-        ...(MAIL_OUTBOX_MIGRATIONS[0] as string[]),
-        ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
-        credentialTableStatement(credentials),
-      ],
+    d1Executor(db, [
+      { migrations: MAIL_OUTBOX_MIGRATIONS, name: "mail_outbox" },
+      {
+        migrations: [
+          [
+            ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
+            credentialTableStatement(credentials),
+          ],
+        ],
+        name: "password_reset",
+      },
     ]),
     credentials,
     { scope: "shared" },
@@ -74,8 +88,16 @@ export function createD1PasswordChangeStore(
 ): PasswordChangeStore {
   const credentials = assertPasswordResetCredentialTable(options.credentials);
   return createSqlPasswordChangeStore(
-    d1Executor(db, "password_change", [
-      [...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]), credentialTableStatement(credentials)],
+    d1Executor(db, [
+      {
+        migrations: [
+          [
+            ...(PASSWORD_RESET_TOKEN_MIGRATIONS[0] as string[]),
+            credentialTableStatement(credentials),
+          ],
+        ],
+        name: "password_change",
+      },
     ]),
     credentials,
     { scope: "shared" },

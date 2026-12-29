@@ -107,6 +107,7 @@ describe("sql mail outbox validation", () => {
       attempts: 1,
       body: "reset link",
       createdAt: 1000,
+      html: null,
       id: "entry-1",
       idempotencyKey: "key-1",
       lastError: null,
@@ -130,7 +131,6 @@ describe("sql mail outbox validation", () => {
       }),
     );
   });
-
   it("passes the clearBody flag through on cancel", async () => {
     const { executor, gate, statements } = gatedExecutor([[{ id: "entry-1" }]]);
     gate.resolve(undefined);
