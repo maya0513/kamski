@@ -41,7 +41,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^4.11.0",
     "mitata": "^1.0.34",
-    "typescript": "^7.0.2",
-    "vite-plus": "^1.10.0"
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.12.0"
   }
 }
