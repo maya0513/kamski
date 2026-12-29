@@ -85,7 +85,7 @@ export default function HallDetail(props: PageProps<typeof page>) {
         {t(locale, "capacity")} {props.hall.capacity}; {t(locale, "equipment")}:{" "}
         {props.hall.equipment.join(", ")}
       </p>
-      <form ref={formRef}>
+      <form {...formControls.attrs} ref={formRef}>
         <label>
           {t(locale, "bookingDate")}
           <input defaultValue="2027-01-09" name={fields.date.name} type="date" />

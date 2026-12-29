@@ -28,7 +28,7 @@ export function BatchForm() {
     <section>
       <h2>Submit a batch</h2>
       <p>Up to four photos at once, each at most 400 KB and 800 KB in total.</p>
-      <form ref={formRef}>
+      <form {...formControls.attrs} ref={formRef}>
         <p>
           <label>
             Batch title <input name={fields.title.name} type="text" />

@@ -21,7 +21,7 @@ export const page = definePage({
 
 export default function Login(props: PageProps<typeof page>) {
   const locale = props.locale;
-  const { fields, formRef, message } = useSignInForm(
+  const { attrs, fields, formRef, message } = useSignInForm(
     formControls,
     (values) => apiClient().request("POST /api/login", { body: values }),
     {
@@ -39,7 +39,7 @@ export default function Login(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>{t(locale, "login")}</h1>
-      <form ref={formRef}>
+      <form {...attrs} ref={formRef}>
         <label>
           {t(locale, "email")}
           <input autoComplete="email" name={fields.email.name} type={fields.email.type} />

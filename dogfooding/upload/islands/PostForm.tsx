@@ -28,7 +28,7 @@ export function PostForm() {
 
   return (
     <section>
-      <form ref={formRef}>
+      <form {...formControls.attrs} ref={formRef}>
         <div data-kamski-error-summary />
         <p>
           <label>

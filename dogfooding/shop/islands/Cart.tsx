@@ -183,7 +183,7 @@ export function Cart() {
         </>
       ) : null}
       {signedIn ? (
-        <form ref={formRef}>
+        <form {...formControls.attrs} ref={formRef}>
           <p>
             <label>
               Name <input name={fields.name.name} type="text" />

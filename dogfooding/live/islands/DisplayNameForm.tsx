@@ -26,7 +26,7 @@ export function DisplayNameForm(props: DisplayNameFormProps) {
   return (
     <section>
       <h2>Your display name</h2>
-      <form ref={formRef}>
+      <form {...formControls.attrs} ref={formRef}>
         <label>
           Display name{" "}
           <input name={fields.displayName.name} type="text" value={props.initialName} />

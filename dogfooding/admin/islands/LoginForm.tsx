@@ -6,7 +6,7 @@ import { apiClient } from "../lib/api.ts";
 const formControls = apiClient().form("POST /api/login");
 
 export function LoginForm(props: { next?: string | undefined }) {
-  const { fields, formRef, message, signedIn, signingOut, signOut } = useSignInForm(
+  const { attrs, fields, formRef, message, signedIn, signingOut, signOut } = useSignInForm(
     formControls,
     (values) => apiClient().request("POST /api/login", { body: values }),
     {
@@ -20,7 +20,7 @@ export function LoginForm(props: { next?: string | undefined }) {
   );
   return (
     <section>
-      <form ref={formRef}>
+      <form {...attrs} ref={formRef}>
         <p>
           <label>
             Email <input autoComplete="email" name={fields.email.name} type={fields.email.type} />
