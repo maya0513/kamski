@@ -194,18 +194,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          install_args: lean@4.36.0
+          install_args: lean@4.37.1
       # ツールチェーンの版は各 proofs/lean-toolchain の指定に従う。
       - name: Build the proofs
         run: |
           for dir in packages/backend/proofs packages/frontend/proofs; do
-            (cd "$dir" && mise x lean@4.36.0 -- lake build)
+            (cd "$dir" && mise x lean@4.37.1 -- lake build)
           done
       # Lean モデルから生成したベクトルが、TS テストの読む vectors.json と一致するか確かめる。
       - name: Check the proof vectors
         run: |
           for dir in packages/backend/proofs packages/frontend/proofs; do
-            (cd "$dir" && mise x lean@4.36.0 -- lake exe vectors | diff -u vectors.json -)
+            (cd "$dir" && mise x lean@4.37.1 -- lake exe vectors | diff -u vectors.json -)
           done
 
   models:
