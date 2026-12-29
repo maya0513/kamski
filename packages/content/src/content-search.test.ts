@@ -327,3 +327,30 @@ describe("search phrase rank in both input orders", () => {
     }
   });
 });
+
+function tied(locale: string | undefined, mark: string) {
+  return {
+    data: { mark, title: "oak" },
+    id: "a",
+    ...(locale === undefined ? {} : { locale }),
+  };
+}
+
+describe("search locale tie-breaks", () => {
+  it("orders same-id entries by locale, then by locale presence", () => {
+    const byLocale = searchEntries([tied("en", "en"), tied("ja", "ja")], "oak", ["title"]);
+    expect(byLocale.map((result) => result.entry.data.mark)).toEqual(["en", "ja"]);
+    const presence = searchEntries([tied(undefined, "plain"), tied("zz", "zz")], "oak", ["title"]);
+    expect(presence.map((result) => result.entry.data.mark)).toEqual(["zz", "plain"]);
+    const reversed = searchEntries([tied("zz", "zz"), tied(undefined, "plain")], "oak", ["title"]);
+    expect(reversed.map((result) => result.entry.data.mark)).toEqual(["zz", "plain"]);
+    const same = searchEntries([tied(undefined, "first"), tied(undefined, "second")], "oak", [
+      "title",
+    ]);
+    expect(same.map((result) => result.entry.data.mark)).toEqual(["first", "second"]);
+  });
+
+  it("does not match text in a missing field", () => {
+    expect(searchEntries([tied(undefined, "x")], "was", ["missing"])).toEqual([]);
+  });
+});

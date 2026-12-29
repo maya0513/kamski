@@ -291,7 +291,7 @@ function selectEntries(
   }
   const selected = [...chosen.values()];
   if (wanted === state.options.defaultLocale) {
-    return selected.toSorted((left, right) => left.order - right.order).map(({ entry }) => entry);
+    return selected.map(({ entry }) => entry);
   }
   return selected
     .toSorted((left, right) => (left.entry.id < right.entry.id ? -1 : 1))

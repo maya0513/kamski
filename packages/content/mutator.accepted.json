@@ -1,78 +1,50 @@
 {
+  "123i5ua7odu": {
+    "reason": "等価: DRIVE_PATH は ASCII の英字と : だけからなるため、u フラグの有無で normalizeCollectionDir の照合結果は変わらない",
+    "where": "src/declare.ts:50:20 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+  },
+  "14udpi132ea": {
+    "reason": "等価: selectEntries で同じ id の entry は parseCollections の重複検査により locale が互いに異なり、priority は locale の区分で決まるため等しくなることがなく、>= と > は同じ置き換えを行う",
+    "where": "src/access.ts:287:18 priority > current.priority -> priority >= current.priority"
+  },
   "15te0ad1ujm": {
-    "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
-    "where": "src/search.ts:78:7 terms.length === 0 || fields.length === 0 -> (terms.length === 0 && fields.length === 0)"
+    "reason": "等価: searchEntries では terms と fields のどちらか一方だけが空でも matched が付かないため、|| を && に変えて走査しても空配列を返す",
+    "where": "src/search.ts:72:7 terms.length === 0 || fields.length === 0 -> (terms.length === 0 && fields.length === 0)"
   },
-  "1cz42l079r4": {
-    "reason": "等価: 単一語でも phrase はその語自体になり、得点が付く entry では必ず phraseMatch が真になり、matchedTerms も1になるため順位は変わらない",
-    "where": "src/search.ts:65:18 terms.length === 1 -> false"
-  },
-  "1gwpbc6og02": {
-    "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
-    "where": "src/search.ts:30:5 normalizedFieldCache.set(entry, byField); -> ;"
-  },
-  "1mx5xd2k8qy": {
-    "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
-    "where": "src/search.ts:35:5 byField.set(field, text); -> ;"
+  "1dkoouizl18": {
+    "reason": "等価: compareRanked は left.entry.id と right.entry.id が異なる場合にだけその比較に届くため、<= と < は同じ順序を返す",
+    "where": "src/search.ts:53:12 left.entry.id < right.entry.id -> left.entry.id <= right.entry.id"
   },
   "1um1bnuze6c": {
-    "reason": "等価: 空文字列の項は直後の filter で除かれるため、空白の連続を1つとして割るかどうかは項の列を変えない",
-    "where": "src/search.ts:76:12 /\\s+/u -> /\\s/u"
-  },
-  "1vhxdhsr8un": {
-    "reason": "等価: null は Object.isFrozen(null) が真のため凍結対象に入らず、原始値と関数は typeof の条件で外れる。value !== null の変異は観測できない",
-    "where": "src/access.ts:77:36 value !== null -> true"
-  },
-  "1wn4nsh6tpr": {
-    "reason": "等価: 合流後の id は重複しないため、比較が等しくなる入力が無く <= と < は同じ順序を返す",
-    "where": "src/access.ts:283:33 a.id < b.id -> a.id <= b.id"
+    "reason": "等価: searchEntries では split(/\\s/u) で生じる空文字列の term が直後の filter で除かれるため、空白の連続を1つとして割るかどうかは terms の列を変えない",
+    "where": "src/search.ts:70:12 /\\s+/u -> /\\s/u"
   },
   "1yw6a7cytfo": {
-    "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
-    "where": "src/search.ts:78:7 terms.length === 0 || fields.length === 0 -> false"
+    "reason": "等価: searchEntries では terms が空なら matched が付かず、fields が空なら texts が空で termScore が付かないため、早期 return を通らなくても空配列を返す",
+    "where": "src/search.ts:72:7 terms.length === 0 || fields.length === 0 -> false"
   },
-  "211l6dt35ln": {
-    "reason": "等価: 単一語のとき phrase は !single の判定で使われないため初期文字列は観測できない",
-    "where": "src/search.ts:77:27 \"\" -> \"Stryker was here!\""
+  "24a2j9vy7up": {
+    "reason": "等価: selectEntries の chosen は id をキーにするため比較する entry の id は重複せず、left.entry.id <= right.entry.id と < は同じ順序を返す",
+    "where": "src/access.ts:297:33 left.entry.id < right.entry.id -> left.entry.id <= right.entry.id"
   },
-  "26irm3wr28w": {
-    "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
-    "where": "src/search.ts:33:7 text === undefined -> true"
-  },
-  "2f7efbvvbis": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/declare.ts:49:22 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  "26iki4elmy2": {
+    "reason": "等価: COLLECTION_NAME は ASCII の英数字と _- だけからなるため、u フラグの有無で assertCollectionName の照合結果は変わらない",
+    "where": "src/declare.ts:49:25 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
   },
   "2wiipxiijl": {
-    "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
-    "where": "src/search.ts:78:50 { return []; } -> {}"
+    "reason": "等価: searchEntries では terms が空なら matched が付かず、fields が空なら termScore が付かないため、早期 return の本体を空にしても空配列を返す",
+    "where": "src/search.ts:72:50 { return []; } -> {}"
   },
   "77wfe5lkm6": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/search.ts:76:12 /\\s+/u -> /\\s+/"
-  },
-  "aynggb62dj": {
-    "reason": "等価: defaultLocale が無いとき undefined をキーにした索引参照は当たらず、フォールバック無しと同じ undefined を返す",
-    "where": "src/access.ts:253:51 options.defaultLocale !== undefined -> true"
-  },
-  "dqr69vwnib": {
-    "reason": "等価: 正規化済み検索テキストのキャッシュは性能のみのためのもので、再計算しても同じ文字列を返すため検索結果は変わらない",
-    "where": "src/search.ts:28:7 byField === undefined -> true"
+    "reason": "等価: searchEntries の query 分割パターンは \\s+ だけからなり \\s の一致集合は u フラグで変わらないため、terms の列は変わらない",
+    "where": "src/search.ts:70:12 /\\s+/u -> /\\s+/"
   },
   "fzlzmk6rc6": {
-    "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
-    "where": "src/search.ts:78:29 fields.length === 0 -> false"
-  },
-  "h71foiu8kf": {
-    "reason": "等価: 単一語では全 entry の phraseMatch が一様に変わるだけで、比較では差が付かず順位は変わらない",
-    "where": "src/search.ts:71:21 single -> false"
-  },
-  "wzdxm594al": {
-    "reason": "等価: 単一語で phrase がその語自体になっても、得点が付く entry では phraseMatch が真になるため順位は変わらない",
-    "where": "src/search.ts:66:18 single -> false"
+    "reason": "等価: searchEntries では fields が空なら texts が空で termScore が付かないため、早期 return を通らなくても空配列を返す",
+    "where": "src/search.ts:72:29 fields.length === 0 -> false"
   },
   "y812ukneii": {
-    "reason": "等価: 空クエリや空フィールドでは走査しても得点が付かず空配列になるため、早期 return の変異は結果を変えない",
-    "where": "src/search.ts:78:7 terms.length === 0 -> false"
+    "reason": "等価: searchEntries では terms が空なら uniqueTerms も空で matched が付かないため、早期 return を通らなくても空配列を返す",
+    "where": "src/search.ts:72:7 terms.length === 0 -> false"
   }
 }

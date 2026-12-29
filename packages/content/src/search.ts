@@ -54,16 +54,10 @@ function compareRanked<E extends SearchableEntry>(left: Ranked<E>, right: Ranked
   }
   const leftLocale = left.entry.locale;
   const rightLocale = right.entry.locale;
-  if (leftLocale === rightLocale) {
-    return 0;
+  if ((leftLocale === undefined) !== (rightLocale === undefined)) {
+    return leftLocale === undefined ? 1 : -1;
   }
-  if (leftLocale === undefined) {
-    return 1;
-  }
-  if (rightLocale === undefined) {
-    return -1;
-  }
-  return leftLocale.localeCompare(rightLocale);
+  return String(leftLocale).localeCompare(String(rightLocale));
 }
 
 export function searchEntries<E extends SearchableEntry>(
