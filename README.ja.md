@@ -58,7 +58,7 @@ function Counter(props: { initial: number }) {
 export default defineIsland(Counter, { trigger: "load" });
 ```
 
-mutation には JavaScript が必要です。生成フォームとアイランドは、生成クライアントを使ってブラウザからエンドポイントを呼び、JavaScript 無効時のフォーム送信へのフォールバックはありません。JavaScript が無効でも、静的ページとサーバー描画ページは読め、通常のリンク遷移もできますが、サインイン、生成フォームの送信、その他の状態を変更する操作は実行されません。JavaScript 無しで mutation を受け付けなければならないアプリは、その経路を生成フォームとアイランドの仕組みの外で自ら宣言します。
+mutation には JavaScript が必要です。生成フォームとアイランドは、生成クライアントを使ってブラウザからエンドポイントを呼び、JavaScript 無効時のフォーム送信へのフォールバックはありません。JavaScript が無効でも、静的ページとサーバー描画ページは読め、通常のリンク遷移もできますが、サインイン、生成フォームの送信、その他の状態を変更する操作は実行されません。生成フォームの属性は `<form {...formControls.attrs} ref={formRef}>` のように form 要素へ spread してください。path params のあるエンドポイントでは `attrs(params)` を使います。hydration 前や JavaScript 無効時の送信は、フィールド値を URL に載せる代わりにエンドポイントへ POST され、JSON エンドポイントはそのフォーム送信へ `415` を返して mutation は実行されません。JavaScript 無しで mutation を受け付けなければならないアプリは、その経路を生成フォームとアイランドの仕組みの外で自ら宣言します。
 
 ## エンドポイント
 

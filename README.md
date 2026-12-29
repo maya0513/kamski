@@ -58,7 +58,7 @@ function Counter(props: { initial: number }) {
 export default defineIsland(Counter, { trigger: "load" });
 ```
 
-Mutations require JavaScript. Generated forms and islands call endpoints from the browser with the generated client, and there is no no-JavaScript form-post fallback: with JavaScript disabled, static and server-rendered pages still read and ordinary links still navigate, but signing in, submitting a generated form, and every other state-changing action does not run. An app that must accept a mutation without JavaScript declares that path itself outside the generated form and island machinery.
+Mutations require JavaScript. Generated forms and islands call endpoints from the browser with the generated client, and there is no no-JavaScript form-post fallback: with JavaScript disabled, static and server-rendered pages still read and ordinary links still navigate, but signing in, submitting a generated form, and every other state-changing action does not run. Spread the generated form attributes onto the form element, `<form {...formControls.attrs} ref={formRef}>` or `attrs(params)` for an endpoint with path params, so a submit before hydration or without JavaScript posts to the endpoint instead of putting field values in the URL; a JSON endpoint answers that form post with `415` and the mutation does not run. An app that must accept a mutation without JavaScript declares that path itself outside the generated form and island machinery.
 
 ## An endpoint
 
