@@ -107,6 +107,24 @@ describe("remote images", () => {
     }
   });
 
+  it("names the declaration when a validated https remote cannot be fetched", async () => {
+    const { server, url } = await serve((_req, res) => {
+      res.end("unreachable");
+    });
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+    const root = await makeImageApp({});
+    const config = resolveConfig({
+      images: { remote: { "hero.png": `${url.replace("http:", "https:")}/hero.png` } },
+    });
+    await expect(runGenerate(root, config)).rejects.toThrow(
+      'remote image "hero.png" could not be fetched',
+    );
+  });
+
   it("rejects a remote name that collides with a local image", async () => {
     const root = await makeImageApp({ "images/hero.png": "8x6" });
     const config = resolveConfig({
