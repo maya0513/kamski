@@ -114,18 +114,18 @@
       "score": 1
     },
     "stores": {
-      "acceptedInReport": 176,
-      "acceptedRecords": 176,
-      "commit": "e9a4c8d513565c6e517b40efb4e6469b95f40aa8",
+      "acceptedInReport": 161,
+      "acceptedRecords": 161,
+      "commit": "36a533fde37682d9293a604cf02a0855d16fe9c6",
       "counts": {
-        "Killed": 2386,
-        "CompileError": 1458,
-        "Ignored": 176,
-        "Timeout": 15,
-        "RuntimeError": 2
+        "Killed": 2670,
+        "CompileError": 1460,
+        "Ignored": 161,
+        "Timeout": 27,
+        "RuntimeError": 1
       },
-      "rawKillRate": 0.9313036690085871,
-      "recordedAt": "2026-12-27",
+      "rawKillRate": 0.9431296361709643,
+      "recordedAt": "2026-12-29",
       "score": 1
     },
     "validation": {
