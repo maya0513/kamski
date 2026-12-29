@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { h, render } from "preact";
+import { renderToString } from "preact-render-to-string";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   clearCsrfToken,
@@ -19,6 +20,13 @@ afterEach(() => {
 });
 
 interface LooseForm {
+  attrs:
+    | { action: string; enctype?: string | undefined; method: string }
+    | ((params: Record<string, unknown>) => {
+        action: string;
+        enctype?: string | undefined;
+        method: string;
+      });
   bind(
     form: HTMLFormElement | null,
     options: { onError(error: unknown): void; onSubmit(values: unknown): void },
@@ -49,6 +57,19 @@ const routes = [
     key: "POST /api/login",
     method: "POST",
     path: "/api/login",
+  },
+  {
+    bodyFields: { photo: { kind: "file", required: true } },
+    key: "POST /api/upload",
+    method: "POST",
+    multipart: true,
+    path: "/api/upload",
+  },
+  {
+    bodyFields: { title: { required: true } },
+    key: "POST /api/items/[id]/rename",
+    method: "POST",
+    path: "/api/items/[id]/rename",
   },
   { formUnavailable: true, key: "POST /api/raw", method: "POST", path: "/api/raw" },
   { key: "GET /api/items", method: "GET", path: "/api/items" },
@@ -88,6 +109,33 @@ describe("server client entry", () => {
     });
     cleanup();
     expect(client.form("GET /api/items").fields).toEqual({});
+  });
+
+  it("renders the generated form attributes into server HTML", () => {
+    const client = looseClient();
+    const login = client.form("POST /api/login");
+    if (typeof login.attrs === "function") {
+      throw new TypeError("attrs must be plain attributes without params");
+    }
+    const loginHtml = renderToString(
+      h("form", { ...login.attrs }, h("input", { name: "password" })),
+    );
+    expect(loginHtml).toBe(
+      '<form action="/api/login" method="post"><input name="password"/></form>',
+    );
+    const upload = client.form("POST /api/upload");
+    if (typeof upload.attrs === "function") {
+      throw new TypeError("attrs must be plain attributes without params");
+    }
+    expect(renderToString(h("form", { ...upload.attrs }))).toBe(
+      '<form action="/api/upload" enctype="multipart/form-data" method="post"></form>',
+    );
+    const rename = client.form("POST /api/items/[id]/rename");
+    if (typeof rename.attrs !== "function") {
+      throw new TypeError("attrs must be a function for a params endpoint");
+    }
+    const renameHtml = renderToString(h("form", { ...rename.attrs({ id: "a b" }) }));
+    expect(renameHtml).toBe('<form action="/api/items/a%20b/rename" method="post"></form>');
   });
 
   it("keeps declared error narrowing and route checks", () => {
@@ -149,12 +197,12 @@ describe("server client entry", () => {
         return h(
           "p",
           null,
-          `${state.fields.email.name}:${state.message}:${String(state.signedIn)}:${String(state.signingOut)}`,
+          `${state.fields.email.name}:${state.message}:${String(state.signedIn)}:${String(state.signingOut)}:${state.attrs.method} ${state.attrs.action}`,
         );
       }, null),
       container,
     );
-    expect(container.textContent).toContain("email::false:false");
+    expect(container.textContent).toContain("email::false:false:post /api/login");
     await expect(holder.signOut?.()).resolves.toBeUndefined();
   });
 });

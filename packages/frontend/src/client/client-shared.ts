@@ -26,6 +26,7 @@ export type {
 } from "./api-types.ts";
 export { clearCsrfToken, readCsrfToken } from "./csrf-cookie.ts";
 export type {
+  FormAttrs,
   FormBindOptions,
   FormControls,
   FormFieldBinding,

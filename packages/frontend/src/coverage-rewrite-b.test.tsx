@@ -37,7 +37,10 @@ const signInRun = async (replace: boolean): Promise<void> => {
   const assign = vi.fn();
   const replaceFn = vi.fn();
   vi.stubGlobal("location", { assign, href: "http://localhost/login", replace: replaceFn });
-  const form = createFormControls<{ email: string }>({ email: { required: true } });
+  const form = createFormControls<{ email: string }>({
+    bodyFields: { email: { required: true } },
+    path: "/api/test",
+  });
   const Login = () => {
     const state = useSignInForm(form, async () => ({ name: "Mina" }), {
       messages: { signedIn: () => "Signed in." },
@@ -45,7 +48,7 @@ const signInRun = async (replace: boolean): Promise<void> => {
       replace,
     });
     return (
-      <form ref={state.formRef}>
+      <form {...state.attrs} ref={state.formRef}>
         <input name={state.fields.email.name} value="mina@example.com" />
         <button type="submit">Sign in</button>
       </form>
@@ -106,11 +109,17 @@ describe("coverage rewrite b", () => {
   });
 
   it("form file fields and late controls", async () => {
-    const form = createFormControls<{ avatar: File }>({ avatar: { kind: "file", required: true } });
+    const form = createFormControls<{ avatar: File }>({
+      bodyFields: { avatar: { kind: "file", required: true } },
+      path: "/api/test",
+    });
     expect(form.fields.avatar.type).toBe("file");
-    const controls = createFormControls<{ name: string }>({ name: { required: true } });
+    const controls = createFormControls<{ name: string }>({
+      bodyFields: { name: { required: true } },
+      path: "/api/test",
+    });
     document.body.innerHTML =
-      '<form><p data-kamski-error-for="name"></p><button type="submit">Save</button></form>';
+      '<form action="/api/test" method="post"><p data-kamski-error-for="name"></p><button type="submit">Save</button></form>';
     const element = document.querySelector<HTMLFormElement>("form");
     if (element === null) {
       throw new Error("form missing");

@@ -34,6 +34,7 @@ import {
   createFormControls,
   type FormControls,
   type FormFieldTypesOf,
+  type FormParamsOf,
   type FormValuesOf,
 } from "./form.ts";
 
@@ -105,7 +106,11 @@ type InputArgs<Endpoint> = [RequiredKeys<ApiCallInput<Endpoint>>] extends [never
 export interface ApiClient<Endpoints = Record<string, unknown>> {
   form<Key extends keyof Endpoints & string>(
     key: Key,
-  ): FormControls<FormValuesOf<Endpoints[Key]>, FormFieldTypesOf<Endpoints[Key]>>;
+  ): FormControls<
+    FormValuesOf<Endpoints[Key]>,
+    FormFieldTypesOf<Endpoints[Key]>,
+    FormParamsOf<Endpoints[Key]>
+  >;
   isDeclaredError<Key extends keyof Endpoints & string>(
     key: Key,
     error: unknown,
@@ -138,7 +143,12 @@ function formControls(state: ClientState, key: string): FormControls {
       `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
     );
   }
-  return createFormControls(route.bodyFields);
+  return createFormControls({
+    baseUrl: state.options.baseUrl,
+    bodyFields: route.bodyFields,
+    multipart: route.multipart,
+    path: route.path,
+  });
 }
 
 function socketEndpoint(args: {

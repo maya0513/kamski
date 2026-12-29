@@ -64,8 +64,11 @@ describe("pageMessageText", () => {
 describe("useSignInForm", () => {
   it("signs in, returns to the next path, and signs out once", async () => {
     const form = createFormControls<{ email: string; password: string }>({
-        email: { required: true },
-        password: { required: true },
+        bodyFields: {
+          email: { required: true },
+          password: { required: true },
+        },
+        path: "/api/test",
       }),
       signIn = vi.fn(async () => ({ name: "Mina" })),
       signOut = vi.fn(async () => ({ ok: true })),
@@ -84,7 +87,7 @@ describe("useSignInForm", () => {
       });
       return (
         <section>
-          <form ref={state.formRef}>
+          <form {...state.attrs} ref={state.formRef}>
             <input name={state.fields.email.name} value="mina@example.com" />
             <input name={state.fields.password.name} type="password" value="secret" />
             <button type="submit">Sign in</button>
@@ -131,7 +134,10 @@ describe("useSignInForm", () => {
       response.headers.append("set-cookie", "kamski_csrf=token; Path=/");
       return response;
     })("http://localhost/api/login");
-    const form = createFormControls<{ email: string }>({ email: { required: true } });
+    const form = createFormControls<{ email: string }>({
+      bodyFields: { email: { required: true } },
+      path: "/api/test",
+    });
     function Login() {
       const state = useSignInForm(
         form,
@@ -150,7 +156,7 @@ describe("useSignInForm", () => {
       );
       return (
         <section>
-          <form ref={state.formRef}>
+          <form {...state.attrs} ref={state.formRef}>
             <input name={state.fields.email.name} value="mina@example.com" />
             <button type="submit">Sign in</button>
           </form>
@@ -183,7 +189,10 @@ describe("useSignInForm", () => {
 
 describe("useSignInForm failures", () => {
   it("pushes the safe next path when replace is not declared", async () => {
-    const form = createFormControls<{ email: string }>({ email: { required: true } }),
+    const form = createFormControls<{ email: string }>({
+        bodyFields: { email: { required: true } },
+        path: "/api/test",
+      }),
       navigateEvents: { replace: boolean; url: string }[] = [],
       listener = (event: Event): void => {
         navigateEvents.push((event as CustomEvent<{ replace: boolean; url: string }>).detail);
@@ -196,7 +205,7 @@ describe("useSignInForm failures", () => {
         next: "/account",
       });
       return (
-        <form ref={state.formRef}>
+        <form {...state.attrs} ref={state.formRef}>
           <input name={state.fields.email.name} value="mina@example.com" />
           <button type="submit">Sign in</button>
         </form>
@@ -214,7 +223,10 @@ describe("useSignInForm failures", () => {
   });
 
   it("stays on the page after sign-in when the next path is unsafe", async () => {
-    const form = createFormControls<{ email: string }>({ email: { required: true } }),
+    const form = createFormControls<{ email: string }>({
+        bodyFields: { email: { required: true } },
+        path: "/api/test",
+      }),
       navigateEvents: { replace: boolean; url: string }[] = [],
       listener = (event: Event): void => {
         navigateEvents.push((event as CustomEvent<{ replace: boolean; url: string }>).detail);
@@ -228,7 +240,7 @@ describe("useSignInForm failures", () => {
       });
       return (
         <section>
-          <form ref={state.formRef}>
+          <form {...state.attrs} ref={state.formRef}>
             <input name={state.fields.email.name} value="mina@example.com" />
             <button type="submit">Sign in</button>
           </form>
@@ -249,7 +261,10 @@ describe("useSignInForm failures", () => {
   });
 
   it("uses the standard failure message and stays without a sign-out action", async () => {
-    const form = createFormControls<{ email: string }>({ email: { required: true } });
+    const form = createFormControls<{ email: string }>({
+      bodyFields: { email: { required: true } },
+      path: "/api/test",
+    });
     function Login() {
       const state = useSignInForm(
         form,
@@ -263,7 +278,7 @@ describe("useSignInForm failures", () => {
       );
       return (
         <section>
-          <form ref={state.formRef}>
+          <form {...state.attrs} ref={state.formRef}>
             <input name={state.fields.email.name} value="mina@example.com" />
             <button type="submit">Sign in</button>
           </form>

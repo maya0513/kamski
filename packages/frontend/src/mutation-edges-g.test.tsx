@@ -10,7 +10,7 @@ import { flush } from "../../../scripts/test-helpers/async-helpers.ts";
 import { clickLink, spaRoutes, submitForm } from "./client.test-helpers.tsx";
 
 function formFrom(html: string): HTMLFormElement {
-  document.body.innerHTML = `<form>${html}</form>`;
+  document.body.innerHTML = `<form action="/api/test" method="post">${html}</form>`;
   const form = document.querySelector("form");
   if (!(form instanceof HTMLFormElement)) {
     throw new TypeError("form element missing");
@@ -34,7 +34,7 @@ describe("form edges", () => {
       '<input name="z"><p data-kamski-error-for="y"></p><p data-kamski-error-for="z"></p>',
     );
     const issues = [{ code: "custom", message: "bad z", path: ["query", "y", "z"] }];
-    createFormControls(undefined).bind(form, {
+    createFormControls({ path: "/api/test" }).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
         throw createValidationError(issues, { error: "validation_failed", issues });
@@ -52,7 +52,7 @@ describe("form edges", () => {
       '<input name="a"><p data-kamski-error-for="a"></p><p data-kamski-error-for="a"></p>',
     );
     const issues = [{ code: "custom", message: "bad", path: ["body", "a"] }];
-    createFormControls(undefined).bind(form, {
+    createFormControls({ path: "/api/test" }).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
         throw createValidationError(issues, { error: "validation_failed", issues });
@@ -75,7 +75,7 @@ describe("form edges", () => {
       { code: "custom", message: "two", path: ["body", "x"] },
       { code: "custom", message: "three", path: ["body", "y"] },
     ];
-    createFormControls(undefined).bind(form, {
+    createFormControls({ path: "/api/test" }).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
         throw createValidationError(issues, { error: "validation_failed", issues });
@@ -92,9 +92,12 @@ describe("form edges", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const form = formFrom('<input name="present">');
     createFormControls({
-      first: { required: true },
-      optional: { required: false },
-      second: { required: true },
+      bodyFields: {
+        first: { required: true },
+        optional: { required: false },
+        second: { required: true },
+      },
+      path: "/api/test",
     }).bind(form, { onError: vi.fn(), onSubmit: vi.fn() });
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
@@ -109,9 +112,12 @@ describe("form edges", () => {
     );
     const onSubmit = vi.fn((_values: Record<string, unknown>): void => undefined);
     createFormControls({
-      count: { kind: "coerce-number" },
-      note: {},
-      tags: { array: true, kind: "coerce-number" },
+      bodyFields: {
+        count: { kind: "coerce-number" },
+        note: {},
+        tags: { array: true, kind: "coerce-number" },
+      },
+      path: "/api/test",
     }).bind(form, { onError: vi.fn(), onSubmit });
     submitForm(form);
     await flush();
@@ -120,7 +126,7 @@ describe("form edges", () => {
 
   it("makes the error summary focusable on a plain failure", async () => {
     const form = formFrom('<input name="a"><div data-kamski-error-summary></div>');
-    createFormControls(undefined).bind(form, {
+    createFormControls({ path: "/api/test" }).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
         throw new Error("nope");
@@ -135,8 +141,11 @@ describe("form edges", () => {
 
   it("binds field kinds only when declared", () => {
     const controls = createFormControls<{ plain: string; typed: string }>({
-      plain: {},
-      typed: { kind: "coerce-number" },
+      bodyFields: {
+        plain: {},
+        typed: { kind: "coerce-number" },
+      },
+      path: "/api/test",
     });
     expect(controls.fields.plain).not.toHaveProperty("kind");
     expect(controls.fields.typed.kind).toBe("coerce-number");

@@ -8,7 +8,7 @@ import { submitForm } from "./client.test-helpers.tsx";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
-    "<form>",
+    '<form action="/api/test" method="post">',
     '<input name="text" value="hello">',
     '<input name="text" value="second">',
     '<input name="title" value="T">',
@@ -31,9 +31,12 @@ afterEach(() => {
 describe("form binding", () => {
   it("carries the email and date formats to the field input type", () => {
     const form = createFormControls<{ date: string; email: string; name: string }>({
-      date: { format: "date", kind: "string", required: true },
-      email: { format: "email", kind: "string", required: true },
-      name: { kind: "string", required: true },
+      bodyFields: {
+        date: { format: "date", kind: "string", required: true },
+        email: { format: "email", kind: "string", required: true },
+        name: { kind: "string", required: true },
+      },
+      path: "/api/test",
     });
     expect(form.fields.date).toEqual({
       errorFor: "date",
@@ -55,7 +58,7 @@ describe("form binding", () => {
     const onSubmit = vi.fn((_values: Record<string, FormDataEntryValue>): void => undefined);
     const onError = vi.fn();
     const onSuccess = vi.fn();
-    createFormControls(undefined).bind(form, { onError, onSubmit, onSuccess });
+    createFormControls({ path: "/api/test" }).bind(form, { onError, onSubmit, onSuccess });
     expect(submitForm(form)).toBe(false);
     await flush();
     expect(onSubmit).toHaveBeenCalledWith({ text: "hello", title: "T" });
@@ -74,7 +77,7 @@ describe("form binding", () => {
     });
     const onError = vi.fn();
     const onSuccess = vi.fn();
-    createFormControls(undefined).bind(form, { onError, onSubmit, onSuccess });
+    createFormControls({ path: "/api/test" }).bind(form, { onError, onSubmit, onSuccess });
     submitForm(form);
     await flush();
     const container = document.querySelector('[data-kamski-error-for="text"]');
@@ -93,7 +96,7 @@ describe("form binding", () => {
     const onSubmit = vi.fn((): void => {
       throw createValidationError(issues, { error: "validation_failed", issues });
     });
-    createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
+    createFormControls({ path: "/api/test" }).bind(form, { onError: vi.fn(), onSubmit });
     submitForm(form);
     await flush();
     expect(document.querySelector('input[name="text"]')?.getAttribute("aria-invalid")).toBe("true");
@@ -108,14 +111,16 @@ describe("form binding", () => {
       throw createValidationError(issues, { error: "validation_failed", issues });
     });
     const onError = vi.fn();
-    createFormControls(undefined).bind(form, { onError, onSubmit });
+    createFormControls({ path: "/api/test" }).bind(form, { onError, onSubmit });
     submitForm(form);
     await flush();
     const container = document.querySelector('[data-kamski-error-for="text"]');
     expect(container?.textContent).toBe("入力してください");
     expect(onError).not.toHaveBeenCalled();
   });
+});
 
+describe("form binding failures", () => {
   it("clears the previous validation display on the next submit", async () => {
     const form = setupForm();
     const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
@@ -125,7 +130,7 @@ describe("form binding", () => {
         throw createValidationError(issues, { error: "validation_failed", issues });
       }
     });
-    createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
+    createFormControls({ path: "/api/test" }).bind(form, { onError: vi.fn(), onSubmit });
     submitForm(form);
     await flush();
     const container = document.querySelector('[data-kamski-error-for="text"]');
@@ -145,7 +150,7 @@ describe("form binding", () => {
       throw failure;
     });
     const onError = vi.fn();
-    createFormControls(undefined).bind(form, { onError, onSubmit });
+    createFormControls({ path: "/api/test" }).bind(form, { onError, onSubmit });
     submitForm(form);
     await flush();
     expect(onError).toHaveBeenCalledWith(failure);
@@ -161,7 +166,7 @@ describe("form binding", () => {
       throw failure;
     });
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    createFormControls(undefined).bind(form, { onError, onSubmit });
+    createFormControls({ path: "/api/test" }).bind(form, { onError, onSubmit });
     submitForm(form);
     await flush();
     expect(consoleSpy).toHaveBeenCalledWith(failure);
@@ -170,7 +175,10 @@ describe("form binding", () => {
   it("stops handling submits after unbind", async () => {
     const form = setupForm();
     const onSubmit = vi.fn();
-    const unbind = createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
+    const unbind = createFormControls({ path: "/api/test" }).bind(form, {
+      onError: vi.fn(),
+      onSubmit,
+    });
     unbind();
     submitForm(form);
     await flush();

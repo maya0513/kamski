@@ -146,6 +146,10 @@ export type ApiSocketSend<Endpoint> =
 
 export type FormFieldType = "date" | "email" | "file" | "text";
 
+export type FormParamsOf<Endpoint> = [InputSpecOf<Endpoint>] extends [{ params: infer Params }]
+  ? SchemaInput<Params>
+  : never;
+
 type FormBodyOf<Endpoint> =
   InputSpecOf<Endpoint> extends { body: infer Body }
     ? Body extends { readonly kamskiMultipart: true; readonly schema: infer Schema }

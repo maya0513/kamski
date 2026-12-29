@@ -3,7 +3,9 @@ import { isValidationError } from "./api-error.ts";
 import type { ApiBodyField } from "./api-routes.ts";
 export { type ApiBodyField as FormFieldDeclaration } from "./api-routes.ts";
 import type { FormFieldType } from "./api-types.ts";
-export type { FormFieldType, FormFieldTypesOf, FormValuesOf } from "./api-types.ts";
+export type { FormFieldType, FormFieldTypesOf, FormParamsOf, FormValuesOf } from "./api-types.ts";
+import { formAttrs, type FormAttrsOf, type FormTarget } from "./form-attrs.ts";
+export type { FormAttrs, FormAttrsOf, FormTarget } from "./form-attrs.ts";
 
 export interface FormFieldBinding<Type extends FormFieldType = FormFieldType> {
   errorFor: string;
@@ -22,7 +24,9 @@ export interface FormBindOptions<Values> {
 export interface FormControls<
   Values = Record<string, FormDataEntryValue>,
   Types = Record<string, FormFieldType>,
+  Params = never,
 > {
+  attrs: FormAttrsOf<Params>;
   bind(form: HTMLFormElement | null, options: FormBindOptions<Values>): () => void;
   fields: {
     [K in keyof Values]-?: FormFieldBinding<
@@ -305,21 +309,37 @@ function submitForm<Values>(state: BindState<Values>, event: Event): void {
   fireAndForget(runSubmit({ active, state, submitControls }));
 }
 
+function warnMissingAttrs(target: FormTarget, form: HTMLFormElement): void {
+  const method = (form.getAttribute("method") ?? "").toLowerCase(),
+    action = form.getAttribute("action") ?? "",
+    enctype = (form.getAttribute("enctype") ?? "").toLowerCase();
+  if (
+    method !== "post" ||
+    action === "" ||
+    (target.multipart === true && enctype !== "multipart/form-data")
+  ) {
+    console.warn(
+      "kamski: the form does not carry the generated form attributes; spread attrs from the form controls onto the form element (attrs(params) for an endpoint with path params) so a submit without JavaScript posts to the endpoint instead of putting field values in the URL",
+    );
+  }
+}
+
 function bindForm<Values>(
-  declarations: Record<string, ApiBodyField> | undefined,
+  target: FormTarget,
   form: HTMLFormElement | null,
   options: FormBindOptions<Values>,
 ): () => void {
   if (form === null) {
     throw new TypeError("form controls bind() received no form element");
   }
-  warnMissingFields(declarations, form, options);
+  warnMissingAttrs(target, form);
+  warnMissingFields(target.bodyFields, form, options);
   const summary = form.querySelector<HTMLElement>("[data-kamski-error-summary]");
   if (summary?.hasAttribute("role") === false) {
     summary.setAttribute("role", "alert");
   }
   const state: BindState<Values> = {
-    declarations,
+    declarations: target.bodyFields,
     errorElements: prepareErrorElements(form),
     form,
     options,
@@ -338,11 +358,13 @@ function bindForm<Values>(
   };
 }
 
-export function createFormControls<Values = Record<string, FormDataEntryValue>>(
-  declarations: Record<string, ApiBodyField> | undefined,
-): FormControls<Values> {
+export function createFormControls<
+  Values = Record<string, FormDataEntryValue>,
+  Types = Record<string, FormFieldType>,
+  Params = never,
+>(target: FormTarget): FormControls<Values, Types, Params> {
   const fields: Record<string, FormFieldBinding> = {};
-  for (const [name, declaration] of Object.entries(declarations ?? {})) {
+  for (const [name, declaration] of Object.entries(target.bodyFields ?? {})) {
     Object.defineProperty(fields, name, {
       configurable: true,
       enumerable: true,
@@ -356,9 +378,10 @@ export function createFormControls<Values = Record<string, FormDataEntryValue>>(
     });
   }
   return {
+    attrs: formAttrs<Params>(target),
     bind(form, options): () => void {
-      return bindForm(declarations, form, options);
+      return bindForm(target, form, options);
     },
-    fields: fields as FormControls<Values>["fields"],
+    fields: fields as FormControls<Values, Types, Params>["fields"],
   };
 }

@@ -7,6 +7,7 @@ import {
   type FormControls,
   type FormFieldType,
   type FormFieldTypesOf,
+  type FormParamsOf,
   type FormValuesOf,
 } from "./form.ts";
 
@@ -30,7 +31,7 @@ function browserOnly(name: string): Error {
 
 export function createApiClient<
   Endpoints extends Record<string, unknown> = Record<string, unknown>,
->(routes: readonly ApiRouteData[], _options: ApiClientOptions = {}): ApiClient<Endpoints> {
+>(routes: readonly ApiRouteData[], options: ApiClientOptions = {}): ApiClient<Endpoints> {
   const byKey = new Map<string, ApiRouteData>();
   for (const route of routes) {
     if (byKey.has(route.key)) {
@@ -50,7 +51,11 @@ export function createApiClient<
   return {
     form<Key extends keyof Endpoints & string>(
       key: Key,
-    ): FormControls<FormValuesOf<Endpoints[Key]>, FormFieldTypesOf<Endpoints[Key]>> {
+    ): FormControls<
+      FormValuesOf<Endpoints[Key]>,
+      FormFieldTypesOf<Endpoints[Key]>,
+      FormParamsOf<Endpoints[Key]>
+    > {
       const route = routeFor(key);
       if (route.webhook === true) {
         throw new Error(
@@ -62,13 +67,20 @@ export function createApiClient<
           `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
         );
       }
-      const controls = createFormControls(route.bodyFields);
+      const controls = createFormControls<
+        FormValuesOf<Endpoints[Key]>,
+        FormFieldTypesOf<Endpoints[Key]>,
+        FormParamsOf<Endpoints[Key]>
+      >({
+        baseUrl: options.baseUrl,
+        bodyFields: route.bodyFields,
+        multipart: route.multipart,
+        path: route.path,
+      });
       return {
+        attrs: controls.attrs,
         bind: (): (() => void) => noop,
-        fields: controls.fields as FormControls<
-          FormValuesOf<Endpoints[Key]>,
-          FormFieldTypesOf<Endpoints[Key]>
-        >["fields"],
+        fields: controls.fields,
       };
     },
     isDeclaredError(key, error): error is never {
@@ -92,12 +104,18 @@ export function navigate(): never {
   throw browserOnly("navigate");
 }
 
-export function useSignInForm<Values, Output, Types = Record<string, FormFieldType>>(
-  form: FormControls<Values, Types>,
+export function useSignInForm<
+  Values,
+  Output,
+  Types = Record<string, FormFieldType>,
+  Params = never,
+>(
+  form: FormControls<Values, Types, Params>,
   _signIn: (values: Values) => Promise<Output>,
   _options: SignInFormOptions<Output>,
-): SignInFormState<Values, Types> {
+): SignInFormState<Values, Types, Params> {
   return {
+    attrs: form.attrs,
     fields: form.fields,
     formRef: noop,
     message: "",

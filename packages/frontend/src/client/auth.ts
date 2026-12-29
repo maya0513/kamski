@@ -20,8 +20,9 @@ export interface SignInFormOptions<Output> {
 
 export type SignInFormRef = (element: HTMLFormElement | null) => void;
 
-export interface SignInFormState<Values, Types = Record<string, FormFieldType>> {
-  fields: FormControls<Values, Types>["fields"];
+export interface SignInFormState<Values, Types = Record<string, FormFieldType>, Params = never> {
+  attrs: FormControls<Values, Types, Params>["attrs"];
+  fields: FormControls<Values, Types, Params>["fields"];
   formRef: SignInFormRef;
   message: string;
   signedIn: boolean;
@@ -36,11 +37,16 @@ function safeNext(next: string | undefined): string | undefined {
   return next;
 }
 
-export function useSignInForm<Values, Output, Types = Record<string, FormFieldType>>(
-  form: FormControls<Values, Types>,
+export function useSignInForm<
+  Values,
+  Output,
+  Types = Record<string, FormFieldType>,
+  Params = never,
+>(
+  form: FormControls<Values, Types, Params>,
   signIn: (values: Values) => Promise<Output>,
   options: SignInFormOptions<Output>,
-): SignInFormState<Values, Types> {
+): SignInFormState<Values, Types, Params> {
   const [message, setMessage] = useState(""),
     [signedIn, setSignedIn] = useState(() => readCsrfToken(options.csrfCookieName) !== null),
     [signingOut, setSigningOut] = useState(false),
@@ -81,6 +87,7 @@ export function useSignInForm<Values, Output, Types = Record<string, FormFieldTy
     return cleanup;
   }, [form]);
   return {
+    attrs: form.attrs,
     fields: form.fields,
     formRef: (element): void => {
       formElement.current = element;

@@ -19,7 +19,10 @@ afterEach(() => {
 
 describe("coverage rewrite e", () => {
   it("sign-in form without a form element", async () => {
-    const form = createFormControls<{ email: string }>({ email: { required: true } });
+    const form = createFormControls<{ email: string }>({
+      bodyFields: { email: { required: true } },
+      path: "/api/test",
+    });
     const Login = () => {
       const state = useSignInForm(form, async () => ({ name: "Mina" }), {
         messages: { signedIn: () => "Signed in." },

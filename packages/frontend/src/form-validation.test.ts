@@ -7,7 +7,7 @@ import { submitForm } from "./client.test-helpers.tsx";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
-    "<form>",
+    '<form action="/api/test" method="post">',
     '<input name="text" value="hello">',
     '<input name="name" value="">',
     '<p data-kamski-error-for="text"></p>',
@@ -40,7 +40,7 @@ describe("undisplayed validation errors", () => {
       throw createValidationError(issues, { error: "validation_failed", issues });
     });
     const onError = vi.fn();
-    createFormControls(undefined).bind(form, { onError, onSubmit });
+    createFormControls({ path: "/api/test" }).bind(form, { onError, onSubmit });
     submitForm(form);
     await flush();
     expect(document.querySelector('[data-kamski-error-for="text"]')?.textContent).toBe(
