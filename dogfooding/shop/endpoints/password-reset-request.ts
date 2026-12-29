@@ -3,6 +3,14 @@ import type { AppCtx } from "../kamski.server.ts";
 import { normalizeEmail } from "../server/account-policy.ts";
 import type { User } from "../server/data.ts";
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 export default definePasswordResetRequestEndpoint<AppCtx, User>({
   afterIssue: async (ctx) => {
     await ctx.jobQueue.enqueue("deliverMail", null);
@@ -17,6 +25,11 @@ export default definePasswordResetRequestEndpoint<AppCtx, User>({
       link,
       "",
       "If you did not ask for this, you can ignore this email.",
+    ].join("\n"),
+    html: [
+      `<p>Hello ${escapeHtml(user.name)},</p>`,
+      `<p>Use this link within 30 minutes to choose a new Corner Shop password: <a href="${escapeHtml(link)}">Reset your password</a></p>`,
+      "<p>If you did not ask for this, you can ignore this email.</p>",
     ].join("\n"),
     subject: "Reset your Corner Shop password",
   }),

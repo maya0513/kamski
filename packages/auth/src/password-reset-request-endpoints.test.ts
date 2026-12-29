@@ -66,6 +66,7 @@ function requestOptions(
     findUser: (email, ctx) => ctx.users.find((user) => user.email === email.trim().toLowerCase()),
     mail: (user, link) => ({
       body: `Hello ${user.name}, reset here: ${link}`,
+      html: `<p>Hello ${user.name}, reset <a href="${link}">here</a></p>`,
       subject: "Reset your password",
     }),
     rateLimits: [
@@ -155,6 +156,7 @@ describe("definePasswordResetRequestEndpoint", () => {
     expect(entries[0]?.recipient).toBe("mina@example.com");
     expect(entries[0]?.subject).toBe("Reset your password");
     expect(entries[0]?.body).toContain("https://example.com/reset-password?token=");
+    expect(entries[0]?.html).toContain('<a href="https://example.com/reset-password?token=');
     expect(entries[0]?.idempotencyKey).toMatch(/^password-reset:/u);
     expect(ctx.events).toEqual(["afterIssue"]);
     for (const email of ["nobody@example.com", "not-an-email"]) {

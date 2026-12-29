@@ -77,6 +77,9 @@ describe("password reset request", () => {
     expect(messages[0]?.recipient).toBe("ren@corner-shop.example");
     expect(messages[0]?.subject).toBe("Reset your Corner Shop password");
     expect(messages[0]?.body).toContain("https://corner-shop.example/reset-password?token=");
+    expect(messages[0]?.html).toContain(
+      '<a href="https://corner-shop.example/reset-password?token=',
+    );
 
     const unknown = makeApp();
     const unknownResponse = await requestReset(unknown, "nobody@corner-shop.example");
@@ -292,6 +295,8 @@ describe("email outbox", () => {
     const sent: string[] = [];
     app.ctx.sendMail = async (mail) => {
       sent.push(`${mail.recipient}:${mail.subject}`);
+      expect(mail.body).toContain("https://corner-shop.example/reset-password?token=");
+      expect(mail.html).toContain('<a href="https://corner-shop.example/reset-password?token=');
     };
     await requestReset(app, "ren@corner-shop.example");
     await vi.waitFor(async () => {
@@ -305,6 +310,7 @@ describe("email outbox", () => {
     expect(message?.nextAttemptAt).toBeNull();
     expect(message?.sentAt).not.toBeNull();
     expect(message?.body).toBeNull();
+    expect(message?.html).toBeNull();
   });
 
   it("backs off between attempts and stops after the attempt budget", async () => {

@@ -24,7 +24,7 @@ export interface PasswordResetRequestEndpointOptions<Ctx, User> {
     email: string,
     ctx: Readonly<Ctx>,
   ): Promise<User | null | undefined> | User | null | undefined;
-  mail(user: User, link: string): { body: string; subject: string };
+  mail(user: User, link: string): { body: string; html?: string; subject: string };
   now?: (() => number) | undefined;
   path?: string | undefined;
   rateLimits: readonly AuthRateLimitOptions<Ctx, PasswordResetRequestRateLimitKey>[];
@@ -126,6 +126,7 @@ export function definePasswordResetRequestEndpoint<Ctx, User>(
         expiresAt: now + ttlMs,
         mail: {
           body: mail.body,
+          ...(mail.html === undefined ? {} : { html: mail.html }),
           idempotencyKey: `password-reset:${tokenHash}`,
           recipient: options.recipient(user),
           subject: mail.subject,
