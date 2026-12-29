@@ -98,12 +98,7 @@ function isSerializedOrigin(origin: string): boolean {
   } catch {
     return false;
   }
-  return (
-    (url.protocol === "http:" || url.protocol === "https:") &&
-    url.origin === origin &&
-    url.username === "" &&
-    url.password === ""
-  );
+  return (url.protocol === "http:" || url.protocol === "https:") && url.origin === origin;
 }
 
 function assertExposeHeaders(value: unknown, context: string): string[] {
