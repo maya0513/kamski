@@ -46,29 +46,29 @@
     "content": {
       "acceptedInReport": 12,
       "acceptedRecords": 12,
-      "commit": "57cb6b5ef754d9300e75393eeb84329262f33251",
+      "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "CompileError": 273,
-        "Killed": 582,
+        "Killed": 581,
         "Ignored": 12,
-        "Timeout": 5
+        "Timeout": 6
       },
-      "rawKillRate": 0.9797979797979798,
+      "rawKillRate": 0.9797639123102867,
       "recordedAt": "2026-12-29",
       "score": 1
     },
     "core": {
       "acceptedInReport": 75,
       "acceptedRecords": 75,
-      "commit": "149bef8b4dab6f38e2b3c3883e632aba688649f6",
+      "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
-        "Killed": 2262,
+        "Killed": 2259,
         "CompileError": 1073,
         "Ignored": 79,
-        "Timeout": 11,
+        "Timeout": 14,
         "RuntimeError": 5
       },
-      "rawKillRate": 0.9679075738125802,
+      "rawKillRate": 0.967866323907455,
       "recordedAt": "2026-12-29",
       "score": 1
     },
@@ -89,28 +89,28 @@
     "i18n": {
       "acceptedInReport": 42,
       "acceptedRecords": 42,
-      "commit": "63a2d7dfd1c866462bdcfcbab881cf1e9cd8a1e1",
+      "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
-        "Killed": 845,
+        "Killed": 844,
         "Ignored": 42,
         "CompileError": 444,
-        "Timeout": 35
+        "Timeout": 36
       },
-      "rawKillRate": 0.9526493799323562,
+      "rawKillRate": 0.9525959367945824,
       "recordedAt": "2026-12-29",
       "score": 1
     },
     "images": {
       "acceptedInReport": 6,
       "acceptedRecords": 6,
-      "commit": "354d9bc10646c4d83700f8a66e67e9b2e708846e",
+      "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 178,
         "CompileError": 75,
         "Ignored": 6
       },
       "rawKillRate": 0.967391304347826,
-      "recordedAt": "2026-12-28",
+      "recordedAt": "2026-12-29",
       "score": 1
     },
     "stores": {
@@ -131,14 +131,14 @@
     "validation": {
       "acceptedInReport": 8,
       "acceptedRecords": 8,
-      "commit": "4f6c515f052081f8ae0a1df16ebfb4b43995f015",
+      "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 620,
         "Ignored": 8,
         "CompileError": 422
       },
       "rawKillRate": 0.9872611464968153,
-      "recordedAt": "2026-12-28",
+      "recordedAt": "2026-12-29",
       "score": 1
     }
   }
