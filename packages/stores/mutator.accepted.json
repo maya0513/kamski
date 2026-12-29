@@ -61,7 +61,7 @@
   },
   "192nt26b5fk": {
     "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-d1.ts:59:20 \"password_reset\" -> \"\""
+    "where": "src/account-stores-d1.ts:77:20 \"password_reset\" -> \"\""
   },
   "1993cqbn3ad": {
     "reason": "等価: getのcatchでentryは既にundefinedのため、catchを空にしても返すentryは変わらない",
@@ -117,7 +117,7 @@
   },
   "1gzblyhefld": {
     "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-d1.ts:77:20 \"password_change\" -> \"\""
+    "where": "src/account-stores-d1.ts:99:20 \"password_change\" -> \"\""
   },
   "1gzognrunp3": {
     "reason": "等価: listAllKeysの余分なnameはpruneKvTagIndexでkv.getがnullを返して戻るかgeneration走査でrawがnullのため飛ばされ、削除・書き換え対象にならない",
@@ -201,7 +201,7 @@
   },
   "1vl38spf131": {
     "reason": "等価: defineMailOutboxPolicyの同じ条件にあるNumber.isInteger(value)が非数値をすべて拒否するため、typeof value!==\"number\"をfalseにしても拒否結果は変わらない",
-    "where": "src/mail-outbox-store.ts:103:9 typeof value !== \"number\" -> false"
+    "where": "src/mail-outbox-store.ts:111:9 typeof value !== \"number\" -> false"
   },
   "1vlrp2aofnz": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、claimのexisting.expires_at判定とpeekのexpires_at判定が期限を独立に判定するため、sweepの有無や頻度はclaim・duplicate・peek・completeの結果を変えない",
@@ -233,7 +233,7 @@
   },
   "1xypmyse6zs": {
     "reason": "等価: cancelPendingでcancelledになったentryはcompleteClaimのentry.status!==\"pending\"判定で拒否され、claimDueもstatus===\"pending\"を要求するため、leasesのtokenを残しても観測結果は変わらない",
-    "where": "src/mail-outbox-store.ts:171:7 leases.delete(entry.id); -> ;"
+    "where": "src/mail-outbox-store.ts:180:7 leases.delete(entry.id); -> ;"
   },
   "1yxi4yxdhu3": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、claimのON CONFLICT条件（expires_at<=now）とpeekのexpires_at判定が期限を独立に判定するため、sweepの有無や頻度はclaim・duplicate・peek・completeの結果を変えない",
@@ -289,7 +289,7 @@
   },
   "24lnntktcty": {
     "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-sqlite.ts:84:30 \"password_reset\" -> \"\""
+    "where": "src/account-stores-sqlite.ts:94:30 \"password_reset\" -> \"\""
   },
   "25qmlt2bfsk": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、getのdecodeStoredPageがexpires_atを独立に判定するため、sweepの有無や頻度はget・setの結果を変えない",
@@ -313,7 +313,7 @@
   },
   "27v09blcut4": {
     "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-sqlite.ts:110:30 \"password_change\" -> \"\""
+    "where": "src/account-stores-sqlite.ts:124:30 \"password_change\" -> \"\""
   },
   "2858pgxphp2": {
     "reason": "等価: createExpiryTrackerとsweepは期限切れ行の掃除時期だけを決め、claimのexisting.expires_at判定・peekのexpires_at判定が期限を独立に判定し、cap退避はexpires_at昇順で期限切れ行を先に除くため、sweepの有無や頻度はclaim・duplicate・peek・completeの結果を変えない",
@@ -325,7 +325,7 @@
   },
   "28yhxv7bs3y": {
     "reason": "等価: schema gate名はkamski_schema_versionsのキーでしかなく、空文字列は他の全gate名（mail_outbox・password_reset・password_change・endpoint_idempotency・job_dedupe・sessions・rate_limits・page_cache）と衝突しないため、migrateD1Schema/migrateSqliteSchemaの適用判定は変わらない",
-    "where": "src/account-stores-d1.ts:48:50 \"mail_outbox\" -> \"\""
+    "where": "src/account-stores-d1.ts:55:50 \"mail_outbox\" -> \"\""
   },
   "28ywmoh2vj2": {
     "reason": "等価: decodeStoredPageでdecodedがundefinedのときdecodeCachedPageRow(undefined, expiresAt)もtypeof判定でundefinedを返すため、条件をfalseにしても結果は変わらない",
@@ -477,11 +477,11 @@
   },
   "d54st6xfd4": {
     "reason": "等価: completeClaim後はentry.leaseExpiresAtがnullになり再claimでleasesのtokenが上書きされるため、leases.delete(id)を消しても旧tokenでのcompleteClaimはentry.leaseExpiresAt===null判定で拒否される",
-    "where": "src/mail-outbox-store.ts:216:7 leases.delete(id); -> ;"
+    "where": "src/mail-outbox-store.ts:225:7 leases.delete(id); -> ;"
   },
   "da6e1ud370": {
     "reason": "等価: 非pendingのentryはcompleteClaim/cancelPendingでleasesのtokenが削除済みかleaseExpiresAtがnullになっており、completeClaimのleases.get(id)!==leaseToken判定とentry.leaseExpiresAt===null判定が拒否するため、status判定を弱めても結果は変わらない",
-    "where": "src/mail-outbox-store.ts:209:9 entry.status !== \"pending\" -> false"
+    "where": "src/mail-outbox-store.ts:218:9 entry.status !== \"pending\" -> false"
   },
   "e4hgtozrpk": {
     "reason": "等価: makeRoomの早期returnを弱めても、windows.size<maxEntriesのとき退避loopは回らず、pruneで消える期限切れwindowはconsumeとpeekのpruneRateLimitWindowでも判定から除かれるため、decisionは変わらない",
