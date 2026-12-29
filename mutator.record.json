@@ -1,18 +1,17 @@
 {
   "packages": {
     "auth": {
-      "acceptedInReport": 53,
-      "acceptedRecords": 55,
-      "commit": "e9a4c8d513565c6e517b40efb4e6469b95f40aa8",
+      "acceptedInReport": 38,
+      "acceptedRecords": 38,
+      "commit": "87914e45ed1cddee03fc1ab261ac62ae1a59b9f2",
       "counts": {
-        "Killed": 1297,
-        "CompileError": 715,
-        "Timeout": 10,
-        "Ignored": 53,
-        "RuntimeError": 1
+        "Killed": 1335,
+        "CompileError": 564,
+        "Ignored": 38,
+        "Timeout": 14
       },
-      "rawKillRate": 0.9607407407407408,
-      "recordedAt": "2026-12-27",
+      "rawKillRate": 0.9723233794610342,
+      "recordedAt": "2026-12-29",
       "score": 1
     },
     "backend": {
