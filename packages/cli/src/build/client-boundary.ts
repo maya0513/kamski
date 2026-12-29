@@ -307,7 +307,8 @@ export function clientBoundaryOptions(
         frameworkPaths.push(root);
       }
       try {
-        const real = realpathSync(root).split("\\").join("/");
+        const drive = /^[A-Za-z]:/u.exec(entry.replacement)?.[0] ?? "";
+        const real = comparisonPath(realpathSync(`${drive}${root}`));
         if (!frameworkPaths.includes(real)) {
           frameworkPaths.push(real);
         }

@@ -9,6 +9,13 @@ function derived(find: string | RegExp, replacement: string) {
   return clientBoundaryOptions(boundaryOptions, [{ find, replacement }]);
 }
 
+function normalized(path: string): string {
+  return path
+    .split("\\")
+    .join("/")
+    .replace(/^[A-Za-z]:/u, "");
+}
+
 describe("clientBoundaryOptions alias layouts", () => {
   it("derives plain layout roots from bare and rooted replacements", () => {
     expect(derived("@kamski-js/backend", "index.ts").serverOnlyPaths).toEqual(["index.ts"]);
@@ -115,8 +122,8 @@ describe("clientBoundaryOptions subpath aliases", () => {
       },
     ]);
     expect(result.frameworkPaths).toEqual([
-      join(root, "link", "frontend"),
-      join(root, "real", "frontend"),
+      normalized(join(root, "link", "frontend")),
+      normalized(join(root, "real", "frontend")),
     ]);
   });
 });
@@ -132,8 +139,8 @@ describe("clientBoundaryOptions real paths with backslashes", () => {
       join(root, "link", "frontend", "src", "client.ts"),
     );
     expect(result.frameworkPaths).toEqual([
-      join(root, "link", "frontend"),
-      `${root}/real/dir/frontend`,
+      normalized(join(root, "link", "frontend")),
+      normalized(`${root}/real/dir/frontend`),
     ]);
   });
 });
