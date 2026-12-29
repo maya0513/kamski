@@ -1,5 +1,6 @@
 import { isNode, type AstNode } from "./ast-node.ts";
 import { parseModuleProgram } from "./parse-module.ts";
+import { comparisonPath } from "./shared.ts";
 
 const CODE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
 
@@ -259,9 +260,10 @@ export async function assertClientModule(args: {
   if (id.includes("/node_modules/") || id.includes("/.kamski/")) {
     return;
   }
+  const comparisonId = comparisonPath(id);
   for (const frameworkPath of args.frameworkPaths ?? []) {
-    const normalized = frameworkPath.split("\\").join("/");
-    if (id === normalized || id.startsWith(`${normalized}/`)) {
+    const normalized = comparisonPath(frameworkPath);
+    if (comparisonId === normalized || comparisonId.startsWith(`${normalized}/`)) {
       return;
     }
   }

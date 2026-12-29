@@ -109,6 +109,20 @@ describe("assertClientModule environment patterns", () => {
         id: "/fw/frontend/src/page.ts",
       }),
     ).resolves.toBeUndefined();
+    await expect(
+      assertClientModule({
+        code: "eval('1');",
+        frameworkPaths: ["/fw/frontend"],
+        id: "C:/fw/frontend/src/page.ts",
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertClientModule({
+        code: "eval('1');",
+        frameworkPaths: [String.raw`C:\fw\frontend`],
+        id: "/fw/frontend/src/page.ts",
+      }),
+    ).resolves.toBeUndefined();
   });
 });
 
