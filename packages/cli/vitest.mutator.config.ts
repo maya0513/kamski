@@ -19,6 +19,7 @@ export default defineConfig({
       "src/mutation-cli-orphans.test.ts",
       "src/mutation-endpoint-orphans.test.ts",
       "src/mutation-spa-boundary.test.ts",
+      "src/mutation-timeout-reveal.test.ts",
       "src/parse-module.test.ts",
     ],
     isolate: true,

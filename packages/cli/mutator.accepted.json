@@ -55,10 +55,6 @@
     "reason": "等価: clientBoundaryOptionsのreplacementDirのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:325:16 /\\/[^/]+$/u -> /\\/[^/]+$/"
   },
-  "1d3fpiev2la": {
-    "reason": "等価: BUILTINSのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:39:68 /^node:/u -> /^node:/"
-  },
   "1d4m7hja4ym": {
     "reason": "等価: clientBoundaryOptionsではrootが空文字列か置換文字列のときroot末尾とpkgShortが一致し得ないため、rootの空判定はframeworkPathsを変えない",
     "where": "src/build/client-boundary.ts:304:17 \"\" -> \"Stryker was here!\""
@@ -302,6 +298,10 @@
   "rxbynm6bal": {
     "reason": "等価: stripExtensionのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:64:23 /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs)$/u -> /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs)$/"
+  },
+  "sxqcqp81z5": {
+    "reason": "等価: drive判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/build/client-boundary.ts:310:23 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
   "uns2gw2k2q": {
     "reason": "等価: clientBoundaryOptionsのinternal分岐のdirsは汎用subpath分岐のdirsと同一であるため、internal判定はserverOnlyPathsを変えない",
