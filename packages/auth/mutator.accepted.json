@@ -1,4 +1,8 @@
 {
+  "10395o1kr6a": {
+    "reason": "等価: timingSafeEqualは長さの差をdifferenceの初期値に含めるため、短い方の長さまで、または長さの位置まで比較してもdifferenceは変わらない",
+    "where": "src/session-cookies.ts:107:23 max -> min"
+  },
   "11j1t5mhv4z": {
     "reason": "等価: derIntegerの長さ超過は、length===0の判定とderToRawSignatureの2番目の整数のタグ・終端位置の検査で同じmalformed判定になる",
     "where": "src/passkey.ts:213:23 offset + 2 + length -> offset + 2 - length"
@@ -7,9 +11,21 @@
     "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じpayloadを再署名して同一の署名を返す",
     "where": "src/session-cookies.ts:134:7 cache.clear(); -> ;"
   },
+  "15uqxj7ycp7": {
+    "reason": "等価: 署名長以下のcookie値は区切り位置が負になり、区切り文字の検査で同じくnullになるため、長さの早期判定は結果を変えない",
+    "where": "src/session-cookies.ts:148:32 value.length <= SIGNATURE_LENGTH -> false"
+  },
   "173rl1bneb7": {
     "reason": "判定汚染: mutation-auth-3.test.tsのmaxLifetimeSeconds型エラーテストが殺すことを変異の手動適用で確認したが、mutator実行ではtimeout再実行後もSurvived判定になった",
     "where": "src/session-sliding.ts:45:6 typeof maxLifetimeSeconds !== \"number\" -> false"
+  },
+  "18ep6fbyocz": {
+    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
+    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> true"
+  },
+  "18mf6hjlwm9": {
+    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
+    "where": "src/session-cookies.ts:125:31 { return cached; } -> {}"
   },
   "1c3s4sw53ni": {
     "reason": "等価: parseClientDataのcatchを空にするとundefinedが返り、checkClientDataのisRecord判定で同じ\"client data must be an object\"になる",
@@ -31,13 +47,25 @@
     "reason": "等価: rotateSessionのcappedはmaxLifetimeMsが定義済みのときだけ真になり、cappedが偽なら短絡してremainingMsはundefinedのままになる",
     "where": "src/session.ts:174:21 maxLifetimeMs !== undefined -> true"
   },
+  "1rxsi3hwsr4": {
+    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
+    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> cache.size < SIGN_CACHE_LIMIT"
+  },
   "1suuloailpm": {
     "reason": "等価: derIntegerの長さ超過は、length===0の判定とderToRawSignatureの2番目の整数のタグ・終端位置の検査で同じmalformed判定になる",
     "where": "src/passkey.ts:213:23 offset + 2 -> offset - 2"
   },
+  "1wa0mxqgovp": {
+    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
+    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> cache.size > SIGN_CACHE_LIMIT"
+  },
   "1xou39chfzp": {
     "reason": "等価: capRemainingMsAtの/^[0-9]+$/uはASCIIの数字だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/session-sliding.ts:66:8 /^[0-9]+$/u -> /^[0-9]+$/"
+  },
+  "20alo96rdxj": {
+    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
+    "where": "src/session-cookies.ts:136:5 cache.set(payload, signature); -> ;"
   },
   "237urmxnezb": {
     "reason": "等価: verifyPasskeyAssertionのsignCount検査はauthData.signCountが0でなくauthData.signCount<=credential.signCountのときだけ投げるため、credential.signCountが0でないことは後段の不等式から従う",
@@ -79,6 +107,10 @@
     "reason": "等価: resolveCookieNamesの/^__(?:host|secure)-/iuはASCII文字だけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:57:7 /^__(?:host|secure)-/iu -> /^__(?:host|secure)-/i"
   },
+  "6z1neii8nh": {
+    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
+    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> false"
+  },
   "7vhbrf6zn5": {
     "reason": "等価: resolveCookieNamesの/^__host-/iuはASCII文字だけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:42:44 /^__host-/iu -> /^__host-/i"
@@ -115,6 +147,10 @@
     "reason": "等価: resolveCookieNamesの/^__host-/iuはASCII文字だけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:42:6 /^__host-/iu -> /^__host-/i"
   },
+  "hvwpibmb1j": {
+    "reason": "等価: timingSafeEqualは長さの差をdifferenceの初期値に含めるため、短い方の長さまで、または長さの位置まで比較してもdifferenceは変わらない",
+    "where": "src/session-cookies.ts:108:23 index < length -> index <= length"
+  },
   "kw7hsdhn0b": {
     "reason": "等価: capRemainingMsAtでドットが無いときprefixを変えてもsuffixが空文字列のままで、同じく0になる",
     "where": "src/session-sliding.ts:64:27 \"\" -> \"Stryker was here!\""
@@ -134,6 +170,10 @@
   "o5ets9efoh": {
     "reason": "等価: capRemainingMsAtでドットが無いときprefixの判定を緩めてもsuffixが空文字列のままで、同じく0になる",
     "where": "src/session-sliding.ts:64:14 dot === -1 -> false"
+  },
+  "rabeia54bx": {
+    "reason": "等価: 署名長以下のcookie値は区切り位置が負になり、区切り文字の検査で同じくnullになるため、長さの早期判定は結果を変えない",
+    "where": "src/session-cookies.ts:148:32 value.length <= SIGNATURE_LENGTH -> value.length < SIGNATURE_LENGTH"
   },
   "rrxoacxh5x": {
     "reason": "等価: capRemainingMsAtでドットが無いときsuffixの判定を緩めてもprefixが空文字列のままで数字判定に落ち、同じく0になる",
