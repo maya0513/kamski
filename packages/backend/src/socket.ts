@@ -48,6 +48,8 @@ export function transportOf(socket: WorkersSocket): SocketTransport {
       socket.addEventListener("message", (event) => {
         if (typeof event.data === "string") {
           listener(event.data);
+        } else {
+          socket.close(1003, "message must be text");
         }
       });
     },

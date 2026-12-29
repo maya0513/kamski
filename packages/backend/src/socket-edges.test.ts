@@ -201,9 +201,10 @@ describe("workers socket pair", () => {
       expect(accepted).toBe(true);
       for (const listener of listeners.get("message") ?? []) {
         listener({ data: JSON.stringify({ text: "hi" }) });
-        listener({ data: 42 });
+        listener({ data: new ArrayBuffer(2) });
       }
       expect(sent).toEqual([JSON.stringify({ room: "lobby", text: "hi" })]);
+      expect(closed.at(-1)).toEqual([1003, "message must be text"]);
       for (const listener of listeners.get("close") ?? []) {
         listener({});
       }
