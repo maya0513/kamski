@@ -56,7 +56,7 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
   },
   "devDependencies": {
-    "@mizchi/mutator": "^0.5.8",
+    "@mizchi/mutator": "^0.5.15",
     "@preact/signals": "^2.12.0",
     "@total-typescript/ts-reset": "^0.6.1",
     "@types/node": "^26.6.12",
