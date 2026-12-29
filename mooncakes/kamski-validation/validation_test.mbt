@@ -214,3 +214,57 @@ test "VV-16..18 message catalog" {
 }
 
 ///|
+fn single_issue(result : Result[@json.Json, Array[Issue]]) -> Issue raise {
+  match result {
+    Err(issues) => {
+      assert_eq(issues.length(), 1)
+      issues[0]
+    }
+    Ok(_) => abort("expected one issue")
+  }
+}
+
+///|
+test "array, pattern, and reference issue messages and params" {
+  let text = must(string_schema())
+  let short = single_issue(
+    must(array_schema(text, min_items=2)).validate(
+      @json.Json::array([@json.Json::string("x")]),
+    ),
+  )
+  assert_eq(short.code, "array_too_short")
+  assert_eq(short.message, "value must contain at least 2 items")
+  assert_eq(short.params, [
+    ("field", @json.Json::string("value")),
+    ("minLength", @json.Json::number(2)),
+  ])
+  let long = single_issue(
+    must(array_schema(text, max_items=1)).validate(
+      @json.Json::array([@json.Json::string("x"), @json.Json::string("y")]),
+    ),
+  )
+  assert_eq(long.code, "array_too_long")
+  assert_eq(long.message, "value must contain at most 1 items")
+  assert_eq(long.params, [
+    ("field", @json.Json::string("value")),
+    ("maxLength", @json.Json::number(1)),
+  ])
+  let patterned = single_issue(
+    must(string_schema(pattern="^a")).validate(@json.Json::string("bca")),
+  )
+  assert_eq(patterned.code, "pattern_mismatch")
+  assert_eq(patterned.message, "value does not match the required format")
+  assert_eq(patterned.params, [("field", @json.Json::string("value"))])
+  let reference = single_issue(
+    must(reference_schema("halls")).validate(@json.Json::number(1)),
+  )
+  assert_eq(reference.code, "not_a_reference")
+  assert_eq(
+    reference.message,
+    "value must be the id of an entry in the halls collection",
+  )
+  assert_eq(reference.params, [
+    ("field", @json.Json::string("value")),
+    ("collection", @json.Json::string("halls")),
+  ])
+}

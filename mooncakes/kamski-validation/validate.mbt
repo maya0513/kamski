@@ -139,9 +139,7 @@ fn validate_into(
             ])
           }
           if c.pattern is Some(pattern) && !pattern_matches(pattern, text) {
-            push_issue(issues, path, "pattern_mismatch", [
-              ("pattern", @json.Json::string(pattern)),
-            ])
+            push_issue(issues, path, "pattern_mismatch", [])
           }
           if issues.length() == before {
             Some(value)
@@ -201,12 +199,12 @@ fn validate_into(
           let before = issues.length()
           if c.min_items is Some(min) && items.length() < min {
             push_issue(issues, path, "array_too_short", [
-              ("minItems", @json.Json::number(min.to_double())),
+              ("minLength", @json.Json::number(min.to_double())),
             ])
           }
           if c.max_items is Some(max) && items.length() > max {
             push_issue(issues, path, "array_too_long", [
-              ("maxItems", @json.Json::number(max.to_double())),
+              ("maxLength", @json.Json::number(max.to_double())),
             ])
           }
           let out : Array[@json.Json] = []
