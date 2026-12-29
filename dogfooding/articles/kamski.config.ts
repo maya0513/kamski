@@ -2,7 +2,12 @@ import { defineConfig, definePlugin } from "@kamski-js/frontend";
 
 export default defineConfig({
   requiredAssets: ["style.css"],
-  images: { formats: ["avif", "webp"] },
+  images: {
+    formats: ["avif", "webp"],
+    remote: {
+      "cover.png": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Vista%2C_CA_Landscape.png",
+    },
+  },
   ogImage: {
     fonts: [
       "./node_modules/@expo-google-fonts/zen-kaku-gothic-new/400Regular/ZenKakuGothicNew_400Regular.ttf",
