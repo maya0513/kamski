@@ -57,11 +57,11 @@
   },
   "1qpx6sz0mhm": {
     "reason": "等価: dispatch の早期 415 は validatedInput の parseBodyBytes が同じ media type 検査で同じ 415 を返し、その応答が他の検証 issue より先に返るため、早期判定の本文を空にしても応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:249:5 { return json(415, { error: \"unsupported_media_type\" }); } -> {}"
+    "where": "src/endpoints/dispatch.ts:254:5 { return json(415, { error: \"unsupported_media_type\" }); } -> {}"
   },
   "1rc73fpehks": {
-    "reason": "等価: settleClaim の body は保存可能な応答では clone の本文か空文字列で上書きされ、保存不能な応答では長さによらず release するため、初期値と catch の代入を変えても保存結果は変わらない",
-    "where": "src/endpoints/idempotency.ts:262:13 { body = \"\"; } -> {}"
+    "reason": "等価: settleIdempotency の body は保存可能な応答では clone の本文か空文字列で上書きされ、保存不能な応答では長さによらず release するため、初期値と catch の代入を変えても保存結果は変わらない",
+    "where": "src/endpoints/idempotency.ts:294:13 { body = \"\"; } -> {}"
   },
   "1s73c5z4iu6": {
     "reason": "等価: formatSseEvent の CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
@@ -76,12 +76,12 @@
     "where": "src/endpoints/cors.ts:134:9 name === \"content-type\" && contentTypeAllowed -> false"
   },
   "1thm1pmgdfp": {
-    "reason": "等価: settleClaim の body は保存可能な応答では clone の本文か空文字列で上書きされ、保存不能な応答では長さによらず release するため、初期値と catch の代入を変えても保存結果は変わらない",
-    "where": "src/endpoints/idempotency.ts:258:14 \"\" -> \"Stryker was here!\""
+    "reason": "等価: settleIdempotency の body は保存可能な応答では clone の本文か空文字列で上書きされ、保存不能な応答では長さによらず release するため、初期値と catch の代入を変えても保存結果は変わらない",
+    "where": "src/endpoints/idempotency.ts:290:14 \"\" -> \"Stryker was here!\""
   },
   "1u2i8re3lee": {
-    "reason": "等価: invokeWithIdempotency のキー用パターンは ASCII の可視文字だけからなるため、u フラグの有無で照合結果は変わらない",
-    "where": "src/endpoints/idempotency.ts:178:8 /^[!-~]{1,512}$/u -> /^[!-~]{1,512}$/"
+    "reason": "等価: prepareIdempotency のキー用パターンは ASCII の可視文字だけからなるため、u フラグの有無で照合結果は変わらない",
+    "where": "src/endpoints/idempotency.ts:193:8 /^[!-~]{1,512}$/u -> /^[!-~]{1,512}$/"
   },
   "1u6hrq17e61": {
     "reason": "等価: parseMultipart では bytes が空の multipart 本文は境界を持たず formData の解析が必ず失敗して invalid_form_data になるため、request.formData が関数でない場合の呼び出し失敗と結果が一致し、typeof の検査を外しても応答は変わらない",
@@ -124,8 +124,8 @@
     "where": "src/endpoints/socket-dispatch-input.ts:45:40 /[\\r\\n]/u -> /[\\r\\n]/"
   },
   "2bzdek8ueh6": {
-    "reason": "等価: settleClaim では保存不能な応答は body の長さによらず release するため、保存不能な場合に clone の本文を読んでも保存結果は変わらない",
-    "where": "src/endpoints/idempotency.ts:259:7 storable -> true"
+    "reason": "等価: settleIdempotency では保存不能な応答は body の長さによらず release するため、保存不能な場合に clone の本文を読んでも保存結果は変わらない",
+    "where": "src/endpoints/idempotency.ts:291:7 storable -> true"
   },
   "2fio8x5ngub": {
     "reason": "等価: assertRequirementOpenApi の securityScheme 名パターンは ASCII の英数字と ._- だけからなるため、u フラグの有無で照合結果は変わらない",
