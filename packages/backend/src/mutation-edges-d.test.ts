@@ -5,9 +5,10 @@ import { declarationState } from "./endpoints/declaration-state.ts";
 import {
   assertRateLimitDecision,
   assertRateLimitDeclarations,
-  invokeWithRateLimits,
   isRateLimitStore,
   prepareRateLimit,
+  rateLimitGate,
+  settleRateLimits,
   type RuntimeRateLimit,
 } from "./endpoints/rate-limit.ts";
 import { entryOf, echoEndpoint } from "./dispatch.test-helpers.ts";
@@ -195,11 +196,11 @@ async function invoke(
   response: Response,
   successStatus = 200,
 ): Promise<Response> {
-  return invokeWithRateLimits({
+  const gate = await rateLimitGate({
     context: ctx,
     ctx: {},
     input: { body: undefined, headers: {}, params: {}, query: {} },
-    invoke: async () => response,
+    now: Date.now(),
     rateLimits: [
       declaration({
         count: "failures",
@@ -211,8 +212,17 @@ async function invoke(
     ],
     request: new Request("http://x/"),
     resolved: [],
+  });
+  if (gate.denial !== null) {
+    return gate.denial;
+  }
+  await settleRateLimits({
+    now: Date.now(),
+    prepared: gate.prepared,
+    response,
     successStatus,
   });
+  return response;
 }
 
 describe("rate limit failure settling", () => {

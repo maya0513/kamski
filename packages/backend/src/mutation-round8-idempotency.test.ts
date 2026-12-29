@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { markWorkersRuntime, resetStoreScopeGuard } from "@kamski-js/core/internal";
-import { invokeWithIdempotency } from "./endpoints/idempotency.ts";
+import { runWithIdempotency } from "./dispatch.test-helpers.ts";
 
 interface Recorded {
   completes: { body: string; headers: [string, string][]; status: number }[];
@@ -52,7 +52,7 @@ function harness(options: HarnessOptions = {}) {
   return {
     recorded,
     run: async () =>
-      invokeWithIdempotency({
+      runWithIdempotency({
         context: "endpoint POST /orders",
         ctx: {},
         declaredHeaderNames: options.declaredHeaderNames ?? [],
@@ -139,7 +139,7 @@ describe("idempotency stored response", () => {
     expect(recorded.releases).toBe(0);
   });
 
-  it("does not store a rate-limited 429 but stores a declared 429 without rate limits", async () => {
+  it("stores a declared 429 with or without rate limits", async () => {
     const limited = harness({
       invoke: async () =>
         Response.json(
@@ -149,8 +149,9 @@ describe("idempotency stored response", () => {
       rateLimits: [{}],
     });
     await limited.run();
-    expect(limited.recorded.completes).toEqual([]);
-    expect(limited.recorded.releases).toBe(1);
+    expect(limited.recorded.completes).toHaveLength(1);
+    expect(limited.recorded.completes[0]?.status).toBe(429);
+    expect(limited.recorded.releases).toBe(0);
 
     const declared = harness({
       invoke: async () =>

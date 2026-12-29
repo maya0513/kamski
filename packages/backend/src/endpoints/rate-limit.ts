@@ -199,36 +199,3 @@ export async function settleRateLimits(args: {
     }
   }
 }
-
-export async function invokeWithRateLimits(args: {
-  context: string;
-  ctx: unknown;
-  input: ResolvedInput;
-  invoke: () => Promise<Response>;
-  rateLimits: readonly RuntimeRateLimit[];
-  request: Request;
-  resolved: readonly unknown[];
-  successStatus: number;
-}): Promise<Response> {
-  const now = Date.now();
-  const gate = await rateLimitGate({
-    context: args.context,
-    ctx: args.ctx,
-    input: args.input,
-    now,
-    rateLimits: args.rateLimits,
-    request: args.request,
-    resolved: args.resolved,
-  });
-  if (gate.denial !== null) {
-    return gate.denial;
-  }
-  const response = await args.invoke();
-  await settleRateLimits({
-    now: Date.now(),
-    prepared: gate.prepared,
-    response,
-    successStatus: args.successStatus,
-  });
-  return response;
-}

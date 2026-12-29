@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { invokeWithIdempotency } from "./endpoints/idempotency.ts";
+import { runWithIdempotency } from "./dispatch.test-helpers.ts";
 
 interface Claim {
   fingerprint: string;
@@ -34,7 +34,7 @@ function harness(body: unknown) {
   return {
     claims,
     run: async () =>
-      invokeWithIdempotency({
+      runWithIdempotency({
         context: "endpoint POST /orders",
         ctx: {},
         declaredHeaderNames: [],

@@ -2,9 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { v } from "@kamski-js/validation";
 import { csv, socket, withResponse } from "@kamski-js/core";
 import { defineEndpoint, defineRequirement } from "./index.ts";
-import { entryOf } from "./dispatch.test-helpers.ts";
+import { entryOf, runWithIdempotency } from "./dispatch.test-helpers.ts";
 import { handlerResultResponse } from "./endpoints/handler-result.ts";
-import { invokeWithIdempotency } from "./endpoints/idempotency.ts";
 import { dispatchSocket, socketResponseFor } from "./endpoints/socket-dispatch.ts";
 import { wireSocket, workersSocketPair } from "./socket.ts";
 
@@ -106,7 +105,7 @@ describe("coverage rewrite handler and idempotency", () => {
       headers: { "idempotency-key": "k" },
       method: "POST",
     });
-    const duplicate = await invokeWithIdempotency({
+    const duplicate = await runWithIdempotency({
       context: "POST /idem",
       ctx: null,
       declaredHeaderNames: [],
@@ -138,7 +137,7 @@ describe("coverage rewrite handler and idempotency", () => {
         },
       }),
     });
-    const settled = await invokeWithIdempotency({
+    const settled = await runWithIdempotency({
       context: "POST /idem",
       ctx: null,
       declaredHeaderNames: [],
@@ -159,7 +158,7 @@ describe("coverage rewrite handler and idempotency", () => {
       ...endpoint,
       idempotency: { ...endpoint.idempotency, store: releaseStore },
     } as never;
-    const released = await invokeWithIdempotency({
+    const released = await runWithIdempotency({
       context: "POST /idem",
       ctx: null,
       declaredHeaderNames: [],

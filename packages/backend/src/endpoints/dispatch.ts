@@ -13,8 +13,13 @@ import { declarationState } from "./declaration-state.ts";
 import { endpointContext, resolveRequirements } from "./dispatch-shared.ts";
 import { bodyMediaTypeAccepted, readBodyBytes, verifyWebhookSignature } from "./body.ts";
 import { corsOriginAllowed, corsPreflightResponse, isCorsPreflight, isSameOrigin } from "./cors.ts";
-import { invokeWithIdempotency } from "./idempotency.ts";
-import { invokeWithRateLimits } from "./rate-limit.ts";
+import {
+  claimIdempotency,
+  prepareIdempotency,
+  releaseIdempotency,
+  settleIdempotency,
+} from "./idempotency.ts";
+import { rateLimitGate, settleRateLimits } from "./rate-limit.ts";
 import { handlerResultResponse } from "./handler-result.ts";
 import { requirementDependenciesProblem } from "./declaration-checks.ts";
 import { endpointDeclaration, type EndpointDeclarationData } from "./introspection.ts";
@@ -253,37 +258,68 @@ async function endpointResponse<Ctx>(
   if ("response" in input) {
     return input.response;
   }
+  return handlerResponse(endpoint, input.value, request, resolved.values, state);
+}
+
+async function handlerResponse<Ctx>(
+  endpoint: Endpoint,
+  input: { body?: unknown; headers: unknown; params: unknown; query: unknown },
+  request: Request,
+  resolved: readonly unknown[],
+  state: DispatchState<Ctx>,
+): Promise<Response> {
   const context = endpointContext(endpoint);
-  return invokeWithIdempotency({
+  const prepared = await prepareIdempotency({
     context,
     ctx: state.ctx,
     declaredHeaderNames: declarationState(endpoint).headerNames,
     endpoint,
-    input: input.value,
-    invoke: async () =>
-      invokeWithRateLimits({
-        context,
-        ctx: state.ctx,
-        input: input.value as never,
-        rateLimits: declarationState(endpoint).rateLimits ?? [],
-        successStatus: endpoint.status,
-        invoke: async () => {
-          const result = await endpoint.handler(input.value, state.ctx, resolved.values);
-          return handlerResultResponse(endpoint, result, {
-            notifyInvalidEvent: (error) => {
-              notifyDispatchError(state, error);
-            },
-          });
-        },
-        request,
-        resolved: resolved.values,
-      }),
+    input,
     notifyStoreError: (error) => {
       notifyDispatchError(state, error);
     },
     request,
-    resolved: resolved.values,
+    resolved,
   });
+  if (prepared.kind === "response") {
+    return prepared.response;
+  }
+  const gate = await rateLimitGate({
+    context,
+    ctx: state.ctx,
+    input: input as never,
+    now: Date.now(),
+    rateLimits: declarationState(endpoint).rateLimits ?? [],
+    request,
+    resolved,
+  });
+  if (gate.denial !== null) {
+    return gate.denial;
+  }
+  const duplicate = await claimIdempotency(prepared);
+  if (duplicate !== null) {
+    return duplicate;
+  }
+  let response: Response;
+  try {
+    const result = await endpoint.handler(input, state.ctx, resolved);
+    response = await handlerResultResponse(endpoint, result, {
+      notifyInvalidEvent: (error) => {
+        notifyDispatchError(state, error);
+      },
+    });
+    await settleRateLimits({
+      now: Date.now(),
+      prepared: gate.prepared,
+      response,
+      successStatus: endpoint.status,
+    });
+  } catch (error) {
+    await releaseIdempotency(prepared);
+    throw error;
+  }
+  await settleIdempotency(prepared, response);
+  return response;
 }
 
 function corsActualRefusal(endpoint: Endpoint, request: Request): Response | null {

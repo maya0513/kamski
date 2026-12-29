@@ -148,19 +148,34 @@ function duplicateResponse(record: EndpointIdempotencyRecord, fingerprint: strin
   return replayResponse(record);
 }
 
-export interface InvokeWithIdempotencyArgs {
+export interface PrepareIdempotencyArgs {
   context: string;
   ctx: unknown;
   declaredHeaderNames: readonly string[];
   endpoint: Endpoint;
   input: { body?: unknown; headers: unknown; params: unknown; query: unknown };
-  invoke: () => Promise<Response>;
   notifyStoreError: (error: unknown) => void;
   request: Request;
   resolved: readonly unknown[];
 }
 
-export async function invokeWithIdempotency(args: InvokeWithIdempotencyArgs): Promise<Response> {
+export type PreparedIdempotency =
+  | { kind: "none" }
+  | { kind: "response"; response: Response }
+  | {
+      declaration: NonNullable<Endpoint["idempotency"]>;
+      endpoint: Endpoint;
+      fingerprint: string;
+      id: string;
+      kind: "ready";
+      notifyStoreError: (error: unknown) => void;
+      store: EndpointIdempotencyStore;
+      storeKey: string;
+    };
+
+export async function prepareIdempotency(
+  args: PrepareIdempotencyArgs,
+): Promise<PreparedIdempotency> {
   const declaration = args.endpoint.idempotency;
   const key = args.request.headers.get("idempotency-key");
   if (declaration === undefined) {
@@ -168,15 +183,15 @@ export async function invokeWithIdempotency(args: InvokeWithIdempotencyArgs): Pr
       key !== null &&
       !args.declaredHeaderNames.some((name) => name.toLowerCase() === "idempotency-key")
     ) {
-      return json(400, { error: "idempotency_key_not_declared" });
+      return { kind: "response", response: json(400, { error: "idempotency_key_not_declared" }) };
     }
-    return args.invoke();
+    return { kind: "none" };
   }
   if (key === null || key === "") {
-    return declaredError(400, "idempotency_key_required");
+    return { kind: "response", response: declaredError(400, "idempotency_key_required") };
   }
   if (!/^[!-~]{1,512}$/u.test(key)) {
-    return declaredError(400, "idempotency_key_invalid");
+    return { kind: "response", response: declaredError(400, "idempotency_key_invalid") };
   }
   const principal: unknown = await declaration.principal(
     args.input as never,
@@ -193,37 +208,55 @@ export async function invokeWithIdempotency(args: InvokeWithIdempotencyArgs): Pr
   const storeKey = await sha256Hex(
     `endpoint\u0000${args.endpoint.method} ${args.endpoint.path}\u0000${principal}\u0000${key}`,
   );
-  const now = Date.now();
-  const existing = await store.peek(storeKey, now);
+  const existing = await store.peek(storeKey, Date.now());
   if (existing !== null) {
-    return duplicateResponse(existing, fingerprint);
+    return { kind: "response", response: duplicateResponse(existing, fingerprint) };
   }
-  const id = globalThis.crypto.randomUUID();
-  const claim = await store.claim(
+  return {
+    declaration,
+    endpoint: args.endpoint,
+    fingerprint,
+    id: globalThis.crypto.randomUUID(),
+    kind: "ready",
+    notifyStoreError: args.notifyStoreError,
+    store,
     storeKey,
-    { expiresAt: now + declaration.retainPendingMs, fingerprint, id },
+  };
+}
+
+export async function claimIdempotency(prepared: PreparedIdempotency): Promise<Response | null> {
+  if (prepared.kind !== "ready") {
+    return null;
+  }
+  const now = Date.now();
+  const claim = await prepared.store.claim(
+    prepared.storeKey,
+    {
+      expiresAt: now + prepared.declaration.retainPendingMs,
+      fingerprint: prepared.fingerprint,
+      id: prepared.id,
+    },
     now,
   );
   if (claim.kind === "duplicate") {
-    return duplicateResponse(claim.record, fingerprint);
+    return duplicateResponse(claim.record, prepared.fingerprint);
   }
-  let response: Response;
+  return null;
+}
+
+export async function releaseIdempotency(prepared: PreparedIdempotency): Promise<void> {
+  if (prepared.kind !== "ready") {
+    return;
+  }
   try {
-    response = await args.invoke();
+    await prepared.store.release(prepared.storeKey, prepared.id);
   } catch (error) {
-    try {
-      await store.release(storeKey, id);
-    } catch (releaseError) {
-      args.notifyStoreError(releaseError);
-    }
-    throw error;
+    prepared.notifyStoreError(error);
   }
-  await settleClaim(args, store, storeKey, id, response);
-  return response;
 }
 
 function resolveStore(
-  args: InvokeWithIdempotencyArgs,
+  args: PrepareIdempotencyArgs,
   declared: EndpointIdempotencyStore | ((ctx: never) => EndpointIdempotencyStore),
 ): EndpointIdempotencyStore {
   if (typeof declared !== "function") {
@@ -243,18 +276,17 @@ function resolveStore(
   return store as EndpointIdempotencyStore;
 }
 
-async function settleClaim(
-  args: InvokeWithIdempotencyArgs,
-  store: EndpointIdempotencyStore,
-  storeKey: string,
-  id: string,
+export async function settleIdempotency(
+  prepared: PreparedIdempotency,
   response: Response,
 ): Promise<void> {
-  const declaration = args.endpoint.idempotency as NonNullable<Endpoint["idempotency"]>;
+  if (prepared.kind !== "ready") {
+    return;
+  }
+  const { declaration, store, storeKey } = prepared;
   const storable =
-    response.status === args.endpoint.status ||
-    (response.headers.get(DECLARED_ERROR_HEADER) === "1" &&
-      !(response.status === 429 && args.endpoint.rateLimits !== undefined));
+    response.status === prepared.endpoint.status ||
+    response.headers.get(DECLARED_ERROR_HEADER) === "1";
   let body = "";
   if (storable) {
     try {
@@ -264,11 +296,7 @@ async function settleClaim(
     }
   }
   if (!storable || new TextEncoder().encode(body).length > declaration.maxStoredResponseBytes) {
-    try {
-      await store.release(storeKey, id);
-    } catch (error) {
-      args.notifyStoreError(error);
-    }
+    await releaseIdempotency(prepared);
     return;
   }
   const headers: [string, string][] = [];
@@ -281,12 +309,12 @@ async function settleClaim(
   try {
     await store.complete(
       storeKey,
-      id,
+      prepared.id,
       { body, headers, status: response.status },
       now + declaration.retainCompletedMs,
       now,
     );
   } catch (error) {
-    args.notifyStoreError(error);
+    prepared.notifyStoreError(error);
   }
 }

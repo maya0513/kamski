@@ -7,6 +7,35 @@ import {
   type Endpoint,
 } from "./index.ts";
 import { createDispatchHelpers } from "../../../scripts/test-helpers/dispatch-helpers.ts";
+import {
+  claimIdempotency,
+  prepareIdempotency,
+  releaseIdempotency,
+  settleIdempotency,
+  type PrepareIdempotencyArgs,
+} from "./endpoints/idempotency.ts";
+
+export async function runWithIdempotency(
+  args: PrepareIdempotencyArgs & { invoke(): Promise<Response> },
+): Promise<Response> {
+  const prepared = await prepareIdempotency(args);
+  if (prepared.kind === "response") {
+    return prepared.response;
+  }
+  const duplicate = await claimIdempotency(prepared);
+  if (duplicate !== null) {
+    return duplicate;
+  }
+  let response: Response;
+  try {
+    response = await args.invoke();
+  } catch (error) {
+    await releaseIdempotency(prepared);
+    throw error;
+  }
+  await settleIdempotency(prepared, response);
+  return response;
+}
 
 export const { caller, entryOf, entryWith } = createDispatchHelpers({
   createDispatcher,

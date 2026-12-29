@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { v } from "@kamski-js/validation";
 import { csv, endpointDeclaration, raw, sse } from "./index.ts";
+import { runWithIdempotency } from "./dispatch.test-helpers.ts";
 
 import { assertIdempotencyDeclaration } from "./endpoints/idempotency-declaration.ts";
-import { invokeWithIdempotency } from "./endpoints/idempotency.ts";
 import { assertRateLimitDeclarations, prepareRateLimit } from "./endpoints/rate-limit.ts";
 
 const tick = async (): Promise<void> =>
@@ -64,7 +64,7 @@ describe("idempotency", () => {
       status: 201,
     };
     const run = async (invoke: () => Promise<Response>): Promise<Response> =>
-      invokeWithIdempotency({
+      runWithIdempotency({
         context: "endpoint POST /x",
         ctx: null,
         declaredHeaderNames: [],
@@ -113,7 +113,7 @@ describe("idempotency", () => {
     const limited = Response.json({ error: "rate_limited" }, { status: 429 });
     limited.headers.set("x-kamski-declared-error", "1");
     await run(async () => limited);
-    expect(calls).toEqual(["claim", "release"]);
+    expect(calls).toEqual(["claim", 'complete:{"error":"rate_limited"}']);
     calls.length = 0;
     await run(async () => new Response("nope", { status: 500 }));
     expect(calls).toEqual(["claim", "release"]);
