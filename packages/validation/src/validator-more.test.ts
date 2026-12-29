@@ -62,17 +62,17 @@ describe("properties", () => {
     tags: v.array(v.string()),
   });
 
-  it("accepts every generated conforming record", () => {
+  it("accepts every generated conforming record", async () => {
     const arbitrary = fc.record({
       name: fc.string({ minLength: 1 }),
       age: fc.integer({ min: 0, max: 150 }),
       tags: fc.array(fc.string()),
     });
-    fc.assert(fc.property(arbitrary, (value) => schema.run(value).ok));
+    await fc.assert(fc.property(arbitrary, (value) => schema.run(value).ok));
   });
 
-  it("is total: any value either passes or yields at least one issue", () => {
-    fc.assert(
+  it("is total: any value either passes or yields at least one issue", async () => {
+    await fc.assert(
       fc.property(fc.anything(), (value) => {
         const result = schema.run(value);
         return result.ok || result.issues.length > 0;

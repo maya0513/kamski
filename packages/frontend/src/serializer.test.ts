@@ -99,8 +99,8 @@ describe("serialize/deserialize roundtrip", () => {
     expect(decoded).toBeInstanceOf(Signal);
     expect((decoded as Signal<number>).value).toBe(7);
   });
-  it("roundtrips arbitrary JSON values (property)", () => {
-    fc.assert(
+  it("roundtrips arbitrary JSON values (property)", async () => {
+    await fc.assert(
       fc.property(fc.jsonValue(), (v) => {
         expect(roundtrip(v)).toEqual(v);
       }),
