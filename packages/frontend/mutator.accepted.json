@@ -1,7 +1,19 @@
 {
+  "107fhprigoo": {
+    "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
+    "where": "src/serializer.ts:195:5 typeof value === \"object\" && value !== null && (Array.isArr… -> ((typeof value === \"object\" && value !== null) || (Array.is…"
+  },
+  "16hedrjh01c": {
+    "reason": "等価: 文字列でないタグはswitchのdefaultからdecodeScalarLeafへ進み、同じformatErrorになるため、タグの型判定は結果を変えない",
+    "where": "src/serializer-decode.ts:264:31 typeof node[0] !== \"string\" -> false"
+  },
   "16x4a3ovzfq": {
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:215:24 /:(?<name>[A-Za-z][A-Za-z0-9_]*)/gu -> /:(?<name>[A-Za-z][A-Za-z0-9_]*)/g"
+  },
+  "19ea4w0fzzw": {
+    "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
+    "where": "src/serializer.ts:196:5 value !== null -> true"
   },
   "19lv2rr1wmx": {
     "reason": "等価: requestMayUseCache と responseMayBeCached の Cache-Control パターンは ASCII の語と \\s・\\b だけからなり、u フラグの有無は照合結果を変えない",
@@ -31,9 +43,29 @@
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/client/api-url.ts:131:52 /\\/+$/u -> /\\/+$/"
   },
+  "1nv8kp6vle0": {
+    "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
+    "where": "src/serializer.ts:197:6 Array.isArray(value) || isPlainObject(value) -> true"
+  },
+  "1pihacbf5m7": {
+    "reason": "等価: 正規表現は ASCII の文字クラスとリテラルだけからなるため、u フラグの有無で一致結果は変わらない",
+    "where": "src/client/api-url.ts:9:14 /^\\[\\.\\.\\.(?<name>[A-Za-z_][A-Za-z0-9_]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[A-Za-z_][A-Za-z0-9_]*)\\]$/"
+  },
+  "1s3qlb9z6y9": {
+    "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
+    "where": "src/serializer.ts:195:5 typeof value === \"object\" -> true"
+  },
+  "1si0ib9aehi": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/routing/security-headers.ts:46:7 /^assets\\/.+\\.js$/u -> /^assets\\/.+\\.js$/"
+  },
   "1tbixs565c0": {
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:145:23 /^:(?<name>[A-Za-z][A-Za-z0-9_-]*)(?<suffix>.*)$/u -> /^:(?<name>[A-Za-z][A-Za-z0-9_-]*)(?<suffix>.*)$/"
+  },
+  "1wh3bcrsr9c": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/escape.ts:17:27 /[&<>]/gu -> /[&<>]/g"
   },
   "1x7sezp3wky": {
     "reason": "等価: cacheKeyFor では declaration.varyQuery が空なら内側の for が何も追加しないため、長さ判定を緩めても key は変わらない",
@@ -43,10 +75,6 @@
     "reason": "等価: decodeScalarLeaf の bigint パターンは ASCII の符号と数字だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/serializer-decode.ts:214:5 /^-?\\d+$/u -> /^-?\\d+$/"
   },
-  "20brmbgxe0w": {
-    "reason": "等価: PARAM_NAME は ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
-  },
   "20qo31pg9u5": {
     "reason": "等価: matchHeaderSegment の placeholder パターンでは suffix の .* が末尾まで消費するため $ アンカーの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:145:23 /^:(?<name>[A-Za-z][A-Za-z0-9_-]*)(?<suffix>.*)$/u -> /^:(?<name>[A-Za-z][A-Za-z0-9_-]*)(?<suffix>.*)/u"
@@ -54,6 +82,10 @@
   "20un21h5jr5": {
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:131:11 /^\\s/u -> /^\\s/"
+  },
+  "21a08kouyxl": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/routing/route-pattern.ts:21:17 /^\\[(?<name>[^\\]]*)\\]$/u -> /^\\[(?<name>[^\\]]*)\\]$/"
   },
   "29s9gz9x9p8": {
     "reason": "等価: matchHeaderSegment では suffix がその文字列と等しい場合も actual の末尾一致と切り取りが同じ capture を返すため、比較先の変更は結果を変えない",
@@ -67,21 +99,45 @@
     "reason": "等価: validateCspConfig では source.startsWith(\"'nonce-\") が真なら source !== \"'nonce'\" も必ず真のため、その判定を true に置き換えても結果は変わらない",
     "where": "src/routing/csp.ts:150:44 source !== \"'nonce'\" -> true"
   },
+  "2fghwrlmn1i": {
+    "reason": "等価: 空のテンプレートリテラルは空文字列そのものであり、nonceの置換結果は変わらない",
+    "where": "src/routing/csp.ts:60:23 `'nonce-${nonce}'` -> ``"
+  },
+  "6yhv9l8sb6": {
+    "reason": "等価: Array.isArray(value) または isPlainObject(value) が真なら value は null でない object であるため、typeof と null の判定を true にしても全体の条件は変わらない",
+    "where": "src/serializer.ts:195:5 typeof value === \"object\" && value !== null -> true"
+  },
   "8sc7yquzq4": {
     "reason": "等価: parseHeadersFile では空白だけの行は trim 判定で弾かれるか、ヘッダー行として addHeaderLine に渡っても空文字列で何も追加しないため結果は変わらない",
     "where": "src/routing/security-headers.ts:130:9 line.trim() -> line"
+  },
+  "8uunomljce": {
+    "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
+    "where": "src/serializer.ts:195:5 typeof value === \"object\" && value !== null -> (typeof value === \"object\" || value !== null)"
+  },
+  "behadjvj9i": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/escape.ts:21:27 /[&<>\"]/gu -> /[&<>\"]/g"
+  },
+  "bki192mugs": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/routing/route-pattern.ts:20:20 /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/"
   },
   "bpnlbfgya5": {
     "reason": "等価: lastPathSegment と lastPart は split(\"/\") の結果を全て走査し、split は常に1つ以上の要素を返すため初期値 last は必ず上書きされる",
     "where": "src/escape.ts:37:14 \"\" -> \"Stryker was here!\""
   },
+  "c1j4yzxq39": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/escape.ts:25:38 /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/gu -> /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g"
+  },
   "cql3h6cb9g": {
     "reason": "等価: assetCacheControl と applyStaticHeaders のパターンは ASCII 文字とスラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:277:45 /^\\//u -> /^\\//"
   },
-  "hk1gqq74ge": {
-    "reason": "等価: CONTROL は明示した Unicode エスケープの範囲だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:7:17 /[\\u0000-\\u001F\\u007F]/u -> /[\\u0000-\\u001F\\u007F]/"
+  "dy3nog4idg": {
+    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
+    "where": "src/routing/security-headers.ts:43:7 /^assets\\/shared-[A-Za-z0-9_-]+\\.js$/u -> /^assets\\/shared-[A-Za-z0-9_-]+\\.js$/"
   },
   "hr0sqotryd": {
     "reason": "等価: sanitizeHtml のイベントハンドラーと危険 href のパターンは ASCII の語と \\s だけからなり、u フラグの有無は照合結果を変えない",
