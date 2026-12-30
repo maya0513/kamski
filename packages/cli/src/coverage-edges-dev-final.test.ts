@@ -124,7 +124,7 @@ describe("final dev edge branches", () => {
 });
 
 describe("final dev edge branches 2", () => {
-  it("moves unmasked socket frames and snapshots past hidden files", async () => {
+  it("rejects unmasked socket frames and snapshots past hidden files", async () => {
     const root = await appWith({
       ".hidden.ts": "export {};\n",
       "lib/real.ts": "export {};\n",
@@ -167,7 +167,7 @@ describe("final dev edge branches 2", () => {
       socket,
     });
     await settle(10);
-    expect(messages).toEqual(["hello"]);
+    expect(messages).toEqual([]);
   });
 
   it("classifies ignored changes and resyncs an unchanged watcher", async () => {

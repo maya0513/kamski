@@ -1,5 +1,4 @@
 import { fireAndForget } from "../fire-and-forget.ts";
-import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
@@ -14,7 +13,7 @@ import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { createRuntimeApp, createRuntimeHandler } from "../routing/runtime.ts";
 import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
-import { pendingSocket, writeSocketRefusal, writeSocketUpgrade } from "./node-socket.ts";
+import { prepareWebSocket, settleWebSocketUpgrade } from "@kamski-js/core/node";
 
 export interface StartServerOptions {
   host?: string | undefined;
@@ -146,6 +145,14 @@ function startJobs(app: BuiltApp): JobRunner | null {
 
 type HttpHandler = (request: Request) => Promise<Response>;
 
+function attachClientIp(app: BuiltApp, req: IncomingMessage, request: Request): void {
+  const header = app.config.trustedClientIpHeader,
+    fromHeader =
+      header === undefined ? undefined : clientIpFromHeaderValue(request.headers.get(header)),
+    ip = fromHeader ?? normalizeClientIp(req.socket.remoteAddress as string);
+  setClientIp(request, ip as string);
+}
+
 async function handleHttp(args: {
   app: BuiltApp;
   handler: HttpHandler;
@@ -155,12 +162,8 @@ async function handleHttp(args: {
 }): Promise<void> {
   const { app, handler, host, req, res } = args;
   try {
-    const request = await toRequest(req, host),
-      header = app.config.trustedClientIpHeader,
-      fromHeader =
-        header === undefined ? undefined : clientIpFromHeaderValue(request.headers.get(header)),
-      ip = fromHeader ?? normalizeClientIp(req.socket.remoteAddress as string);
-    setClientIp(request, ip as string);
+    const request = await toRequest(req, host);
+    attachClientIp(app, req, request);
     await sendResponse(res, await handler(request));
   } catch {
     res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
@@ -181,33 +184,17 @@ async function handleUpgrade(args: {
     socket.destroy();
     return;
   }
-  const key = req.headers["sec-websocket-key"];
-  if (typeof key !== "string") {
+  const pending = prepareWebSocket(req, socket, head);
+  if (pending === null) {
+    return;
+  }
+  try {
+    const request = await toRequest(req, host);
+    attachClientIp(app, req, request);
+    await settleWebSocketUpgrade(pending, await executeSocket(request, pending.transport));
+  } catch {
     socket.destroy();
-    return;
   }
-  const accept = createHash("sha1")
-      .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
-      .digest("base64"),
-    pending = pendingSocket(socket, head),
-    request = await toRequest(req, host),
-    result = await executeSocket(request, pending.transport);
-  if (result === true || (result !== null && result !== false && "accepted" in result)) {
-    writeSocketUpgrade({
-      accept,
-      headers: result === true ? {} : result.headers,
-      setCookies: result === true ? [] : result.setCookies,
-      socket,
-    });
-    pending.open();
-    return;
-  }
-  pending.discard();
-  if (result !== null && result !== false && "response" in result) {
-    await writeSocketRefusal(socket, result.response);
-    return;
-  }
-  socket.destroy();
 }
 
 export async function startServer(

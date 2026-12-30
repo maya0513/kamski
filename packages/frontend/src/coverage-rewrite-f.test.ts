@@ -114,7 +114,7 @@ describe("coverage rewrite f socket", () => {
       await new Promise<void>((resolvePromise) => {
         rejected.once("close", resolvePromise);
       });
-      const { socket: noKey } = await upgrade(server.port, "/echo", false);
+      const { socket: noKey } = await upgrade(server.port, "/echo", { withKey: false });
       await new Promise<void>((resolvePromise) => {
         noKey.once("close", resolvePromise);
       });
@@ -126,7 +126,6 @@ describe("coverage rewrite f socket", () => {
       const large = "l".repeat(70_000);
       socket.write(frame(1, Buffer.from(medium), true));
       socket.write(frame(9, Buffer.from("ping"), true));
-      socket.write(frame(2, Buffer.from("binary"), false));
       const fragmented = frame(1, Buffer.from("split"), true);
       socket.write(fragmented.subarray(0, 1));
       await new Promise((resolve) => {
@@ -152,7 +151,6 @@ describe("coverage rewrite f socket", () => {
       await received.waitFor(70_000);
       const text = received.data().toString("utf8");
       expect(text).toContain(`echo:${medium}`);
-      expect(text).toContain("echo:binary");
       expect(text).toContain("echo:split");
       expect(text).toContain(`echo:${"x".repeat(300)}`);
       expect(text).toContain(`echo:${large}`);

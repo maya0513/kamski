@@ -195,7 +195,7 @@ async function handleState(
   send: Send,
 ): Promise<void> {
   const { state } = ctx.status as { state: DevState };
-  const request = await toRequest(req);
+  const request = await toRequest(req, ctx.config.trustedClientIpHeader);
   const { hooks } = state.module;
   const hasCallbacks =
     hooks !== null &&

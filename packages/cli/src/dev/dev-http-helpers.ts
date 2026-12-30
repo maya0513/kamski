@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { toPosix } from "../build/shared.ts";
+import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "@kamski-js/core/internal";
 import type { DevContext } from "./dev-context.ts";
 import { devErrorInfo, devErrorResponse } from "./dev-error.ts";
 
@@ -9,7 +10,30 @@ export function loaderSrc(ctx: DevContext): string {
   return `/@fs/${toPosix(entry).replace(/^\//u, "")}`;
 }
 
-export async function toRequest(req: IncomingMessage): Promise<Request> {
+export function attachClientIp(
+  req: IncomingMessage,
+  request: Request,
+  trustedClientIpHeader: string | undefined,
+): void {
+  const fromHeader =
+      trustedClientIpHeader === undefined
+        ? undefined
+        : clientIpFromHeaderValue(request.headers.get(trustedClientIpHeader)),
+    socket: unknown = req.socket,
+    remote: unknown =
+      typeof socket === "object" && socket !== null
+        ? Reflect.get(socket, "remoteAddress")
+        : undefined,
+    ip = fromHeader ?? (typeof remote === "string" ? normalizeClientIp(remote) : undefined);
+  if (ip !== undefined) {
+    setClientIp(request, ip);
+  }
+}
+
+export async function toRequest(
+  req: IncomingMessage,
+  trustedClientIpHeader?: string,
+): Promise<Request> {
   const host = req.headers.host ?? "localhost";
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -26,11 +50,13 @@ export async function toRequest(req: IncomingMessage): Promise<Request> {
     }
     body = Buffer.concat(chunks);
   }
-  return new Request(`http://${host}${req.url ?? "/"}`, {
+  const request = new Request(`http://${host}${req.url ?? "/"}`, {
     ...(body !== undefined && body.length > 0 ? { body: new Uint8Array(body) } : {}),
     headers,
     method,
   });
+  attachClientIp(req, request, trustedClientIpHeader);
+  return request;
 }
 
 export async function sendResponse(

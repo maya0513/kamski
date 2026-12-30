@@ -21,10 +21,13 @@ export const entryBase = [
   "export async function enumerateStaticPaths() { return {}; }",
 ];
 
-export async function builtRoot(entryLines: string[]): Promise<string> {
+export async function builtRoot(
+  entryLines: string[],
+  trustedClientIpHeader?: string,
+): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-node-"));
   await writeBuildManifest(root, {
-    config: resolveConfig({ title: "node" }),
+    config: resolveConfig({ title: "node", trustedClientIpHeader }),
     feedPaths: [],
     hasError: false,
     hasNotfound: false,
@@ -112,8 +115,9 @@ export function collect(socket: Socket): { data(): Buffer; waitFor(bytes: number
 export async function upgrade(
   port: number,
   path: string,
-  withKey = true,
+  options: { headers?: Record<string, string>; withKey?: boolean } = {},
 ): Promise<{ received: ReturnType<typeof collect>; socket: Socket }> {
+  const { headers = {}, withKey = true } = options;
   const socket = connect(port, "127.0.0.1");
   await new Promise<void>((resolvePromise) => {
     socket.once("connect", resolvePromise);
@@ -126,6 +130,7 @@ export async function upgrade(
       "Upgrade: websocket",
       "Connection: Upgrade",
       ...(withKey ? ["Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="] : []),
+      ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`),
       "Sec-WebSocket-Version: 13",
       "",
       "",
