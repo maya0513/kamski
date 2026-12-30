@@ -1,5 +1,9 @@
 ---
 trust: author
+navigation: swap
+prefetch:
+  on: intent
+  freshFor: 30s
 title: Field Notes について
 meta:
   description: Field Notes は、ゆっくりとした景観観察を扱う架空のジャーナルです。

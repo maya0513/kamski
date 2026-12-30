@@ -7,6 +7,8 @@ export const page = definePage({
     const { body: output } = await apiClient().request("GET /api/halls");
     return { halls: output.halls, locale };
   },
+  navigation: "spa",
+  prefetch: { freshFor: "30s", on: "intent" },
   render: "client",
   sitemap: true,
   title: (props) => t(props.locale, "appHalls"),

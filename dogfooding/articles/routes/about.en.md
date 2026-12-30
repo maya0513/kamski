@@ -1,5 +1,9 @@
 ---
 trust: author
+navigation: swap
+prefetch:
+  on: intent
+  freshFor: 30s
 title: About — Field Notes
 meta:
   description: About Field Notes, a fictional journal of slow landscape observation.

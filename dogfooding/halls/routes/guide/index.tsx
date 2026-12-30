@@ -11,6 +11,8 @@ export const page = definePage({
     })),
     locale,
   }),
+  navigation: "swap",
+  prefetch: { freshFor: "30s", on: "intent" },
   render: "static",
   title: (props) => t(props.locale, "guide"),
 });
