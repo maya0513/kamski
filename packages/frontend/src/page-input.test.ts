@@ -8,6 +8,7 @@ import {
   validatePageInput,
 } from "./routing/page-input.ts";
 import { definePage, routeModule, type PageProps } from "./routing/page-declaration.ts";
+import type { LoadContext } from "./routing/load.ts";
 import { fakeEntry } from "./runtime.test-helpers.ts";
 
 const idParam = v.coerce.number({ int: true, min: 1 });
@@ -27,6 +28,17 @@ const itemPage = definePage({
   },
 });
 
+const annotatedPage = definePage({
+  render: "server",
+  searchParams: v.object({ q: qSearch }),
+  load({
+    ctx,
+    searchParams,
+  }: LoadContext<{ tenant: string }, string, Record<never, never>, { q?: string }>) {
+    return { q: searchParams.q, tenant: ctx.tenant };
+  },
+});
+
 describe("validatePageInput", () => {
   it("hands load typed values and ignores undeclared search keys", () => {
     const outcome = validatePageInput(itemPage, { id: "7" }, "?q=hat&q=cap&tag=a&tag=b&extra=1");
@@ -35,6 +47,7 @@ describe("validatePageInput", () => {
       params: { id: 7 },
       searchParams: { page: 1, q: "hat", tag: ["a", "b"] },
     });
+    expect(annotatedPage.render).toBe("server");
     const propsParams: PageProps<typeof itemPage>["params"] = { id: 7 };
     const propsPage: PageProps<typeof itemPage>["searchParams"]["page"] = 1;
     expect([propsParams.id, propsPage]).toEqual([7, 1]);

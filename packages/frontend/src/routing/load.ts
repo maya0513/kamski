@@ -5,7 +5,7 @@ export { expandCacheTags } from "./page-cache.ts";
 export interface LoadContext<
   Ctx = unknown,
   Locale extends string = string,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 > {
   ctx: Ctx;
@@ -18,7 +18,7 @@ export interface LoadContext<
 
 export interface ClientLoadContext<
   Locale extends string = string,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 > {
   locale: Locale;
@@ -57,7 +57,7 @@ export type LoadResult<Props extends object = object> =
 export type LoadFunction<
   Ctx = unknown,
   Locale extends string = string,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 > = (context: LoadContext<Ctx, Locale, Params, SearchParams>) => LoadResult | Promise<LoadResult>;
 
@@ -68,7 +68,7 @@ export type ClientLoadResult<Props extends object = object> =
 
 export type ClientLoadFunction<
   Locale extends string = string,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 > = (
   context: ClientLoadContext<Locale, Params, SearchParams>,

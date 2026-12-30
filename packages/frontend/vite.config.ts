@@ -93,6 +93,7 @@ export default defineConfig({
         "src/routing/page-declaration.ts",
         "src/routing/page-link.ts",
         "src/testing.ts",
+        "src/page-input.test.ts",
       ],
       rules: {
         "typescript/no-generated-empty-object-type": "off",

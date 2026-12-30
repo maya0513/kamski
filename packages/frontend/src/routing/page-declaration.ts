@@ -1,8 +1,11 @@
 import type { InputOf, Schema } from "@kamski-js/validation";
 import type { ComponentChildren, ComponentType } from "preact";
 import type {
+  ClientLoadContext,
   ClientLoadFunction,
   ClientLoadProps,
+  ClientLoadResult,
+  LoadContext,
   LoadFunction,
   LoadProps,
   LoadResult,
@@ -254,55 +257,60 @@ export type PageProps<Page = unknown> = (Page extends { load?: infer Load }
 };
 
 export function definePage<
-  Locale extends string,
-  ParamsSchema extends AnyPageInputSchema | undefined,
-  SearchSchema extends AnyPageInputSchema | undefined,
-  Load extends ClientLoadFunction<
-    Locale,
-    PageSchemaOutput<ParamsSchema>,
-    PageSchemaOutput<SearchSchema>
-  >,
+  Load extends (
+    context: ClientLoadContext<
+      never,
+      PageSchemaOutput<ParamsSchema>,
+      PageSchemaOutput<SearchSchema>
+    >,
+  ) => ClientLoadResult | Promise<ClientLoadResult>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 >(
-  declaration: ClientPageDeclaration<Locale, Load, ParamsSchema, SearchSchema>,
-): ClientPageDeclaration<Locale, Load, ParamsSchema, SearchSchema>;
+  declaration: ClientPageDeclaration<string, Load, ParamsSchema, SearchSchema>,
+): ClientPageDeclaration<string, Load, ParamsSchema, SearchSchema>;
 export function definePage<
-  Ctx,
-  Locale extends string,
-  ParamsSchema extends AnyPageInputSchema | undefined,
-  SearchSchema extends AnyPageInputSchema | undefined,
-  Load extends LoadFunction<
-    Ctx,
-    Locale,
-    PageSchemaOutput<ParamsSchema>,
-    PageSchemaOutput<SearchSchema>
-  >,
+  Load extends (
+    context: LoadContext<
+      never,
+      never,
+      PageSchemaOutput<ParamsSchema>,
+      PageSchemaOutput<SearchSchema>
+    >,
+  ) => LoadResult | Promise<LoadResult>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 >(
-  declaration: ServerPageDeclaration<Ctx, Locale, Load, ParamsSchema, SearchSchema>,
-): ServerPageDeclaration<Ctx, Locale, Load, ParamsSchema, SearchSchema>;
+  declaration: ServerPageDeclaration<unknown, string, Load, ParamsSchema, SearchSchema>,
+): ServerPageDeclaration<unknown, string, Load, ParamsSchema, SearchSchema>;
 export function definePage<
-  Ctx,
-  Locale extends string,
-  ParamsSchema extends AnyPageInputSchema | undefined,
-  Load extends LoadFunction<Ctx, Locale, PageSchemaOutput<ParamsSchema>>,
+  Load extends (
+    context: LoadContext<never, never, PageSchemaOutput<ParamsSchema>>,
+  ) => LoadResult | Promise<LoadResult>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
 >(
-  declaration: StaticPageDeclaration<Ctx, Locale, Load, ParamsSchema>,
-): StaticPageDeclaration<Ctx, Locale, Load, ParamsSchema>;
+  declaration: StaticPageDeclaration<unknown, string, Load, ParamsSchema>,
+): StaticPageDeclaration<unknown, string, Load, ParamsSchema>;
 export function definePage<
-  Locale extends string,
-  ParamsSchema extends AnyPageInputSchema | undefined,
-  SearchSchema extends AnyPageInputSchema | undefined,
+  Locale extends string = string,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 >(
   declaration: ClientPageDeclaration<Locale, undefined, ParamsSchema, SearchSchema>,
 ): ClientPageDeclaration<Locale, undefined, ParamsSchema, SearchSchema>;
 export function definePage<
-  ParamsSchema extends AnyPageInputSchema | undefined,
-  SearchSchema extends AnyPageInputSchema | undefined,
+  Locale extends string = string,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 >(
-  declaration: ServerPageDeclaration<unknown, string, undefined, ParamsSchema, SearchSchema>,
-): ServerPageDeclaration<unknown, string, undefined, ParamsSchema, SearchSchema>;
-export function definePage<ParamsSchema extends AnyPageInputSchema | undefined>(
-  declaration: StaticPageDeclaration<unknown, string, undefined, ParamsSchema>,
-): StaticPageDeclaration<unknown, string, undefined, ParamsSchema>;
+  declaration: ServerPageDeclaration<unknown, Locale, undefined, ParamsSchema, SearchSchema>,
+): ServerPageDeclaration<unknown, Locale, undefined, ParamsSchema, SearchSchema>;
+export function definePage<
+  Locale extends string = string,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+>(
+  declaration: StaticPageDeclaration<unknown, Locale, undefined, ParamsSchema>,
+): StaticPageDeclaration<unknown, Locale, undefined, ParamsSchema>;
 export function definePage(declaration: PageDeclaration): PageDeclaration {
   return declaration;
 }

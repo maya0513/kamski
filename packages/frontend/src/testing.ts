@@ -33,7 +33,7 @@ export function loadProps<Props extends object>(
 
 export interface LoadContextOptions<
   Locale extends string = string,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 > {
   locale?: Locale | undefined;
@@ -46,7 +46,7 @@ export interface LoadContextOptions<
 export function loadContext<
   Ctx,
   Locale extends string,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 >(
   ctx: Ctx,
@@ -54,7 +54,7 @@ export function loadContext<
 ): LoadContext<Ctx, Locale, Params, SearchParams>;
 export function loadContext<
   Ctx,
-  Params = Record<string, string>,
+  Params = Record<never, never>,
   SearchParams = Record<never, never>,
 >(
   ctx: Ctx,
