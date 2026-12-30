@@ -1,7 +1,7 @@
 import { toPosix } from "./shared.ts";
 
 export function pageCacheImportLine(pageCacheFile: string): string {
-  return `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${JSON.stringify(toPosix(pageCacheFile))};`;
+  return `import { bindPageCacheStore, currentPageCacheStore } from ${JSON.stringify(toPosix(pageCacheFile))};`;
 }
 
 export function pageCacheDeclLines(generation: string): string[] {
@@ -20,9 +20,8 @@ export function pageCacheSource(args: {
       "function ensurePageCacheStore(): PageCacheStore {",
       "  return currentPageCacheStore();",
       "}",
-      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-      "  ensurePageCacheStore();",
-      "  await invalidateBoundPageCache(tags);",
+      "async function invalidateDeclaredPageCache(tags: readonly string[]): Promise<void> {",
+      "  await ensurePageCacheStore().invalidateTags(tags);",
       "}",
     ];
   }
@@ -45,9 +44,8 @@ export function pageCacheSource(args: {
     "  }",
     "  return currentPageCacheStore();",
     "}",
-    "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-    "  ensurePageCacheStore();",
-    "  await invalidateBoundPageCache(tags);",
+    "async function invalidateDeclaredPageCache(tags: readonly string[]): Promise<void> {",
+    "  await ensurePageCacheStore().invalidateTags(tags);",
     "}",
   ];
 }
@@ -62,9 +60,6 @@ export function pageCacheModuleSource(): string {
     "}",
     "export function currentPageCacheStore(): PageCacheStore {",
     "  return pageCacheStore;",
-    "}",
-    "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-    "  await pageCacheStore.invalidateTags(tags);",
     "}",
     "",
   ].join("\n");

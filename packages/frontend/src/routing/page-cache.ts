@@ -1,3 +1,5 @@
+import type { CacheInvalidationTarget } from "@kamski-js/core";
+import { cacheTagTemplateOf } from "@kamski-js/core/internal";
 import type { NormalizedPageCache } from "./load.ts";
 import type { RouteParams } from "./route-pattern.ts";
 
@@ -101,4 +103,40 @@ export function expandCacheTags(
     }
   }
   return expanded;
+}
+
+export function assertDeclaredInvalidation(args: {
+  endpoints: readonly {
+    invalidates: readonly CacheInvalidationTarget[] | ((args: never) => unknown) | undefined;
+    method: string;
+    path: string;
+  }[];
+  hasPages: boolean;
+  knownTemplates: readonly string[];
+}): void {
+  for (const endpoint of args.endpoints) {
+    const { invalidates } = endpoint;
+    const context = `endpoint ${endpoint.method} ${endpoint.path}`;
+    if (typeof invalidates === "function") {
+      if (!args.hasPages) {
+        throw new Error(
+          `${context} declares cache invalidation but this app has no pages: declare invalidates: [] in a backend-only app`,
+        );
+      }
+    } else if (invalidates !== undefined && invalidates.length > 0) {
+      if (!args.hasPages) {
+        throw new Error(
+          `${context} declares cache invalidation but this app has no pages: declare invalidates: [] in a backend-only app`,
+        );
+      }
+      for (const target of invalidates) {
+        const template = cacheTagTemplateOf(target);
+        if (!args.knownTemplates.includes(template)) {
+          throw new Error(
+            `${context} invalidates the cache tag ${template} but no page cache declares it: declare it in a page cache tags list or fix the tag`,
+          );
+        }
+      }
+    }
+  }
 }

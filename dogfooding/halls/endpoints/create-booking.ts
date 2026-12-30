@@ -1,6 +1,6 @@
 import { defineEndpoint, json } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
+import { bookingsTag } from "../server/cache-tags.ts";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import { claimBooking, findHall } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
@@ -21,7 +21,7 @@ export default defineEndpoint(
         slot: v.union([v.literal("morning"), v.literal("afternoon"), v.literal("evening")]),
       }),
     },
-    invalidates: [],
+    invalidates: [bookingsTag],
     method: "POST",
     output: bookingOutput,
     path: "/api/bookings",
@@ -38,7 +38,6 @@ export default defineEndpoint(
     if (booking === undefined) {
       return json(409, { error: "slot_taken" });
     }
-    await invalidatePageCache(["bookings"]);
     return { ...booking };
   },
 );

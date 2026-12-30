@@ -156,23 +156,18 @@ describe("AdminActions island", () => {
     await seedSignedInState(jar, app, "admin@console.example");
     const { container } = mount(<AdminActions />);
     await flush();
-    buttonByText(container, "Invalidate tag").click();
+    buttonByText(container, "Invalidate console-status cache").click();
     await flush();
     expect(container.textContent).toContain('Cache tag "console-status" invalidated.');
   });
 
-  it("uses the edited tag value and reports failures for members", async () => {
+  it("reports invalidation failures for members", async () => {
     const app = makeApp();
     const jar = installFetch(app);
     await seedSignedInState(jar, app, "member@console.example");
     const { container } = mount(<AdminActions />);
     await flush();
-    const tag = container.querySelector<HTMLInputElement>('input[type="text"]');
-    if (tag === null) {
-      throw new Error("tag input missing");
-    }
-    setValue(tag, "records");
-    buttonByText(container, "Invalidate tag").click();
+    buttonByText(container, "Invalidate console-status cache").click();
     await flush();
     expect(container.textContent).toContain("Invalidation failed.");
   });

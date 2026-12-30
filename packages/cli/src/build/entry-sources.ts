@@ -186,11 +186,7 @@ export function serverEntryTypesSource(frameworkInternal: string): string {
         : `export const ${name}: ServerEntryModule["${name}"];`,
     );
   }
-  lines.push(
-    'export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;',
-    "export function invalidatePageCache(tags: string[]): Promise<void>;",
-    "",
-  );
+  lines.push('export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;', "");
   return lines.join("\n");
 }
 

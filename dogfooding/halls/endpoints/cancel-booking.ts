@@ -1,6 +1,6 @@
 import { defineEndpoint, json } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
+import { bookingsTag } from "../server/cache-tags.ts";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import { cancelBooking } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
@@ -11,7 +11,7 @@ export default defineEndpoint(
     auth: { requires: [sessionRequirement, csrfRequirement] },
     errors: { 404: v.object({ error: v.literal("booking_not_found") }) },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
-    invalidates: [],
+    invalidates: [bookingsTag],
     method: "POST",
     output: bookingOutput,
     path: "/api/bookings/[id]/cancel",
@@ -21,7 +21,6 @@ export default defineEndpoint(
     if (booking === undefined) {
       return json(404, { error: "booking_not_found" });
     }
-    await invalidatePageCache(["bookings"]);
     return { ...booking };
   },
 );

@@ -48,6 +48,7 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
       errors: [],
       idempotency: null,
       input: { headers: null, params: null, query: null },
+      invalidates: { kind: "none", templates: [] },
       method: "POST",
       output: { description: null, kind: "json" },
       path: "/api/posts",

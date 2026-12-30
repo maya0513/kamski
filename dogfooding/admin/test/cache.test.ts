@@ -21,7 +21,6 @@ describe("page cache invalidation", () => {
     const app = makeApp();
     const admin = await logIn(app, "admin@console.example", "harbor-light");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
       cookie: admin.cookie,
       csrf: admin.csrf,
     });
@@ -40,7 +39,6 @@ describe("page cache invalidation", () => {
     const app = makeApp();
     const member = await logIn(app, "member@console.example", "paper-plane");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
       cookie: member.cookie,
       csrf: member.csrf,
     });

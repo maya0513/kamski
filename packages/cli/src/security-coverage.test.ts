@@ -290,10 +290,9 @@ describe("mutation page cache", () => {
 
   it("emits exact bound invalidation lines with a server file", () => {
     const lines = pageCacheSource({ hasServerFile: true });
-    expect(lines.slice(-4)).toEqual([
-      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-      "  ensurePageCacheStore();",
-      "  await invalidateBoundPageCache(tags);",
+    expect(lines.slice(-3)).toEqual([
+      "async function invalidateDeclaredPageCache(tags: readonly string[]): Promise<void> {",
+      "  await ensurePageCacheStore().invalidateTags(tags);",
       "}",
     ]);
   });

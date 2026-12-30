@@ -3,15 +3,12 @@ import { useState } from "preact/hooks";
 import { apiClient } from "../lib/api.ts";
 
 export function DeskActions() {
-  const [tag, setTag] = useState("books");
   const [message, setMessage] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
 
   const invalidate = async (): Promise<void> => {
     try {
-      const { body: output } = await apiClient().request("POST /api/admin/cache/invalidate", {
-        body: { tag },
-      });
+      const { body: output } = await apiClient().request("POST /api/admin/cache/invalidate");
       setMessage(`Cache tag "${output.tag}" invalidated.`);
     } catch {
       setMessage("Invalidation failed. Are you signed in as a librarian?");
@@ -41,16 +38,8 @@ export function DeskActions() {
       <section>
         <h2>Page cache</h2>
         <p>
-          <label>
-            Tag{" "}
-            <input
-              type="text"
-              value={tag}
-              onInput={(event) => setTag((event.target as HTMLInputElement).value)}
-            />
-          </label>{" "}
           <button type="button" onClick={() => void invalidate()}>
-            Invalidate tag
+            Invalidate books cache
           </button>
         </p>
         {message !== "" ? <p role="status">{message}</p> : null}

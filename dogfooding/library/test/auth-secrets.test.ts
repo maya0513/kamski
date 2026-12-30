@@ -2,10 +2,7 @@ import { lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { users } from "../server/data.ts";
 import { createCtx } from "../kamski.server.ts";
-import {
-  passwordHasher,
-  verifyCredentialPassword,
-} from "../server/passwords.ts";
+import { passwordHasher, verifyCredentialPassword } from "../server/passwords.ts";
 import { sessionSecretSpec } from "../server/secrets.ts";
 import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
 
@@ -43,30 +40,42 @@ describe("lookupEnv and resolveSecret", () => {
       production: true,
       value: "worker-secret-value-that-is-long-enough",
     });
-    expect(resolveSecret(testSessionSecretSpec, env)).toBe("worker-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, env)).toBe(
+      "worker-secret-value-that-is-long-enough",
+    );
   });
 
   it("requires the secret in a bound worker env", () => {
-    expect(() => resolveSecret(testSessionSecretSpec, {})).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, {})).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
     expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: "" })).toThrow(
       "SESSION_SECRET must be set in production",
     );
     expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: 42 })).toThrow(
       "SESSION_SECRET must be set in production",
     );
-    expect(() => resolveSecret(testSessionSecretSpec, null)).toThrow("SESSION_SECRET must be set in production");
-    expect(() => resolveSecret(testSessionSecretSpec, "env")).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, null)).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+    expect(() => resolveSecret(testSessionSecretSpec, "env")).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
   });
 
   it("reads a value from the process env on Node", () => {
     vi.stubEnv("SESSION_SECRET", "process-secret-value-that-is-long-enough");
-    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe("process-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+      "process-secret-value-that-is-long-enough",
+    );
   });
 
   it("uses the development default on Node outside production", () => {
     vi.stubEnv("SESSION_SECRET", "");
     vi.stubEnv("NODE_ENV", "development");
-    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(testSessionSecretSpec.developmentDefault);
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+      testSessionSecretSpec.developmentDefault,
+    );
     expect(lookupEnv("SESSION_SECRET", undefined)).toEqual({
       production: false,
       value: undefined,
@@ -86,7 +95,9 @@ describe("lookupEnv and resolveSecret", () => {
     const original = holder.process;
     holder.process = undefined;
     try {
-      expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(testSessionSecretSpec.developmentDefault);
+      expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+        testSessionSecretSpec.developmentDefault,
+      );
     } finally {
       holder.process = original;
     }
@@ -226,7 +237,6 @@ describe("password hashing", () => {
     expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$$")).toBe(false);
   });
 
-
   it("stores the demo passwords as hashes that verify the published defaults", async () => {
     const defaults = new Map([
       ["librarian@library.example", "quiet-stacks"],
@@ -236,9 +246,9 @@ describe("password hashing", () => {
     for (const user of users) {
       expect(user).not.toHaveProperty("password");
       expect(user.passwordHash).toMatch(/^pbkdf2-sha256\$100000\$/);
-      expect(await passwordHasher.verify(defaults.get(user.email) as string, user.passwordHash)).toBe(
-        true,
-      );
+      expect(
+        await passwordHasher.verify(defaults.get(user.email) as string, user.passwordHash),
+      ).toBe(true);
     }
   });
 });

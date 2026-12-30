@@ -4,6 +4,7 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
+import { currentPageCacheStore } from "#kamski/page-cache";
 import type { ServerContext } from "@kamski-js/frontend";
 import config from "../kamski.config.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
@@ -54,6 +55,10 @@ function makeJobsHarness(env: unknown, server: ServerContext) {
   return createJobsHarness({ createCtx: () => createCtx(env, server), jobs });
 }
 
+async function invalidateCache(tags: readonly string[]): Promise<void> {
+  await currentPageCacheStore().invalidateTags(tags);
+}
+
 export function makeApp(
   env?: unknown,
   clientIp: string | null = "203.0.113.10",
@@ -63,6 +68,7 @@ export function makeApp(
     ctx = harness.ctx;
   const client = createTestClient(declarations, {
     ctx,
+    invalidateCache,
     ...(clientIp === null ? {} : { clientIp }),
   });
   return { client, ctx, dispatch: client.dispatch, jobs: harness };

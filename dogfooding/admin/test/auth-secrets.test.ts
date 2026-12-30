@@ -2,10 +2,7 @@ import { lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { users } from "../server/data.ts";
 import { createCtx } from "../kamski.server.ts";
-import {
-  passwordHasher,
-  verifyCredentialPassword,
-} from "../server/passwords.ts";
+import { passwordHasher, verifyCredentialPassword } from "../server/passwords.ts";
 import { sessionSecretSpec, storeEncryptionSecretSpec } from "../server/secrets.ts";
 import { call, makeApp } from "./test-helpers.ts";
 import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
@@ -269,7 +266,6 @@ describe("password hashing", () => {
     expect(await passwordHasher.verify("x", "pbkdf2-sha256$1000$$")).toBe(false);
   });
 
-
   it("stores the demo passwords as hashes that verify the published defaults", async () => {
     const defaults = new Map([
       ["admin@console.example", "harbor-light"],
@@ -279,9 +275,9 @@ describe("password hashing", () => {
     for (const user of users) {
       expect(user).not.toHaveProperty("password");
       expect(user.passwordHash).toMatch(/^pbkdf2-sha256\$100000\$/);
-      expect(await passwordHasher.verify(defaults.get(user.email) as string, user.passwordHash)).toBe(
-        true,
-      );
+      expect(
+        await passwordHasher.verify(defaults.get(user.email) as string, user.passwordHash),
+      ).toBe(true);
     }
   });
 });

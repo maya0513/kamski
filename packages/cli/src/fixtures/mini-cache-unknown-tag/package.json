@@ -1,0 +1,8 @@
+{
+  "name": "mini-cache-unknown-tag",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

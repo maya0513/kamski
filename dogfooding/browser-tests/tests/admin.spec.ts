@@ -17,7 +17,7 @@ test("admin invalidates a cache tag from the dashboard UI", async ({ page }) => 
   await signIn(page, origins.admin, accounts.admin);
   await page.goto(`${origins.admin}/admin`);
   await expect(page.getByRole("heading", { name: "Admin dashboard" })).toBeVisible();
-  await page.getByRole("button", { name: "Invalidate tag" }).click();
+  await page.getByRole("button", { name: "Invalidate console-status cache" }).click();
   await expect(page.getByRole("status")).toContainText(
     'Cache tag "console-status" invalidated.',
   );

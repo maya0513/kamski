@@ -235,6 +235,7 @@ describe("stage 6 build branches", () => {
             errors: [],
             idempotency: null,
             input: { headers: null, params: null, query: null },
+            invalidates: { kind: "none", templates: [] },
             method: "GET",
             output: { kind: "socket" },
             path: "/api/echo",

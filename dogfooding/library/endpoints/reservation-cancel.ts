@@ -1,6 +1,6 @@
 import { defineEndpoint, json } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
+import { bookTag, booksTag } from "../server/cache-tags.ts";
 import { csrfRequirement, memberRequirement, sessionRequirement } from "../server/auth.ts";
 import { cancelReservation } from "../server/circulation.ts";
 import { reservationOutput, reservationView } from "../server/circulation-views.ts";
@@ -15,7 +15,7 @@ export default defineEndpoint(
       409: v.object({ error: v.literal("reservation_not_open") }),
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
-    invalidates: [],
+    invalidates: ({ result }) => [booksTag, bookTag.for({ slug: result.bookSlug })],
     method: "POST",
     output: reservationOutput,
     path: "/api/reservations/[id]/cancel",
@@ -30,7 +30,6 @@ export default defineEndpoint(
     if (!result.ok) {
       return json(result.status, { error: result.error });
     }
-    await invalidatePageCache(["books", `book:${result.value.bookSlug}`]);
     return reservationView(ctx.circulation, result.value, ctx.books);
   },
 );

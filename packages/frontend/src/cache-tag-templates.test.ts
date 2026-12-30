@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { defineCacheTag } from "@kamski-js/core";
 import { expandCacheTags, normalizePageCache } from "./routing/load.ts";
+import { assertDeclaredInvalidation } from "./routing/page-cache.ts";
 
 describe("declared cache tag templates", () => {
   it("accepts placeholders naming route params and expands them per request", () => {
@@ -61,5 +62,65 @@ describe("declared cache tag templates", () => {
     expect(() =>
       expandCacheTags("/books/[slug]", ["book:{slug}"], { slug: "x".repeat(200) }),
     ).toThrow("cache for /books/[slug] must expand tags to at most 128 characters");
+  });
+});
+
+describe("declared invalidation against page caches", () => {
+  const booksTag = defineCacheTag("books");
+  const bookTag = defineCacheTag("book:{slug}");
+
+  it("accepts static templates a page cache declares and dynamic declarations", () => {
+    expect(() => {
+      assertDeclaredInvalidation({
+        endpoints: [
+          {
+            invalidates: [booksTag, bookTag.for({ slug: "dune" })],
+            method: "POST",
+            path: "/books",
+          },
+          { invalidates: () => [booksTag], method: "POST", path: "/dynamic" },
+          { invalidates: [], method: "POST", path: "/empty" },
+          { invalidates: undefined, method: "GET", path: "/read" },
+        ],
+        hasPages: true,
+        knownTemplates: ["books", "book:{slug}"],
+      });
+    }).not.toThrow();
+  });
+
+  it("rejects a static template no page cache declares", () => {
+    expect(() => {
+      assertDeclaredInvalidation({
+        endpoints: [{ invalidates: [booksTag], method: "POST", path: "/books" }],
+        hasPages: true,
+        knownTemplates: ["book:{slug}"],
+      });
+    }).toThrow(
+      "endpoint POST /books invalidates the cache tag books but no page cache declares it",
+    );
+  });
+
+  it("rejects declared invalidation in an app without pages", () => {
+    expect(() => {
+      assertDeclaredInvalidation({
+        endpoints: [{ invalidates: [booksTag], method: "POST", path: "/books" }],
+        hasPages: false,
+        knownTemplates: [],
+      });
+    }).toThrow("endpoint POST /books declares cache invalidation but this app has no pages");
+    expect(() => {
+      assertDeclaredInvalidation({
+        endpoints: [{ invalidates: () => [], method: "POST", path: "/books" }],
+        hasPages: false,
+        knownTemplates: [],
+      });
+    }).toThrow("declare invalidates: [] in a backend-only app");
+    expect(() => {
+      assertDeclaredInvalidation({
+        endpoints: [{ invalidates: [], method: "POST", path: "/books" }],
+        hasPages: false,
+        knownTemplates: [],
+      });
+    }).not.toThrow();
   });
 });

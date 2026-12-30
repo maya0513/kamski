@@ -30,7 +30,12 @@ describe("returnLoan", () => {
 
   it("lets a librarian return another member's loan on time", () => {
     const state = seedCirculation(FIXED_TODAY);
-    const result = returnLoan(state, { role: "librarian", userId: "u-librarian" }, "loan-2", FIXED_TODAY);
+    const result = returnLoan(
+      state,
+      { role: "librarian", userId: "u-librarian" },
+      "loan-2",
+      FIXED_TODAY,
+    );
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.fineYen).toBe(0);
@@ -40,11 +45,13 @@ describe("returnLoan", () => {
 
   it("rejects unknown, other members', and closed loans", () => {
     const state = seedCirculation(FIXED_TODAY);
-    expect(returnLoan(state, { role: "member", userId: "u-mina" }, "loan-99", FIXED_TODAY)).toEqual({
-      error: "loan_not_found",
-      ok: false,
-      status: 404,
-    });
+    expect(returnLoan(state, { role: "member", userId: "u-mina" }, "loan-99", FIXED_TODAY)).toEqual(
+      {
+        error: "loan_not_found",
+        ok: false,
+        status: 404,
+      },
+    );
     expect(returnLoan(state, { role: "member", userId: "u-theo" }, "loan-1", FIXED_TODAY)).toEqual({
       error: "forbidden",
       ok: false,

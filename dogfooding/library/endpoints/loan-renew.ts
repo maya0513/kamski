@@ -1,6 +1,6 @@
 import { defineEndpoint, json } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
+import { bookTag, booksTag } from "../server/cache-tags.ts";
 import { csrfRequirement, memberRequirement, sessionRequirement } from "../server/auth.ts";
 import { renewLoan } from "../server/circulation.ts";
 import { loanOutput, loanView } from "../server/circulation-views.ts";
@@ -22,7 +22,7 @@ export default defineEndpoint(
       }),
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
-    invalidates: [],
+    invalidates: ({ result }) => [booksTag, bookTag.for({ slug: result.bookSlug })],
     method: "POST",
     output: loanOutput,
     path: "/api/loans/[id]/renew",
@@ -32,7 +32,6 @@ export default defineEndpoint(
     if (!result.ok) {
       return json(result.status, { error: result.error });
     }
-    await invalidatePageCache(["books", `book:${result.value.bookSlug}`]);
     return loanView(result.value, ctx.books, ctx.today());
   },
 );

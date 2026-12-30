@@ -33,7 +33,6 @@ describe("page cache invalidation", () => {
     const app = makeApp();
     const mina = await logIn(app, "mina@library.example", "reading-card");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "books" },
       cookie: mina.cookie,
       csrf: mina.csrf,
     });

@@ -92,24 +92,28 @@ describe("serverEntrySource runtime wiring", () => {
       "export const openApiDocument: Record<string, unknown> | null = null;",
     );
   });
-
   it("registers the _500 page as the /500 module when an error file exists", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }], { errorFile: "_500.tsx" });
     expect(source).toContain('"/500": routeModule<AppCtx>(mod1),');
     expect(source).toContain('import * as mod1 from "/app/routes/_500.tsx";');
   });
-
   it("wires the declared page cache into the runtime renderer", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
       String.raw`pageCacheDecls.set(pattern, { declaration: normalizePageCache(pattern, mod.cache), keyPrefix: pageCacheGeneration + "\n" + pattern + "\n" });`,
     );
     expect(source).toContain(
-      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from "/app/.kamski/page-cache.ts";',
+      'import { bindPageCacheStore, currentPageCacheStore } from "/app/.kamski/page-cache.ts";',
     );
     expect(source).toContain(
-      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+      "async function invalidateDeclaredPageCache(tags: readonly string[]): Promise<void> {",
     );
+    const withEndpoints = entryWith([{ pattern: "/", file: "index.tsx" }], {
+      endpointsFiles: ["health.ts"],
+    });
+    expect(withEndpoints).toContain("assertDeclaredInvalidation({ endpoints:");
+    expect(withEndpoints).toContain("hasPages: true");
+    expect(withEndpoints).toContain("invalidateCache: invalidateDeclaredPageCache,");
     expect(source).toContain(
       "if (cacheEntry !== undefined && mod.streaming !== true && requestMayUseCache(request, cacheEntry.declaration)) {",
     );
@@ -126,7 +130,6 @@ describe("serverEntrySource runtime wiring", () => {
       "await store.set(key, { meta: result.meta, page: result.page, title: result.title }, { tagGenerations, tags, ttlMs: cacheEntry.declaration.ttlMs });",
     );
   });
-
   it("imports and re-exports the root middleware when a middleware file exists", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
       middlewareFile: "_middleware.ts",
@@ -151,7 +154,6 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("endpointCount: endpointList.length,");
     expect(source).toContain("  hasLoad,");
   });
-
   it("wires endpoints, the shared ctx, and the conflict check when endpoints exist", () => {
     const source = serverEntryWith({
       endpointsFiles: ["health.ts", "users.ts"],
@@ -182,7 +184,6 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("ctxPromise = (async (): Promise<AppCtx> => {");
   });
 });
-
 describe("serverEntrySource load wiring", () => {
   it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
@@ -197,7 +198,6 @@ describe("serverEntrySource load wiring", () => {
     expect(source).toContain("returned notFound(); the page was skipped in static output");
   });
 });
-
 describe("loaderEntrySource", () => {
   it("mounts islands only by default", () => {
     const source = loaderEntrySource("/fw/client/client.ts");
@@ -205,7 +205,6 @@ describe("loaderEntrySource", () => {
     expect(source).toContain("await mountIslands();");
     expect(source).not.toContain("installClientNavigation");
   });
-
   it("installs navigation with the route table when routes are given", () => {
     const source = loaderEntrySource("/fw/client/client.ts", {
       lang: "en",
@@ -359,7 +358,7 @@ describe("serverEntryTypesSource", () => {
     expect(source).toContain('export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;');
     expect(source).toContain('export const hooks: ServerEntryModule["hooks"];');
     expect(source).toContain('export const islandTriggers: ServerEntryModule["islandTriggers"];');
-    expect(source).toContain("export function invalidatePageCache(tags: string[]): Promise<void>;");
+    expect(source).not.toContain("invalidatePageCache");
     expect(source).toContain(
       'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
     );

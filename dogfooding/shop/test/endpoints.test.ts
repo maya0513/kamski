@@ -296,9 +296,7 @@ describe("checkout and order history", () => {
 describe("admin cache invalidation endpoint", () => {
   it("rejects anonymous callers", async () => {
     const app = makeApp();
-    const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "shop-notice" },
-    });
+    const response = await call(app, "POST", "/api/admin/cache/invalidate", {});
     expect(response.status).toBe(401);
   });
 
@@ -306,7 +304,6 @@ describe("admin cache invalidation endpoint", () => {
     const app = makeApp();
     const ren = await logIn(app, "ren@corner-shop.example", "basket");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "shop-notice" },
       cookie: ren.cookie,
       csrf: ren.csrf,
     });
@@ -318,7 +315,6 @@ describe("admin cache invalidation endpoint", () => {
     const app = makeApp();
     const mina = await logIn(app, "mina@corner-shop.example", "awning");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "shop-notice" },
       cookie: mina.cookie,
     });
     expect(response.status).toBe(403);
@@ -329,7 +325,6 @@ describe("admin cache invalidation endpoint", () => {
     const app = makeApp();
     const mina = await logIn(app, "mina@corner-shop.example", "awning");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "shop-notice" },
       cookie: mina.cookie,
       csrf: mina.csrf,
     });

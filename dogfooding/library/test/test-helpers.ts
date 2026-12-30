@@ -4,6 +4,7 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
+import { currentPageCacheStore } from "#kamski/page-cache";
 import authors from "../endpoints/authors.ts";
 import bookDetail from "../endpoints/book-detail.ts";
 import books from "../endpoints/books.ts";
@@ -75,10 +76,14 @@ function makeJobsHarness(today: string) {
   });
 }
 
+async function invalidateCache(tags: readonly string[]): Promise<void> {
+  await currentPageCacheStore().invalidateTags(tags);
+}
+
 export function makeApp(today: string = FIXED_TODAY): TestApp {
   const harness = makeJobsHarness(today),
     ctx = harness.ctx;
-  const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx });
+  const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx, invalidateCache });
   return { client, ctx, dispatch: client.dispatch, jobs: harness };
 }
 

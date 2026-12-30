@@ -167,7 +167,6 @@ describe("audit log", () => {
     expect(denied.status).toBe(403);
     const admin = await directSession(app, "admin@console.example");
     await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
       cookie: admin.cookie,
       csrf: admin.csrf,
     });

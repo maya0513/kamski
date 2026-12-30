@@ -371,23 +371,18 @@ describe("AdminActions island", () => {
     await seedSignedInState(jar, app, "mina@corner-shop.example");
     const { container } = mount(<AdminActions />);
     await flush();
-    buttonByText(container, "Invalidate tag").click();
+    buttonByText(container, "Invalidate shop-notice cache").click();
     await flush();
     expect(container.textContent).toContain('Cache tag "shop-notice" invalidated.');
   });
 
-  it("uses the edited tag value and reports failures for members", async () => {
+  it("reports invalidation failures for members", async () => {
     const app = makeApp();
     const jar = installFetch(app);
     await seedSignedInState(jar, app, "ren@corner-shop.example");
     const { container } = mount(<AdminActions />);
     await flush();
-    const tag = container.querySelector<HTMLInputElement>('input[type="text"]');
-    if (tag === null) {
-      throw new Error("tag input missing");
-    }
-    setValue(tag, "products");
-    buttonByText(container, "Invalidate tag").click();
+    buttonByText(container, "Invalidate shop-notice cache").click();
     await flush();
     expect(container.textContent).toContain("Invalidation failed.");
   });

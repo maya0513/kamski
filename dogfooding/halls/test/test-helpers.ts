@@ -3,6 +3,7 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
+import { currentPageCacheStore } from "#kamski/page-cache";
 import booking from "../endpoints/booking.ts";
 import bookings from "../endpoints/bookings.ts";
 import cancelBooking from "../endpoints/cancel-booking.ts";
@@ -20,9 +21,13 @@ export interface TestApp {
   client: TestClient;
 }
 
+async function invalidateCache(tags: readonly string[]): Promise<void> {
+  await currentPageCacheStore().invalidateTags(tags);
+}
+
 export function makeApp(): TestApp {
   const ctx = createCtx();
-  const client = createTestClient(declarations, { ctx });
+  const client = createTestClient(declarations, { ctx, invalidateCache });
   return { client, ctx };
 }
 

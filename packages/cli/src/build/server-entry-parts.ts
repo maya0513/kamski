@@ -77,6 +77,7 @@ export function serverEntryContext(args: ServerEntryArgs) {
     siteParts.push(`siteOverrideEnv: ${JSON.stringify(args.siteOverrideEnv)}`);
   }
   const frameworkImports = [
+    "assertDeclaredInvalidation",
     "assertLayoutDeclaration",
     "assertNoEndpointConflicts",
     "assertRouteModuleDeclarations",
@@ -107,6 +108,7 @@ export function serverEntryContext(args: ServerEntryArgs) {
     ...(feedsFiles.length > 0 ? ["assertFeedDefinition", "renderFeed"] : []),
   ].toSorted((a, b) => {
     const order = [
+      "assertDeclaredInvalidation",
       "assertFeedDefinition",
       "renderFeed",
       "assertLayoutDeclaration",

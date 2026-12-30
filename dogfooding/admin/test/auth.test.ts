@@ -55,9 +55,7 @@ describe("admin endpoints", () => {
   it("rejects anonymous callers from stats and invalidation", async () => {
     const app = makeApp();
     expect((await call(app, "GET", "/api/admin/stats")).status).toBe(401);
-    const invalidate = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
-    });
+    const invalidate = await call(app, "POST", "/api/admin/cache/invalidate", {});
     expect(invalidate.status).toBe(401);
   });
 
@@ -68,7 +66,6 @@ describe("admin endpoints", () => {
     expect(stats.status).toBe(403);
     expect(await stats.json()).toEqual({ error: "forbidden" });
     const invalidate = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
       cookie: member.cookie,
       csrf: member.csrf,
     });
@@ -80,7 +77,6 @@ describe("admin endpoints", () => {
     const app = makeApp();
     const admin = await logIn(app, "admin@console.example", "harbor-light");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
       cookie: admin.cookie,
     });
     expect(response.status).toBe(403);
@@ -113,23 +109,11 @@ describe("admin endpoints", () => {
     const app = makeApp();
     const admin = await logIn(app, "admin@console.example", "harbor-light");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "console-status" },
       cookie: admin.cookie,
       csrf: admin.csrf,
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, tag: "console-status" });
-  });
-
-  it("rejects an empty invalidation tag", async () => {
-    const app = makeApp();
-    const admin = await logIn(app, "admin@console.example", "harbor-light");
-    const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "" },
-      cookie: admin.cookie,
-      csrf: admin.csrf,
-    });
-    expect(response.status).toBe(400);
   });
 });
 

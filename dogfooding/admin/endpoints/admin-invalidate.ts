@@ -1,8 +1,8 @@
 import { defineEndpoint } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
 import { recordAudit } from "../server/audit.ts";
 import { adminRequirement, csrfRequirement, sessionRequirement } from "../server/auth.ts";
+import { consoleStatusTag } from "../server/cache-tags.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(
@@ -10,21 +10,19 @@ export default defineEndpoint(
     auth: {
       requires: [sessionRequirement, csrfRequirement, adminRequirement],
     },
-    input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
-    invalidates: [],
+    invalidates: [consoleStatusTag],
     method: "POST",
-    output: v.object({ ok: v.literal(true), tag: v.string() }),
+    output: v.object({ ok: v.literal(true), tag: v.literal("console-status") }),
     path: "/api/admin/cache/invalidate",
   },
-  async (input, ctx: Readonly<AppCtx>, [session]) => {
-    await invalidatePageCache([input.body.tag]);
+  (_input, ctx: Readonly<AppCtx>, [session]) => {
     recordAudit(
       ctx,
       { id: session.data.userId, role: session.data.role },
       "cache.invalidate",
-      input.body.tag,
+      "console-status",
       "page cache tag invalidated",
     );
-    return { ok: true as const, tag: input.body.tag };
+    return { ok: true as const, tag: "console-status" as const };
   },
 );

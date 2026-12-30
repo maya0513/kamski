@@ -271,7 +271,6 @@ describe("librarian endpoints", () => {
     expect(
       (
         await call(app, "POST", "/api/admin/cache/invalidate", {
-          body: { tag: "books" },
           cookie: mina.cookie,
           csrf: mina.csrf,
         })
@@ -283,7 +282,6 @@ describe("librarian endpoints", () => {
     const app = makeApp();
     const librarian = await logIn(app, "librarian@library.example", "quiet-stacks");
     const response = await call(app, "POST", "/api/admin/cache/invalidate", {
-      body: { tag: "books" },
       cookie: librarian.cookie,
       csrf: librarian.csrf,
     });

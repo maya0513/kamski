@@ -21,7 +21,12 @@ export {
 } from "./routing/page-input.ts";
 export { buildRouteManifest, expandStaticPaths } from "./routing/manifest.ts";
 export { clientPageSlug, navigationSpread } from "./routing/navigation.ts";
-export { cacheKeyFor, requestMayUseCache, responseMayBeCached } from "./routing/page-cache.ts";
+export {
+  assertDeclaredInvalidation,
+  cacheKeyFor,
+  requestMayUseCache,
+  responseMayBeCached,
+} from "./routing/page-cache.ts";
 export { outcomeToResponse, textResponse } from "./routing/page-response.ts";
 export { createRouter } from "./routing/router.ts";
 export {

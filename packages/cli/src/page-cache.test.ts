@@ -22,18 +22,15 @@ describe("PageCache", () => {
     expect(cache.get("k", 1100)).toBeUndefined();
     expect(cache.size).toBe(0);
   });
-
   it("misses unknown keys", () => {
     expect(createPageCache<string>().get("nope", 0)).toBeUndefined();
   });
-
   it("overwrites an existing key", () => {
     const cache = createPageCache<string>();
     cache.set("k", "a", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("k", "b", { now: 0, tags: [], ttlMs: 1000 });
     expect([cache.get("k", 10), cache.size]).toEqual(["b", 1]);
   });
-
   it("invalidates entries by tag and keeps the others", () => {
     const cache = createPageCache<string>();
     cache.set("a", "1", { now: 0, tags: ["numbers"], ttlMs: 1000 });
@@ -49,7 +46,6 @@ describe("PageCache", () => {
     expect(cache.size).toBe(0);
     cache.invalidateTags(["numbers"]);
   });
-
   it("does not invalidate a re-set entry through a former co-tag", () => {
     const cache = createPageCache<string>();
     cache.set("a", "1", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
@@ -58,7 +54,6 @@ describe("PageCache", () => {
     cache.invalidateTags(["other"]);
     expect(cache.get("a", 10)).toBe("2");
   });
-
   it("snapshots tags at set time so later mutation of the array has no effect", () => {
     const cache = createPageCache<string>(),
       tags = ["numbers", "other"];
@@ -218,12 +213,16 @@ describe("page cache invalidation from app code over HTTP", () => {
   });
 
   async function invalidate(tag: string): Promise<void> {
-    const init = {
-      body: JSON.stringify({ tag }),
-      headers: { "content-type": "application/json" },
-      method: "POST",
-    };
-    const response = await fetch(`${base}/api/invalidate`, init);
+    const init =
+      tag === "numbers"
+        ? { method: "POST" }
+        : {
+            body: JSON.stringify({ tag }),
+            headers: { "content-type": "application/json" },
+            method: "POST",
+          };
+    const path = tag === "numbers" ? "/api/invalidate-numbers" : "/api/invalidate";
+    const response = await fetch(`${base}${path}`, init);
     expect(response.status).toBe(200);
   }
 

@@ -1,19 +1,15 @@
 import { defineEndpoint } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
 import { csrfRequirement, librarianRequirement, sessionRequirement } from "../server/auth.ts";
+import { booksTag } from "../server/cache-tags.ts";
 
 export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement, librarianRequirement] },
-    input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
-    invalidates: [],
+    invalidates: [booksTag],
     method: "POST",
-    output: v.object({ ok: v.literal(true), tag: v.string() }),
+    output: v.object({ ok: v.literal(true), tag: v.literal("books") }),
     path: "/api/admin/cache/invalidate",
   },
-  async (input) => {
-    await invalidatePageCache([input.body.tag]);
-    return { ok: true as const, tag: input.body.tag };
-  },
+  () => ({ ok: true as const, tag: "books" as const }),
 );

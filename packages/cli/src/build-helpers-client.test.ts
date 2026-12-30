@@ -22,6 +22,7 @@ function declaration(overrides: Partial<EndpointDeclarationData> = {}): Endpoint
     errors: [],
     idempotency: null,
     input: { headers: null, params: null, query: null },
+    invalidates: { kind: "none", templates: [] },
     method: "GET",
     output: { description: null, kind: "json" },
     path: "/a",

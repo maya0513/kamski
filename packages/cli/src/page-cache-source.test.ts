@@ -6,11 +6,12 @@ import {
   pageCacheSource,
 } from "./build/page-cache-source.ts";
 import { runtimeFunctionsSource } from "./build/runtime-source.ts";
+import { pageCachePlugin } from "./build/server-bundle.ts";
 
 describe("pageCacheSource", () => {
   it("produces the exact page cache wiring lines without a server file", () => {
     expect(pageCacheImportLine("/app/.kamski/page-cache.ts")).toBe(
-      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from "/app/.kamski/page-cache.ts";',
+      'import { bindPageCacheStore, currentPageCacheStore } from "/app/.kamski/page-cache.ts";',
     );
     expect(pageCacheDeclLines("gen-1")).toEqual([
       'const pageCacheGeneration = "gen-1";',
@@ -20,9 +21,8 @@ describe("pageCacheSource", () => {
       "function ensurePageCacheStore(): PageCacheStore {",
       "  return currentPageCacheStore();",
       "}",
-      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-      "  ensurePageCacheStore();",
-      "  await invalidateBoundPageCache(tags);",
+      "async function invalidateDeclaredPageCache(tags: readonly string[]): Promise<void> {",
+      "  await ensurePageCacheStore().invalidateTags(tags);",
       "}",
     ]);
   });
@@ -71,9 +71,6 @@ describe("pageCacheModuleSource", () => {
         "export function currentPageCacheStore(): PageCacheStore {",
         "  return pageCacheStore;",
         "}",
-        "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-        "  await pageCacheStore.invalidateTags(tags);",
-        "}",
         "",
       ].join("\n"),
     );
@@ -87,5 +84,15 @@ describe("page cache build generation", () => {
     expect(runtimeFunctionsSource()).toContain(
       "    const key = cacheKeyFor(cacheEntry.keyPrefix + pathname, request, cacheEntry.declaration);",
     );
+  });
+});
+
+describe("pageCachePlugin", () => {
+  it("resolves the shared page cache module and leaves other sources alone", () => {
+    const plugin = pageCachePlugin("/app");
+    const resolveId = plugin.resolveId as (source: string) => string | null;
+    expect(resolveId("#kamski/page-cache")).toBe("/app/.kamski/page-cache.ts");
+    expect(resolveId("#kamski/page-cache?import")).toBe("/app/.kamski/page-cache.ts");
+    expect(resolveId("#kamski/other")).toBeNull();
   });
 });

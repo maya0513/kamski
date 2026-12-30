@@ -301,23 +301,18 @@ describe("DeskActions island", () => {
     await seedSignedInState(jar, app, "librarian@library.example");
     const { container } = mount(<DeskActions />);
     await flush();
-    buttonByText(container, "Invalidate tag").click();
+    buttonByText(container, "Invalidate books cache").click();
     await flush();
     expect(container.textContent).toContain('Cache tag "books" invalidated.');
   });
 
-  it("uses the edited tag value and reports failures for members", async () => {
+  it("reports invalidation failures for members", async () => {
     const app = makeApp();
     const jar = installFetch(app);
     await seedSignedInState(jar, app, "mina@library.example");
     const { container } = mount(<DeskActions />);
     await flush();
-    const tag = container.querySelector<HTMLInputElement>('input[type="text"]');
-    if (tag === null) {
-      throw new Error("tag input missing");
-    }
-    setValue(tag, "authors");
-    buttonByText(container, "Invalidate tag").click();
+    buttonByText(container, "Invalidate books cache").click();
     await flush();
     expect(container.textContent).toContain("Invalidation failed.");
   });

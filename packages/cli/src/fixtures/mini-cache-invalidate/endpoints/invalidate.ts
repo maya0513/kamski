@@ -1,18 +1,18 @@
 import { defineEndpoint } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { invalidatePageCache } from "#kamski/page-cache";
+import { dynamicPageTag, numbersTag } from "../cache-tags.ts";
 
 export default defineEndpoint(
   {
     auth: "public",
-    input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
-    invalidates: [],
+    input: {
+      body: v.object({ tag: v.union([v.literal("numbers"), v.literal("dynamic:page")]) }),
+    },
+    invalidates: ({ input }) =>
+      input.body.tag === "numbers" ? [numbersTag] : [dynamicPageTag],
     method: "POST",
     output: v.object({ ok: v.literal(true) }),
     path: "/api/invalidate",
   },
-  async (input) => {
-    await invalidatePageCache([input.body.tag]);
-    return { ok: true as const };
-  },
+  () => ({ ok: true as const }),
 );
