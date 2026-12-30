@@ -108,7 +108,7 @@ export type ValidationErrorMatches = Assert<
       issues: {
         code: string;
         message: string;
-        params?: { [key: string]: string | number };
+        params?: { [key: string]: string | number | boolean | string[] };
         path: (string | number)[];
       }[];
     }
