@@ -134,3 +134,10 @@ fn negotiation_wildcard_and_exclusion() {
         "default renders even when excluded"
     );
 }
+
+#[test]
+fn negotiation_wildcard_with_zero_quality_matches_nothing() {
+    let available = [locale("ja")];
+    let default = locale("en");
+    assert_eq!(negotiate(Some("*;q=0"), &available, &default), default);
+}
