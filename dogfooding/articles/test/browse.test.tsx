@@ -62,13 +62,15 @@ describe("pagination pages", () => {
 
   it("renders a middle page with both directions of navigation", () => {
     const props = loadProps(
-      pageLoad(loadContext({}, { locale: "en" as const, params: { page: "2" } })),
+      pageLoad(loadContext({}, { locale: "en" as const, params: { page: 2 } })),
     );
     expect(props.page).toBe(2);
     expect(props.articles).toHaveLength(5);
     expect(pageTitle(props)).toBe("Articles, page 2 — Field Notes");
     expect(pageMeta(props).description).toContain("page 2 of 3");
-    const html = renderToString(<ArticlesPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <ArticlesPage {...props} params={{ page: 2 }} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Page 2 of 3");
     expect(html).toContain('href="/articles"');
     expect(html).toContain("Newer articles");
@@ -79,10 +81,12 @@ describe("pagination pages", () => {
 
   it("renders the last page without a link to older articles", () => {
     const props = loadProps(
-      pageLoad(loadContext({}, { locale: "en" as const, params: { page: "3" } })),
+      pageLoad(loadContext({}, { locale: "en" as const, params: { page: 3 } })),
     );
     expect(props.articles).toHaveLength(2);
-    const html = renderToString(<ArticlesPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <ArticlesPage {...props} params={{ page: 2 }} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Page 3 of 3");
     expect(html).toContain('href="/articles/page/2"');
     expect(html).not.toContain("Older articles");
@@ -90,12 +94,9 @@ describe("pagination pages", () => {
   });
 
   it("answers notFound for page numbers outside the archive", () => {
-    for (const page of ["1", "4", "0", "two", "-1", "2.5"]) {
-      expect(
-        isNotFoundResult(pageLoad(loadContext({}, { locale: "en" as const, params: { page } }))),
-      ).toBe(true);
-    }
-    expect(isNotFoundResult(pageLoad(loadContext({}, { locale: "en" as const })))).toBe(true);
+    expect(
+      isNotFoundResult(pageLoad(loadContext({}, { locale: "en" as const, params: { page: 4 } }))),
+    ).toBe(true);
   });
 });
 
@@ -106,7 +107,9 @@ describe("tag pages", () => {
     expect(tagsTitle(props)).toBe("Tags — Field Notes");
     expect(tagsMeta(props).description).toContain("tag");
     expect(props.tags.find((summary) => summary.tag === "winter")?.count).toBe(3);
-    const html = renderToString(<TagsIndexPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <TagsIndexPage {...props} params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("<h1>Tags</h1>");
     expect(html).toContain('href="/tags/winter"');
     expect(html).toContain("3 articles");
@@ -122,16 +125,20 @@ describe("tag pages", () => {
     expect(props.articles).toHaveLength(3);
     expect(tagTitle(props)).toBe("#winter — Field Notes");
     expect(tagMeta(props).description).toContain("winter");
-    const html = renderToString(<TagPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <TagPage {...props} params={{ tag: "river" }} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("<h1>#winter</h1>");
     expect(html).toContain("3 articles with this tag");
     expect(html).toContain("First frost on the meadow");
     const single = loadProps(
       tagLoad(loadContext({}, { locale: "en" as const, params: { tag: "orchard" } })),
     );
-    expect(renderToString(<TagPage {...single} params={{}} pathname="/" />)).toContain(
-      "1 article with this tag",
-    );
+    expect(
+      renderToString(
+        <TagPage {...single} params={{ tag: "river" }} pathname="/" searchParams={{}} />,
+      ),
+    ).toContain("1 article with this tag");
   });
 
   it("answers notFound for an unknown tag", () => {
@@ -156,7 +163,9 @@ describe("author pages", () => {
       "ren",
       "sora",
     ]);
-    const html = renderToString(<AuthorsIndexPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <AuthorsIndexPage {...props} params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("<h1>Authors</h1>");
     expect(html).toContain('href="/authors/sora"');
     expect(html).toContain("coasts, tides, and still water");
@@ -177,7 +186,9 @@ describe("author pages", () => {
     expect(props.articles).toHaveLength(3);
     expect(authorTitle(props)).toBe("Mei — Field Notes");
     expect(authorMeta(props).description).toContain("Mei");
-    const html = renderToString(<AuthorPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <AuthorPage {...props} params={{ id: "author-1" }} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("<h1>Mei</h1>");
     expect(html).toContain("3 articles so far");
     expect(html).toContain("Counting rings in a fallen oak");
@@ -197,9 +208,7 @@ describe("search page", () => {
   it("is an SSR page cached per query and language", () => {
     expect(searchRender).toBe("server");
     const props = loadProps(
-      searchLoad(
-        loadContext({}, { locale: "en" as const, request: new Request("http://localhost/search") }),
-      ),
+      searchLoad(loadContext({}, { locale: "en" as const, searchParams: {} })),
     );
     expect(searchTitle(props)).toBe("Search — Field Notes");
     expect(searchMeta(props).description).toContain("Search");
@@ -212,8 +221,9 @@ describe("search page", () => {
   });
 
   it("searches from the query string", () => {
-    const request = new Request("http://localhost/search?q=river");
-    const props = loadProps(searchLoad(loadContext({}, { locale: "en" as const, request })));
+    const props = loadProps(
+      searchLoad(loadContext({}, { locale: "en" as const, searchParams: { q: "river" } })),
+    );
     expect(props.query).toBe("river");
     expect(props.locale).toBe("en");
     expect(props.results.map((article) => article.id)).toEqual([
@@ -222,17 +232,22 @@ describe("search page", () => {
       "the-old-hedgerow",
       "walking-the-ridge-line",
     ]);
-    const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <SearchPage {...props} params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("<h1>Search</h1>");
     expect(html).toContain("4 articles match");
     expect(html).toContain("Reading a riverbank");
   });
 
   it("answers in Japanese under the Japanese URL prefix", () => {
-    const request = new Request("http://localhost/ja/search?q=果樹園");
-    const props = loadProps(searchLoad(loadContext({}, { locale: "ja" as const, request })));
+    const props = loadProps(
+      searchLoad(loadContext({}, { locale: "ja" as const, searchParams: { q: "果樹園" } })),
+    );
     expect(props.locale).toBe("ja");
-    const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
+    const html = renderToString(
+      <SearchPage {...props} params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("<h1>検索</h1>");
     expect(html).toContain("1 件の記事が一致します");
     expect(html).toContain("冬の果樹園");
@@ -241,7 +256,7 @@ describe("search page", () => {
         {},
         {
           locale: "ja" as const,
-          request: new Request("http://localhost/ja/search?q=%20%E5%B7%9D%20"),
+          searchParams: { q: " 川 " },
         },
       ),
     );
@@ -254,34 +269,24 @@ describe("search page", () => {
 
   it("prompts without a query and reports an empty result set", () => {
     const bare = loadProps(
-      searchLoad(
-        loadContext({}, { locale: "en" as const, request: new Request("http://localhost/search") }),
-      ),
+      searchLoad(loadContext({}, { locale: "en" as const, searchParams: {} })),
     );
     expect(bare.query).toBe("");
     expect(bare.results).toEqual([]);
-    expect(renderToString(<SearchPage {...bare} params={{}} pathname="/" />)).toContain(
-      "Search by word",
-    );
+    expect(
+      renderToString(<SearchPage {...bare} params={{}} pathname="/" searchParams={{}} />),
+    ).toContain("Search by word");
     const empty = loadProps(
-      searchLoad(
-        loadContext(
-          {},
-          { locale: "en" as const, request: new Request("http://localhost/search?q=glacier") },
-        ),
-      ),
+      searchLoad(loadContext({}, { locale: "en" as const, searchParams: { q: "glacier" } })),
     );
-    expect(renderToString(<SearchPage {...empty} params={{}} pathname="/" />)).toContain(
-      "0 articles match",
-    );
+    expect(
+      renderToString(<SearchPage {...empty} params={{}} pathname="/" searchParams={{}} />),
+    ).toContain("0 articles match");
   });
 
   it("redirects a padded query to its canonical form", () => {
     const result = searchLoad(
-      loadContext(
-        {},
-        { locale: "en" as const, request: new Request("http://localhost/search?q=%20river%20") },
-      ),
+      loadContext({}, { locale: "en" as const, searchParams: { q: " river " } }),
     );
     expect(isRedirectResult(result)).toBe(true);
     if (!isRedirectResult(result)) {
@@ -324,39 +329,43 @@ describe("japanese browse pages", () => {
     expect(pageHref(1, "ja")).toBe("/ja/articles");
     expect(pageHref(2, "ja")).toBe("/ja/articles/page/2");
     const page = loadProps(
-      pageLoad(loadContext({}, { locale: "ja" as const, params: { page: "2" } })),
+      pageLoad(loadContext({}, { locale: "ja" as const, params: { page: 2 } })),
     );
     expect(pageTitle(page)).toContain("2 ページ目");
     expect(pageMeta(page).description).toContain("2 ページ目");
-    expect(renderToString(<ArticlesPage {...page} params={{}} pathname="/" />)).toContain(
-      "古い記事",
-    );
+    expect(
+      renderToString(
+        <ArticlesPage {...page} params={{ page: 2 }} pathname="/" searchParams={{}} />,
+      ),
+    ).toContain("古い記事");
     const tags = tagsLoad(loadContext({}, { locale: "ja" as const }));
     expect(tagsTitle(tags)).toContain("タグ");
     expect(tagsMeta(tags).description).toContain("タグ");
-    expect(renderToString(<TagsIndexPage {...tags} params={{}} pathname="/" />)).toContain(
-      "3 件の記事",
-    );
+    expect(
+      renderToString(<TagsIndexPage {...tags} params={{}} pathname="/" searchParams={{}} />),
+    ).toContain("3 件の記事");
     expect(tagPaths({ ctx: {}, locale: "ja" }).map((path) => path.params.tag)).toContain("winter");
     const tag = loadProps(
       tagLoad(loadContext({}, { locale: "ja" as const, params: { tag: "winter" } })),
     );
     expect(tagMeta(tag).description).toContain("winter");
-    expect(renderToString(<TagPage {...tag} params={{}} pathname="/" />)).toContain(
-      "このタグの記事は 3 件",
-    );
+    expect(
+      renderToString(<TagPage {...tag} params={{ tag: "river" }} pathname="/" searchParams={{}} />),
+    ).toContain("このタグの記事は 3 件");
     const authors = authorsLoad(loadContext({}, { locale: "ja" as const }));
     expect(authorsTitle(authors)).toContain("著者");
     expect(authorsMeta(authors).description).toContain("著者");
-    expect(renderToString(<AuthorsIndexPage {...authors} params={{}} pathname="/" />)).toContain(
-      "海岸、潮、静かな水",
-    );
+    expect(
+      renderToString(<AuthorsIndexPage {...authors} params={{}} pathname="/" searchParams={{}} />),
+    ).toContain("海岸、潮、静かな水");
     expect(authorPaths({ ctx: {}, locale: "ja" })).toHaveLength(4);
     const author = loadProps(
       authorLoad(loadContext({}, { locale: "ja" as const, params: { id: "mei" } })),
     );
-    expect(renderToString(<AuthorPage {...author} params={{}} pathname="/" />)).toContain(
-      "倒れたオークの年輪を数える",
-    );
+    expect(
+      renderToString(
+        <AuthorPage {...author} params={{ id: "author-1" }} pathname="/" searchParams={{}} />,
+      ),
+    ).toContain("倒れたオークの年輪を数える");
   });
 });

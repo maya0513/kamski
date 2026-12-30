@@ -1,5 +1,6 @@
 import { definePage, redirect, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { searchArticles } from "../data.ts";
+import { v } from "@kamski-js/validation";
 import { ArticleList } from "../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "#kamski/i18n";
 
@@ -15,9 +16,13 @@ export const page = definePage({
     varyHeaders: ["accept-language"],
     varyQuery: ["q"],
   },
-  load({ locale, searchParams }: LoadContext<unknown, Locale>) {
-    const raw = searchParams.get("q");
-    if (raw !== null && raw.trim() !== raw) {
+  searchParams: v.object({ q: v.optional(v.string()) }),
+  load({
+    locale,
+    searchParams,
+  }: LoadContext<unknown, Locale, Record<never, never>, { q?: string }>) {
+    const raw = searchParams.q;
+    if (raw !== undefined && raw.trim() !== raw) {
       return redirect(`${localizedPath("/search", locale)}?q=${encodeURIComponent(raw.trim())}`);
     }
     const query = raw ?? "";

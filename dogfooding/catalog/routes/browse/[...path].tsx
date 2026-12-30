@@ -8,9 +8,11 @@ import {
 import type { RouteParams } from "@kamski-js/frontend/routes";
 import { browsePaths, browseTrail } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "static",
+  params: v.object({ path: v.array(v.string()) }),
   getStaticPaths(_context: StaticPathsContext<AppCtx>) {
     return browsePaths().map((segments) => ({ params: { path: segments } }));
   },

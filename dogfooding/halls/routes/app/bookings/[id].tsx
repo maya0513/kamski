@@ -11,13 +11,14 @@ import type { RouteParams } from "@kamski-js/frontend/routes";
 import { useRef, useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../../../lib/api.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
+  params: v.object({ id: v.string() }),
   load: async ({
     locale,
     params,
     pathname,
-    searchParams,
   }: ClientLoadContext<Locale, RouteParams<"/app/bookings/[id]">>) => {
     const id = params.id;
     const client = apiClient();
@@ -32,11 +33,7 @@ export const page = definePage({
       }
       if (isUnauthorized(error)) {
         return redirect(
-          signInPath(
-            localizedPath("/login", locale),
-            localizedPath(pathname, locale),
-            searchParams,
-          ),
+          signInPath(localizedPath("/login", locale), localizedPath(pathname, locale)),
         );
       }
       throw error;

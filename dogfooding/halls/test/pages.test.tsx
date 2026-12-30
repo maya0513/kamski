@@ -38,13 +38,13 @@ afterEach(() => {
 function clientContext<Params extends Record<string, string> = Record<string, string>>(
   params: Params = {} as Params,
   pathname = "/app/halls",
-  search = "",
+  searchParams: Record<string, string> = {},
 ) {
   return {
     locale: "en" as const,
     params,
     pathname,
-    searchParams: new URLSearchParams(search),
+    searchParams,
     signal: new AbortController().signal,
   };
 }
@@ -141,17 +141,17 @@ describe("client page loads", () => {
   it("redirects to login when bookings load without a session", async () => {
     const app = makeApp();
     installFetch(app);
-    const result = await bookingsPage.load?.(clientContext({}, "/app/bookings", "tab=all"));
+    const result = await bookingsPage.load?.(clientContext({}, "/app/bookings"));
     expect(result).toMatchObject({
       kamskiLoadResult: "redirect",
-      url: "/login?next=%2Fapp%2Fbookings%3Ftab%3Dall",
+      url: "/login?next=%2Fapp%2Fbookings",
     });
     const detail = await bookingPage.load?.(
-      clientContext({ id: "booking-1" }, "/app/bookings/booking-1", "from=list"),
+      clientContext({ id: "booking-1" }, "/app/bookings/booking-1"),
     );
     expect(detail).toMatchObject({
       kamskiLoadResult: "redirect",
-      url: "/login?next=%2Fapp%2Fbookings%2Fbooking-1%3Ffrom%3Dlist",
+      url: "/login?next=%2Fapp%2Fbookings%2Fbooking-1",
     });
     const plain = await bookingPage.load?.(
       clientContext({ id: "booking-1" }, "/app/bookings/booking-1"),
@@ -191,10 +191,10 @@ describe("client page loads", () => {
       next: "/app/halls",
     });
     expect(
-      await loginPage.load?.(clientContext({}, "/login", "next=%2Fapp%2Fbookings%2Fbooking-1")),
+      await loginPage.load?.(clientContext({}, "/login", { next: "/app/bookings/booking-1" })),
     ).toEqual({ locale: "en", next: "/app/bookings/booking-1" });
     expect(
-      await loginPage.load?.(clientContext({}, "/login", "next=https%3A%2F%2Fevil.example")),
+      await loginPage.load?.(clientContext({}, "/login", { next: "https://evil.example" })),
     ).toEqual({ locale: "en", next: "/app/halls" });
   });
 
@@ -209,7 +209,12 @@ describe("client page loads", () => {
       "Loading…",
     );
     expect(
-      renderToString(h(appLayout.error as never, { ...stateProps, error: new Error("x"), retry: () => undefined } as never)),
+      renderToString(
+        h(
+          appLayout.error as never,
+          { ...stateProps, error: new Error("x"), retry: () => undefined } as never,
+        ),
+      ),
     ).toContain("Retry");
     expect(renderToString(h(appLayout.notFound as never, stateProps as never))).toContain(
       "404 — no such hall",
@@ -534,9 +539,7 @@ describe("validation messages in the page locale", () => {
           (error_: unknown) => error_,
         );
       const issues = (error as { issues: { message: string }[] }).issues;
-      expect(issues.map((issue) => issue.message)).toContain(
-        "email must be an email address",
-      );
+      expect(issues.map((issue) => issue.message)).toContain("email must be an email address");
     } finally {
       document.documentElement.lang = "";
     }

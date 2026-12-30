@@ -11,10 +11,12 @@ import type { RouteParams } from "@kamski-js/frontend/routes";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../../../lib/api.ts";
+import { v } from "@kamski-js/validation";
 
 const formControls = apiClient().form("POST /api/bookings");
 
 export const page = definePage({
+  params: v.object({ id: v.string() }),
   load: async ({ locale, params }: ClientLoadContext<Locale, RouteParams<"/app/halls/[id]">>) => {
     const id = params.id;
     const client = apiClient();

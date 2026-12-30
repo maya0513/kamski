@@ -50,7 +50,9 @@ describe("home page", () => {
       "enamel-mug",
       "notebook-set",
     ]);
-    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <HomePage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Corner Shop");
     expect(html).toContain("Canvas tote bag");
     expect(html).toContain("/images/corner-shop.png");
@@ -61,7 +63,9 @@ describe("product pages", () => {
   it("renders the product index with stock states", async () => {
     const ctx = makeApp().ctx;
     const props = loadProps(await productsLoad(loadContext(ctx)));
-    const html = renderPage(<ProductsPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductsPage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Wooden stool");
     expect(html).toContain("Out of stock");
     expect(html).toContain("Add Canvas tote bag to cart");
@@ -72,7 +76,15 @@ describe("product pages", () => {
     const props = loadProps(
       await productLoad(loadContext(ctx, { params: { slug: "canvas-tote" } })),
     );
-    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductPage
+        {...props}
+        locale="en"
+        params={{ slug: "product" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("14 available");
   });
 
@@ -81,7 +93,15 @@ describe("product pages", () => {
     const soldOut = loadProps(
       await productLoad(loadContext(ctx, { params: { slug: "wooden-stool" } })),
     );
-    const html = renderPage(<ProductPage {...soldOut} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductPage
+        {...soldOut}
+        locale="en"
+        params={{ slug: "product" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("out of stock");
     expect(
       isNotFoundResult(await productLoad(loadContext(ctx, { params: { slug: "invisible-ink" } }))),
@@ -93,20 +113,20 @@ describe("shell pages", () => {
   it("renders the cart and login pages", () => {
     expect(renderPage(<CartPage />)).toContain("Pricing your cart");
     const loginProps = loadProps(
-      loginLoad(loadContext(makeApp().ctx, { searchParams: new URLSearchParams("next=%2Faccount") })),
+      loginLoad(loadContext(makeApp().ctx, { searchParams: { next: "/account" } })),
     );
     expect(loginProps.next).toBe("/account");
     expect(
       loadProps(
         loginLoad(
           loadContext(makeApp().ctx, {
-            searchParams: new URLSearchParams("next=https%3A%2F%2Fevil.example"),
+            searchParams: { next: "https://evil.example" },
           }),
         ),
       ).next,
     ).toBeUndefined();
     const loginHtml = renderPage(
-      <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />,
+      <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" searchParams={{}} />,
     );
     expect(loginHtml).toContain("Demo accounts");
     expect(loginHtml).toContain("/forgot-password");
@@ -115,21 +135,33 @@ describe("shell pages", () => {
   it("renders the password reset pages with and without a token", () => {
     expect(renderPage(<ForgotPasswordPage />)).toContain("Forgot your password?");
     const withToken = loadProps(
-      resetPasswordLoad(
-        loadContext(makeApp().ctx, { searchParams: new URLSearchParams("token=abc123") }),
-      ),
+      resetPasswordLoad(loadContext(makeApp().ctx, { searchParams: { token: "abc123" } })),
     );
     expect(withToken.token).toBe("abc123");
     expect(
       renderPage(
-        <ResetPasswordPage {...withToken} locale="en" params={{}} pathname="/reset-password" />,
+        <ResetPasswordPage
+          {...withToken}
+          locale="en"
+          params={{}}
+          pathname="/reset-password"
+          searchParams={{ token: "abc123" }}
+        />,
       ),
     ).toContain("Choose a new password");
-    const withoutToken = loadProps(resetPasswordLoad(loadContext(makeApp().ctx)));
+    const withoutToken = loadProps(
+      resetPasswordLoad(loadContext(makeApp().ctx, { searchParams: { token: "" } })),
+    );
     expect(withoutToken.token).toBe("");
     expect(
       renderPage(
-        <ResetPasswordPage {...withoutToken} locale="en" params={{}} pathname="/reset-password" />,
+        <ResetPasswordPage
+          {...withoutToken}
+          locale="en"
+          params={{}}
+          pathname="/reset-password"
+          searchParams={{ token: "" }}
+        />,
       ),
     ).toContain("Request a new link");
   });
@@ -167,7 +199,9 @@ describe("account page", () => {
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", cookie) })),
     );
     expect(result.name).toBe("Ren Ito");
-    const html = renderPage(<AccountPage {...result} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <AccountPage {...result} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("No orders yet.");
   });
 
@@ -194,7 +228,9 @@ describe("account page", () => {
     const result = loadProps(
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) })),
     );
-    const html = renderPage(<AccountPage {...result} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <AccountPage {...result} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("order-1");
     expect(html).toContain("Brass desk lamp × 1");
     expect(html).toContain("coupon WELCOME10 (-¥720)");
@@ -225,7 +261,9 @@ describe("admin page", () => {
       await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", mina.cookie) })),
     );
     expect(result.products).toBe(6);
-    const html = renderPage(<AdminPage {...result} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <AdminPage {...result} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Admin dashboard");
     expect(html).toContain("Page cache");
   });
@@ -239,7 +277,9 @@ describe("notice page", () => {
     expect(first.visitors).toBe(1);
     const second = loadProps(noticeLoad(loadContext(ctx)));
     expect(second.visitors).toBe(2);
-    const html = renderPage(<NoticePage {...second} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <NoticePage {...second} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Notice counter: 2");
   });
 });

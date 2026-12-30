@@ -8,8 +8,10 @@ import {
 import type { RouteParams } from "@kamski-js/frontend/routes";
 import { getCollection, getEntry } from "#kamski/content";
 import type { Locale } from "#kamski/i18n";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
+  params: v.object({ slug: v.string() }),
   getStaticPaths: ({ locale }: StaticPathsContext<unknown, Locale>) =>
     getCollection("guides", locale).map((entry) => ({ params: { slug: entry.id } })),
   load: ({ locale, params }: LoadContext<unknown, Locale, RouteParams<"/guide/[slug]">>) => {

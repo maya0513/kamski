@@ -3,11 +3,13 @@ import { sweepExpiredHolds } from "../../server/circulation.ts";
 import { bookView } from "../../endpoints/books.ts";
 import BookActions from "../../islands/BookActions.tsx";
 import type { AppCtx } from "../../kamski.server.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "server",
+  params: v.object({ slug: v.string() }),
   cache: { tags: ["books", "book:{slug}"], ttlSeconds: 60 },
-  load({ ctx, params }: LoadContext<AppCtx>) {
+  load({ ctx, params }: LoadContext<AppCtx, string, { slug: string }>) {
     sweepExpiredHolds(ctx.circulation, ctx.today());
     const book = ctx.books.find((entry) => entry.slug === params.slug);
     if (book === undefined) {

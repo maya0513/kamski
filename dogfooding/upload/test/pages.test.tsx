@@ -24,7 +24,9 @@ describe("photo list page", () => {
     const ctx = createCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.posts).toHaveLength(2);
-    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <HomePage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Photo Desk");
     expect(html).toContain("Harbor at dawn");
     expect(html).toContain("First light over the harbour");
@@ -41,9 +43,9 @@ describe("photo list page", () => {
   });
 
   it("renders the empty state and a submitted post without a sample image", () => {
-    expect(renderPage(<HomePage locale="en" params={{}} pathname="/" posts={[]} />)).toContain(
-      "No photos yet.",
-    );
+    expect(
+      renderPage(<HomePage locale="en" params={{}} pathname="/" posts={[]} searchParams={{}} />),
+    ).toContain("No photos yet.");
     const html = renderPage(
       <HomePage
         locale="en"
@@ -71,6 +73,7 @@ describe("photo list page", () => {
             width: 900,
           },
         ]}
+        searchParams={{}}
       />,
     );
     expect(html).toContain("Night market");

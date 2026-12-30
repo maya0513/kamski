@@ -7,15 +7,17 @@ import {
 } from "@kamski-js/frontend";
 import { categoryPage, categoryTrail, sortedCategories } from "../../../data.ts";
 import type { AppCtx } from "../../../kamski.server.ts";
+import { v } from "@kamski-js/validation";
 import { CategoryProducts } from "../../../components/CategoryProducts.tsx";
 
 export const page = definePage({
   render: "static",
+  params: v.object({ slug: v.string() }),
   getStaticPaths(_context: StaticPathsContext<AppCtx>) {
     return sortedCategories().map((entry) => ({ params: { slug: entry.id } }));
   },
-  load({ ctx, params }: LoadContext<AppCtx>) {
-    const trail = categoryTrail(params.slug ?? "");
+  load({ ctx, params }: LoadContext<AppCtx, string, { slug: string }>) {
+    const trail = categoryTrail(params.slug);
     if (trail === undefined) {
       return notFound();
     }

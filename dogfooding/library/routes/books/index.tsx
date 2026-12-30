@@ -3,6 +3,7 @@ import { sweepExpiredHolds } from "../../server/circulation.ts";
 import { filterBooks, type BookSort } from "../../server/data.ts";
 import { bookView } from "../../endpoints/books.ts";
 import type { AppCtx } from "../../kamski.server.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "server",
@@ -11,15 +12,29 @@ export const page = definePage({
     ttlSeconds: 60,
     varyQuery: ["author", "available", "category", "q", "sort"],
   },
-  load({ ctx, searchParams }: LoadContext<AppCtx>) {
+  searchParams: v.object({
+    author: v.optional(v.string()),
+    available: v.default(v.coerce.boolean(), false),
+    category: v.optional(v.string()),
+    q: v.optional(v.string()),
+    sort: v.default(v.union([v.literal("author"), v.literal("title"), v.literal("year")]), "title"),
+  }),
+  load({
+    ctx,
+    searchParams,
+  }: LoadContext<
+    AppCtx,
+    string,
+    Record<string, string>,
+    { author?: string; available: boolean; category?: string; q?: string; sort: BookSort }
+  >) {
     sweepExpiredHolds(ctx.circulation, ctx.today());
-    const sortParam = searchParams.get("sort") ?? "title";
-    const sort = SORTS.includes(sortParam as BookSort) ? (sortParam as BookSort) : "title";
-    const availableOnly = searchParams.get("available") === "true";
+    const sort = searchParams.sort;
+    const availableOnly = searchParams.available;
     const books = filterBooks(ctx.books, {
-      author: searchParams.get("author") ?? undefined,
-      category: searchParams.get("category") ?? undefined,
-      q: searchParams.get("q") ?? undefined,
+      author: searchParams.author,
+      category: searchParams.category,
+      q: searchParams.q,
       sort,
     })
       .map((book) => bookView(ctx.circulation, book))
@@ -27,15 +42,13 @@ export const page = definePage({
     return {
       availableOnly,
       books,
-      category: searchParams.get("category") ?? "",
-      q: searchParams.get("q") ?? "",
+      category: searchParams.category ?? "",
+      q: searchParams.q ?? "",
       sort,
       total: ctx.books.length,
     };
   },
 });
-
-const SORTS: BookSort[] = ["author", "title", "year"];
 
 export default function Books(props: PageProps<typeof page>) {
   return (

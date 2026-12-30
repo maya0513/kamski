@@ -38,7 +38,9 @@ describe("reading list page", () => {
     const props = loadProps(load(loadContext(createCtx())));
     expect(props.total).toBe(3);
     expect(props.finished).toBe(2);
-    const html = renderToString(<Home {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <Home {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("The Last Ferry");
     expect(html).toContain("max-w-2xl");
     expect(html).toContain("finished");

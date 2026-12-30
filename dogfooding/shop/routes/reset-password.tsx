@@ -1,9 +1,11 @@
 import { definePage, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import PasswordResetConfirmForm from "../islands/PasswordResetConfirmForm.tsx";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
-  load({ searchParams }: LoadContext) {
-    return { token: searchParams.get("token") ?? "" };
+  searchParams: v.object({ token: v.default(v.string(), "") }),
+  load({ searchParams }: LoadContext<unknown, string, Record<never, never>, { token: string }>) {
+    return { token: searchParams.token };
   },
   render: "server",
 });

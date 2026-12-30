@@ -1,10 +1,12 @@
 import { definePage, Image, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "server",
-  async load({ ctx, params }: LoadContext<AppCtx>) {
+  params: v.object({ slug: v.string() }),
+  async load({ ctx, params }: LoadContext<AppCtx, string, { slug: string }>) {
     const product = ctx.products.find((entry) => entry.slug === params.slug);
     if (product === undefined) {
       return notFound();

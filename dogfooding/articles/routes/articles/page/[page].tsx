@@ -7,20 +7,21 @@ import {
   type PageProps,
 } from "@kamski-js/frontend";
 import { articlePage, totalPages } from "../../../data.ts";
+import { v } from "@kamski-js/validation";
 import { ArticleList, PaginationNav } from "../../../components/ArticleList.tsx";
 import { t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",
+  params: v.object({ page: v.coerce.number({ int: true, min: 2 }) }),
   getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
     return extraPageNumbers(totalPages(locale)).map((page) => ({
       params: { page: String(page) },
     }));
   },
-  load({ locale, params }: LoadContext<unknown, Locale>) {
-    const raw = params.page ?? "";
-    const page = Number(raw);
-    if (!/^\d+$/u.test(raw) || page < 2 || page > totalPages(locale)) {
+  load({ locale, params }: LoadContext<unknown, Locale, { page: number }>) {
+    const page = params.page;
+    if (page > totalPages(locale)) {
       return notFound();
     }
     return { ...articlePage(page, locale), locale };

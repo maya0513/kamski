@@ -5,10 +5,12 @@ import {
   type PageProps,
 } from "@kamski-js/frontend";
 import LoginForm from "../islands/LoginForm.tsx";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
-  load({ searchParams }: LoadContext) {
-    return { next: optionalReturnPath(searchParams.get("next")) };
+  searchParams: v.object({ next: v.optional(v.string()) }),
+  load({ searchParams }: LoadContext<unknown, string, Record<never, never>, { next?: string }>) {
+    return { next: optionalReturnPath(searchParams.next) };
   },
   render: "server",
 });

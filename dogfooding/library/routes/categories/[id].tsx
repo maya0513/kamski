@@ -7,13 +7,15 @@ import {
 } from "@kamski-js/frontend";
 import { booksInCategory, categories } from "../../server/data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "static",
+  params: v.object({ id: v.string() }),
   getStaticPaths(_context: StaticPathsContext<AppCtx>) {
     return categories.map((category) => ({ params: { id: category.id } }));
   },
-  load({ params }: LoadContext<AppCtx>) {
+  load({ params }: LoadContext<AppCtx, string, { id: string }>) {
     const category = categories.find((entry) => entry.id === params.id);
     if (category === undefined) {
       return notFound();

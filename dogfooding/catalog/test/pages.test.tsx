@@ -60,7 +60,9 @@ describe("home page", () => {
       "oak-side-table",
       "ceramic-vase",
     ]);
-    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <HomePage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Product Catalog");
     expect(html).toContain("3864 products");
     expect(html).toContain("Stoneware mug");
@@ -84,7 +86,15 @@ describe("product pages", () => {
   it("renders an in-stock product detail page", () => {
     const ctx = createCtx();
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "oak-desk-lamp" } })));
-    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductPage
+        {...props}
+        locale="en"
+        params={{ slug: "product" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("Oak desk lamp");
     expect(html).toContain("Lighting / Table lamps");
     expect(html).toContain('href="/categories/lighting"');
@@ -98,7 +108,15 @@ describe("product pages", () => {
     const props = loadProps(
       productLoad(loadContext(ctx, { params: { slug: "stoneware-mug-amber-plain-small" } })),
     );
-    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductPage
+        {...props}
+        locale="en"
+        params={{ slug: "product" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("Stoneware mug — Amber, plain, small");
     expect(html).toContain("38 in stock");
     expect(html).toContain("¥1800");
@@ -107,7 +125,15 @@ describe("product pages", () => {
   it("renders the out-of-stock branch", () => {
     const ctx = createCtx();
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "glass-carafe" } })));
-    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductPage
+        {...props}
+        locale="en"
+        params={{ slug: "product" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("Out of stock");
   });
 
@@ -123,7 +149,9 @@ describe("product pages", () => {
     expect(props.products).toHaveLength(24);
     expect(props.total).toBe(3864);
     expect(props.totalPages).toBe(161);
-    const html = renderPage(<ProductsPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <ProductsPage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Product catalog");
     expect(html).toContain("3864 products found, 24 shown");
     expect(html).toContain("Page 1 of 161");
@@ -168,7 +196,15 @@ describe("category pages", () => {
     expect(props.totalPages).toBe(24);
     expect(categoryTitle(props)).toBe("Kitchen — Product Catalog");
     expect(categoryMeta(props).description).toContain("Cookware");
-    const html = renderPage(<CategoryPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <CategoryPage
+        {...props}
+        locale="en"
+        params={{ slug: "kitchen" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("<h1>Kitchen</h1>");
     expect(html).toContain('href="/categories/cookware"');
     expect(html).toContain("1127 products in this category");
@@ -186,7 +222,15 @@ describe("category pages", () => {
     expect(props.products).toHaveLength(48);
     expect(props.total).toBe(161);
     expect(props.totalPages).toBe(4);
-    const html = renderPage(<CategoryPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <CategoryPage
+        {...props}
+        locale="en"
+        params={{ slug: "kitchen" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain('href="/categories/furniture"');
     expect(html).toContain("161 products in this category");
     expect(html).toContain("Oak side table");
@@ -232,7 +276,7 @@ describe("category pagination pages", () => {
   it("renders a middle category page with previous and next links", () => {
     const ctx = createCtx();
     const props = loadProps(
-      categoryPagedLoad(loadContext(ctx, { params: { page: "2", slug: "kitchen" } })),
+      categoryPagedLoad(loadContext(ctx, { params: { page: 2, slug: "kitchen" } })),
     );
     expect(props.page).toBe(2);
     expect(props.total).toBe(1127);
@@ -241,7 +285,15 @@ describe("category pagination pages", () => {
     expect(props.products[0]?.slug).toBe("stoneware-mug-cream-speckled-medium");
     expect(categoryPagedTitle(props)).toBe("Kitchen page 2 — Product Catalog");
     expect(categoryPagedMeta(props).description).toContain("Cookware");
-    const html = renderPage(<CategoryPagedPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <CategoryPagedPage
+        {...props}
+        locale="en"
+        params={{ page: 2, slug: "kitchen" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("Page 2 of 24");
     expect(html).toContain('href="/categories/kitchen"');
     expect(html).toContain('href="/categories/kitchen/page/3"');
@@ -250,24 +302,29 @@ describe("category pagination pages", () => {
   it("renders the last category page without a next link", () => {
     const ctx = createCtx();
     const props = loadProps(
-      categoryPagedLoad(loadContext(ctx, { params: { page: "24", slug: "kitchen" } })),
+      categoryPagedLoad(loadContext(ctx, { params: { page: 24, slug: "kitchen" } })),
     );
     expect(props.products).toHaveLength(23);
-    const html = renderPage(<CategoryPagedPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderPage(
+      <CategoryPagedPage
+        {...props}
+        locale="en"
+        params={{ page: 2, slug: "kitchen" }}
+        pathname="/"
+        searchParams={{}}
+      />,
+    );
     expect(html).toContain("Page 24 of 24");
     expect(html).toContain('href="/categories/kitchen/page/23"');
     expect(html).not.toContain("Next page");
   });
 
-  it("answers notFound for page one, overflow, non-numeric, and unknown categories", () => {
+  it("answers notFound for overflow and unknown categories", () => {
     const ctx = createCtx();
-    const load = (params: Record<string, string>) =>
+    const load = (params: { page: number; slug: string }) =>
       categoryPagedLoad(loadContext(ctx, { params }));
-    expect(isNotFoundResult(load({ page: "1", slug: "kitchen" }))).toBe(true);
-    expect(isNotFoundResult(load({ page: "25", slug: "kitchen" }))).toBe(true);
-    expect(isNotFoundResult(load({ page: "second", slug: "kitchen" }))).toBe(true);
-    expect(isNotFoundResult(load({ page: "2", slug: "outdoor" }))).toBe(true);
-    expect(isNotFoundResult(categoryPagedLoad(loadContext(ctx)))).toBe(true);
+    expect(isNotFoundResult(load({ page: 25, slug: "kitchen" }))).toBe(true);
+    expect(isNotFoundResult(load({ page: 2, slug: "outdoor" }))).toBe(true);
   });
 
   it("renders a single-product category without pagination links", () => {
@@ -315,7 +372,13 @@ describe("browse rest route", () => {
     expect(browseTitle(props)).toBe("Browse — Product Catalog");
     expect(browseMeta(props).description).toContain("Browse the catalog");
     const html = renderPage(
-      <BrowsePage {...props} locale="en" params={{ path: [] }} pathname="/browse" />,
+      <BrowsePage
+        {...props}
+        locale="en"
+        params={{ path: [] }}
+        pathname="/browse"
+        searchParams={{}}
+      />,
     );
     expect(html).toContain("<h1>Browse the catalog</h1>");
     expect(html).toContain('href="/browse/kitchen"');
@@ -328,6 +391,7 @@ describe("browse rest route", () => {
         params={{ path: [] }}
         pathname="/browse"
         products={[]}
+        searchParams={{}}
         total={1}
       />,
     );
@@ -349,6 +413,7 @@ describe("browse rest route", () => {
         locale="en"
         params={{ path: ["kitchen"] }}
         pathname="/browse/kitchen"
+        searchParams={{}}
       />,
     );
     expect(html).toContain('href="/browse/kitchen/cookware"');
@@ -371,6 +436,7 @@ describe("browse rest route", () => {
         locale="en"
         params={{ path: ["kitchen", "cookware"] }}
         pathname="/browse/kitchen/cookware"
+        searchParams={{}}
       />,
     );
     expect(html).toContain('href="/browse/kitchen"');

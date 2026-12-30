@@ -11,18 +11,14 @@ import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
-  load: async ({ locale, pathname, searchParams }: ClientLoadContext<Locale>) => {
+  load: async ({ locale, pathname }: ClientLoadContext<Locale>) => {
     try {
       const { body: output } = await apiClient().request("GET /api/bookings");
       return { bookings: output.bookings, locale };
     } catch (error) {
       if (isUnauthorized(error)) {
         return redirect(
-          signInPath(
-            localizedPath("/login", locale),
-            localizedPath(pathname, locale),
-            searchParams,
-          ),
+          signInPath(localizedPath("/login", locale), localizedPath(pathname, locale)),
         );
       }
       throw error;

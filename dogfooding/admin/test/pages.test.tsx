@@ -30,18 +30,30 @@ describe("public pages", () => {
     expect(props.records).toBe(240);
     expect(props.activeRecords).toBe(82);
     expect(props.users).toBe(3);
-    const html = renderToString(<HomePage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <HomePage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Admin Console");
     expect(html).toContain("Active records: 82");
   });
 
   it("renders the first records page with pagination links", () => {
     const ctx = makeApp().ctx;
-    const props = loadProps(recordsLoad(loadContext(ctx)));
+    const props = loadProps(
+      recordsLoad(loadContext(ctx, { searchParams: { page: 1, status: "" } })),
+    );
     expect(props.records).toHaveLength(20);
     expect(props.total).toBe(240);
     expect(props.totalPages).toBe(12);
-    const html = renderToString(<RecordsPage {...props} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <RecordsPage
+        {...props}
+        locale="en"
+        params={{}}
+        pathname="/"
+        searchParams={{ page: 1, status: "" }}
+      />,
+    );
     expect(html).toContain("Access review");
     expect(html).toContain("Next page");
     expect(html).not.toContain("Previous page");
@@ -50,28 +62,28 @@ describe("public pages", () => {
   it("renders a filtered later records page and clamps out-of-range pages", () => {
     const ctx = makeApp().ctx;
     const filtered = loadProps(
-      recordsLoad(
-        loadContext(ctx, { request: new Request("http://localhost/records?status=active&page=5") }),
-      ),
+      recordsLoad(loadContext(ctx, { searchParams: { page: 5, status: "active" } })),
     );
     expect(filtered.total).toBe(82);
     expect(filtered.page).toBe(5);
     expect(filtered.records).toHaveLength(2);
-    const html = renderToString(<RecordsPage {...filtered} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <RecordsPage
+        {...filtered}
+        locale="en"
+        params={{}}
+        pathname="/"
+        searchParams={{ page: 5, status: "active" }}
+      />,
+    );
     expect(html).toContain("Previous page");
     expect(html).not.toContain("Next page");
     const clamped = loadProps(
-      recordsLoad(loadContext(ctx, { request: new Request("http://localhost/records?page=999") })),
+      recordsLoad(loadContext(ctx, { searchParams: { page: 999, status: "" } })),
     );
     expect(clamped.page).toBe(12);
-    const invalid = loadProps(
-      recordsLoad(loadContext(ctx, { request: new Request("http://localhost/records?page=two") })),
-    );
-    expect(invalid.page).toBe(1);
     const empty = loadProps(
-      recordsLoad(
-        loadContext(ctx, { request: new Request("http://localhost/records?status=unknown&page=5") }),
-      ),
+      recordsLoad(loadContext(ctx, { searchParams: { page: 5, status: "unknown" } })),
     );
     expect(empty.records).toEqual([]);
     expect(empty.page).toBe(1);
@@ -83,12 +95,18 @@ describe("public pages", () => {
     expect(renderToString(<ApiDocsPage />)).toContain("/openapi.json");
     expect(renderToString(<ApiDocsPage />)).toContain("/api/records?page=1");
     const loginProps = loadProps(
-      loginLoad(loadContext(makeApp().ctx, { searchParams: new URLSearchParams("next=%2Fadmin") })),
+      loginLoad(loadContext(makeApp().ctx, { searchParams: { next: "/admin" } })),
     );
     expect(loginProps.next).toBe("/admin");
     expect(loadProps(loginLoad(loadContext(makeApp().ctx))).next).toBeUndefined();
     const loginHtml = renderToString(
-      <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />,
+      <LoginPage
+        {...loginProps}
+        locale="en"
+        params={{}}
+        pathname="/login"
+        searchParams={{ next: "/admin" }}
+      />,
     );
     expect(loginHtml).toContain("Demo accounts");
     expect(loginHtml).toContain("admin@console.example");
@@ -96,12 +114,26 @@ describe("public pages", () => {
     expect(loginHtml).toContain("Sign in with OAuth (mock provider)");
     expect(loginHtml).toContain('href="/api/auth/oauth?returnTo=%2Fadmin"');
     const plainLoginHtml = renderToString(
-      <LoginPage locale="en" next={undefined} oauth="provider" params={{}} pathname="/login" />,
+      <LoginPage
+        locale="en"
+        next={undefined}
+        oauth="provider"
+        params={{}}
+        pathname="/login"
+        searchParams={{}}
+      />,
     );
     expect(plainLoginHtml).toContain('href="/api/auth/oauth"');
     expect(plainLoginHtml).toContain(">Sign in with OAuth</a>");
     const unavailableLoginHtml = renderToString(
-      <LoginPage locale="en" next={undefined} oauth="unavailable" params={{}} pathname="/login" />,
+      <LoginPage
+        locale="en"
+        next={undefined}
+        oauth="unavailable"
+        params={{}}
+        pathname="/login"
+        searchParams={{}}
+      />,
     );
     expect(unavailableLoginHtml).not.toContain("/api/auth/oauth");
     expect(renderToString(<NotFoundPage />)).toContain("404");
@@ -125,7 +157,9 @@ describe("status page", () => {
     expect(first.generatedAt).toBeGreaterThan(0);
     const second = loadProps(statusLoad(loadContext(ctx)));
     expect(second.views).toBe(2);
-    const html = renderToString(<StatusPage {...second} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <StatusPage {...second} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Status views: 2");
     expect(html).toContain("console-status");
   });
@@ -153,7 +187,9 @@ describe("account page", () => {
     );
     expect(result.name).toBe("Jamie Park");
     expect(result.role).toBe("member");
-    const html = renderToString(<AccountPage {...result} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <AccountPage {...result} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Signed in as Jamie Park (member, u-member)");
   });
 });
@@ -191,7 +227,9 @@ describe("admin page", () => {
     expect(result.activeRecords).toBe(82);
     expect(result.requests).toBe(1);
     expect(result.responses).toBe(1);
-    const html = renderToString(<AdminPage {...result} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <AdminPage {...result} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Admin dashboard");
     expect(html).toContain("Observation hooks");
     expect(html).toContain("Requests seen: 1");
@@ -217,7 +255,9 @@ describe("admin page audit log", () => {
     const result = loadProps(
       await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) })),
     );
-    const html = renderToString(<AdminPage {...result} locale="en" params={{}} pathname="/" />);
+    const html = renderToString(
+      <AdminPage {...result} locale="en" params={{}} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("login.success");
     expect(html).toContain("/api/admin/audit/export");
   });

@@ -6,16 +6,18 @@ import {
   type PageProps,
 } from "@kamski-js/frontend";
 import { allTags, articlesByTag } from "../../data.ts";
+import { v } from "@kamski-js/validation";
 import { ArticleList } from "../../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",
+  params: v.object({ tag: v.string() }),
   getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
     return allTags(locale).map((summary) => ({ params: { tag: summary.tag } }));
   },
-  load({ locale, params }: LoadContext<unknown, Locale>) {
-    const tag = params.tag ?? "";
+  load({ locale, params }: LoadContext<unknown, Locale, { tag: string }>) {
+    const tag = params.tag;
     const articles = articlesByTag(tag, locale);
     if (articles.length === 0) {
       return notFound();

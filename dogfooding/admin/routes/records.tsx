@@ -1,15 +1,27 @@
-import { definePage, paginate, type PageProps, type LoadContext } from "@kamski-js/frontend";
+import {
+  definePage,
+  pageHref,
+  paginate,
+  type PageProps,
+  type LoadContext,
+} from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
   render: "server",
-  load({ ctx, searchParams }: LoadContext<AppCtx>) {
-    const status = searchParams.get("status") ?? "";
-    const requested = Number(searchParams.get("page") ?? "1");
+  searchParams: v.object({
+    page: v.default(v.coerce.number({ int: true, min: 1 }), 1),
+    status: v.default(v.string(), ""),
+  }),
+  load({
+    ctx,
+    searchParams,
+  }: LoadContext<AppCtx, string, Record<never, never>, { page: number; status: string }>) {
+    const status = searchParams.status;
     const filtered =
       status === "" ? ctx.records : ctx.records.filter((record) => record.status === status);
-    const requestedPage = Number.isInteger(requested) && requested >= 1 ? requested : 1;
-    const result = paginate(filtered, { page: requestedPage, perPage: PER_PAGE });
+    const result = paginate(filtered, { page: searchParams.page, perPage: PER_PAGE });
     const lastPage = Math.max(1, result.totalPages);
     const clamped =
       result.page > lastPage ? paginate(filtered, { page: lastPage, perPage: PER_PAGE }) : result;
@@ -26,8 +38,13 @@ export const page = definePage({
 const PER_PAGE = 20;
 
 export default function Records(props: PageProps<typeof page>) {
-  const query = (page: number) =>
-    props.status === "" ? `/records?page=${page}` : `/records?status=${props.status}&page=${page}`;
+  const query = (target: number) =>
+    pageHref(page, "/records", {
+      searchParams:
+        props.status === ""
+          ? { page: String(target) }
+          : { page: String(target), status: props.status },
+    });
   return (
     <main>
       <h1>Records</h1>
@@ -36,8 +53,10 @@ export default function Records(props: PageProps<typeof page>) {
         available from the paginated API.
       </p>
       <p>
-        <a href="/records">All</a> <a href="/records?status=active">Active</a>{" "}
-        <a href="/records?status=paused">Paused</a> <a href="/records?status=archived">Archived</a>
+        <a href={pageHref(page, "/records")}>All</a>{" "}
+        <a href={pageHref(page, "/records", { searchParams: { status: "active" } })}>Active</a>{" "}
+        <a href={pageHref(page, "/records", { searchParams: { status: "paused" } })}>Paused</a>{" "}
+        <a href={pageHref(page, "/records", { searchParams: { status: "archived" } })}>Archived</a>
       </p>
       <ul>
         {props.records.map((record) => (

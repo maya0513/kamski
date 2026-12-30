@@ -7,13 +7,15 @@ import {
   type PageProps,
 } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "static",
+  params: v.object({ slug: v.string() }),
   getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
     return ctx.products.map((product) => ({ params: { slug: product.slug } }));
   },
-  load({ ctx, params }: LoadContext<AppCtx>) {
+  load({ ctx, params }: LoadContext<AppCtx, string, { slug: string }>) {
     const product = ctx.products.find((entry) => entry.slug === params.slug);
     if (product === undefined) {
       return notFound();

@@ -61,6 +61,7 @@ describe("home page", () => {
         {...homeLoad(loadContext({}, { locale: "en" as const }))}
         params={{}}
         pathname="/"
+        searchParams={{}}
       />,
     );
     expect(html).toContain("<h1>Field Notes</h1>");
@@ -103,6 +104,7 @@ describe("articles index page", () => {
         {...articlesLoad(loadContext({}, { locale: "en" as const }))}
         params={{}}
         pathname="/"
+        searchParams={{}}
       />,
     );
     expect(html).toContain("<h1>Articles</h1>");
@@ -138,7 +140,9 @@ describe("article page", () => {
     expect(props.author.data.name).toBe("Aoi");
     expect(articleTitle(props)).toBe("Reading a riverbank — Field Notes");
     expect(articleMeta(props).description).toContain("Cut banks");
-    const html = renderPage(<ArticlePage {...props} params={{}} pathname="/" />);
+    const html = renderPage(
+      <ArticlePage {...props} params={{ slug: "article" }} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("Rivers — Nov 18, 2026");
     expect(html).toContain('href="/authors/aoi"');
     expect(html).toContain('href="/tags/river"');
@@ -205,7 +209,7 @@ describe("japanese pages", () => {
     expect(props.articles[0]?.data.title).toBe("冬の果樹園");
     expect(homeTitle(props)).toBe("Field Notes");
     expect(homeMeta(props).description).toContain("ゆっくりした観察");
-    const html = renderPage(<HomePage {...props} params={{}} pathname="/" />);
+    const html = renderPage(<HomePage {...props} params={{}} pathname="/" searchParams={{}} />);
     expect(html).toContain("最新の記事");
     expect(html).toContain('href="/ja/articles/the-orchard-in-winter"');
     expect(html).toContain("12 件の記事");
@@ -220,7 +224,9 @@ describe("japanese pages", () => {
     );
     expect(props.article.data.title).toBe("川岸を読む");
     expect(props.author.data.name).toBe("あおい");
-    const html = renderPage(<ArticlePage {...props} params={{}} pathname="/" />);
+    const html = renderPage(
+      <ArticlePage {...props} params={{ slug: "article" }} pathname="/" searchParams={{}} />,
+    );
     expect(html).toContain("関連記事");
     expect(html).toContain('href="/ja/authors/aoi"');
     expect(notFoundTitle({ locale: "ja" })).toContain("見つかりません");

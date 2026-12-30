@@ -7,13 +7,18 @@ import {
 import { useSignInForm } from "@kamski-js/frontend/client";
 import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../lib/api.ts";
+import { v } from "@kamski-js/validation";
 
 const formControls = apiClient().form("POST /api/login");
 
 export const page = definePage({
-  load: ({ locale, searchParams }: ClientLoadContext<Locale>) => ({
+  searchParams: v.object({ next: v.optional(v.string()) }),
+  load: ({
     locale,
-    next: safeReturnPath(searchParams.get("next"), localizedPath("/app/halls", locale)),
+    searchParams,
+  }: ClientLoadContext<Locale, Record<never, never>, { next?: string }>) => ({
+    locale,
+    next: safeReturnPath(searchParams.next, localizedPath("/app/halls", locale)),
   }),
   render: "client",
   title: (props) => t(props.locale, "login"),

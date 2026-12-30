@@ -8,10 +8,15 @@ import LoginForm from "../islands/LoginForm.tsx";
 import PasskeySignIn from "../islands/PasskeySignIn.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 import { oauthMode } from "../server/auth-config.ts";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
-  load({ ctx, searchParams }: LoadContext<AppCtx>) {
-    return { next: optionalReturnPath(searchParams.get("next")), oauth: oauthMode(ctx.env) };
+  searchParams: v.object({ next: v.optional(v.string()) }),
+  load({
+    ctx,
+    searchParams,
+  }: LoadContext<AppCtx, string, Record<never, never>, { next?: string }>) {
+    return { next: optionalReturnPath(searchParams.next), oauth: oauthMode(ctx.env) };
   },
   render: "server",
 });
