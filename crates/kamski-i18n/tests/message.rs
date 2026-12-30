@@ -255,6 +255,14 @@ fn number_format_sign_grouping_and_rounding_edges() {
         ),
         "$0.13"
     );
+    assert_eq!(
+        format(
+            "{price, number, ::currency/USD}",
+            "en",
+            args! { price: -0.0 }
+        ),
+        "-$0.00"
+    );
 }
 
 #[test]

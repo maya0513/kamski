@@ -74,7 +74,7 @@ pub(crate) fn format_number(locale: &Locale, value: f64, style: &NumberStyle) ->
         NumberStyle::Currency(code) => {
             let (symbol, digits) = currency_parts(code, locale);
             let amount = grouped(value.abs(), digits, digits);
-            if value < 0.0 {
+            if value.is_sign_negative() {
                 format!("-{symbol}{amount}")
             } else {
                 format!("{symbol}{amount}")
