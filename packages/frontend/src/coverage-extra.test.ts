@@ -42,6 +42,9 @@ describe("renderMarkdown unsafe html", () => {
     expect(html).not.toContain(`${scheme}:`);
     expect(html).not.toContain("<input");
     expect(html).toContain("hi");
+    expect(() => renderMarkdown(":::\n")).toThrow(
+      "markdown directive (markdown line 1): closing ::: has no matching directive opening",
+    );
   });
 });
 

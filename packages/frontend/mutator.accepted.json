@@ -19,6 +19,14 @@
     "reason": "等価: requestMayUseCache と responseMayBeCached の Cache-Control パターンは ASCII の語と \\s・\\b だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/page-cache.ts:25:32 /(?:^|,)\\s*(?:no-cache|no-store)\\b/iu -> /(?:^|,)\\s*(?:no-cache|no-store)\\b/i"
   },
+  "1cvjq4klai7": {
+    "reason": "等価: indexは0から2ずつ増えて偶数長のitems.lengthに達するため、<と!=は一致する",
+    "where": "src/serializer-decode.ts:87:23 index < items.length -> index != items.length"
+  },
+  "1cvswe47j6j": {
+    "reason": "等価: lengthを超えたindexでは両側ともundefinedのsegmentRank同士の差で0になり、indexはlengthに達して止まるため比較結果は変わらない",
+    "where": "src/routing/route-pattern.ts:148:23 index < length -> index <= length"
+  },
   "1eh8uxjqwz3": {
     "reason": "等価: cacheKeyFor では declaration.varyQuery が空なら内側の for が何も追加しないため、長さ判定を緩めても key は変わらない",
     "where": "src/routing/page-cache.ts:61:7 declaration.varyQuery.length > 0 -> declaration.varyQuery.length >= 0"
@@ -43,6 +51,10 @@
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/client/api-url.ts:131:52 /\\/+$/u -> /\\/+$/"
   },
+  "1mr8fgthabc": {
+    "reason": "等価: queryIndexは?の位置でurl.lengthはqueryIndex+1以上になるため、length>queryIndex+1とlength!=queryIndex+1は一致する",
+    "where": "src/routing/page-cache.ts:30:30 request.url.length > queryIndex + 1 -> request.url.length != queryIndex + 1"
+  },
   "1nv8kp6vle0": {
     "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
     "where": "src/serializer.ts:197:6 Array.isArray(value) || isPlainObject(value) -> true"
@@ -55,6 +67,10 @@
     "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
     "where": "src/serializer.ts:195:5 typeof value === \"object\" -> true"
   },
+  "1sgsoklz8vp": {
+    "reason": "等価: localeファイルが1つ以上あるため各Setのsizeは1以上で、size>1とsize!=1は一致する",
+    "where": "src/render/markdown.ts:273:7 prefetches.size > 1 -> prefetches.size != 1"
+  },
   "1si0ib9aehi": {
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:46:7 /^assets\\/.+\\.js$/u -> /^assets\\/.+\\.js$/"
@@ -62,6 +78,10 @@
   "1tbixs565c0": {
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:145:23 /^:(?<name>[A-Za-z][A-Za-z0-9_-]*)(?<suffix>.*)$/u -> /^:(?<name>[A-Za-z][A-Za-z0-9_-]*)(?<suffix>.*)$/"
+  },
+  "1tx8oidy2y4": {
+    "reason": "等価: indexは0から2ずつ増えて偶数長のitems.lengthに達するため、<と!=は一致する",
+    "where": "src/serializer-decode.ts:125:23 index < items.length -> index != items.length"
   },
   "1wh3bcrsr9c": {
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
@@ -91,6 +111,14 @@
     "reason": "等価: validateCspConfig では source.startsWith(\"'nonce-\") が真なら source !== \"'nonce'\" も必ず真のため、その判定を true に置き換えても結果は変わらない",
     "where": "src/routing/csp.ts:150:44 source !== \"'nonce'\" -> true"
   },
+  "2chgjf2tgxv": {
+    "reason": "等価: localeファイルが1つ以上あるため各Setのsizeは1以上で、size>1とsize!=1は一致する",
+    "where": "src/render/markdown.ts:263:7 renders.size > 1 -> renders.size != 1"
+  },
+  "2f3lxyu7ur7": {
+    "reason": "等価: a<bの場合は先にreturnしているため残りはa>=bで、a>bとa!=bは一致する",
+    "where": "src/routing/route-pattern.ts:157:10 a > b -> a != b"
+  },
   "2fghwrlmn1i": {
     "reason": "等価: 空のテンプレートリテラルは空文字列そのものであり、nonceの置換結果は変わらない",
     "where": "src/routing/csp.ts:60:23 `'nonce-${nonce}'` -> ``"
@@ -98,6 +126,10 @@
   "6yhv9l8sb6": {
     "reason": "等価: Array.isArray(value) または isPlainObject(value) が真なら value は null でない object であるため、typeof と null の判定を true にしても全体の条件は変わらない",
     "where": "src/serializer.ts:195:5 typeof value === \"object\" && value !== null -> true"
+  },
+  "7ys80dnbcb": {
+    "reason": "等価: segmentsが空でもjoinは空文字列で結果は同じ/になる",
+    "where": "src/routing/route-pattern.ts:11:10 segments.length === 0 -> false"
   },
   "8sc7yquzq4": {
     "reason": "等価: parseHeadersFile では空白だけの行は trim 判定で弾かれるか、ヘッダー行として addHeaderLine に渡っても空文字列で何も追加しないため結果は変わらない",
@@ -110,6 +142,10 @@
   "behadjvj9i": {
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/escape.ts:21:27 /[&<>\"]/gu -> /[&<>\"]/g"
+  },
+  "beq7pc02ip": {
+    "reason": "等価: indexは0から2ずつ増えて偶数長のitems.lengthに達するため、<と!=は一致する",
+    "where": "src/serializer-decode.ts:95:23 index < items.length -> index != items.length"
   },
   "bpnlbfgya5": {
     "reason": "等価: lastPathSegment と lastPart は split(\"/\") の結果を全て走査し、split は常に1つ以上の要素を返すため初期値 last は必ず上書きされる",
@@ -127,6 +163,14 @@
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:43:7 /^assets\\/shared-[A-Za-z0-9_-]+\\.js$/u -> /^assets\\/shared-[A-Za-z0-9_-]+\\.js$/"
   },
+  "ev880bx2b8": {
+    "reason": "等価: lengthを超えたindexでは両側ともundefinedのsegmentRank同士の差で0になり、indexはlengthに達して止まるため比較結果は変わらない",
+    "where": "src/routing/route-pattern.ts:148:23 index < length -> index != length"
+  },
+  "hk1gqq74ge": {
+    "reason": "等価: 制御文字の範囲だけを見る正規表現で、uフラグの有無で一致する文字は変わらない",
+    "where": "src/routing/route-pattern.ts:7:17 /[\\u0000-\\u001F\\u007F]/u -> /[\\u0000-\\u001F\\u007F]/"
+  },
   "hr0sqotryd": {
     "reason": "等価: sanitizeHtml のイベントハンドラーと危険 href のパターンは ASCII の語と \\s だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/render/markdown.ts:39:30 /\\s+on[a-z]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/giu -> /\\s+on[a-z]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)/gi"
@@ -134,6 +178,10 @@
   "nbsf3fffjq": {
     "reason": "等価: lastPathSegment と lastPart は split(\"/\") の結果を全て走査し、split は常に1つ以上の要素を返すため初期値 last は必ず上書きされる",
     "where": "src/escape.ts:29:14 \"\" -> \"Stryker was here!\""
+  },
+  "qf5hhmrls6": {
+    "reason": "等価: localeファイルが1つ以上あるため各Setのsizeは1以上で、size>1とsize!=1は一致する",
+    "where": "src/render/markdown.ts:268:7 navigations.size > 1 -> navigations.size != 1"
   },
   "qmsqhg1t80": {
     "reason": "等価: splitClientLocale では rest が空なら \"/\" と `/${rest.join(\"/\")}` が共に \"/\" になるため分岐は結果を変えない",

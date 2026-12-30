@@ -138,6 +138,10 @@ describe("api url catch-all params", () => {
       'param "path" must be a string, number, boolean, or bigint',
     );
     expect(buildUrl(prepared, { params: { path: ["a", 1, true] } })).toBe("/api/files/a/1/true");
+    expect(parseRouteSegments("/api/x[id]")).toEqual([
+      { kind: "literal", value: "api" },
+      { kind: "literal", value: "x[id]" },
+    ]);
   });
 });
 

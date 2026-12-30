@@ -29,6 +29,7 @@ describe("localizedMarkdownRoute", () => {
       missingContent: "notFound",
     });
     expect(mod.render).toBe("static");
+    expect(Object.hasOwn(mod, "prefetch")).toBe(false);
     expect(renderToString(h(mod.default, { locale: "ja" }))).toContain("概要");
     expect(renderToString(h(mod.default, { locale: "en" }))).toContain("About");
     const title = mod.title as (props: Record<string, unknown>) => string;
@@ -95,6 +96,9 @@ describe("markdownRoute frontmatter declarations", () => {
       "---\ntrust: author\nnavigation: swap\nprefetch:\n  on: intent\n  freshFor: 30s\n---\n# Body\n";
     expect(markdownRoute(declared).prefetch).toEqual({ freshFor: "30s", on: "intent" });
     expect(() =>
+      markdownRoute("---\ntrust: author\nnavigation: swap\nprefetch: yes\n---\n# Body\n"),
+    ).toThrow('page frontmatter must declare prefetch as { on: "intent", freshFor: "30s" }');
+    expect(() =>
       markdownRoute("---\ntrust: author\nprefetch:\n  on: intent\n  freshFor: 30s\n---\n# B\n"),
     ).toThrow("prefetch on a markdown page requires navigation: swap");
     const localized = localizedMarkdownRoute(
@@ -113,6 +117,20 @@ describe("markdownRoute frontmatter declarations", () => {
             file: "a.ja.md",
             locale: "ja",
             source: "---\ntrust: author\nnavigation: swap\n---\n# A\n",
+          },
+        ],
+        { defaultLocale: "en", missingContent: "notFound" },
+      ),
+    ).toThrow("different prefetch values per locale");
+    expect(() =>
+      localizedMarkdownRoute(
+        [
+          { file: "a.en.md", locale: "en", source: declared },
+          {
+            file: "a.ja.md",
+            locale: "ja",
+            source:
+              "---\ntrust: author\nnavigation: swap\nprefetch:\n  on: intent\n  freshFor: 60s\n---\n# A\n",
           },
         ],
         { defaultLocale: "en", missingContent: "notFound" },

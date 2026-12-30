@@ -21,6 +21,7 @@ describe("parsePattern", () => {
   });
   it("rejects patterns without a leading slash", () => {
     expect(() => parsePattern("blog")).toThrow('must start with "/"');
+    expect(() => parsePattern(123 as never)).toThrow('route pattern "123" must start with "/"');
   });
   it("rejects invalid param names", () => {
     expect(() => parsePattern("/[1bad]")).toThrow("must start with a letter or underscore");

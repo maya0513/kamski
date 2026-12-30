@@ -77,20 +77,19 @@
       "score": 1
     },
     "frontend": {
-      "acceptedInReport": 9,
-      "acceptedRecords": 37,
-      "commit": "60b7cc82eb0db6e689e2826109ee4c41f79a2b45",
+      "acceptedInReport": 21,
+      "acceptedRecords": 49,
+      "commit": "46c824c8bad796a535b6ab59101980dc8c968d71",
       "counts": {
         "Pending": 1127,
-        "Killed": 858,
+        "Killed": 864,
         "CompileError": 350,
-        "Ignored": 9,
-        "Survived": 18,
+        "Ignored": 21,
         "Timeout": 1
       },
-      "rawKillRate": 0.9694915254237289,
+      "rawKillRate": 0.976271186440678,
       "recordedAt": "2026-12-30",
-      "score": 0.9794754846066135
+      "score": 1
     },
     "i18n": {
       "acceptedInReport": 43,
