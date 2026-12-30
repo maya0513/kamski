@@ -311,3 +311,23 @@ test "cron fields, steps, and day conversion at their bounds" {
     }
   }
 }
+
+///|
+test "cron day conversion at century and cycle boundaries" {
+  let leap_day = must_cron("0 0 29 2 *")
+  // 2000 and 2400 are leap years; 1900 and 2100 are not.
+  assert_true(leap_day.matches(epoch_ms(2000, 2, 29, 0, 0)))
+  assert_true(leap_day.matches(epoch_ms(2400, 2, 29, 0, 0)))
+  assert_eq(
+    leap_day.next_after(epoch_ms(1900, 2, 28, 0, 0)),
+    epoch_ms(1904, 2, 29, 0, 0),
+  )
+  assert_eq(
+    leap_day.next_after(epoch_ms(2100, 2, 28, 0, 0)),
+    epoch_ms(2104, 2, 29, 0, 0),
+  )
+  assert_true(must_cron("0 0 1 3 *").matches(epoch_ms(2000, 3, 1, 0, 0)))
+  assert_true(must_cron("0 0 1 3 *").matches(epoch_ms(1900, 3, 1, 0, 0)))
+  assert_true(must_cron("0 0 31 12 *").matches(epoch_ms(1999, 12, 31, 0, 0)))
+  assert_true(must_cron("0 0 1 1 *").matches(epoch_ms(2000, 1, 1, 0, 0)))
+}
