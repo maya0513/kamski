@@ -92,6 +92,11 @@ describe("option declarations", () => {
       ok: true,
       value: ["a"],
     });
+    expect(v.array(v.string(), { minLength: 1 }).run(["a", "b"])).toEqual({
+      ok: true,
+      value: ["a", "b"],
+    });
+    expect(v.string({ maxLength: 5 }).run("abc")).toEqual({ ok: true, value: "abc" });
     expect(v.number({ max: 1, min: 1 }).run(1)).toEqual({ ok: true, value: 1 });
     expect(() => v.array(v.string(), { minLength: -1 })).toThrow(
       "v.array minLength must be a non-negative integer",

@@ -7,6 +7,10 @@
     "reason": "等価: isEmailAddress で差が出るのは at が 0 の場合だけで、そのとき local は空文字列となり LOCAL_PART に一致せず同じく拒否される",
     "where": "src/formats.ts:30:7 at <= 0 -> at < 0"
   },
+  "1qlcik4ik1j": {
+    "reason": "等価: appendIssuesはissuesをMAX_ISSUES件までに切り詰めるため、object検証中のissues.lengthはMAX_ISSUESを超えず、>=と==は一致する",
+    "where": "src/composite.ts:311:13 issues.length >= MAX_ISSUES -> issues.length == MAX_ISSUES"
+  },
   "1shm2xhz244": {
     "reason": "等価: MEDIA_TYPE は ASCII のトークン文字と / だけからなるため、u フラグの有無で declaredFileTypes の照合結果は変わらない",
     "where": "src/composite.ts:33:20 /^[!#$%&'*+\\-.^_`|~0-9a-z]+\\/[!#$%&'*+\\-.^_`|~0-9a-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9a-z]+\\/[!#$%&'*+\\-.^_`|~0-9a-z]+$/"
@@ -22,6 +26,10 @@
   "2f1jk21ract": {
     "reason": "等価: DECIMAL は ASCII の数字・符号・ドット・e/E だけからなるため、u フラグの有無で coerceNumberSchema の照合結果は変わらない",
     "where": "src/primitives.ts:30:17 /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/u -> /^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/"
+  },
+  "7dyjal4xbp": {
+    "reason": "等価: appendIssuesはissuesをMAX_ISSUES件までに切り詰めるため、array検証中のissues.lengthはMAX_ISSUESを超えず、>=と==は一致する",
+    "where": "src/composite.ts:202:11 issues.length >= MAX_ISSUES -> issues.length == MAX_ISSUES"
   },
   "9cmvxor5lg": {
     "reason": "等価: appendIssues で base.length が MAX_ISSUES と等しいとき next.slice(0, MAX_ISSUES - base.length) は空配列になるため、早期 return を通らなくても返す列は変わらない",
