@@ -162,6 +162,11 @@ export {
   type IslandComponent,
   type IslandDefinition,
 } from "./render/island.ts";
+export {
+  defineDirectives,
+  type DirectiveDefinition,
+  type DirectiveRegistry,
+} from "./render/directives.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
 export { AsyncBoundary, type AsyncBoundaryProps } from "./render/stream.ts";
 export {

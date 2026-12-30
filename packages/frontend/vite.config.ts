@@ -112,7 +112,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/render/markdown.ts"],
+      files: ["src/render/markdown.ts", "src/render/directives.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",

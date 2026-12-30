@@ -4,6 +4,7 @@ import { isRecord } from "../config-helpers.ts";
 import { notFound } from "../routing/load.ts";
 import { assertPageMeta, type PageMeta } from "../routing/page-meta.ts";
 import type { NavigationMode, RenderMode } from "../routing/page-declaration.ts";
+import { renderDirectives, type DirectiveRegistry } from "./directives.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 
 export { parseFrontmatter, type FrontmatterResult } from "./frontmatter.ts";
@@ -46,7 +47,7 @@ function sanitizeMarkdownHtml(html: string): string {
 
 const CACHE_MAX_ENTRIES = 512;
 const CACHE_MAX_SIZE = 2_097_152;
-const cache = new Map<string, string>();
+const cache = new Map<string, { cost: number; html: string }>();
 let cacheSize = 0;
 
 function entryCost(body: string): number {
@@ -62,22 +63,32 @@ export function markdownRenderCacheSize(): number {
   return cache.size;
 }
 
-export function renderMarkdown(body: string): string {
-  const cached = cache.get(body);
+export interface RenderMarkdownOptions {
+  directives?: DirectiveRegistry | undefined;
+  source?: string | undefined;
+}
+
+export function renderMarkdown(body: string, options: RenderMarkdownOptions = {}): string {
+  const key = `${options.directives?.version ?? "none"}\0${body}`;
+  const cached = cache.get(key);
   if (cached !== undefined) {
-    cache.delete(body);
-    cache.set(body, cached);
-    return cached;
+    cache.delete(key);
+    cache.set(key, cached);
+    return cached.html;
   }
-  const html = sanitizeMarkdownHtml(marked.parse(body, { async: false })),
+  const html = renderDirectives(body, {
+      registry: options.directives,
+      renderChunk: (chunk) => sanitizeMarkdownHtml(marked.parse(chunk, { async: false })),
+      source: options.source ?? "markdown",
+    }),
     cost = entryCost(body);
   if (cost <= CACHE_MAX_SIZE) {
-    cache.set(body, html);
+    cache.set(key, { cost, html });
     cacheSize += cost;
     while (cache.size > CACHE_MAX_ENTRIES || cacheSize > CACHE_MAX_SIZE) {
       const oldest = cache.keys().next().value as string;
+      cacheSize -= (cache.get(oldest) as { cost: number }).cost;
       cache.delete(oldest);
-      cacheSize -= entryCost(oldest);
     }
   }
   return html;
@@ -162,7 +173,11 @@ function markdownMeta(
   return assertPageMeta(data.meta, "frontmatter:");
 }
 
-export function markdownRoute(source: string, file?: string): MarkdownRouteModule {
+export function markdownRoute(
+  source: string,
+  file?: string,
+  directives?: DirectiveRegistry,
+): MarkdownRouteModule {
   const { body, data } = parseFrontmatter(source, file);
   if (data.trust === undefined || typeof data.trust !== "string") {
     routeError("declare trust: author in the frontmatter of a markdown page", file);
@@ -183,7 +198,7 @@ export function markdownRoute(source: string, file?: string): MarkdownRouteModul
     navigation = markdownNavigation(data, file),
     title = markdownTitle(data, file),
     meta = markdownMeta(data, file),
-    html = renderMarkdown(body);
+    html = renderMarkdown(body, { directives, source: file });
   function MarkdownPage(): ComponentChildren {
     return h("div", { dangerouslySetInnerHTML: { __html: html } });
   }
@@ -206,6 +221,7 @@ export interface LocalizedMarkdownSource {
 export function localizedMarkdownRoute(
   sources: readonly LocalizedMarkdownSource[],
   options: { defaultLocale: string; missingContent: "fallback" | "notFound" },
+  directives?: DirectiveRegistry,
 ): MarkdownRouteModule {
   if (sources.length === 0) {
     throw new Error("localized markdown page declares no locale files");
@@ -213,7 +229,7 @@ export function localizedMarkdownRoute(
   const modules = sources.map((entry) => ({
       file: entry.file,
       locale: entry.locale,
-      mod: markdownRoute(entry.source, entry.file),
+      mod: markdownRoute(entry.source, entry.file, directives),
     })),
     files = sources.map((entry) => entry.file).join(", "),
     renders = new Set(modules.map((entry) => entry.mod.render ?? "static")),
