@@ -115,6 +115,22 @@ Optimistic concurrency control stays app code: the app owns the version field, r
 
 `v.email()` and `v.date()` validate an email address and a `YYYY-MM-DD` calendar date (leap-year rules included; `2027-02-29` and year `0000` are rejected) and pass the value through unchanged — no trimming, lowercasing, or domain conversion; normalization and date bounds belong to app code. Both reach OpenAPI as `format` and the generated form field binding as `type`. Where a malformed address and an unknown account must answer identically, as in a password reset request, declare a bounded string instead of `v.email()` and answer uniformly from the handler.
 
+## Page cache invalidation
+
+A cache tag is declared once with `defineCacheTag` and shared by the pages that carry it and the endpoints that invalidate it; string tags are not accepted anywhere. The declaration carries the tag template, and `.for({...})` fills its placeholders, so the store still receives plain tag strings derived from the typed reference.
+
+```ts
+// server/cache-tags.ts
+import { defineCacheTag } from "@kamski-js/core";
+
+export const booksTag = defineCacheTag("books");
+export const bookTag = defineCacheTag("book:{slug}");
+```
+
+A page lists declarations in `cache: { tags: [booksTag, bookTag], ttlSeconds: 60 }`, and `withCacheTags(props, [bookTag.for({ slug })])` adds load-returned tags in the same form. Every state-changing endpoint declares `invalidates` — `invalidates: []` when it invalidates nothing; omitting the field is a declaration error, and safe methods declare no invalidation. The declaration is either a static list, `invalidates: [booksTag]`, or a function of the validated input and the handler result, `invalidates: ({ input, result }) => [booksTag, bookTag.for({ slug: result.slug })]`, which may be async. A `csv()` output declares `invalidates: []`, because its response is not complete when it is returned.
+
+The framework evaluates the declaration after the handler's success response is validated and awaits the invalidation, through the same store `defineServer`'s `pageCacheStore` binds, before answering. Declared error responses, handler failures, and invalid results do not invalidate, and an idempotency replay does not run it again. There is no hand-written invalidation call and no `onFailure` declaration: if invalidation itself fails, the request answers `500` instead of the success response, and the idempotency claim is released so a retry runs the handler again — the mutation may already have applied, so the handler must tolerate that retry. Static templates are checked at build time against the page cache declarations, and an unknown template is a build error; in an app without pages, any invalidation declaration is a build error.
+
 ## Rate limits
 
 An endpoint declares independent rate limits as a `rateLimits` array, for example one limit per account and one per client IP on a login endpoint:
