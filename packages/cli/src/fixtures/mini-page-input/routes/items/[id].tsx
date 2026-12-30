@@ -1,8 +1,8 @@
-import { definePage } from "@kamski-js/frontend";
+import { defineCacheTag, definePage } from "@kamski-js/frontend";
 import { v } from "@kamski-js/validation";
 
 export const page = definePage({
-  cache: { tags: ["items"], ttlSeconds: 60, varyQuery: ["page"] },
+  cache: { tags: [defineCacheTag("items")], ttlSeconds: 60, varyQuery: ["page"] },
   params: v.object({ id: v.coerce.number({ int: true, min: 1 }) }),
   render: "server",
   searchParams: v.object({

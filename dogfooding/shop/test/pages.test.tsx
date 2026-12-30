@@ -271,7 +271,10 @@ describe("admin page", () => {
 
 describe("notice page", () => {
   it("counts visitors through its load and declares its cache tag", () => {
-    expect(noticeCache).toEqual({ tags: ["shop-notice"], ttlSeconds: 300 });
+    expect(noticeCache).toEqual({
+      tags: [expect.objectContaining({ template: "shop-notice" })],
+      ttlSeconds: 300,
+    });
     const ctx = makeApp().ctx;
     const first = loadProps(noticeLoad(loadContext(ctx)));
     expect(first.visitors).toBe(1);

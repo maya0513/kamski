@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { notFound, redirect, withCacheTags } from "./routing/load.ts";
-import { defineJobs } from "@kamski-js/core";
+import { defineCacheTag, defineJobs } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import {
   createJobsHarness,
@@ -11,6 +11,9 @@ import {
   mirrorCsrfCookie,
   resolveLoadOutcome,
 } from "./testing.ts";
+
+const bookTag = defineCacheTag("book:{slug}");
+const duneTag = bookTag.for({ slug: "dune" });
 
 describe("load result guards", () => {
   it("recognizes redirect and not-found results", () => {
@@ -38,7 +41,9 @@ describe("load result guards", () => {
   });
 
   it("loadProps unwraps a cache-tagged result", () => {
-    expect(loadProps(withCacheTags({ title: "Dune" }, ["book:dune"]))).toEqual({ title: "Dune" });
+    expect(loadProps(withCacheTags({ title: "Dune" }, [duneTag]))).toEqual({
+      title: "Dune",
+    });
   });
 
   it("loadProps throws for a redirect result", () => {

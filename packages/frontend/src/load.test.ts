@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { defineCacheTag } from "@kamski-js/core";
 import {
   isNotFoundResult,
   isPropsObject,
@@ -18,6 +19,9 @@ import {
   expectPlainError,
   expectTypeError,
 } from "../../../scripts/test-helpers/declaration-errors.ts";
+
+const bookTag = defineCacheTag("book:{slug}");
+const duneTag = bookTag.for({ slug: "dune" });
 
 describe("redirect and notFound results", () => {
   it("builds a redirect result with a default 302 status", () => {
@@ -147,9 +151,9 @@ describe("resolveClientLoadOutcome", () => {
   });
 
   it("rejects cache tags and reserved prop keys", () => {
-    expect(() => resolveClientLoadOutcome("/app", withCacheTags({}, ["items"]))).toThrow(
-      "cache tags apply to server-rendered pages",
-    );
+    expect(() =>
+      resolveClientLoadOutcome("/app", withCacheTags({}, [defineCacheTag("items")])),
+    ).toThrow("cache tags apply to server-rendered pages");
     expect(() => resolveClientLoadOutcome("/app", { params: {} })).toThrow("reserved key");
     expect(() => resolveClientLoadOutcome("/app", 42)).toThrow("must return a props object");
   });
@@ -215,7 +219,7 @@ describe("load ctx typing", () => {
 
 describe("normalizePageCache", () => {
   it("converts a valid declaration to milliseconds and copies the tags", () => {
-    const tags = ["numbers"];
+    const tags = [defineCacheTag("numbers")];
     const normalized = normalizePageCache("/cached", { tags, ttlSeconds: 60 });
     expect(normalized).toEqual({
       tags: ["numbers"],
@@ -290,30 +294,45 @@ describe("normalizePageCache", () => {
       "at most 32 varyHeaders entries",
     );
     expect(
-      normalizePageCache("/cached", { tags: ["a", "a", "b", "a"], ttlSeconds: 60 }).tags,
+      normalizePageCache("/cached", {
+        tags: [defineCacheTag("a"), defineCacheTag("a"), defineCacheTag("b"), defineCacheTag("a")],
+        ttlSeconds: 60,
+      }).tags,
     ).toEqual(["a", "b"]);
   });
 
-  it("rejects tags that are not an array of non-empty strings", () => {
+  it("rejects tags that are not defineCacheTag declarations", () => {
     const notArray = { tags: "numbers", ttlSeconds: 60 } as unknown as PageCacheDeclaration;
     expect(() => normalizePageCache("/cached", notArray)).toThrow(
-      new TypeError("cache for /cached must declare tags as an array of strings"),
+      new TypeError(
+        "cache for /cached must declare tags as an array of defineCacheTag() declarations",
+      ),
     );
-    expectPlainError(() => normalizePageCache("/cached", { tags: [""], ttlSeconds: 60 }));
-    for (const tags of [[42], [null]]) {
+    expect(() =>
+      normalizePageCache("/cached", {
+        tags: [duneTag as never],
+        ttlSeconds: 60,
+      }),
+    ).toThrow("must declare tags with defineCacheTag(), not filled cache tag targets");
+    for (const tags of [["numbers"], [42], [null]]) {
       const declaration = { tags, ttlSeconds: 60 } as unknown as PageCacheDeclaration;
-      expectTypeError(() => normalizePageCache("/cached", declaration));
+      expect(() => normalizePageCache("/cached", declaration)).toThrow(
+        "must declare tags with defineCacheTag(), not string tags",
+      );
     }
+    expect(() =>
+      normalizePageCache("/cached", {
+        tags: Array.from({ length: 33 }, () => defineCacheTag("numbers")),
+        ttlSeconds: 60,
+      }),
+    ).toThrow("cache for /cached must list at most 32 cache tags: 33");
   });
 });
 
 describe("withCacheTags", () => {
   it("carries dynamic tags beside the props", () => {
     expect(
-      resolveLoadOutcome(
-        "/books/[slug]",
-        withCacheTags({ title: "Dune" }, ["book:dune", "book:dune"]),
-      ),
+      resolveLoadOutcome("/books/[slug]", withCacheTags({ title: "Dune" }, [duneTag, duneTag])),
     ).toEqual({
       cacheTags: ["book:dune"],
       kind: "props",
@@ -322,24 +341,27 @@ describe("withCacheTags", () => {
   });
 
   it("validates dynamic tags like declared tags", () => {
-    expect(() => resolveLoadOutcome("/p", withCacheTags({}, [""]))).toThrow(
-      "must use non-empty string tags",
+    expect(() => resolveLoadOutcome("/p", withCacheTags({}, ["t" as never]))).toThrow(
+      "must list cache tags declared with defineCacheTag(), not string tags",
+    );
+    expect(() => resolveLoadOutcome("/p", withCacheTags({}, [bookTag]))).toThrow(
+      "without values: fill its placeholders with .for({ ... })",
     );
     expect(() =>
       resolveLoadOutcome(
         "/p",
         withCacheTags(
           {},
-          Array.from({ length: 33 }, (_, i) => `t${i}`),
+          Array.from({ length: 33 }, () => defineCacheTag("t")),
         ),
       ),
-    ).toThrow("at most 32 tags");
+    ).toThrow("must list at most 32 cache tags: 33");
   });
 
   it("rejects reserved keys inside tagged props", () => {
-    expect(() => resolveLoadOutcome("/p", withCacheTags({ params: {} }, ["t"]))).toThrow(
-      "reserved keys",
-    );
+    expect(() =>
+      resolveLoadOutcome("/p", withCacheTags({ params: {} }, [defineCacheTag("t")])),
+    ).toThrow("reserved keys");
   });
 
   it("derives LoadProps through the tagged result", () => {
@@ -349,11 +371,11 @@ describe("withCacheTags", () => {
 });
 
 function taggedLoad(): ReturnType<typeof withCacheTags<{ title: string }>> {
-  return withCacheTags({ title: "Dune" }, ["book:dune"]);
+  return withCacheTags({ title: "Dune" }, [duneTag]);
 }
 
 function branchTaggedLoad():
   | ReturnType<typeof withCacheTags<{ title: string }>>
   | ReturnType<typeof notFound> {
-  return withCacheTags({ title: "Dune" }, ["book:dune"]);
+  return withCacheTags({ title: "Dune" }, [duneTag]);
 }

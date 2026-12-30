@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createClientPageRenderer } from "./client/spa.ts";
+import { defineCacheTag } from "@kamski-js/core";
 import { withCacheTags } from "./routing/load.ts";
 import { flush, sequentially } from "../../../scripts/test-helpers/async-helpers.ts";
 import { itemMatch, resetClientRoot, setupClientRoot } from "./client.test-helpers.tsx";
@@ -16,7 +17,7 @@ afterEach(resetClientRoot);
 describe("createClientPageRenderer outcomes", () => {
   it("treats cache-tagged and malformed head declarations as load errors", async () => {
     const cases = [
-      { load: () => withCacheTags({}, ["items"]) },
+      { load: () => withCacheTags({}, [defineCacheTag("items")]) },
       { load: () => ({}), title: () => 42 },
       { load: () => ({}), meta: () => "nope" },
       { load: () => ({}), meta: () => ({ og: "x" }) },

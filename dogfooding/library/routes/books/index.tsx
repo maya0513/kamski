@@ -1,4 +1,5 @@
 import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
+import { booksTag } from "../../server/cache-tags.ts";
 import { sweepExpiredHolds } from "../../server/circulation.ts";
 import { filterBooks, type BookSort } from "../../server/data.ts";
 import { bookView } from "../../endpoints/books.ts";
@@ -8,7 +9,7 @@ import { v } from "@kamski-js/validation";
 export const page = definePage({
   render: "server",
   cache: {
-    tags: ["books"],
+    tags: [booksTag],
     ttlSeconds: 60,
     varyQuery: ["author", "available", "category", "q", "sort"],
   },

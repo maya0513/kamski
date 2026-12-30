@@ -1,10 +1,11 @@
 import { definePage, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { t, type Locale } from "#kamski/i18n";
+import { bookingsTag } from "../server/cache-tags.ts";
 import { confirmedCount } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-  cache: { tags: ["bookings"], ttlSeconds: 60 },
+  cache: { tags: [bookingsTag], ttlSeconds: 60 },
   load: ({ ctx, locale }: LoadContext<AppCtx, Locale>) => ({
     confirmed: confirmedCount(ctx.bookings),
     hallCount: ctx.halls.length,

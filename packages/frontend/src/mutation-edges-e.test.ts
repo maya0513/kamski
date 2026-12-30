@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { defineCacheTag } from "@kamski-js/core";
 import { parseFrontmatter } from "./render/frontmatter.ts";
 import { metaHead } from "./render/meta-head.ts";
 import { expandCacheTags, normalizePageCache, redirect } from "./routing/load.ts";
@@ -98,7 +99,7 @@ describe("page cache declaration edges", () => {
   it("accepts boundary sizes exactly", () => {
     const names = Array.from({ length: 32 }, (_, index) => `q${index}`);
     const normalized = normalizePageCache("/p", {
-      tags: Array.from({ length: 32 }, (_, index) => `t${index}`),
+      tags: Array.from({ length: 32 }, (_, index) => defineCacheTag(`t${index}`)),
       ttlSeconds: 30 * 24 * 3600,
       varyHeaders: ["X-Custom"],
       varyQuery: [...names.slice(0, 31), "x".repeat(128)],
@@ -106,7 +107,8 @@ describe("page cache declaration edges", () => {
     expect(normalized.varyHeaders).toEqual(["x-custom"]);
     expect(normalized.varyQuery).toHaveLength(32);
     expect(normalized.tags).toHaveLength(32);
-    expect(normalizePageCache("/p", { tags: ["x".repeat(128)], ttlSeconds: 1 }).tags).toEqual([
+    const longest = defineCacheTag("x".repeat(128));
+    expect(normalizePageCache("/p", { tags: [longest], ttlSeconds: 1 }).tags).toEqual([
       "x".repeat(128),
     ]);
     expect(expandCacheTags("/[id]", ["{id}"], { id: "x".repeat(128) })).toEqual(["x".repeat(128)]);
@@ -135,22 +137,22 @@ describe("page cache declaration edges", () => {
       "cache for /p must declare a positive finite ttlSeconds of at most 30 days",
     );
     expect(() =>
-      normalizePageCache("/p", { tags: [42] as unknown as string[], ttlSeconds: 1 }),
+      normalizePageCache("/p", { tags: [42] as unknown as never[], ttlSeconds: 1 }),
     ).toThrow(
-      new TypeError("cache for /p must use non-empty string tags of at most 128 characters"),
+      new TypeError("cache for /p must declare tags with defineCacheTag(), not string tags"),
     );
-    expect(() => normalizePageCache("/p", { tags: ["x".repeat(129)], ttlSeconds: 1 })).toThrow(
-      "cache for /p must use non-empty string tags of at most 128 characters",
+    expect(() => defineCacheTag("x".repeat(129))).toThrow(
+      "cache tag template must be a non-empty string of at most 128 characters",
     );
   });
 
   it("only treats whole segments as route params in tag templates", () => {
-    expect(() => normalizePageCache("/x[id]", { tags: ["{id}"], ttlSeconds: 1 })).toThrow(
-      "cache for /x[id] must name route params in tag placeholders: {id} names {id}",
-    );
-    expect(() => normalizePageCache("/[id]x", { tags: ["{id}"], ttlSeconds: 1 })).toThrow(
-      "cache for /[id]x must name route params in tag placeholders: {id} names {id}",
-    );
+    expect(() =>
+      normalizePageCache("/x[id]", { tags: [defineCacheTag("{id}")], ttlSeconds: 1 }),
+    ).toThrow("cache for /x[id] must name route params in tag placeholders: {id} names {id}");
+    expect(() =>
+      normalizePageCache("/[id]x", { tags: [defineCacheTag("{id}")], ttlSeconds: 1 }),
+    ).toThrow("cache for /[id]x must name route params in tag placeholders: {id} names {id}");
   });
 });
 

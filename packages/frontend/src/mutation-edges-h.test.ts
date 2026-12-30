@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { defineCacheTag } from "@kamski-js/core";
 import { defineFeed, type FeedDeclaration } from "./feed.ts";
 import { parseFrontmatter } from "./render/frontmatter.ts";
 import { renderMarkdown } from "./render/markdown.ts";
@@ -133,7 +134,7 @@ describe("csp, cache, and manifest edges", () => {
 
   it("keeps tag and varyQuery case while lowercasing varyHeaders", () => {
     const normalized = normalizePageCache("/p", {
-      tags: ["News"],
+      tags: [defineCacheTag("News")],
       ttlSeconds: 1,
       varyHeaders: ["X-Custom"],
       varyQuery: ["Page"],

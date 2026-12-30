@@ -1,9 +1,10 @@
 import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
+import { consoleStatusTag } from "../server/cache-tags.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
   render: "server",
-  cache: { tags: ["console-status"], ttlSeconds: 300 },
+  cache: { tags: [consoleStatusTag], ttlSeconds: 300 },
   load({ ctx }: LoadContext<AppCtx>) {
     ctx.counters.statusViews += 1;
     return { generatedAt: Date.now(), views: ctx.counters.statusViews };

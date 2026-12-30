@@ -1,4 +1,4 @@
-import { definePage, redirect, type LoadContext, type PageProps } from "@kamski-js/frontend";
+import { defineCacheTag, definePage, redirect, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { searchArticles } from "../data.ts";
 import { v } from "@kamski-js/validation";
 import { ArticleList } from "../components/ArticleList.tsx";
@@ -11,7 +11,7 @@ export const page = definePage({
     description: t(props.locale, "searchDescription"),
   }),
   cache: {
-    tags: ["article-search"],
+    tags: [defineCacheTag("article-search")],
     ttlSeconds: 300,
     varyHeaders: ["accept-language"],
     varyQuery: ["q"],

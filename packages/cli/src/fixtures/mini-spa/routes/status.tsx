@@ -1,8 +1,8 @@
-import { definePage, type PageProps } from "@kamski-js/frontend";
+import { defineCacheTag, definePage, type PageProps } from "@kamski-js/frontend";
 import { items } from "../data.ts";
 
 export const page = definePage({
-  cache: { tags: ["items"], ttlSeconds: 60 },
+  cache: { tags: [defineCacheTag("items")], ttlSeconds: 60 },
   load: () => ({ count: items.length }),
   render: "server",
   sitemap: true,

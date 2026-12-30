@@ -213,7 +213,7 @@ describe("search page", () => {
     expect(searchTitle(props)).toBe("Search — Field Notes");
     expect(searchMeta(props).description).toContain("Search");
     expect(searchCache).toEqual({
-      tags: ["article-search"],
+      tags: [expect.objectContaining({ template: "article-search" })],
       ttlSeconds: 300,
       varyHeaders: ["accept-language"],
       varyQuery: ["q"],

@@ -1,8 +1,8 @@
-import { definePage } from "@kamski-js/frontend";
+import { defineCacheTag, definePage } from "@kamski-js/frontend";
 
 export const page = definePage({
 render: "server",
-cache: { tags: ["numbers"], ttlSeconds: 60 },
+cache: { tags: [defineCacheTag("numbers")], ttlSeconds: 60 },
 load() {
   const holder = globalThis as { kamskiDevCacheLoads?: number };
   holder.kamskiDevCacheLoads = (holder.kamskiDevCacheLoads ?? 0) + 1;

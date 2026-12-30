@@ -1,3 +1,5 @@
+import type { CacheInvalidationTarget, CacheTag } from "@kamski-js/core";
+import { isCacheTag, isCacheTagTarget, resolveCacheTagTargets } from "@kamski-js/core/internal";
 import { isRecord } from "../config-helpers.ts";
 import { firstCodePoint } from "../escape.ts";
 export { expandCacheTags } from "./page-cache.ts";
@@ -44,7 +46,7 @@ export interface NotFoundResult {
 export interface CacheTaggedResult<Props> {
   kamskiLoadResult: "cache-tags";
   props: Props;
-  tags: readonly string[];
+  tags: readonly CacheInvalidationTarget[];
   [RESULT_BRAND]: "cache-tags";
 }
 
@@ -118,7 +120,7 @@ export function notFound(): NotFoundResult {
 
 export function withCacheTags<Props>(
   props: Props,
-  tags: readonly string[],
+  tags: readonly CacheInvalidationTarget[],
 ): CacheTaggedResult<Props> {
   return { kamskiLoadResult: "cache-tags", props, tags: [...tags], [RESULT_BRAND]: "cache-tags" };
 }
@@ -170,26 +172,30 @@ export type LoadOutcome =
   | { kind: "notfound" };
 
 export function validateCacheTags(pattern: string, tags: readonly unknown[]): string[] {
+  return resolveCacheTagTargets(`cache for ${pattern}`, tags);
+}
+
+function declaredCacheTagTemplates(pattern: string, tags: readonly unknown[]): string[] {
   if (tags.length > 32) {
-    throw new Error(`cache for ${pattern} must declare at most 32 tags: ${tags.length}`);
+    throw new Error(`cache for ${pattern} must list at most 32 cache tags: ${tags.length}`);
   }
-  const validated: string[] = [];
+  const templates: string[] = [];
   for (const tag of tags) {
-    if (typeof tag !== "string") {
+    if (isCacheTagTarget(tag)) {
       throw new TypeError(
-        `cache for ${pattern} must use non-empty string tags of at most 128 characters`,
+        `cache for ${pattern} must declare tags with defineCacheTag(), not filled cache tag targets`,
       );
     }
-    if (tag === "" || tag.length > 128) {
-      throw new Error(
-        `cache for ${pattern} must use non-empty string tags of at most 128 characters`,
+    if (!isCacheTag(tag)) {
+      throw new TypeError(
+        `cache for ${pattern} must declare tags with defineCacheTag(), not string tags`,
       );
     }
-    if (!validated.includes(tag)) {
-      validated.push(tag);
+    if (!templates.includes(tag.template)) {
+      templates.push(tag.template);
     }
   }
-  return validated;
+  return templates;
 }
 
 export function resolveLoadOutcome(pattern: string, result: unknown): LoadOutcome {
@@ -230,7 +236,7 @@ export function resolveClientLoadOutcome(pattern: string, result: unknown): Clie
 }
 
 export interface PageCacheDeclaration {
-  tags?: readonly string[] | undefined;
+  tags?: readonly CacheTag[] | undefined;
   ttlSeconds: number;
   varyHeaders?: readonly string[] | undefined;
   varyQuery?: readonly string[] | undefined;
@@ -363,9 +369,11 @@ export function normalizePageCache(
   let tags: string[] = [];
   if (value.tags !== undefined) {
     if (!Array.isArray(value.tags)) {
-      throw new TypeError(`cache for ${pattern} must declare tags as an array of strings`);
+      throw new TypeError(
+        `cache for ${pattern} must declare tags as an array of defineCacheTag() declarations`,
+      );
     }
-    tags = validateCacheTags(pattern, value.tags);
+    tags = declaredCacheTagTemplates(pattern, value.tags);
     validateTagTemplates(pattern, tags);
   }
   return {

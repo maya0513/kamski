@@ -218,13 +218,19 @@ export function layoutElement(layout: ComponentType<never>, props: Record<string
 }
 const BRAND = Symbol.for("kamski.loadResult");
 function validateTags(pattern: string, tags: readonly unknown[]): string[] {
-  if (tags.length > 32) throw new Error(\`cache for \${pattern} must declare at most 32 tags: \${tags.length}\`);
-  const out: string[] = [];
-  for (const tag of tags) {
-    if (typeof tag !== "string" || tag === "" || tag.length > 128) throw new TypeError(\`cache for \${pattern} must use non-empty string tags of at most 128 characters\`);
+  if (tags.length > 32) throw new Error(\`cache for \${pattern} must list at most 32 cache tags: \${tags.length}\`);
+  const out: string[] = []; for (const entry of tags) {
+    let tag: string;
+    if (isRecord(entry) && Reflect.get(entry, Symbol.for("kamski.cacheTagTarget")) === true) {
+      if (typeof entry.tag !== "string" || entry.tag === "" || entry.tag.length > 128 || /[{}]/u.test(entry.tag)) throw new Error(\`cache for \${pattern} must list cache tags derived with defineCacheTag()\`);
+      tag = entry.tag;
+    } else if (isRecord(entry) && Reflect.get(entry, Symbol.for("kamski.cacheTag")) === true) {
+      if (typeof entry.template !== "string" || entry.template === "" || entry.template.length > 128) throw new Error("cache tag template must be a non-empty string of at most 128 characters");
+      if (entry.template.includes("{")) throw new Error(\`cache for \${pattern} lists the cache tag \${entry.template} without values: fill its placeholders with .for({ ... })\`);
+      tag = entry.template;
+    } else throw new TypeError(\`cache for \${pattern} must list cache tags declared with defineCacheTag(), not string tags\`);
     if (!out.includes(tag)) out.push(tag);
-  }
-  return out;
+  } return out;
 }
 function assertProps(pattern: string, props: unknown): Record<string, unknown> {
   if (!isRecord(props)) throw new TypeError(\`load for \${pattern} must return a props object, redirect(), notFound(), or withCacheTags()\`);

@@ -1,11 +1,11 @@
-import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
+import { defineCacheTag, definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { v } from "@kamski-js/validation";
 import { t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
 render: "server",
 sitemap: true,
-cache: { tags: ["search"], ttlSeconds: 60, varyQuery: ["q"] },
+cache: { tags: [defineCacheTag("search")], ttlSeconds: 60, varyQuery: ["q"] },
 searchParams: v.object({ q: v.default(v.string(), "") }),
 load({ locale, searchParams }: LoadContext<unknown, Locale, Record<never, never>, { q: string }>) {
   return { locale, query: searchParams.q };

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vite-plus/test";
+import { defineCacheTag } from "@kamski-js/core";
 import {
   cacheKeyFor,
   createStaticResolver,
@@ -66,10 +67,10 @@ describe("frontend security hardening coverage", () => {
     ).toThrow("128");
     expect(() =>
       normalizePageCache("/x", {
-        tags: Array.from({ length: 33 }, (_, i) => `t${i}`),
+        tags: Array.from({ length: 33 }, (_, i) => defineCacheTag(`t${i}`)),
         ttlSeconds: 60,
       }),
-    ).toThrow("32 tags");
+    ).toThrow("must list at most 32 cache tags: 33");
     expect(() => redirect("/a b")).toThrow("controls");
     expect(
       requestMayUseCache(new Request("http://localhost/x", { method: "HEAD" }), {
