@@ -51,9 +51,9 @@ priv struct Booking {
 ///|
 fn seed_halls() -> Array[Hall] {
   [
-    { id: "sakura", name: "Sakura Hall", capacity: 120 },
-    { id: "umi", name: "Umi Hall", capacity: 40 },
-    { id: "yama", name: "Yama Hall", capacity: 12 },
+    { id: "sakura", name: "Sakura Hall", capacity: 120, },
+    { id: "umi", name: "Umi Hall", capacity: 40, },
+    { id: "yama", name: "Yama Hall", capacity: 12, },
   ]
 }
 
@@ -106,9 +106,7 @@ fn booking_schema() -> @validation.Schema {
 
 ///|
 fn error_schema() -> @validation.Schema {
-  must(
-    @validation.object_schema([("error", string_schema())]),
-  )
+  must(@validation.object_schema([("error", string_schema())]))
 }
 
 ///|

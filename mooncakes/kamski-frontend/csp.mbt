@@ -12,10 +12,9 @@ pub struct CspDecl {
 ///|
 fn known_directives() -> Array[String] {
   [
-    "default-src", "script-src", "style-src", "img-src", "font-src",
-    "connect-src", "media-src", "object-src", "frame-src", "child-src",
-    "worker-src", "manifest-src", "base-uri", "form-action",
-    "frame-ancestors", "upgrade-insecure-requests",
+    "default-src", "script-src", "style-src", "img-src", "font-src", "connect-src",
+    "media-src", "object-src", "frame-src", "child-src", "worker-src", "manifest-src",
+    "base-uri", "form-action", "frame-ancestors", "upgrade-insecure-requests",
   ]
 }
 
@@ -44,9 +43,7 @@ pub fn csp_decl(
   if directives.is_empty() {
     return Err(
       decl_error(
-        "invalid_csp",
-        "content security policy",
-        "the policy declares no directives",
+        "invalid_csp", "content security policy", "the policy declares no directives",
         "declare directives, or use the default policy",
       ),
     )
@@ -79,9 +76,7 @@ pub fn csp_decl(
       if !values.is_empty() {
         return Err(
           decl_error(
-            "invalid_csp",
-            "content security policy",
-            "upgrade-insecure-requests takes no values",
+            "invalid_csp", "content security policy", "upgrade-insecure-requests takes no values",
             "declare it with an empty value list",
           ),
         )
@@ -185,12 +180,12 @@ pub fn CspDecl::policy(self : CspDecl, nonce~ : String? = None) -> String {
     None => ()
   }
   directives
-    .map(fn(entry) {
-      if entry.1.is_empty() {
-        entry.0
-      } else {
-        entry.0 + " " + entry.1.join(" ")
-      }
-    })
-    .join("; ")
+  .map(fn(entry) {
+    if entry.1.is_empty() {
+      entry.0
+    } else {
+      entry.0 + " " + entry.1.join(" ")
+    }
+  })
+  .join("; ")
 }

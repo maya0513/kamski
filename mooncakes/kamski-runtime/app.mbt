@@ -6,10 +6,7 @@
 /// their collisions: GET/HEAD endpoint shapes against pages, health
 /// paths against page patterns, cache-declared pages against the
 /// page-cache store, and one site origin reaching every part.
-pub type Middleware = async (
-  @core.Request,
-  async () -> @core.Response,
-) -> @core.Response raise
+pub type Middleware = async (@core.Request, async () -> @core.Response) -> @core.Response
 
 ///|
 pub struct App {
@@ -30,7 +27,7 @@ pub struct AppBuilder {
   middlewares : @ref.Ref[Array[Middleware]]
   health : @ref.Ref[@backend.HealthDecl?]
   site : @ref.Ref[@core.SiteOrigin?]
-  cache_store : @ref.Ref[(&@stores.PageCacheStore)?]
+  cache_store : @ref.Ref[&@stores.PageCacheStore?]
   expected_cache_scope : @ref.Ref[@stores.Scope?]
 }
 
@@ -218,18 +215,14 @@ pub fn AppBuilder::build(
     (true, None) =>
       return Err(
         decl_error(
-          "page_cache_unpaired",
-          "app builder",
-          "cache-declared pages have no page-cache store",
+          "page_cache_unpaired", "app builder", "cache-declared pages have no page-cache store",
           "declare the page-cache store, or remove the page cache declarations",
         ),
       )
     (false, Some(_)) =>
       return Err(
         decl_error(
-          "page_cache_unpaired",
-          "app builder",
-          "a page-cache store is declared but no page declares a cache",
+          "page_cache_unpaired", "app builder", "a page-cache store is declared but no page declares a cache",
           "declare a page cache, or remove the store",
         ),
       )
@@ -256,7 +249,7 @@ pub fn AppBuilder::build(
   }
   // Health paths against page patterns.
   match (self.health.val, front) {
-    (Some(health), Some(declared)) => {
+    (Some(health), Some(declared)) =>
       for health_path in [health.liveness_path, health.readiness_path] {
         match health_path {
           Some(path) =>
@@ -279,25 +272,24 @@ pub fn AppBuilder::build(
           None => ()
         }
       }
-    }
     _ => ()
   }
   // GET/HEAD endpoint shapes against page shapes, read back through
   // declaration introspection (B-53).
   match (router, front) {
     (Some(router), Some(declared)) => {
-      let page_shapes = declared.pages().map(fn(page) {
-        (pattern_shape(page.path()), page.path())
-      })
+      let page_shapes = declared
+        .pages()
+        .map(fn(page) { (pattern_shape(page.path()), page.path()) })
       match router.declarations() {
         @json.Json::Array(declarations) =>
           for declaration in declarations {
             let method = json_string(
               @validation.json_field(declaration, "method"),
             ).unwrap_or("")
-            let path = json_string(
-              @validation.json_field(declaration, "path"),
-            ).unwrap_or("")
+            let path = json_string(@validation.json_field(declaration, "path")).unwrap_or(
+              "",
+            )
             if method == "GET" || method == "HEAD" {
               let shape = pattern_shape(path)
               match find_in(page_shapes, fn(entry) { entry.0 == shape }) {

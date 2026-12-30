@@ -4,7 +4,10 @@ test "FV-14 form metadata maps kinds and refuses uncarryable fields" {
     @validation.object_schema([
       ("email", @validation.email_schema()),
       ("avatar", must(@validation.file_schema(types=["image/png"]))),
-      ("age", @validation.optional_schema(must(@validation.coerce_number_schema()))),
+      (
+        "age",
+        @validation.optional_schema(must(@validation.coerce_number_schema())),
+      ),
       ("agree", @validation.coerce_boolean_schema()),
       ("count", must(@validation.number_schema())),
       ("subscribe", @validation.boolean_schema()),
@@ -109,7 +112,9 @@ fn client_declaration(
             @validation.object_schema([
               ("name", must(@validation.string_schema())),
             ]),
-          ).description().unwrap(),
+          )
+          .description()
+          .unwrap(),
         ),
       ]),
     ),
@@ -123,7 +128,9 @@ fn client_declaration(
             @validation.object_schema([
               ("id", must(@validation.string_schema())),
             ]),
-          ).description().unwrap(),
+          )
+          .description()
+          .unwrap(),
         ),
       ]),
     ),
@@ -202,7 +209,8 @@ test "FV-15 client generation covers csrf, idempotency, multipart, rest" {
     ("webhook", obj([("signatureHeader", str("x-signature"))])),
   ])
   assert_true(
-    generate_client(@json.Json::array([webhook_declaration]), ["hook"]) is Err(_),
+    generate_client(@json.Json::array([webhook_declaration]), ["hook"])
+    is Err(_),
   )
   assert_true(generate_client(declarations, ["onlyOne"]) is Err(_))
 }
@@ -216,15 +224,10 @@ test "FV-16 CSP default, unsafe refusal, static generation has no nonce" {
   assert_true(
     csp_decl([("script-src", ["'self'", "'unsafe-inline'"])]) is Err(_),
   )
-  assert_true(
-    csp_decl([("script-src", ["'unsafe-eval'"])]) is Err(_),
-  )
+  assert_true(csp_decl([("script-src", ["'unsafe-eval'"])]) is Err(_))
   let page = must(simple_page("/about", render_mode=StaticRender))
   let front = must(
-    frontend(
-      pages=[page],
-      nonce_source=Some(fn() { "staticnonce" }),
-    ),
+    frontend(pages=[page], nonce_source=Some(fn() { "staticnonce" })),
   )
   let documents = must(front.generate_static())
   assert_false(documents[0].html.contains("nonce"))
@@ -240,15 +243,11 @@ test "sitemap needs a site and excludes static error pages" {
     ),
   )
   let error_page = must(
-    error_page_decl(
-      status=404,
-      render_mode=StaticRender,
-      render=fn(_) { Ok(text("missing")) },
-    ),
+    error_page_decl(status=404, render_mode=StaticRender, render=fn(_) {
+      Ok(text("missing"))
+    }),
   )
-  let without_site = must(
-    frontend(pages=[page], error_pages=[error_page]),
-  )
+  let without_site = must(frontend(pages=[page], error_pages=[error_page]))
   assert_true(without_site.sitemap_entries() is Err(_))
   let documents = must(without_site.generate_static())
   assert_true(documents.any(fn(doc) { doc.path == "/404.html" }))
@@ -259,5 +258,7 @@ test "sitemap needs a site and excludes static error pages" {
   let entries = must(with_site.sitemap_entries())
   assert_eq(entries.length(), 1)
   assert_eq(entries[0].loc, "https://example.com/about")
-  assert_true(render_sitemap(entries).contains("<loc>https://example.com/about</loc>"))
+  assert_true(
+    render_sitemap(entries).contains("<loc>https://example.com/about</loc>"),
+  )
 }

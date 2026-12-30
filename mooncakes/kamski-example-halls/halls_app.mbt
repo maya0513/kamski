@@ -14,10 +14,7 @@ pub async fn halls_app(
   }
   let store = must(@stores.MemoryStore::new())
   let manager = match
-    @auth.SessionManager::new(
-      @auth.session_options(secret~),
-      store,
-    ) {
+    @auth.SessionManager::new(@auth.session_options(secret~), store) {
     Ok(manager) => manager
     Err(error) => return Err(error)
   }
@@ -80,8 +77,7 @@ pub async fn halls_app(
     Ok(endpoint) => endpoint
     Err(error) => return Err(error)
   }
-  let logout = match
-    @auth.logout_endpoint(manager~, origin_scheme~) {
+  let logout = match @auth.logout_endpoint(manager~, origin_scheme~) {
     Ok(endpoint) => endpoint
     Err(error) => return Err(error)
   }
@@ -93,22 +89,14 @@ pub async fn halls_app(
       output=@backend.OutputDecl::JsonOutput(
         must(
           @validation.object_schema([
-            (
-              "halls",
-              must(@validation.array_schema(hall_schema())),
-            ),
+            ("halls", must(@validation.array_schema(hall_schema()))),
           ]),
         ),
       ),
       auth=@backend.AuthDecl::Public,
       handler=fn(_) {
         @backend.json_response(
-          obj([
-            (
-              "halls",
-              @json.Json::array(halls.map(hall_json)),
-            ),
-          ]),
+          obj([("halls", @json.Json::array(halls.map(hall_json)))]),
         )
       },
     ) {
@@ -120,19 +108,15 @@ pub async fn halls_app(
       method=@core.Method::Get,
       path="/api/halls/[id]",
       input=@backend.no_input(
-        params=Some(
-          must(
-            @validation.object_schema([("id", string_schema())]),
-          ),
-        ),
+        params=Some(must(@validation.object_schema([("id", string_schema())]))),
       ),
       output=@backend.OutputDecl::JsonOutput(hall_schema()),
       auth=@backend.AuthDecl::Public,
       errors=[@backend.declared_error(404, error_schema())],
       handler=fn(context) {
-        let id = json_string(
-          @validation.json_field(context.params, "id"),
-        ).unwrap_or("")
+        let id = json_string(@validation.json_field(context.params, "id")).unwrap_or(
+          "",
+        )
         match halls.filter(fn(hall) { hall.id == id }).first_or_none() {
           Some(hall) => @backend.json_response(hall_json(hall))
           None =>
@@ -154,16 +138,11 @@ pub async fn halls_app(
       output=@backend.OutputDecl::JsonOutput(
         must(
           @validation.object_schema([
-            (
-              "bookings",
-              must(@validation.array_schema(booking_schema())),
-            ),
+            ("bookings", must(@validation.array_schema(booking_schema()))),
           ]),
         ),
       ),
-      auth=@backend.AuthDecl::Requirements([
-        @auth.session_requirement(manager),
-      ]),
+      auth=@backend.AuthDecl::Requirements([@auth.session_requirement(manager)]),
       handler=fn(context) {
         let principal = session_principal(context)
         @backend.json_response(
@@ -172,8 +151,8 @@ pub async fn halls_app(
               "bookings",
               @json.Json::array(
                 bookings.val
-                  .filter(fn(booking) { booking.user_id == principal })
-                  .map(booking_json),
+                .filter(fn(booking) { booking.user_id == principal })
+                .map(booking_json),
               ),
             ),
           ]),
@@ -210,12 +189,12 @@ pub async fn halls_app(
         let hall_id = json_string(
           @validation.json_field(context.body, "hall_id"),
         ).unwrap_or("")
-        let date = json_string(
-          @validation.json_field(context.body, "date"),
-        ).unwrap_or("")
-        let slot = json_string(
-          @validation.json_field(context.body, "slot"),
-        ).unwrap_or("")
+        let date = json_string(@validation.json_field(context.body, "date")).unwrap_or(
+          "",
+        )
+        let slot = json_string(@validation.json_field(context.body, "slot")).unwrap_or(
+          "",
+        )
         if !halls.any(fn(hall) { hall.id == hall_id }) {
           return @backend.declared_error_response(
             404,
@@ -257,52 +236,39 @@ pub async fn halls_app(
     Err(error) => return Err(error)
   }
   let catalog = must(
-    @i18n.catalog(
-      default_locale="en",
-      dictionaries=[
-        ("en", [("title", "Community halls")]),
-        ("ja", [("title", "地域のホール")]),
-      ],
-    ),
+    @i18n.catalog(default_locale="en", dictionaries=[
+      ("en", [("title", "Community halls")]),
+      ("ja", [("title", "地域のホール")]),
+    ]),
   )
   let home = must(
     @frontend.page_decl(
       path="/",
       render_mode=@frontend.RenderMode::ServerRender,
       load=fn(context) {
-        let locale = catalog.negotiate(
-          context.headers.get("accept-language"),
-        )
-        let title = must(
-          catalog.format_message(locale.to_string(), "title"),
-        )
+        let locale = catalog.negotiate(context.headers.get("accept-language"))
+        let title = must(catalog.format_message(locale.to_string(), "title"))
         @frontend.props_result(obj([("title", str(title))]))
       },
       render=fn(context) {
-        let title = json_string(
-          @validation.json_field(context.props, "title"),
-        ).unwrap_or("Community halls")
+        let title = json_string(@validation.json_field(context.props, "title")).unwrap_or(
+          "Community halls",
+        )
         Ok(
           must(
-            @frontend.el(
-              "main",
-              children=[
-                must(@frontend.el("h1", children=[@frontend.text(title)])),
-                must(
-                  @frontend.el(
-                    "ul",
-                    children=halls.map(fn(hall) {
-                      must(
-                        @frontend.el(
-                          "li",
-                          children=[@frontend.text(hall.name)],
-                        ),
-                      )
-                    }),
-                  ),
+            @frontend.el("main", children=[
+              must(@frontend.el("h1", children=[@frontend.text(title)])),
+              must(
+                @frontend.el(
+                  "ul",
+                  children=halls.map(fn(hall) {
+                    must(
+                      @frontend.el("li", children=[@frontend.text(hall.name)]),
+                    )
+                  }),
                 ),
-              ],
-            ),
+              ),
+            ]),
           ),
         )
       },
@@ -310,15 +276,13 @@ pub async fn halls_app(
   )
   let front = must(@frontend.frontend(pages=[home], site=Some(site)))
   let resolver = must(
-    @frontend.static_resolver(
-      source=fn(path) {
-        match path {
-          "/robots.txt" =>
-            Some(@frontend.static_file(@utf8.encode("User-agent: *\n")))
-          _ => None
-        }
-      },
-    ),
+    @frontend.static_resolver(source=fn(path) {
+      match path {
+        "/robots.txt" =>
+          Some(@frontend.static_file(@utf8.encode("User-agent: *\n")))
+        _ => None
+      }
+    }),
   )
   let builder = @runtime.app_builder()
   ignore(must(builder.router(router)))
@@ -326,9 +290,7 @@ pub async fn halls_app(
   ignore(must(builder.static_files(resolver)))
   ignore(
     must(
-      builder.health(
-        must(@backend.health_decl(liveness_path=Some("/healthz"))),
-      ),
+      builder.health(must(@backend.health_decl(liveness_path=Some("/healthz")))),
     ),
   )
   ignore(must(builder.site(site)))
@@ -354,8 +316,7 @@ pub async fn halls_app(
 fn session_principal(context : @backend.HandlerContext) -> String {
   match @auth.resolved_session(context.resolved) {
     Some(session) =>
-      json_string(@validation.json_field(session, "principal"))
-        .unwrap_or("")
+      json_string(@validation.json_field(session, "principal")).unwrap_or("")
     None => ""
   }
 }

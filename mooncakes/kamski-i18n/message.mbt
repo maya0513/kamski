@@ -91,10 +91,7 @@ fn MessageParser::read_word(self : MessageParser) -> String {
 /// Reads literal text up to the next structural character, applying
 /// ICU apostrophe quoting: '' is one apostrophe, and an apostrophe
 /// before {, }, #, or | quotes until the next apostrophe.
-fn MessageParser::read_text(
-  self : MessageParser,
-  in_plural : Bool,
-) -> String {
+fn MessageParser::read_text(self : MessageParser, in_plural : Bool) -> String {
   let out : Array[Char] = []
   while self.pos < self.chars.length() {
     let c = self.chars[self.pos]

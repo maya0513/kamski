@@ -204,31 +204,19 @@ async test "rate limit decisions at the window boundary" {
 async test "auth state put replaces and delete removes only its key" {
   let memory = must_store()
   let states : &AuthStateStore = memory
-  assert_true(
-    states.put("a", @json.Json::string("first"), 60000L, 0L) is Ok(_),
-  )
-  assert_true(
-    states.put("b", @json.Json::string("other"), 60000L, 0L) is Ok(_),
-  )
+  assert_true(states.put("a", @json.Json::string("first"), 60000L, 0L) is Ok(_))
+  assert_true(states.put("b", @json.Json::string("other"), 60000L, 0L) is Ok(_))
   assert_true(
     states.put("a", @json.Json::string("second"), 60000L, 0L) is Ok(_),
   )
-  assert_eq(
-    states.take("b", 1000L).unwrap(),
-    Some(@json.Json::string("other")),
-  )
+  assert_eq(states.take("b", 1000L).unwrap(), Some(@json.Json::string("other")))
   assert_true(states.delete("b") is Ok(_))
   assert_eq(
     states.take("a", 1000L).unwrap(),
     Some(@json.Json::string("second")),
   )
   assert_eq(states.take("b", 1000L).unwrap(), None)
-  assert_true(
-    states.put("c", @json.Json::string("kept"), 60000L, 0L) is Ok(_),
-  )
+  assert_true(states.put("c", @json.Json::string("kept"), 60000L, 0L) is Ok(_))
   assert_true(states.delete("missing") is Ok(_))
-  assert_eq(
-    states.take("c", 1000L).unwrap(),
-    Some(@json.Json::string("kept")),
-  )
+  assert_eq(states.take("c", 1000L).unwrap(), Some(@json.Json::string("kept")))
 }

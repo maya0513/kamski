@@ -20,9 +20,7 @@ pub struct PageCacheAdapter {
 }
 
 ///|
-pub fn page_cache_adapter(
-  store : &@stores.PageCacheStore,
-) -> PageCacheAdapter {
+pub fn page_cache_adapter(store : &@stores.PageCacheStore) -> PageCacheAdapter {
   {
     store,
     mirror: @ref.Ref([]),
@@ -33,25 +31,19 @@ pub fn page_cache_adapter(
 }
 
 ///|
-pub fn PageCacheAdapter::scope(
-  self : PageCacheAdapter,
-) -> @stores.Scope {
+pub fn PageCacheAdapter::scope(self : PageCacheAdapter) -> @stores.Scope {
   self.store.scope()
 }
 
 ///|
 /// Retained store failures, oldest first. Reading them does not
 /// clear them; the operator decides when they are handled.
-pub fn PageCacheAdapter::failures(
-  self : PageCacheAdapter,
-) -> Array[String] {
+pub fn PageCacheAdapter::failures(self : PageCacheAdapter) -> Array[String] {
   self.failures.val.copy()
 }
 
 ///|
-pub fn PageCacheAdapter::clear_failures(
-  self : PageCacheAdapter,
-) -> Unit {
+pub fn PageCacheAdapter::clear_failures(self : PageCacheAdapter) -> Unit {
   self.failures.val.clear()
 }
 
@@ -84,7 +76,7 @@ fn PageCacheAdapter::mirror_set(
 }
 
 ///|
-pub impl @frontend.PageCacheBackend for PageCacheAdapter with snapshot(
+pub impl @frontend.PageCacheBackend for PageCacheAdapter with fn snapshot(
   self,
   tags,
 ) {
@@ -94,10 +86,7 @@ pub impl @frontend.PageCacheBackend for PageCacheAdapter with snapshot(
       for (tag, generation) in snapshot.generations {
         self.mirror_set(tag, generation)
       }
-      Ok({
-        epoch: snapshot.epoch,
-        generations: snapshot.generations.copy(),
-      })
+      Ok({ epoch: snapshot.epoch, generations: snapshot.generations.copy(), })
     }
     Err(error) => {
       self.retain("page cache snapshot", error)
@@ -107,28 +96,29 @@ pub impl @frontend.PageCacheBackend for PageCacheAdapter with snapshot(
 }
 
 ///|
-pub impl @frontend.PageCacheBackend for PageCacheAdapter with get(
+pub impl @frontend.PageCacheBackend for PageCacheAdapter with fn get(
   self,
   key,
   now_ms,
 ) {
   match self.store.get(key, now_ms) {
-    Ok(Some(entry)) => {
+    Ok(Some(entry)) =>
       if entry.tags.any(fn(tag) { self.poisoned.val.contains(tag) }) {
         // A bump for one of these tags failed; serving this entry
         // could serve exactly what the bump meant to invalidate.
         Ok(None)
       } else {
-        Ok(Some({
-          status: entry.status,
-          headers: entry.headers.entries(),
-          body: entry.body,
-          stored_at_ms: entry.stored_at_ms,
-          ttl_ms: entry.ttl_ms,
-          tags: entry.tags.copy(),
-        }))
+        Ok(
+          Some({
+            status: entry.status,
+            headers: entry.headers.entries(),
+            body: entry.body,
+            stored_at_ms: entry.stored_at_ms,
+            ttl_ms: entry.ttl_ms,
+            tags: entry.tags.copy(),
+          }),
+        )
       }
-    }
     Ok(None) => Ok(None)
     Err(error) => {
       self.retain("page cache get", error)
@@ -138,7 +128,7 @@ pub impl @frontend.PageCacheBackend for PageCacheAdapter with get(
 }
 
 ///|
-pub impl @frontend.PageCacheBackend for PageCacheAdapter with put(
+pub impl @frontend.PageCacheBackend for PageCacheAdapter with fn put(
   self,
   key,
   page,
@@ -179,10 +169,7 @@ pub impl @frontend.PageCacheBackend for PageCacheAdapter with put(
 }
 
 ///|
-pub impl @frontend.PageCacheBackend for PageCacheAdapter with bump(
-  self,
-  tag,
-) {
+pub impl @frontend.PageCacheBackend for PageCacheAdapter with fn bump(self, tag) {
   match self.store.bump_tag(tag) {
     Ok(_) => {
       self.poisoned.val.retain(fn(poisoned) { poisoned != tag })

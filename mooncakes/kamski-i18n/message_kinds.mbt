@@ -11,9 +11,11 @@ fn parse_simple_message(text : String) -> Array[MessagePart] {
     if chars[i] == '{' {
       let mut j = i + 1
       while j < chars.length() &&
-        (chars[j].is_ascii_alphabetic() ||
-          chars[j].is_ascii_digit() ||
-          chars[j] == '_') {
+            (
+              chars[j].is_ascii_alphabetic() ||
+              chars[j].is_ascii_digit() ||
+              chars[j] == '_'
+            ) {
         j += 1
       }
       if j > i + 1 && j < chars.length() && chars[j] == '}' {
@@ -81,10 +83,16 @@ fn placeholder_kinds(
         ArgPart(name) => record(kinds, name, "value", location)
         NumberPart(name, _) => record(kinds, name, "number", location)
         DatePart(name, _, _) => record(kinds, name, "date", location)
-        PluralPart(name, _, options, ordinal) => {
+        PluralPart(name, _, options, ordinal) =>
           match
             record(
-              kinds, name, if ordinal { "selectordinal" } else { "plural" },
+              kinds,
+              name,
+              if ordinal {
+                "selectordinal"
+              } else {
+                "plural"
+              },
               location,
             ) {
             Err(error) => Err(error)
@@ -102,8 +110,7 @@ fn placeholder_kinds(
               }
             }
           }
-        }
-        SelectPart(name, options) => {
+        SelectPart(name, options) =>
           match record(kinds, name, "select", location) {
             Err(error) => Err(error)
             Ok(_) => {
@@ -120,7 +127,6 @@ fn placeholder_kinds(
               }
             }
           }
-        }
       }
       match result {
         Err(error) => return Err(error)

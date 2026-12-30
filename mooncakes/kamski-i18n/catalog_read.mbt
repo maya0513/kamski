@@ -69,16 +69,20 @@ pub fn Catalog::format_message(
     }
     visited.push(at.to_string())
     match self.entry_for(at) {
-      Some(entry) => {
+      Some(entry) =>
         match find_in(entry.messages, fn(message) { message.0 == key }) {
           Some((_, parts)) => {
             let formatter = resolve_formatter(self.formatters, at).unwrap()
             return render_parts(
-              parts, args, formatter, at, None,
+              parts,
+              args,
+              formatter,
+              at,
+              None,
               "message \{at.to_string()}.\{key}",
             )
           }
-          None => {
+          None =>
             current = match entry.ancestor {
               Some(ancestor) => Some(ancestor)
               None => {
@@ -95,9 +99,7 @@ pub fn Catalog::format_message(
                 next
               }
             }
-          }
         }
-      }
       None => current = None
     }
   }
@@ -129,7 +131,8 @@ pub fn Catalog::placeholders(
       match find_in(entry.messages, fn(message) { message.0 == key }) {
         Some((_, parts)) =>
           placeholder_kinds(
-            parts, "message \{self.default_locale.to_string()}.\{key}",
+            parts,
+            "message \{self.default_locale.to_string()}.\{key}",
           )
         None =>
           Err(
@@ -144,8 +147,7 @@ pub fn Catalog::placeholders(
     None =>
       Err(
         decl_error(
-          "invalid_catalog", "catalog", "the default locale is missing",
-          "rebuild the catalog",
+          "invalid_catalog", "catalog", "the default locale is missing", "rebuild the catalog",
         ),
       )
   }
@@ -162,14 +164,13 @@ pub fn localized_validation_message(
   params~ : Array[(String, @json.Json)] = [],
 ) -> Result[String?, @validation.DeclarationError] {
   match catalog.placeholders(code) {
-    Ok(_) => {
+    Ok(_) =>
       // Catalog messages use ICU placeholders; validation params are
       // the same name/value pairs.
       match catalog.format_message(locale_tag, code, args=params) {
         Ok(text) => Ok(Some(text))
         Err(error) => Err(error)
       }
-    }
     Err(_) => Ok(@validation.validation_message(code, params))
   }
 }

@@ -219,9 +219,7 @@ test "boundary values are accepted exactly at the bound" {
   ])
   let integer = must(number_schema(int=true))
   assert_eq(codes(integer.validate(@json.Json::number(3))), [])
-  assert_eq(codes(integer.validate(@json.Json::number(3.5))), [
-    "not_an_integer",
-  ])
+  assert_eq(codes(integer.validate(@json.Json::number(3.5))), ["not_an_integer"])
   let any_file = must(file_schema())
   assert_eq(codes(any_file.validate(file_value("a", "text/plain", 0))), [])
   let typed = must(file_schema(types=["text/plain"]))

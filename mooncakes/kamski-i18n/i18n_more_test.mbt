@@ -1,10 +1,11 @@
 ///|
 test "IV-07 unsupported locale needs a declared formatter" {
   assert_true(
-    catalog(
-      default_locale="en",
-      dictionaries=[("en", [("a", "A")]), ("fr", [("a", "Un")])],
-    ) is Err(_),
+    catalog(default_locale="en", dictionaries=[
+      ("en", [("a", "A")]),
+      ("fr", [("a", "Un")]),
+    ])
+    is Err(_),
   )
   let french = must(
     formatter(
@@ -40,10 +41,7 @@ test "IV-07 unsupported locale needs a declared formatter" {
 ///|
 test "IV-08 negotiation: q order, q=0 exclusion, wildcard, bad entries" {
   let built = sample_catalog()
-  assert_eq(
-    built.negotiate(Some("ja;q=0.9,en;q=0.8")).to_string(),
-    "ja",
-  )
+  assert_eq(built.negotiate(Some("ja;q=0.9,en;q=0.8")).to_string(), "ja")
   assert_eq(built.negotiate(Some("en;q=0, ja;q=0.5")).to_string(), "ja")
   // Wildcard picks the default unless the default is excluded.
   assert_eq(built.negotiate(Some("*")).to_string(), "en")
@@ -59,10 +57,10 @@ test "IV-08 negotiation: q order, q=0 exclusion, wildcard, bad entries" {
   assert_eq(built.negotiate(None).to_string(), "en")
   // An ancestor range matches a declared descendant.
   let regional = must(
-    catalog(
-      default_locale="en",
-      dictionaries=[("en", [("a", "A")]), ("ja-JP", [("a", "あ")])],
-    ),
+    catalog(default_locale="en", dictionaries=[
+      ("en", [("a", "A")]),
+      ("ja-JP", [("a", "あ")]),
+    ]),
   )
   assert_eq(regional.negotiate(Some("ja")).to_string(), "ja-JP")
 }
@@ -72,10 +70,7 @@ test "IV-09 localized paths keep suffixes and split canonical prefixes only" {
   let paths = localized_paths(sample_catalog())
   assert_eq(must(paths.localize("/about", "en")), "/about")
   assert_eq(must(paths.localize("/about", "ja")), "/ja/about")
-  assert_eq(
-    must(paths.localize("/about?x=1#top", "ja")),
-    "/ja/about?x=1#top",
-  )
+  assert_eq(must(paths.localize("/about?x=1#top", "ja")), "/ja/about?x=1#top")
   assert_eq(must(paths.localize("/", "ja")), "/ja/")
   let (locale, rest) = must(paths.split("/ja/about?x=1"))
   assert_eq(locale.map(fn(l) { l.to_string() }), Some("ja"))
@@ -96,14 +91,11 @@ test "IV-10 hreflang alternates are absolute with x-default" {
   let paths = localized_paths(sample_catalog())
   let site = must(@core.SiteOrigin::parse("https://example.com"))
   let alternates = must(paths.hreflang_alternates(site, "/about"))
-  assert_eq(
-    alternates,
-    [
-      ("en", "https://example.com/about"),
-      ("ja", "https://example.com/ja/about"),
-      ("x-default", "https://example.com/about"),
-    ],
-  )
+  assert_eq(alternates, [
+    ("en", "https://example.com/about"),
+    ("ja", "https://example.com/ja/about"),
+    ("x-default", "https://example.com/about"),
+  ])
   let restricted = must(
     paths.hreflang_alternates(site, "/about", available=Some(["ja"])),
   )
@@ -129,7 +121,10 @@ test "simple format is not read as ICU, accessors generate typed code" {
     "Hi Ren, {count, plural, other {#}} stays literal",
   )
   let generated = must(
-    generate_accessors(sample_catalog(), [("items", "items"), ("hello", "hello")]),
+    generate_accessors(sample_catalog(), [
+      ("items", "items"),
+      ("hello", "hello"),
+    ]),
   )
   assert_true(generated.contains("pub fn items(count : Double)"))
   assert_true(generated.contains("pub fn hello(name : String)"))
@@ -138,19 +133,16 @@ test "simple format is not read as ICU, accessors generate typed code" {
   )
   // Validation messages override by issue code (V-03).
   let with_override = must(
-    catalog(
-      default_locale="en",
-      dictionaries=[
-        ("en", [("required", "{field} is needed")]),
-        ("ja", [("required", "{field} が必要です")]),
-      ],
-    ),
+    catalog(default_locale="en", dictionaries=[
+      ("en", [("required", "{field} is needed")]),
+      ("ja", [("required", "{field} が必要です")]),
+    ]),
   )
   assert_eq(
     must(
-      localized_validation_message(
-        with_override, "ja", "required", params=[("field", str("name"))],
-      ),
+      localized_validation_message(with_override, "ja", "required", params=[
+        ("field", str("name")),
+      ]),
     ),
     Some("name が必要です"),
   )
@@ -164,17 +156,19 @@ test "simple format is not read as ICU, accessors generate typed code" {
 test "builtin number, plural, date, and time boundaries" {
   let messages = [
     ("decimal", "{value, number, decimal}"),
-    ("rank", "{value, selectordinal, one {one} two {two} few {few} other {other}}"),
+    (
+      "rank", "{value, selectordinal, one {one} two {two} few {few} other {other}}",
+    ),
     ("items", "{value, plural, one {one} other {other}}"),
     ("day", "{value, date, short}"),
     ("clock", "{value, time, short}"),
     ("clock_seconds", "{value, time, medium}"),
   ]
   let built = must(
-    catalog(
-      default_locale="en",
-      dictionaries=[("en", messages), ("ja", messages)],
-    ),
+    catalog(default_locale="en", dictionaries=[
+      ("en", messages),
+      ("ja", messages),
+    ]),
   )
   let render = fn(locale, key, value) {
     must(built.format_message(locale, key, args=[("value", num(value))]))
@@ -186,22 +180,23 @@ test "builtin number, plural, date, and time boundaries" {
   assert_eq(render("en", "items", 1.0), "one")
   assert_eq(render("en", "items", 2.0), "other")
   assert_eq(render("ja", "items", 1.0), "other")
-  for (value, expected) in [
-    (1.0, "one"),
-    (2.0, "two"),
-    (3.0, "few"),
-    (4.0, "other"),
-    (11.0, "other"),
-    (12.0, "other"),
-    (13.0, "other"),
-    (21.0, "one"),
-    (22.0, "two"),
-    (23.0, "few"),
-    (111.0, "other"),
-    (121.0, "one"),
-    (1.5, "other"),
-    (-1.0, "other"),
-  ] {
+  for
+    (value, expected) in [
+      (1.0, "one"),
+      (2.0, "two"),
+      (3.0, "few"),
+      (4.0, "other"),
+      (11.0, "other"),
+      (12.0, "other"),
+      (13.0, "other"),
+      (21.0, "one"),
+      (22.0, "two"),
+      (23.0, "few"),
+      (111.0, "other"),
+      (121.0, "one"),
+      (1.5, "other"),
+      (-1.0, "other"),
+    ] {
     assert_eq(render("en", "rank", value), expected)
   }
   let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -248,7 +243,8 @@ test "builtin number, plural, date, and time boundaries" {
       default_locale="en",
       dictionaries=[("en", [("a", "A")]), ("fr-CA", [("a", "Un")])],
       formatters=[french],
-    ) is Ok(_),
+    )
+    is Ok(_),
   )
 }
 

@@ -29,10 +29,7 @@ pub fn serializer_max_depth() -> Int32 {
 ///|
 fn serializer_error(cause : String) -> @validation.DeclarationError {
   decl_error(
-    "invalid_props_value",
-    "props serializer",
-    cause,
-    "pass plain data, with a date or bigint only at the top level",
+    "invalid_props_value", "props serializer", cause, "pass plain data, with a date or bigint only at the top level",
   )
 }
 
@@ -70,10 +67,16 @@ fn valid_iso_date_value(text : String) -> Bool {
   text.length() > 19 &&
   @validation.is_valid_date(text[0:10].to_owned()) &&
   text.to_array()[10] == 'T' &&
-  (text.has_suffix("Z") ||
-    (text.length() >= 6 &&
-      (text.to_array()[text.length() - 6] == '+' ||
-        text.to_array()[text.length() - 6] == '-')))
+  (
+    text.has_suffix("Z") ||
+    (
+      text.length() >= 6 &&
+      (
+        text.to_array()[text.length() - 6] == '+' ||
+        text.to_array()[text.length() - 6] == '-'
+      )
+    )
+  )
 }
 
 ///|
@@ -117,7 +120,11 @@ fn value_to_json_inner(
           ),
         )
       } else if !valid_bigint(text) {
-        Err(serializer_error("bigint value \{text} is not a canonical decimal integer"))
+        Err(
+          serializer_error(
+            "bigint value \{text} is not a canonical decimal integer",
+          ),
+        )
       } else {
         Ok(
           @validation.json_object([
@@ -303,7 +310,8 @@ fn json_to_value_inner(
                         ),
                       )
                     }
-                  _ => Err(serializer_error("a tagged date needs a string value"))
+                  _ =>
+                    Err(serializer_error("a tagged date needs a string value"))
                 }
               }
             "bigint" =>
@@ -326,7 +334,9 @@ fn json_to_value_inner(
                       )
                     }
                   _ =>
-                    Err(serializer_error("a tagged bigint needs a string value"))
+                    Err(
+                      serializer_error("a tagged bigint needs a string value"),
+                    )
                 }
               }
             "object" =>
@@ -338,10 +348,7 @@ fn json_to_value_inner(
                 _ =>
                   Err(serializer_error("a tagged object needs an object value"))
               }
-            _ =>
-              Err(
-                serializer_error("unknown $kamski tag \{kind}"),
-              )
+            _ => Err(serializer_error("unknown $kamski tag \{kind}"))
           }
         }
         _ => decode_plain_object(json, depth)

@@ -179,13 +179,18 @@ fn date_argument_ms(
       } else if (chars[index] == '+' || chars[index] == '-') &&
         index + 6 == chars.length() &&
         chars[index + 3] == ':' {
-        match (
-          parse_fixed_int(text, index + 1, 2),
-          parse_fixed_int(text, index + 4, 2),
-        ) {
+        match
+          (
+            parse_fixed_int(text, index + 1, 2),
+            parse_fixed_int(text, index + 4, 2),
+          ) {
           (Some(h), Some(m)) if h <= 14L && m < 60L => {
             let magnitude = (h * 60L + m) * 60000L
-            if chars[index] == '+' { magnitude } else { -magnitude }
+            if chars[index] == '+' {
+              magnitude
+            } else {
+              -magnitude
+            }
           }
           _ => return Err(invalid)
         }
@@ -224,7 +229,9 @@ fn render_parts(
             match (formatter.number)(locale, value, DecimalStyle) {
               Ok(text) => Ok(text)
               Err(reason) =>
-                Err(render_error(location, reason, "fix the declared formatter"))
+                Err(
+                  render_error(location, reason, "fix the declared formatter"),
+                )
             }
           None => Ok("#")
         }
@@ -268,7 +275,9 @@ fn render_parts(
             match (formatter.number)(locale, value, style) {
               Ok(text) => Ok(text)
               Err(reason) =>
-                Err(render_error(location, reason, "fix the declared formatter"))
+                Err(
+                  render_error(location, reason, "fix the declared formatter"),
+                )
             }
         }
       DatePart(name, is_time, style) =>
@@ -279,7 +288,9 @@ fn render_parts(
             match render(locale, ms, style) {
               Ok(text) => Ok(text)
               Err(reason) =>
-                Err(render_error(location, reason, "fix the declared formatter"))
+                Err(
+                  render_error(location, reason, "fix the declared formatter"),
+                )
             }
           }
         }
@@ -296,7 +307,9 @@ fn render_parts(
                 CategorySelector(_) => false
               }
             })
-            let category = (formatter.plural_category)(locale, adjusted, ordinal)
+            let category = (formatter.plural_category)(
+              locale, adjusted, ordinal,
+            )
             let chosen = match exact {
               Some(option) => Some(option)
               None =>
@@ -320,7 +333,12 @@ fn render_parts(
             match chosen {
               Some((_, branch)) =>
                 render_parts(
-                  branch, args, formatter, locale, Some(adjusted), location,
+                  branch,
+                  args,
+                  formatter,
+                  locale,
+                  Some(adjusted),
+                  location,
                 )
               None =>
                 Err(

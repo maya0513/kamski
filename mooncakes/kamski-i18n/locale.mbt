@@ -56,7 +56,9 @@ pub fn Locale::parse(
     )
   }
   if language == "und" {
-    return Err(locale_error(text, "und names no language and cannot be formatted"))
+    return Err(
+      locale_error(text, "und names no language and cannot be formatted"),
+    )
   }
   let mut script : String? = None
   let mut region : String? = None
@@ -71,9 +73,13 @@ pub fn Locale::parse(
   }
   // Region: two letters or three digits.
   if index < subtags.length() &&
-    ((subtags[index].length() == 2 && all_alpha(subtags[index])) ||
-      (subtags[index].length() == 3 &&
-        subtags[index].all(fn(c) { c.is_ascii_digit() }))) {
+    (
+      (subtags[index].length() == 2 && all_alpha(subtags[index])) ||
+      (
+        subtags[index].length() == 3 &&
+        subtags[index].all(fn(c) { c.is_ascii_digit() })
+      )
+    ) {
     region = Some(subtags[index].to_upper())
     index += 1
   }
@@ -161,9 +167,9 @@ pub fn Locale::fallback_chain(self : Locale) -> Array[Locale] {
 /// (including itself). Negotiation and catalog fallback share this
 /// one definition of ancestry.
 pub fn Locale::has_ancestor(self : Locale, ancestor : Locale) -> Bool {
-  self.fallback_chain().any(fn(candidate) {
-    candidate.to_string() == ancestor.to_string()
-  })
+  self
+  .fallback_chain()
+  .any(fn(candidate) { candidate.to_string() == ancestor.to_string() })
 }
 
 ///|
@@ -188,16 +194,16 @@ pub fn Locale::direction(self : Locale) -> TextDirection {
   match self.script {
     Some(script) =>
       if [
-        "Arab", "Hebr", "Thaa", "Nkoo", "Syrc", "Samr", "Mand", "Adlm",
-        "Rohg",
-      ].contains(script) {
+          "Arab", "Hebr", "Thaa", "Nkoo", "Syrc", "Samr", "Mand", "Adlm", "Rohg",
+        ].contains(script) {
         RightToLeft
       } else {
         LeftToRight
       }
     None =>
-      if ["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]
-        .contains(self.language) {
+      if ["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"].contains(
+          self.language,
+        ) {
         RightToLeft
       } else {
         LeftToRight

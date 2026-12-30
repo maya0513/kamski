@@ -2,7 +2,10 @@
 fn MessageParser::parse_plural_options(
   self : MessageParser,
   ordinal : Bool,
-) -> Result[(Double, Array[(PluralSelector, Array[MessagePart])]), @validation.DeclarationError] {
+) -> Result[
+  (Double, Array[(PluralSelector, Array[MessagePart])]),
+  @validation.DeclarationError,
+] {
   let mut offset = 0.0
   let options : Array[(PluralSelector, Array[MessagePart])] = []
   let mut seen_other = false
@@ -23,14 +26,18 @@ fn MessageParser::parse_plural_options(
         self.pos += 1
       }
       while self.pos < self.chars.length() &&
-        (self.chars[self.pos].is_ascii_digit() || self.chars[self.pos] == '.') {
+            (
+              self.chars[self.pos].is_ascii_digit() ||
+              self.chars[self.pos] == '.'
+            ) {
         self.pos += 1
       }
       let text = String::from_array(self.chars[start:self.pos])
       let negative = text.has_prefix("-")
       match parse_decimal(if negative { text[1:].to_owned() } else { text }) {
         Some(value) => ExactSelector(if negative { -value } else { value })
-        None => return Err(self.error("exact selector =\{text} is not a number"))
+        None =>
+          return Err(self.error("exact selector =\{text} is not a number"))
       }
     } else {
       let word = self.read_word()

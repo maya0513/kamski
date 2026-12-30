@@ -331,7 +331,10 @@ async test "absolute cap ends a session whose record expiry is later" {
     .read(request_with_cookies(grant.set_cookies), 10000L)
     .unwrap()
   assert_true(capped.session is None)
-  assert_eq(@stores.SessionStore::read(store, grant.session.id, 10000L).unwrap(), None)
+  assert_eq(
+    @stores.SessionStore::read(store, grant.session.id, 10000L).unwrap(),
+    None,
+  )
 }
 
 ///|

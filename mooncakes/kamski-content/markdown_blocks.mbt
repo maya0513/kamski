@@ -8,10 +8,7 @@ fn heading_level(line : String) -> Int32 {
   while level < chars.length() && chars[level] == '#' {
     level += 1
   }
-  if level >= 1 &&
-    level <= 6 &&
-    level < chars.length() &&
-    chars[level] == ' ' {
+  if level >= 1 && level <= 6 && level < chars.length() && chars[level] == ' ' {
     level
   } else {
     0
@@ -22,8 +19,8 @@ fn heading_level(line : String) -> Int32 {
 fn is_hr(line : String) -> Bool {
   let trimmed = trim_ws(line)
   ["---", "***", "___"].contains(trimmed) ||
-  ((trimmed.length() > 3 && trimmed.all(fn(c) { c == '-' })) ||
-    (trimmed.length() > 3 && trimmed.all(fn(c) { c == '*' })))
+  (trimmed.length() > 3 && trimmed.all(fn(c) { c == '-' })) ||
+  (trimmed.length() > 3 && trimmed.all(fn(c) { c == '*' }))
 }
 
 ///|
@@ -112,10 +109,9 @@ pub fn render_markdown(body : String, allow_raw_html~ : Bool = false) -> String 
     if trimmed.has_prefix("[^") {
       match trimmed.find("]:") {
         Some(at) if at > 2 => {
-          footnote_defs.push((
-            trimmed[2:at].to_owned(),
-            trim_ws(trimmed[at + 2:].to_owned()),
-          ))
+          footnote_defs.push(
+            (trimmed[2:at].to_owned(), trim_ws(trimmed[at + 2:].to_owned())),
+          )
           continue
         }
         _ => ()
@@ -151,16 +147,18 @@ pub fn render_markdown(body : String, allow_raw_html~ : Bool = false) -> String 
         " class=\"language-" + escape_attr(language) + "\""
       }
       out.push(
-        "<pre><code" + class + ">" + escape_text(code.join("\n")) + "\n</code></pre>",
+        "<pre><code" +
+        class +
+        ">" +
+        escape_text(code.join("\n")) +
+        "\n</code></pre>",
       )
       continue
     }
     let level = heading_level(trimmed)
     if level > 0 {
       let text = trim_ws(trimmed[level:].to_owned())
-      out.push(
-        "<h\{level}>" + render_inline(text, state) + "</h\{level}>",
-      )
+      out.push("<h\{level}>" + render_inline(text, state) + "</h\{level}>")
       i += 1
       continue
     }
@@ -192,8 +190,8 @@ pub fn render_markdown(body : String, allow_raw_html~ : Bool = false) -> String 
       i += 2
       let rows : Array[Array[String]] = []
       while i < kept.length() &&
-        !trim_ws(kept[i]).is_empty() &&
-        kept[i].contains("|") {
+            !trim_ws(kept[i]).is_empty() &&
+            kept[i].contains("|") {
         rows.push(table_cells(kept[i]))
         i += 1
       }
@@ -216,20 +214,20 @@ pub fn render_markdown(body : String, allow_raw_html~ : Bool = false) -> String 
         .map(fn(row) {
           "<tr>" +
           row
-            .mapi(fn(index, cell) {
-              let align = if index < alignments.length() {
-                alignments[index]
-              } else {
-                ""
-              }
-              let attr = if align.is_empty() {
-                ""
-              } else {
-                " style=\"text-align:" + align + "\""
-              }
-              "<td" + attr + ">" + render_inline(cell, state) + "</td>"
-            })
-            .join("") +
+          .mapi(fn(index, cell) {
+            let align = if index < alignments.length() {
+              alignments[index]
+            } else {
+              ""
+            }
+            let attr = if align.is_empty() {
+              ""
+            } else {
+              " style=\"text-align:" + align + "\""
+            }
+            "<td" + attr + ">" + render_inline(cell, state) + "</td>"
+          })
+          .join("") +
           "</tr>"
         })
         .join("")

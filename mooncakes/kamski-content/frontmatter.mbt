@@ -41,9 +41,7 @@ pub fn split_frontmatter(
   }
   Err(
     decl_error(
-      "invalid_frontmatter",
-      "frontmatter",
-      "the frontmatter block is not terminated",
+      "invalid_frontmatter", "frontmatter", "the frontmatter block is not terminated",
       "close the block with a --- line",
     ),
   )
@@ -64,9 +62,7 @@ pub fn yaml_to_json(
       } else {
         Err(
           decl_error(
-            "invalid_frontmatter",
-            "frontmatter",
-            "a non-finite float (.inf or .nan) cannot be a content value",
+            "invalid_frontmatter", "frontmatter", "a non-finite float (.inf or .nan) cannot be a content value",
             "write a finite number or a quoted string",
           ),
         )
@@ -105,9 +101,7 @@ pub fn yaml_to_json(
           _ =>
             return Err(
               decl_error(
-                "invalid_frontmatter",
-                "frontmatter",
-                "a mapping key is not a string",
+                "invalid_frontmatter", "frontmatter", "a mapping key is not a string",
                 "use string keys in frontmatter",
               ),
             )
@@ -173,8 +167,18 @@ pub fn yaml_scalar_to_json(
     "" | "~" | "null" | "Null" | "NULL" => Ok(@json.Json::null())
     "true" | "True" | "TRUE" => Ok(@json.Json::boolean(true))
     "false" | "False" | "FALSE" => Ok(@json.Json::boolean(false))
-    ".inf" | ".Inf" | ".INF" | "-.inf" | "-.Inf" | "-.INF" | "+.inf" |
-    "+.Inf" | "+.INF" | ".nan" | ".NaN" | ".NAN" =>
+    ".inf"
+    | ".Inf"
+    | ".INF"
+    | "-.inf"
+    | "-.Inf"
+    | "-.INF"
+    | "+.inf"
+    | "+.Inf"
+    | "+.INF"
+    | ".nan"
+    | ".NaN"
+    | ".NAN" =>
       Err(
         decl_error(
           "invalid_frontmatter",
@@ -279,9 +283,7 @@ pub fn frontmatter_data(
             _ =>
               Err(
                 decl_error(
-                  "invalid_frontmatter",
-                  "frontmatter",
-                  "the frontmatter block is not a mapping",
+                  "invalid_frontmatter", "frontmatter", "the frontmatter block is not a mapping",
                   "declare frontmatter as key/value pairs",
                 ),
               )

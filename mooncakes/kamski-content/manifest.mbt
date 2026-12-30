@@ -12,12 +12,7 @@ fn manifest_entry_order(a : Entry, b : Entry) -> Int32 {
     (None, Some(_)) => -1
     (Some(_), None) => 1
     (Some(x), Some(y)) if x != y => if x < y { -1 } else { 1 }
-    _ =>
-      if a.id != b.id {
-        if a.id < b.id { -1 } else { 1 }
-      } else {
-        0
-      }
+    _ => if a.id != b.id { if a.id < b.id { -1 } else { 1 } } else { 0 }
   }
 }
 
@@ -69,10 +64,7 @@ pub fn ContentStore::to_manifest(self : ContentStore) -> @json.Json {
 ///|
 fn manifest_error(cause : String) -> @validation.DeclarationError {
   decl_error(
-    "invalid_manifest",
-    "content manifest",
-    cause,
-    "regenerate the manifest from the content store",
+    "invalid_manifest", "content manifest", cause, "regenerate the manifest from the content store",
   )
 }
 
@@ -117,9 +109,7 @@ pub fn content_store_from_manifest(
         return Err(manifest_error("unknown manifest entry key \{key}"))
       }
     }
-    let collection_name = json_string(
-      @validation.json_field(raw, "collection"),
-    )
+    let collection_name = json_string(@validation.json_field(raw, "collection"))
     let id = json_string(@validation.json_field(raw, "id"))
     let (collection_name, id) = match (collection_name, id) {
       (Some(name), Some(id)) => (name, id)
@@ -131,18 +121,26 @@ pub fn content_store_from_manifest(
     let locale = match @validation.json_field(raw, "locale") {
       Some(@json.Json::String(tag)) => Some(tag)
       Some(@json.Json::Null) => None
-      _ => return Err(manifest_error("a manifest entry locale is not a string or null"))
+      _ =>
+        return Err(
+          manifest_error("a manifest entry locale is not a string or null"),
+        )
     }
     let body = match @validation.json_field(raw, "body") {
       Some(@json.Json::String(text)) => Some(text)
       Some(@json.Json::Null) => None
-      _ => return Err(manifest_error("a manifest entry body is not a string or null"))
+      _ =>
+        return Err(
+          manifest_error("a manifest entry body is not a string or null"),
+        )
     }
     let data = match @validation.json_field(raw, "data") {
       Some(data) => data
       None => return Err(manifest_error("a manifest entry has no data"))
     }
-    inputs.push(entry_input(collection=collection_name, id~, locale~, data~, body~))
+    inputs.push(
+      entry_input(collection=collection_name, id~, locale~, data~, body~),
+    )
   }
   content_store(collections~, entries=inputs, default_locale~)
 }

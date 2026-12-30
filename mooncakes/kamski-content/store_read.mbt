@@ -1,7 +1,5 @@
 ///|
-pub fn ContentStore::collections(
-  self : ContentStore,
-) -> Array[CollectionDecl] {
+pub fn ContentStore::collections(self : ContentStore) -> Array[CollectionDecl] {
   self.collections.copy()
 }
 
@@ -101,17 +99,14 @@ pub fn ContentStore::get(
             Ok(parsed) => parsed.to_string()
             Err(error) => return Err(error)
           }
-          match
-            find_in(versions, fn(entry) { entry.locale == Some(wanted) }) {
+          match find_in(versions, fn(entry) { entry.locale == Some(wanted) }) {
             Some(entry) => return Ok(Some(entry))
             None => ()
           }
           match self.default_locale {
             Some(fallback) =>
               Ok(
-                find_in(versions, fn(entry) {
-                  entry.locale == Some(fallback)
-                }),
+                find_in(versions, fn(entry) { entry.locale == Some(fallback) }),
               )
             None => Ok(None)
           }
@@ -120,9 +115,7 @@ pub fn ContentStore::get(
           match self.default_locale {
             Some(fallback) =>
               match
-                find_in(versions, fn(entry) {
-                  entry.locale == Some(fallback)
-                }) {
+                find_in(versions, fn(entry) { entry.locale == Some(fallback) }) {
                 Some(entry) => Ok(Some(entry))
                 None => Ok(Some(versions[0]))
               }
@@ -199,9 +192,7 @@ pub fn ContentStore::resolve_reference(
       Some(found) => Some(found)
       None =>
         match
-          find_in(candidates, fn(candidate) {
-            candidate.locale == entry.locale
-          }) {
+          find_in(candidates, fn(candidate) { candidate.locale == entry.locale }) {
           Some(found) => Some(found)
           None =>
             find_in(candidates, fn(candidate) {

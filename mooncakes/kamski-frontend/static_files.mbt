@@ -75,9 +75,7 @@ pub fn static_resolver(
   if max_cache_bytes <= 0L || max_asset_bytes <= 0L {
     return Err(
       decl_error(
-        "invalid_static_resolver",
-        "static files",
-        "cache and asset byte caps must be positive",
+        "invalid_static_resolver", "static files", "cache and asset byte caps must be positive",
         "declare positive byte caps",
       ),
     )
@@ -106,9 +104,7 @@ fn check_header_rule(
     rule.pattern.any(fn(c) { c.is_control() || c == ' ' }) {
     return Err(
       decl_error(
-        "invalid_static_rule",
-        location,
-        "the pattern is not an absolute path or splat pattern",
+        "invalid_static_rule", location, "the pattern is not an absolute path or splat pattern",
         "declare a pattern like /assets/* or /robots.txt",
       ),
     )
@@ -117,9 +113,7 @@ fn check_header_rule(
   if rule.pattern.contains("*") && !splat {
     return Err(
       decl_error(
-        "invalid_static_rule",
-        location,
-        "a splat is only allowed as the final /*",
+        "invalid_static_rule", location, "a splat is only allowed as the final /*",
         "declare the pattern as a path prefix plus /*",
       ),
     )
@@ -149,9 +143,7 @@ fn check_header_rule(
     if value.contains(":splat") && !splat {
       return Err(
         decl_error(
-          "invalid_static_rule",
-          location,
-          "the :splat placeholder needs a splat pattern",
+          "invalid_static_rule", location, "the :splat placeholder needs a splat pattern",
           "add /* to the pattern or remove the placeholder",
         ),
       )
@@ -256,6 +248,5 @@ fn hashed_asset_name(path : String) -> Bool {
     return false
   }
   let hash = parts[parts.length() - 2]
-  hash.length() >= 8 &&
-  hash.all(fn(c) { c.is_ascii_hexdigit() })
+  hash.length() >= 8 && hash.all(fn(c) { c.is_ascii_hexdigit() })
 }

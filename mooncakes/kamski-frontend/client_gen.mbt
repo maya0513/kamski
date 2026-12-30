@@ -6,18 +6,12 @@
 /// {body, headers}; declared error statuses throw DeclaredApiError
 /// with the typed body and declared headers, other failures throw
 /// ApiError. SSE, socket, and webhook endpoints are refused by kind.
-fn declaration_string(
-  declaration : @json.Json,
-  key : String,
-) -> String {
+fn declaration_string(declaration : @json.Json, key : String) -> String {
   json_string(@validation.json_field(declaration, key)).unwrap_or("")
 }
 
 ///|
-fn declaration_number(
-  declaration : @json.Json,
-  key : String,
-) -> Int32 {
+fn declaration_number(declaration : @json.Json, key : String) -> Int32 {
   match @validation.json_field(declaration, key) {
     Some(@json.Json::Number(value, ..)) => value.to_int()
     _ => 0
@@ -35,9 +29,7 @@ fn auth_provides(declaration : @json.Json, capability : String) -> Bool {
       items.any(fn(requirement) {
         match @validation.json_field(requirement, "provides") {
           Some(@json.Json::Array(provides)) =>
-            provides.any(fn(entry) {
-              entry == @json.Json::string(capability)
-            })
+            provides.any(fn(entry) { entry == @json.Json::string(capability) })
           _ => false
         }
       })
@@ -99,20 +91,19 @@ fn generate_endpoint(
   let method = declaration_string(declaration, "method")
   let path = declaration_string(declaration, "path")
   let status = declaration_number(declaration, "status")
-  let input = @validation.json_field(declaration, "input")
-    .unwrap_or(@json.Json::null())
+  let input = @validation.json_field(declaration, "input").unwrap_or(
+    @json.Json::null(),
+  )
   let body_kind = declaration_string(input, "bodyKind")
-  let output = @validation.json_field(declaration, "output")
-    .unwrap_or(@json.Json::null())
+  let output = @validation.json_field(declaration, "output").unwrap_or(
+    @json.Json::null(),
+  )
   let output_kind = declaration_string(output, "kind")
   let errors = match @validation.json_field(declaration, "errors") {
     Some(@json.Json::Array(items)) => items
     _ => []
   }
-  let response_headers = @validation.json_field(
-    declaration,
-    "responseHeaders",
-  )
+  let response_headers = @validation.json_field(declaration, "responseHeaders")
   // Input type: only the positions the declaration carries.
   let input_parts : Array[String] = []
   for position in ["params", "query", "headers"] {
@@ -124,8 +115,7 @@ fn generate_endpoint(
   }
   if body_kind != "none" {
     input_parts.push(
-      "body: " +
-      description_or_unknown(@validation.json_field(input, "body")),
+      "body: " + description_or_unknown(@validation.json_field(input, "body")),
     )
   }
   let input_type = if input_parts.is_empty() {
@@ -163,9 +153,7 @@ fn generate_endpoint(
       )
     } else if segment.has_prefix("[") && segment.has_suffix("]") {
       let param = segment[1:segment.length() - 1].to_owned()
-      path_parts.push(
-        "encodeURIComponent(String(input.params." + param + "))",
-      )
+      path_parts.push("encodeURIComponent(String(input.params." + param + "))")
     } else if !segment.is_empty() {
       path_parts.push(@json.Json::string(segment).stringify())
     }
@@ -215,9 +203,9 @@ fn generate_endpoint(
   let credentials = match @validation.json_field(declaration, "cors") {
     Some(cors) =>
       if (match @validation.json_field(cors, "credentials") {
-        Some(@json.Json::True) => true
-        _ => false
-      }) {
+          Some(@json.Json::True) => true
+          _ => false
+        }) {
         "include"
       } else {
         "omit"
@@ -229,9 +217,7 @@ fn generate_endpoint(
   lines.push("    headers,")
   lines.push("    credentials: \"" + credentials + "\",")
   match body_kind {
-    "json" => {
-      lines.push("    body: JSON.stringify(input.body),")
-    }
+    "json" => lines.push("    body: JSON.stringify(input.body),")
     "form" => {
       lines.push("  };")
       lines.push("  const form = new URLSearchParams();")
@@ -260,9 +246,7 @@ fn generate_endpoint(
       lines.push("  }")
       lines.push("  init.body = form;")
     }
-    "text" => {
-      lines.push("    body: String(input.body),")
-    }
+    "text" => lines.push("    body: String(input.body),")
     _ => ()
   }
   if body_kind == "json" {
@@ -271,9 +255,7 @@ fn generate_endpoint(
   } else if body_kind != "form" && body_kind != "multipart" {
     lines.push("  };")
   }
-  lines.push(
-    "  const response = await (options.fetch ?? fetch)(url, init);",
-  )
+  lines.push("  const response = await (options.fetch ?? fetch)(url, init);")
   for error in errors {
     let error_status = declaration_number(error, "status")
     lines.push("  if (response.status === \{error_status}) {")
@@ -330,9 +312,7 @@ pub fn generate_client(
     _ =>
       return Err(
         decl_error(
-          "invalid_client_generation",
-          "generated client",
-          "declarations are not an array",
+          "invalid_client_generation", "generated client", "declarations are not an array",
           "pass backend declaration introspection",
         ),
       )

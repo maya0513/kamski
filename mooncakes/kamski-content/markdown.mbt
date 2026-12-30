@@ -15,9 +15,7 @@
 /// other scheme is neutralized, named or not.
 fn safe_destination(raw : String) -> String {
   let trimmed = trim_ws(raw)
-  let compact = trimmed
-    .to_array()
-    .filter(fn(c) { !c.is_control() && c != ' ' })
+  let compact = trimmed.to_array().filter(fn(c) { !c.is_control() && c != ' ' })
   let text = String::from_array(compact[:])
   match text.find(":") {
     None => trimmed
@@ -74,9 +72,7 @@ fn render_inline(text : String, state : InlineState) -> String {
       }
       if j < chars.length() {
         out.push(
-          "<code>" +
-          escape_text(String::from_array(chars[i + 1:j])) +
-          "</code>",
+          "<code>" + escape_text(String::from_array(chars[i + 1:j])) + "</code>",
         )
         i = j + 1
         continue
@@ -194,9 +190,7 @@ fn render_inline(text : String, state : InlineState) -> String {
       }
       if j < chars.length() && j > i + 1 {
         if state.allow_raw_html {
-          out.push(
-            neutralize_raw_html(String::from_array(chars[i:j + 1])),
-          )
+          out.push(neutralize_raw_html(String::from_array(chars[i:j + 1])))
         }
         i = j + 1
         continue
@@ -211,10 +205,7 @@ fn render_inline(text : String, state : InlineState) -> String {
 ///|
 /// Parses [label](destination "title") starting at the '['.
 /// Returns label, destination, and the index past the closing paren.
-fn parse_link(
-  chars : Array[Char],
-  start : Int32,
-) -> (String, String, Int32)? {
+fn parse_link(chars : Array[Char], start : Int32) -> (String, String, Int32)? {
   let mut depth = 0
   let mut close = -1
   let mut i = start

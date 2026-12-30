@@ -6,9 +6,7 @@ pub(all) struct StaticPath {
 }
 
 ///|
-pub fn static_path(
-  params : Array[(String, @core.ParamValue)],
-) -> StaticPath {
+pub fn static_path(params : Array[(String, @core.ParamValue)]) -> StaticPath {
   { params: params.copy(), }
 }
 
@@ -90,8 +88,7 @@ pub fn page_decl(
   if !combination_ok {
     return Err(
       page_error(
-        path,
-        "this render and navigation combination is not declarable: static and server pages navigate by document or swap, client pages by document or spa",
+        path, "this render and navigation combination is not declarable: static and server pages navigate by document or swap, client pages by document or spa",
         "change the render mode or the navigation mode",
       ),
     )
@@ -101,8 +98,7 @@ pub fn page_decl(
       if cache is Some(_) {
         return Err(
           page_error(
-            path,
-            "a page cache on a static page is inert: static pages are generated, not cached",
+            path, "a page cache on a static page is inert: static pages are generated, not cached",
             "remove the cache declaration or make the page server-rendered",
           ),
         )
@@ -110,9 +106,7 @@ pub fn page_decl(
       if client_script is Some(_) {
         return Err(
           page_error(
-            path,
-            "a client script on a static page is inert",
-            "remove client_script or make the page client-rendered",
+            path, "a client script on a static page is inert", "remove client_script or make the page client-rendered",
           ),
         )
       }
@@ -120,8 +114,7 @@ pub fn page_decl(
       if has_params && static_paths is None {
         return Err(
           page_error(
-            path,
-            "a parameterized static page needs static_paths to enumerate",
+            path, "a parameterized static page needs static_paths to enumerate",
             "declare static_paths with every concrete param set",
           ),
         )
@@ -129,9 +122,7 @@ pub fn page_decl(
       if !has_params && static_paths is Some(_) {
         return Err(
           page_error(
-            path,
-            "static_paths on a parameterless static page is inert",
-            "remove static_paths",
+            path, "static_paths on a parameterless static page is inert", "remove static_paths",
           ),
         )
       }
@@ -140,17 +131,14 @@ pub fn page_decl(
       if static_paths is Some(_) {
         return Err(
           page_error(
-            path,
-            "static_paths belongs to static pages only",
-            "remove static_paths or make the page static",
+            path, "static_paths belongs to static pages only", "remove static_paths or make the page static",
           ),
         )
       }
       if client_script is Some(_) {
         return Err(
           page_error(
-            path,
-            "a client script on a server page is inert; islands carry their own assets",
+            path, "a client script on a server page is inert; islands carry their own assets",
             "remove client_script or make the page client-rendered",
           ),
         )
@@ -160,18 +148,14 @@ pub fn page_decl(
       if cache is Some(_) {
         return Err(
           page_error(
-            path,
-            "a page cache belongs to server pages only",
-            "remove the cache declaration",
+            path, "a page cache belongs to server pages only", "remove the cache declaration",
           ),
         )
       }
       if static_paths is Some(_) {
         return Err(
           page_error(
-            path,
-            "static_paths belongs to static pages only",
-            "remove static_paths",
+            path, "static_paths belongs to static pages only", "remove static_paths",
           ),
         )
       }
@@ -179,13 +163,13 @@ pub fn page_decl(
         None =>
           return Err(
             page_error(
-              path,
-              "a client page needs its client script; the server renders only the shell and initial props",
+              path, "a client page needs its client script; the server renders only the shell and initial props",
               "declare client_script as the script path",
             ),
           )
         Some(script) =>
-          if !script.has_prefix("/") || script.has_prefix("//") ||
+          if !script.has_prefix("/") ||
+            script.has_prefix("//") ||
             script.any(fn(c) { c.is_control() || c == ' ' }) {
             return Err(
               page_error(
@@ -296,11 +280,7 @@ pub fn layout_decl(
       ),
     )
   }
-  Ok({
-    id,
-    head: head.unwrap_or(must_head()),
-    wrap,
-  })
+  Ok({ id, head: head.unwrap_or(must_head()), wrap, })
 }
 
 ///|
@@ -357,14 +337,14 @@ pub fn error_page_decl(
 /// with the same shape collide whatever their param names (F-02).
 fn pattern_shape(source : String) -> String {
   split_char(source, '/')
-    .map(fn(segment) {
-      if segment.has_prefix("[...") {
-        "[...]"
-      } else if segment.has_prefix("[") {
-        "[]"
-      } else {
-        segment
-      }
-    })
-    .join("/")
+  .map(fn(segment) {
+    if segment.has_prefix("[...") {
+      "[...]"
+    } else if segment.has_prefix("[") {
+      "[]"
+    } else {
+      segment
+    }
+  })
+  .join("/")
 }

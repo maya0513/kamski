@@ -26,14 +26,16 @@ fn request_mode(request : @core.Request) -> RequestMode {
 fn mode_headers(mode : RequestMode, full : Bool) -> Array[(String, String)] {
   match mode {
     DocumentMode => []
-    SwapMode => [
-      ("x-kamski-swap", if full { "full" } else { "fragment" }),
-      ("vary", "x-kamski-swap, x-kamski-layout"),
-    ]
-    SpaMode => [
-      ("x-kamski-spa", if full { "full" } else { "spa" }),
-      ("vary", "x-kamski-spa"),
-    ]
+    SwapMode =>
+      [
+        ("x-kamski-swap", if full { "full" } else { "fragment" }),
+        ("vary", "x-kamski-swap, x-kamski-layout"),
+      ]
+    SpaMode =>
+      [
+        ("x-kamski-spa", if full { "full" } else { "spa" }),
+        ("vary", "x-kamski-spa"),
+      ]
   }
 }
 
@@ -42,8 +44,12 @@ fn valid_nonce(nonce : String) -> Bool {
   !nonce.is_empty() &&
   nonce.length() <= 128 &&
   nonce.all(fn(c) {
-    (c.is_ascii_alphabetic() || c.is_ascii_digit()) || c == '+' || c == '/' || c == '=' ||
-    c == '-' || c == '_'
+    (c.is_ascii_alphabetic() || c.is_ascii_digit()) ||
+    c == '+' ||
+    c == '/' ||
+    c == '=' ||
+    c == '-' ||
+    c == '_'
   })
 }
 
@@ -71,9 +77,7 @@ async fn Frontend::dispatch_inner(
   let mode = request_mode(request)
   let nonce = match self.nonce_source {
     Some(source) => {
-      let minted = source() catch {
-        _ => return plain_error_response(500)
-      }
+      let minted = source() catch { _ => return plain_error_response(500) }
       if !valid_nonce(minted) {
         return plain_error_response(500)
       }
@@ -81,12 +85,8 @@ async fn Frontend::dispatch_inner(
     }
     None => None
   }
-  if request.method != @core.Method::Get &&
-    request.method != @core.Method::Head {
-    return append_headers(
-      plain_error_response(404),
-      mode_headers(mode, true),
-    )
+  if request.method != @core.Method::Get && request.method != @core.Method::Head {
+    return append_headers(plain_error_response(404), mode_headers(mode, true))
   }
   let table : @core.Router[PageDecl] = @core.Router::new()
   for page in self.pages {
@@ -96,7 +96,11 @@ async fn Frontend::dispatch_inner(
     Some(pair) => pair
     None =>
       return error_response(
-        self, 404, request.path, nonce, mode_headers(mode, true),
+        self,
+        404,
+        request.path,
+        nonce,
+        mode_headers(mode, true),
       )
   }
   let params = route_match.params()
@@ -117,7 +121,9 @@ async fn Frontend::dispatch_inner(
       Ok(Some(cached)) => {
         let headers = cached.headers.copy()
         let age_seconds = (context.now_ms - cached.stored_at_ms) / 1000L
-        headers.push(("age", "\{if age_seconds < 0L { 0L } else { age_seconds }}"))
+        headers.push(
+          ("age", "\{if age_seconds < 0L { 0L } else { age_seconds }}"),
+        )
         headers.push(("x-kamski-cache", "hit"))
         match
           @core.Response::new(
@@ -139,7 +145,11 @@ async fn Frontend::dispatch_inner(
       match mode {
         DocumentMode =>
           return error_response(
-            self, 404, request.path, nonce, mode_headers(mode, true),
+            self,
+            404,
+            request.path,
+            nonce,
+            mode_headers(mode, true),
           )
         SwapMode | SpaMode =>
           return append_headers(
@@ -152,7 +162,11 @@ async fn Frontend::dispatch_inner(
         location.is_empty() ||
         location.any(fn(c) { c.is_control() }) {
         return error_response(
-          self, 500, request.path, nonce, mode_headers(mode, true),
+          self,
+          500,
+          request.path,
+          nonce,
+          mode_headers(mode, true),
         )
       }
       match
@@ -165,13 +179,21 @@ async fn Frontend::dispatch_inner(
           return append_headers(response, mode_headers(mode, true))
         Err(_) =>
           return error_response(
-            self, 500, request.path, nonce, mode_headers(mode, true),
+            self,
+            500,
+            request.path,
+            nonce,
+            mode_headers(mode, true),
           )
       }
     }
     LoadFailed(_) =>
       return error_response(
-        self, 500, request.path, nonce, mode_headers(mode, true),
+        self,
+        500,
+        request.path,
+        nonce,
+        mode_headers(mode, true),
       )
   }
   // Snapshot tag generations after load, before render (S-09).
@@ -183,7 +205,11 @@ async fn Frontend::dispatch_inner(
       Ok(expanded) => tags = expanded
       Err(_) =>
         return error_response(
-          self, 500, request.path, nonce, mode_headers(mode, true),
+          self,
+          500,
+          request.path,
+          nonce,
+          mode_headers(mode, true),
         )
     }
     match self.cache.unwrap().snapshot(tags) {
@@ -195,7 +221,11 @@ async fn Frontend::dispatch_inner(
     Ok(rendered) => rendered
     Err(_) =>
       return error_response(
-        self, 500, request.path, nonce, mode_headers(mode, true),
+        self,
+        500,
+        request.path,
+        nonce,
+        mode_headers(mode, true),
       )
   }
   // Spa protocol: JSON for a spa-declared client page only.
@@ -212,9 +242,7 @@ async fn Frontend::dispatch_inner(
       ),
       (
         "layout",
-        @json.Json::array(
-          page.layouts.map(fn(id) { @json.Json::string(id) }),
-        ),
+        @json.Json::array(page.layouts.map(fn(id) { @json.Json::string(id) })),
       ),
       ("path", @json.Json::string(request.path)),
     ])
@@ -232,7 +260,11 @@ async fn Frontend::dispatch_inner(
         Ok(tags) => tags
         Err(_) =>
           return error_response(
-            self, 500, request.path, nonce, mode_headers(mode, true),
+            self,
+            500,
+            request.path,
+            nonce,
+            mode_headers(mode, true),
           )
       }
       let fragment = "<template data-kamski-swap-head>" +
@@ -241,19 +273,26 @@ async fn Frontend::dispatch_inner(
         render_html_with_nonce(rendered.content, nonce) +
         assets
       let headers = mode_headers(mode, false)
-      return html_response(
-        self, 200, fragment, page.layouts, nonce, headers,
-      )
+      return html_response(self, 200, fragment, page.layouts, nonce, headers)
     }
   }
   let document = match
     assemble_document(
-      self, Some(page), rendered.head, rendered.wrapped, Some(props), nonce,
+      self,
+      Some(page),
+      rendered.head,
+      rendered.wrapped,
+      Some(props),
+      nonce,
     ) {
     Ok(document) => document
     Err(_) =>
       return error_response(
-        self, 500, request.path, nonce, mode_headers(mode, true),
+        self,
+        500,
+        request.path,
+        nonce,
+        mode_headers(mode, true),
       )
   }
   let response = html_response(
@@ -267,7 +306,8 @@ async fn Frontend::dispatch_inner(
   // Store only eligible document responses; a nonce response never
   // reaches here with cache_active, and cache_storable refuses it
   // again at the storage seam (F-36).
-  if cache_active && snapshot is Some(_) &&
+  if cache_active &&
+    snapshot is Some(_) &&
     cache_storable(response, nonce is Some(_)) {
     let decl = cache_decl.unwrap()
     let cached : CachedPage = {
@@ -278,7 +318,9 @@ async fn Frontend::dispatch_inner(
       ttl_ms: decl.ttl_ms,
       tags,
     }
-    let _ = self.cache.unwrap().put(key, cached, snapshot.unwrap(), context.now_ms)
+    let _ = self.cache
+      .unwrap()
+      .put(key, cached, snapshot.unwrap(), context.now_ms)
   }
   response
 }

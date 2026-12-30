@@ -55,8 +55,8 @@ pub fn fragment(children : Array[Html]) -> Html {
 ///|
 fn void_elements() -> Array[String] {
   [
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
-    "meta", "param", "source", "track", "wbr",
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+    "source", "track", "wbr",
   ]
 }
 
@@ -65,9 +65,7 @@ fn valid_tag_name(tag : String) -> Bool {
   let chars = tag.to_array()
   !chars.is_empty() &&
   chars[0].is_ascii_lowercase() &&
-  chars.all(fn(c) {
-    c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'
-  })
+  chars.all(fn(c) { c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' })
 }
 
 ///|
@@ -170,17 +168,13 @@ fn render_html_with_nonce(html : Html, nonce : String?) -> String {
     TextNode(value) => escape_text(value)
     RawTrusted(markup) => markup
     Fragment(children) =>
-      children
-        .map(fn(child) { render_html_with_nonce(child, nonce) })
-        .join("")
+      children.map(fn(child) { render_html_with_nonce(child, nonce) }).join("")
     Element(tag, attrs, children) => {
       let rendered_attrs = attrs
         .filter_map(fn(attribute) {
           match attribute.value {
             AttrText(value) =>
-              Some(
-                " " + attribute.name + "=\"" + escape_attr(value) + "\"",
-              )
+              Some(" " + attribute.name + "=\"" + escape_attr(value) + "\"")
             AttrBool(true) => Some(" " + attribute.name)
             AttrBool(false) => None
           }
@@ -194,8 +188,8 @@ fn render_html_with_nonce(html : Html, nonce : String?) -> String {
         rendered_attrs +
         ">" +
         children
-          .map(fn(child) { render_html_with_nonce(child, nonce) })
-          .join("") +
+        .map(fn(child) { render_html_with_nonce(child, nonce) })
+        .join("") +
         "</" +
         tag +
         ">"

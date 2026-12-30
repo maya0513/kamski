@@ -59,9 +59,7 @@ fn description_kind(description : @json.Json) -> String? {
 }
 
 ///|
-fn object_fields(
-  description : @json.Json,
-) -> Array[(String, @json.Json)]? {
+fn object_fields(description : @json.Json) -> Array[(String, @json.Json)]? {
   if description_kind(description) != Some("object") {
     return None
   }
@@ -69,10 +67,11 @@ fn object_fields(
     Some(@json.Json::Array(fields)) => {
       let pairs : Array[(String, @json.Json)] = []
       for field in fields {
-        match (
-          json_string(@validation.json_field(field, "name")),
-          @validation.json_field(field, "schema"),
-        ) {
+        match
+          (
+            json_string(@validation.json_field(field, "name")),
+            @validation.json_field(field, "schema"),
+          ) {
           (Some(name), Some(schema)) => pairs.push((name, schema))
           _ => return None
         }
@@ -137,14 +136,14 @@ fn derive_references(
 }
 
 ///|
-fn reference_shape(
-  description : @json.Json,
-) -> (String, Bool, Bool)? {
+fn reference_shape(description : @json.Json) -> (String, Bool, Bool)? {
   match description_kind(description) {
     Some("reference") =>
-      json_string(@validation.json_field(description, "collection")).map(
-        fn(target) { (target, false, false) },
-      )
+      json_string(@validation.json_field(description, "collection")).map(fn(
+        target,
+      ) {
+        (target, false, false)
+      })
     Some("optional") =>
       match @validation.json_field(description, "inner") {
         Some(inner) =>
@@ -155,9 +154,11 @@ fn reference_shape(
       match @validation.json_field(description, "items") {
         Some(items) =>
           if description_kind(items) == Some("reference") {
-            json_string(@validation.json_field(items, "collection")).map(
-              fn(target) { (target, true, false) },
-            )
+            json_string(@validation.json_field(items, "collection")).map(fn(
+              target,
+            ) {
+              (target, true, false)
+            })
           } else {
             None
           }
@@ -231,9 +232,7 @@ pub fn collection(
   if kind == ContentCollection && trust != AuthorTrust {
     return Err(
       decl_error(
-        "invalid_collection",
-        location,
-        "markdown is rendered only for author-trusted content",
+        "invalid_collection", location, "markdown is rendered only for author-trusted content",
         "declare trust as author, or keep untrusted markdown out of content collections",
       ),
     )
@@ -241,9 +240,7 @@ pub fn collection(
   if kind == DataCollection && allow_raw_html {
     return Err(
       decl_error(
-        "invalid_collection",
-        location,
-        "allow_raw_html is inert on a data collection, which has no body",
+        "invalid_collection", location, "allow_raw_html is inert on a data collection, which has no body",
         "remove allow_raw_html or make this a content collection",
       ),
     )
@@ -270,9 +267,7 @@ pub fn collection(
       if kind != ContentCollection {
         return Err(
           decl_error(
-            "invalid_collection",
-            location,
-            "search field body names a body this data collection does not have",
+            "invalid_collection", location, "search field body names a body this data collection does not have",
             "search a schema field instead",
           ),
         )
@@ -302,7 +297,9 @@ pub fn collection(
           )
         Some((_, field_schema)) => {
           let inner = if description_kind(field_schema) == Some("optional") {
-            @validation.json_field(field_schema, "inner").unwrap_or(field_schema)
+            @validation.json_field(field_schema, "inner").unwrap_or(
+              field_schema,
+            )
           } else {
             field_schema
           }

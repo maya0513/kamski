@@ -73,7 +73,8 @@ pub fn island_decl(
         ),
       )
     (_, Some(path)) =>
-      if !path.has_prefix("/") || path.has_prefix("//") ||
+      if !path.has_prefix("/") ||
+        path.has_prefix("//") ||
         path.any(fn(c) { c.is_control() || c == ' ' }) {
         Err(
           decl_error(
@@ -179,7 +180,14 @@ pub fn IslandSet::render(
   }
   match encode_value(props) {
     Ok(encoded) =>
-      Ok(IslandMarker(name, island.trigger.to_string(), [fallback], Some(encoded)))
+      Ok(
+        IslandMarker(
+          name,
+          island.trigger.to_string(),
+          [fallback],
+          Some(encoded),
+        ),
+      )
     Err(error) => Err(error)
   }
 }

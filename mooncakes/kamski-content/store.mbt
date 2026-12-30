@@ -273,7 +273,9 @@ pub fn content_store(
     for reference in decl.references {
       let ids = reference_ids(entry, reference)
       for target_id in ids {
-        if !reference_resolves(built, default_locale, entry, reference, target_id) {
+        if !reference_resolves(
+            built, default_locale, entry, reference, target_id,
+          ) {
           problems.push(
             "entry \{entry.collection}/\{entry.id} field \{reference.field} references missing \{reference.collection}/\{target_id}",
           )
@@ -322,8 +324,10 @@ fn reference_resolves(
   entries.any(fn(candidate) {
     candidate.collection == reference.collection &&
     candidate.id == target_id &&
-    (candidate.locale is None ||
+    (
+      candidate.locale is None ||
       candidate.locale == from.locale ||
-      candidate.locale == default_locale)
+      candidate.locale == default_locale
+    )
   })
 }

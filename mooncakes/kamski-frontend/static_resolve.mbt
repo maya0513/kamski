@@ -17,7 +17,8 @@ pub fn StaticResolver::resolve(
       continue
     }
     let segment = percent_decode_segment(raw)
-    if segment == ".." || segment == "." ||
+    if segment == ".." ||
+      segment == "." ||
       segment.contains("/") ||
       segment.any(fn(c) { c.is_control() }) {
       return StaticRejected
@@ -56,10 +57,7 @@ pub fn StaticResolver::resolve(
     headers.push(("content-security-policy", "sandbox"))
   }
   if hashed_asset_name(candidate) {
-    headers.push((
-      "cache-control",
-      "public, max-age=31536000, immutable",
-    ))
+    headers.push(("cache-control", "public, max-age=31536000, immutable"))
   } else if content_type.has_prefix("text/html") {
     headers.push(("cache-control", "no-cache"))
   } else {
@@ -130,9 +128,7 @@ fn StaticResolver::probe(
   }
   let mut found : (String, StaticFile)? = None
   for candidate in candidates {
-    let file = (self.source)(candidate) catch {
-      _ => None
-    }
+    let file = (self.source)(candidate) catch { _ => None }
     match file {
       Some(file) => {
         found = Some((candidate, file))

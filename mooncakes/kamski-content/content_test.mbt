@@ -24,17 +24,13 @@ fn post_schema() -> @validation.Schema {
       ("title", must(@validation.string_schema())),
       (
         "tags",
-        must(
-          @validation.array_schema(must(@validation.string_schema())),
-        ),
+        must(@validation.array_schema(must(@validation.string_schema()))),
       ),
       ("author", must(@validation.reference_schema("authors"))),
       (
         "related",
         must(
-          @validation.array_schema(
-            must(@validation.reference_schema("posts")),
-          ),
+          @validation.array_schema(must(@validation.reference_schema("posts"))),
         ),
       ),
       ("draft", @validation.optional_schema(@validation.boolean_schema())),
@@ -51,9 +47,7 @@ fn authors_collection() -> CollectionDecl {
       runtime=ServerRuntime,
       dir="content/authors",
       schema=must(
-        @validation.object_schema([
-          ("name", must(@validation.string_schema())),
-        ]),
+        @validation.object_schema([("name", must(@validation.string_schema()))]),
       ),
     ),
   )
@@ -131,39 +125,42 @@ fn sample_store() -> ContentStore {
 ///|
 test "TV-01 duplicate identity, unknown collection, kind mismatch fail" {
   let authors = authors_collection()
-  let duplicate = content_store(
-    collections=[authors],
-    entries=[
-      entry_input(collection="authors", id="ren", data=obj([("name", str("Ren"))])),
-      entry_input(collection="authors", id="ren", data=obj([("name", str("Ren 2"))])),
-    ],
-  )
+  let duplicate = content_store(collections=[authors], entries=[
+    entry_input(
+      collection="authors",
+      id="ren",
+      data=obj([("name", str("Ren"))]),
+    ),
+    entry_input(
+      collection="authors",
+      id="ren",
+      data=obj([("name", str("Ren 2"))]),
+    ),
+  ])
   assert_true(duplicate is Err(_))
-  let unknown = content_store(
-    collections=[authors],
-    entries=[
-      entry_input(collection="ghosts", id="ren", data=obj([])),
-    ],
-  )
+  let unknown = content_store(collections=[authors], entries=[
+    entry_input(collection="ghosts", id="ren", data=obj([])),
+  ])
   assert_true(unknown is Err(_))
   // A body on a data collection is a kind mismatch.
-  let body_on_data = content_store(
-    collections=[authors],
-    entries=[
-      entry_input(
-        collection="authors",
-        id="ren",
-        data=obj([("name", str("Ren"))]),
-        body=Some("text"),
-      ),
-    ],
-  )
+  let body_on_data = content_store(collections=[authors], entries=[
+    entry_input(
+      collection="authors",
+      id="ren",
+      data=obj([("name", str("Ren"))]),
+      body=Some("text"),
+    ),
+  ])
   assert_true(body_on_data is Err(_))
   // A content entry without a body likewise.
   let no_body = content_store(
     collections=[authors_collection(), posts_collection(ServerRuntime)],
     entries=[
-      entry_input(collection="authors", id="ren", data=obj([("name", str("Ren"))])),
+      entry_input(
+        collection="authors",
+        id="ren",
+        data=obj([("name", str("Ren"))]),
+      ),
       entry_input(
         collection="posts",
         id="x",
@@ -217,7 +214,11 @@ test "TV-03 build collection read at request time names the declaration" {
     content_store(
       collections=[authors_collection(), posts_collection(BuildRuntime)],
       entries=[
-        entry_input(collection="authors", id="ren", data=obj([("name", str("Ren"))])),
+        entry_input(
+          collection="authors",
+          id="ren",
+          data=obj([("name", str("Ren"))]),
+        ),
       ],
     ),
   )
@@ -261,7 +262,9 @@ test "TV-05 search ranking, phrase, Japanese substring, empty, undeclared" {
     }),
   )
   // Japanese substring without spaces is one term.
-  let ja_hits = must(store.search("posts", "こんにちは", locale=Some("ja")))
+  let ja_hits = must(
+    store.search("posts", "こんにちは", locale=Some("ja")),
+  )
   assert_eq(ja_hits.length(), 1)
   assert_eq(ja_hits[0].entry.id(), "hello")
   assert_eq(must(store.search("posts", "   ")).length(), 0)

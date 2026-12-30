@@ -47,10 +47,7 @@ fn absolute_http_url(text : String) -> Bool {
 ///|
 fn feed_error(cause : String) -> @validation.DeclarationError {
   decl_error(
-    "invalid_feed",
-    "feed",
-    cause,
-    "declare the feed with a title and an absolute http(s) link",
+    "invalid_feed", "feed", cause, "declare the feed with a title and an absolute http(s) link",
   )
 }
 
@@ -66,9 +63,7 @@ pub fn feed_decl(
     return Err(feed_error("the feed title is empty"))
   }
   if !absolute_http_url(link) {
-    return Err(
-      feed_error("feed link \{link} is not an absolute http(s) URL"),
-    )
+    return Err(feed_error("feed link \{link} is not an absolute http(s) URL"))
   }
   match language {
     Some(tag) =>
@@ -82,8 +77,7 @@ pub fn feed_decl(
     Some(text) =>
       match parse_rfc3339_ms(text) {
         Some(_) => ()
-        None =>
-          return Err(feed_error("feed updated \{text} is not RFC 3339"))
+        None => return Err(feed_error("feed updated \{text} is not RFC 3339"))
       }
     None => ()
   }
@@ -125,9 +119,7 @@ fn check_items(
           match parse_rfc3339_ms(text) {
             Some(_) => ()
             None =>
-              return Err(
-                feed_error("feed item date \{text} is not RFC 3339"),
-              )
+              return Err(feed_error("feed item date \{text} is not RFC 3339"))
           }
         None => ()
       }
@@ -186,7 +178,10 @@ fn parse_rfc3339_ms(text : String) -> Int64? {
   guard parse_fixed(text, 11, 2) is Some(hour) else { return None }
   guard parse_fixed(text, 14, 2) is Some(minute) else { return None }
   guard parse_fixed(text, 17, 2) is Some(second) else { return None }
-  if hour > 23L || minute > 59L || second > 60L || chars[13] != ':' ||
+  if hour > 23L ||
+    minute > 59L ||
+    second > 60L ||
+    chars[13] != ':' ||
     chars[16] != ':' {
     return None
   }
@@ -222,13 +217,21 @@ fn parse_rfc3339_ms(text : String) -> Int64? {
   } else if (chars[index] == '+' || chars[index] == '-') &&
     index + 6 == chars.length() &&
     chars[index + 3] == ':' {
-    guard parse_fixed(text, index + 1, 2) is Some(offset_hour) else { return None }
-    guard parse_fixed(text, index + 4, 2) is Some(offset_minute) else { return None }
+    guard parse_fixed(text, index + 1, 2) is Some(offset_hour) else {
+      return None
+    }
+    guard parse_fixed(text, index + 4, 2) is Some(offset_minute) else {
+      return None
+    }
     if offset_hour > 14L || offset_minute > 59L {
       return None
     }
     let magnitude = (offset_hour * 60L + offset_minute) * 60000L
-    if chars[index] == '+' { magnitude } else { -magnitude }
+    if chars[index] == '+' {
+      magnitude
+    } else {
+      -magnitude
+    }
   } else {
     return None
   }
@@ -246,7 +249,11 @@ fn parse_rfc3339_ms(text : String) -> Int64? {
 fn civil_from_ms(
   ms : Int64,
 ) -> (Int64, Int64, Int64, Int64, Int64, Int64, Int64) {
-  let days = if ms >= 0L { ms / 86400000L } else { (ms - 86399999L) / 86400000L }
+  let days = if ms >= 0L {
+    ms / 86400000L
+  } else {
+    (ms - 86399999L) / 86400000L
+  }
   let day_ms = ms - days * 86400000L
   let z = days + 719468L
   let era = if z >= 0L { z / 146097L } else { (z - 146096L) / 146097L }
@@ -258,21 +265,25 @@ fn civil_from_ms(
   let day = doy - (153L * mp + 2L) / 5L + 1L
   let month = if mp < 10L { mp + 3L } else { mp - 9L }
   let year = if month <= 2L { y + 1L } else { y }
-  let weekday = ((days % 7L) + 11L) % 7L
+  let weekday = (days % 7L + 11L) % 7L
   (
     year,
     month,
     day,
     day_ms / 3600000L,
-    (day_ms % 3600000L) / 60000L,
-    (day_ms % 60000L) / 1000L,
+    day_ms % 3600000L / 60000L,
+    day_ms % 60000L / 1000L,
     weekday,
   )
 }
 
 ///|
 fn pad2(value : Int64) -> String {
-  if value < 10L { "0\{value}" } else { "\{value}" }
+  if value < 10L {
+    "0\{value}"
+  } else {
+    "\{value}"
+  }
 }
 
 ///|
@@ -281,8 +292,8 @@ fn rfc822_gmt(ms : Int64) -> String {
   let (year, month, day, hour, minute, second, weekday) = civil_from_ms(ms)
   let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
   let months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
-    "Nov", "Dec",
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+    "Dec",
   ]
   "\{weekdays[weekday.to_int()]}, \{pad2(day)} \{months[(month - 1L).to_int()]} \{year} \{pad2(hour)}:\{pad2(minute)}:\{pad2(second)} GMT"
 }

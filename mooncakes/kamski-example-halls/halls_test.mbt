@@ -2,6 +2,7 @@
 /// Conformance vectors RV-07..RV-09 from .local/spec/VECTORS.md,
 /// including the one-request flow: login, CSRF, booking creation,
 /// and the booking appearing in the caller's list.
+
 ///|
 fn[T] must(result : Result[T, @validation.DeclarationError]) -> T {
   match result {
@@ -20,18 +21,14 @@ fn obj(pairs : Array[(String, @json.Json)]) -> @json.Json {
   @validation.json_object(pairs)
 }
 
+///|
 fn test_secret() -> Bytes {
   @utf8.encode("example-halls-test-secret-0123456789")
 }
 
 ///|
 async fn make_app() -> HallsApp {
-  must(
-    halls_app(
-      secret=test_secret(),
-      password_iterations=Some(1),
-    ),
-  )
+  must(halls_app(secret=test_secret(), password_iterations=Some(1)))
 }
 
 ///|
@@ -65,20 +62,15 @@ fn request(
 
 ///|
 fn context() -> @backend.DispatchContext {
-  @backend.dispatch_context(
-    now_ms=1000L,
-    client_ip=Some("192.0.2.1"),
-  )
+  @backend.dispatch_context(now_ms=1000L, client_ip=Some("192.0.2.1"))
 }
 
 ///|
 fn cookie_pairs(response : @core.Response) -> Array[String] {
   response.headers
-    .get_all("set-cookie")
-    .map(fn(cookie) {
-      cookie.split(";").next().unwrap_or("").to_owned()
-    })
-    .filter(fn(pair) { !pair.has_suffix("=") })
+  .get_all("set-cookie")
+  .map(fn(cookie) { cookie.split(";").next().unwrap_or("").to_owned() })
+  .filter(fn(pair) { !pair.has_suffix("=") })
 }
 
 ///|
@@ -116,16 +108,10 @@ async fn login(
 ///|
 async test "RV-07 public list, unknown route, login, unauthenticated bookings" {
   let app = make_app()
-  let halls = app.dispatch(
-    request(@core.Method::Get, "/api/halls"),
-    context(),
-  )
+  let halls = app.dispatch(request(@core.Method::Get, "/api/halls"), context())
   assert_eq(halls.status, 200)
   assert_true(halls.body_text().contains("Sakura Hall"))
-  let missing = app.dispatch(
-    request(@core.Method::Get, "/nowhere"),
-    context(),
-  )
+  let missing = app.dispatch(request(@core.Method::Get, "/nowhere"), context())
   assert_eq(missing.status, 404)
   assert_true(missing.body_text().contains("not_found"))
   let failed = login(app, "ren@example.com", "wrong password")
@@ -146,11 +132,7 @@ async test "RV-07 public list, unknown route, login, unauthenticated bookings" {
   assert_eq(unauthenticated.status, 401)
   // The home page negotiates its title and carries middleware marks.
   let home = app.dispatch(
-    request(
-      @core.Method::Get,
-      "/",
-      headers=[("accept-language", "ja")],
-    ),
+    request(@core.Method::Get, "/", headers=[("accept-language", "ja")]),
     context(),
   )
   assert_eq(home.status, 200)
@@ -208,11 +190,7 @@ async test "RV-08 login to CSRF booking creation to own list only" {
   let sora = login(app, "sora@example.com", "another password")
   let sora_cookies = cookie_pairs(sora)
   let theirs = app.dispatch(
-    request(
-      @core.Method::Get,
-      "/api/bookings",
-      cookies=sora_cookies,
-    ),
+    request(@core.Method::Get, "/api/bookings", cookies=sora_cookies),
     context(),
   )
   assert_eq(theirs.status, 200)
@@ -231,11 +209,13 @@ async test "RV-09 declared errors, strip, bad body, logout, tampered cookie" {
     request(
       @core.Method::Post,
       "/api/bookings",
-      body=Some(obj([
-        ("hall_id", str("ghost")),
-        ("date", str("2027-01-15")),
-        ("slot", str("morning")),
-      ])),
+      body=Some(
+        obj([
+          ("hall_id", str("ghost")),
+          ("date", str("2027-01-15")),
+          ("slot", str("morning")),
+        ]),
+      ),
       cookies~,
       headers~,
     ),
@@ -247,12 +227,14 @@ async test "RV-09 declared errors, strip, bad body, logout, tampered cookie" {
     request(
       @core.Method::Post,
       "/api/bookings",
-      body=Some(obj([
-        ("hall_id", str("umi")),
-        ("date", str("2027-01-15")),
-        ("slot", str("evening")),
-        ("undeclared", str("stripped")),
-      ])),
+      body=Some(
+        obj([
+          ("hall_id", str("umi")),
+          ("date", str("2027-01-15")),
+          ("slot", str("evening")),
+          ("undeclared", str("stripped")),
+        ]),
+      ),
       cookies~,
       headers~,
     ),
@@ -264,11 +246,13 @@ async test "RV-09 declared errors, strip, bad body, logout, tampered cookie" {
     request(
       @core.Method::Post,
       "/api/bookings",
-      body=Some(obj([
-        ("hall_id", str("umi")),
-        ("date", str("2027-01-15")),
-        ("slot", str("evening")),
-      ])),
+      body=Some(
+        obj([
+          ("hall_id", str("umi")),
+          ("date", str("2027-01-15")),
+          ("slot", str("evening")),
+        ]),
+      ),
       cookies~,
       headers~,
     ),
@@ -283,10 +267,8 @@ async test "RV-09 declared errors, strip, bad body, logout, tampered cookie" {
         method=@core.Method::Post,
         path="/api/bookings",
         headers=@core.Headers::new(
-          headers + [
-            ("content-type", "application/json"),
-            ("cookie", cookies.join("; ")),
-          ],
+          headers +
+          [("content-type", "application/json"), ("cookie", cookies.join("; "))],
         ),
         body=@utf8.encode("{not json"),
       ),
@@ -297,12 +279,7 @@ async test "RV-09 declared errors, strip, bad body, logout, tampered cookie" {
   assert_true(bad.body_text().contains("invalid_json"))
   // Logout clears cookies and kills the session.
   let logout = app.dispatch(
-    request(
-      @core.Method::Post,
-      "/logout",
-      cookies~,
-      headers~,
-    ),
+    request(@core.Method::Post, "/logout", cookies~, headers~),
     context(),
   )
   assert_eq(logout.status, 200)
@@ -313,11 +290,9 @@ async test "RV-09 declared errors, strip, bad body, logout, tampered cookie" {
   assert_eq(after.status, 401)
   // A tampered session cookie is no session at all.
   let tampered = app.dispatch(
-    request(
-      @core.Method::Get,
-      "/api/bookings",
-      cookies=["kamski_session=forged.signature"],
-    ),
+    request(@core.Method::Get, "/api/bookings", cookies=[
+      "kamski_session=forged.signature",
+    ]),
     context(),
   )
   assert_eq(tampered.status, 401)

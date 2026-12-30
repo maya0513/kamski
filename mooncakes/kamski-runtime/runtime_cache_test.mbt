@@ -14,20 +14,17 @@ fn unavailable() -> @stores.StoreError {
 }
 
 ///|
-pub impl @stores.PageCacheStore for FlakyCacheStore with scope(_) {
+pub impl @stores.PageCacheStore for FlakyCacheStore with fn scope(_) {
   @stores.Scope::Process
 }
 
 ///|
-pub impl @stores.PageCacheStore for FlakyCacheStore with snapshot(
-  self,
-  tags,
-) {
+pub impl @stores.PageCacheStore for FlakyCacheStore with fn snapshot(self, tags) {
   @stores.PageCacheStore::snapshot(self.inner, tags)
 }
 
 ///|
-pub impl @stores.PageCacheStore for FlakyCacheStore with get(
+pub impl @stores.PageCacheStore for FlakyCacheStore with fn get(
   self,
   key,
   now_ms,
@@ -40,7 +37,7 @@ pub impl @stores.PageCacheStore for FlakyCacheStore with get(
 }
 
 ///|
-pub impl @stores.PageCacheStore for FlakyCacheStore with put(
+pub impl @stores.PageCacheStore for FlakyCacheStore with fn put(
   self,
   entry,
   snapshot,
@@ -54,10 +51,7 @@ pub impl @stores.PageCacheStore for FlakyCacheStore with put(
 }
 
 ///|
-pub impl @stores.PageCacheStore for FlakyCacheStore with bump_tag(
-  self,
-  tag,
-) {
+pub impl @stores.PageCacheStore for FlakyCacheStore with fn bump_tag(self, tag) {
   if self.fail_bump.val {
     Err(unavailable())
   } else {
@@ -66,10 +60,7 @@ pub impl @stores.PageCacheStore for FlakyCacheStore with bump_tag(
 }
 
 ///|
-pub impl @stores.PageCacheStore for FlakyCacheStore with delete(
-  self,
-  key,
-) {
+pub impl @stores.PageCacheStore for FlakyCacheStore with fn delete(self, key) {
   @stores.PageCacheStore::delete(self.inner, key)
 }
 
@@ -92,16 +83,12 @@ async test "RV-06 store failures are misses and retained, bump failure poisons" 
       },
       render=fn(_) { Ok(@frontend.text("cached")) },
       cache=Some(
-        must(
-          @frontend.page_cache_decl(ttl_seconds=600L, tags=["page:cached"]),
-        ),
+        must(@frontend.page_cache_decl(ttl_seconds=600L, tags=["page:cached"])),
       ),
     ),
   )
   let builder = app_builder()
-  ignore(
-    must(builder.frontend(must(@frontend.frontend(pages=[page])))),
-  )
+  ignore(must(builder.frontend(must(@frontend.frontend(pages=[page])))))
   ignore(must(builder.page_cache(store)))
   let app = must(builder.build())
   let first = app.dispatch(

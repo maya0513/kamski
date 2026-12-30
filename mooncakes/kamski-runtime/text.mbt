@@ -46,14 +46,14 @@ fn split_char(text : String, sep : Char) -> Array[String] {
 ///|
 fn pattern_shape(source : String) -> String {
   split_char(source, '/')
-    .map(fn(segment) {
-      if segment.has_prefix("[...") {
-        "[...]"
-      } else if segment.has_prefix("[") {
-        "[]"
-      } else {
-        segment
-      }
-    })
-    .join("/")
+  .map(fn(segment) {
+    if segment.has_prefix("[...") {
+      "[...]"
+    } else if segment.has_prefix("[") {
+      "[]"
+    } else {
+      segment
+    }
+  })
+  .join("/")
 }

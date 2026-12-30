@@ -15,7 +15,7 @@ pub struct Frontend {
   lang : String
   csp : CspDecl
   nonce_source : (() -> String raise)?
-  cache : (&PageCacheBackend)?
+  cache : &PageCacheBackend?
 }
 
 ///|
@@ -29,7 +29,7 @@ pub fn frontend(
   lang~ : String = "en",
   csp~ : CspDecl? = None,
   nonce_source~ : (() -> String raise)? = None,
-  cache~ : (&PageCacheBackend)? = None,
+  cache~ : &PageCacheBackend? = None,
   endpoint_declarations~ : @json.Json? = None,
 ) -> Result[Frontend, @validation.DeclarationError] {
   match @i18n.Locale::parse(lang) {
@@ -136,9 +136,7 @@ pub fn frontend(
           _ =>
             return Err(
               decl_error(
-                "invalid_frontend",
-                "frontend",
-                "an endpoint declaration lacks a method or path",
+                "invalid_frontend", "frontend", "an endpoint declaration lacks a method or path",
                 "pass backend declaration introspection",
               ),
             )
@@ -147,9 +145,7 @@ pub fn frontend(
     Some(_) =>
       return Err(
         decl_error(
-          "invalid_frontend",
-          "frontend",
-          "endpoint declarations are not an array",
+          "invalid_frontend", "frontend", "endpoint declarations are not an array",
           "pass backend declaration introspection",
         ),
       )
@@ -234,9 +230,6 @@ fn Frontend::layout(self : Frontend, id : String) -> LayoutDecl {
 }
 
 ///|
-fn Frontend::error_page(
-  self : Frontend,
-  status : Int32,
-) -> ErrorPageDecl? {
+fn Frontend::error_page(self : Frontend, status : Int32) -> ErrorPageDecl? {
   find_in(self.error_pages, fn(page) { page.status == status })
 }

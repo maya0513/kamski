@@ -45,9 +45,7 @@ pub fn formatter(
   if locales.is_empty() {
     return Err(
       decl_error(
-        "invalid_formatter",
-        "formatter",
-        "the formatter declares no locales it covers",
+        "invalid_formatter", "formatter", "the formatter declares no locales it covers",
         "name the locales this formatter can render",
       ),
     )
@@ -109,7 +107,9 @@ fn resolve_formatter(
 fn builtin_formatter() -> Formatter {
   {
     locales: ["en", "ja"],
-    number: fn(locale, value, style) { Ok(format_number_builtin(locale, value, style)) },
+    number: fn(locale, value, style) {
+      Ok(format_number_builtin(locale, value, style))
+    },
     date: fn(locale, ms, style) { Ok(format_date_builtin(locale, ms, style)) },
     time: fn(locale, ms, style) { Ok(format_time_builtin(locale, ms, style)) },
     plural_category: fn(locale, value, ordinal) {
@@ -225,7 +225,11 @@ priv struct Civil {
 
 ///|
 fn civil_from_ms(ms : Int64) -> Civil {
-  let days = if ms >= 0L { ms / 86400000L } else { (ms - 86399999L) / 86400000L }
+  let days = if ms >= 0L {
+    ms / 86400000L
+  } else {
+    (ms - 86399999L) / 86400000L
+  }
   let day_ms = ms - days * 86400000L
   // Howard Hinnant's civil-from-days algorithm.
   let z = days + 719468L
@@ -238,14 +242,14 @@ fn civil_from_ms(ms : Int64) -> Civil {
   let day = doy - (153L * mp + 2L) / 5L + 1L
   let month = if mp < 10L { mp + 3L } else { mp - 9L }
   let year = if month <= 2L { y + 1L } else { y }
-  let weekday = ((days % 7L) + 11L) % 7L
+  let weekday = (days % 7L + 11L) % 7L
   {
     year,
     month,
     day,
     hour: day_ms / 3600000L,
-    minute: (day_ms % 3600000L) / 60000L,
-    second: (day_ms % 60000L) / 1000L,
+    minute: day_ms % 3600000L / 60000L,
+    second: day_ms % 60000L / 1000L,
     weekday,
   }
 }
@@ -260,7 +264,11 @@ fn pad2(value : Int64) -> String {
 }
 
 ///|
-fn format_date_builtin(locale : Locale, ms : Int64, style : DateStyle) -> String {
+fn format_date_builtin(
+  locale : Locale,
+  ms : Int64,
+  style : DateStyle,
+) -> String {
   let civil = civil_from_ms(ms)
   if locale.language == "ja" {
     match style {
@@ -274,24 +282,21 @@ fn format_date_builtin(locale : Locale, ms : Int64, style : DateStyle) -> String
     }
   } else {
     let months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
-      "Nov", "Dec",
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+      "Dec",
     ]
     let months_long = [
-      "January", "February", "March", "April", "May", "June", "July",
-      "August", "September", "October", "November", "December",
+      "January", "February", "March", "April", "May", "June", "July", "August", "September",
+      "October", "November", "December",
     ]
     let weekdays = [
-      "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
-      "Saturday",
+      "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
     ]
     let month_index = (civil.month - 1L).to_int()
     match style {
       ShortStyle => "\{civil.month}/\{civil.day}/\{civil.year}"
-      MediumStyle =>
-        "\{months[month_index]} \{civil.day}, \{civil.year}"
-      LongStyle =>
-        "\{months_long[month_index]} \{civil.day}, \{civil.year}"
+      MediumStyle => "\{months[month_index]} \{civil.day}, \{civil.year}"
+      LongStyle => "\{months_long[month_index]} \{civil.day}, \{civil.year}"
       FullStyle =>
         "\{weekdays[civil.weekday.to_int()]}, \{months_long[month_index]} \{civil.day}, \{civil.year}"
     }
@@ -299,7 +304,11 @@ fn format_date_builtin(locale : Locale, ms : Int64, style : DateStyle) -> String
 }
 
 ///|
-fn format_time_builtin(locale : Locale, ms : Int64, style : DateStyle) -> String {
+fn format_time_builtin(
+  locale : Locale,
+  ms : Int64,
+  style : DateStyle,
+) -> String {
   let civil = civil_from_ms(ms)
   if locale.language == "ja" {
     match style {

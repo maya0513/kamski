@@ -19,7 +19,9 @@ let catalog_data : Array[(String, String)] = [
   ("not_a_file", "{field} must be a file"),
   ("not_a_literal", "{field} must be {expected}"),
   ("not_a_number", "{field} must be a number"),
-  ("not_a_reference", "{field} must be the id of an entry in the {collection} collection"),
+  (
+    "not_a_reference", "{field} must be the id of an entry in the {collection} collection",
+  ),
   ("not_a_string", "{field} must be a string"),
   ("not_an_array", "{field} must be an array"),
   ("not_an_event", "{field} must be an event"),

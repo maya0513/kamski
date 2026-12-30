@@ -44,10 +44,7 @@ pub fn not_found_result() -> LoadResult {
 }
 
 ///|
-pub fn redirect_result(
-  location : String,
-  status~ : Int32 = 302,
-) -> LoadResult {
+pub fn redirect_result(location : String, status~ : Int32 = 302) -> LoadResult {
   RedirectResult(location, status)
 }
 
@@ -61,21 +58,22 @@ pub(all) struct PageLoadContext {
 
 ///|
 pub fn PageLoadContext::param(self : PageLoadContext, name : String) -> String? {
-    match find_in(self.params, fn(entry) { entry.0 == name }) {
-      Some((_, @core.ParamValue::Single(value))) => Some(value)
-      _ => None
-    }
+  match find_in(self.params, fn(entry) { entry.0 == name }) {
+    Some((_, @core.ParamValue::Single(value))) => Some(value)
+    _ => None
   }
+}
 
+///|
 pub fn PageLoadContext::rest_param(
   self : PageLoadContext,
   name : String,
 ) -> Array[String]? {
-    match find_in(self.params, fn(entry) { entry.0 == name }) {
-      Some((_, @core.ParamValue::Rest(values))) => Some(values.copy())
-      _ => None
-    }
+  match find_in(self.params, fn(entry) { entry.0 == name }) {
+    Some((_, @core.ParamValue::Rest(values))) => Some(values.copy())
+    _ => None
   }
+}
 
 ///|
 pub(all) struct PageContext {
@@ -87,11 +85,11 @@ pub(all) struct PageContext {
 
 ///|
 pub fn PageContext::param(self : PageContext, name : String) -> String? {
-    match find_in(self.params, fn(entry) { entry.0 == name }) {
-      Some((_, @core.ParamValue::Single(value))) => Some(value)
-      _ => None
-    }
+  match find_in(self.params, fn(entry) { entry.0 == name }) {
+    Some((_, @core.ParamValue::Single(value))) => Some(value)
+    _ => None
   }
+}
 
 ///|
 /// A page cache declaration (F-06): TTL, tag templates with {param}
@@ -179,8 +177,7 @@ pub fn page_cache_decl(
         i += 1
       }
     }
-    if !literal.is_empty() &&
-      !valid_tag_text(String::from_array(literal[:])) {
+    if !literal.is_empty() && !valid_tag_text(String::from_array(literal[:])) {
       return Err(
         decl_error(
           "invalid_page_cache",
@@ -226,7 +223,11 @@ pub fn page_cache_decl(
     }
     vary_names.push(lowered)
   }
-  Ok({ ttl_ms: ttl_seconds * 1000L, tag_templates: tags.copy(), vary: vary_names, })
+  Ok({
+    ttl_ms: ttl_seconds * 1000L,
+    tag_templates: tags.copy(),
+    vary: vary_names,
+  })
 }
 
 ///|
@@ -328,7 +329,8 @@ pub fn sitemap_decl(
   priority~ : Double? = None,
 ) -> Result[SitemapDecl, @validation.DeclarationError] {
   for path in paths {
-    if !path.has_prefix("/") || path.has_prefix("//") ||
+    if !path.has_prefix("/") ||
+      path.has_prefix("//") ||
       path.any(fn(c) { c.is_control() || c == ' ' }) {
       return Err(
         decl_error(
@@ -356,8 +358,9 @@ pub fn sitemap_decl(
   }
   match changefreq {
     Some(freq) =>
-      if !["always", "hourly", "daily", "weekly", "monthly", "yearly", "never"]
-        .contains(freq) {
+      if !["always", "hourly", "daily", "weekly", "monthly", "yearly", "never"].contains(
+          freq,
+        ) {
         return Err(
           decl_error(
             "invalid_sitemap",

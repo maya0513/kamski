@@ -26,14 +26,13 @@ fn concrete_path(
       let name = segment[4:segment.length() - 1].to_owned()
       used.push(name)
       match find_in(entry.params, fn(param) { param.0 == name }) {
-        Some((_, @core.ParamValue::Rest(values))) => {
+        Some((_, @core.ParamValue::Rest(values))) =>
           for value in values {
             match check_static_segment(page, name, value) {
               Ok(encoded) => out.push(encoded)
               Err(error) => return Err(error)
             }
           }
-        }
         _ =>
           return Err(
             page_error(
@@ -140,8 +139,7 @@ pub fn Frontend::generate_static(
         )
       }
       seen_paths.push(path)
-      let request = match
-        @core.Request::new(method=@core.Method::Get, path~) {
+      let request = match @core.Request::new(method=@core.Method::Get, path~) {
         Ok(request) => request
         Err(error) => return Err(error)
       }
@@ -172,8 +170,7 @@ pub fn Frontend::generate_static(
             ),
           )
       }
-      let rendered = match
-        run_render(self, page, entry.params, props, path) {
+      let rendered = match run_render(self, page, entry.params, props, path) {
         Ok(rendered) => rendered
         Err(reason) =>
           return Err(
@@ -186,7 +183,12 @@ pub fn Frontend::generate_static(
       }
       let document = match
         assemble_document(
-          self, Some(page), rendered.head, rendered.wrapped, Some(props), None,
+          self,
+          Some(page),
+          rendered.head,
+          rendered.wrapped,
+          Some(props),
+          None,
         ) {
         Ok(document) => document
         Err(error) => return Err(error)
@@ -283,9 +285,7 @@ pub fn Frontend::sitemap_entries(
     None =>
       return Err(
         decl_error(
-          "missing_site_origin",
-          "sitemap",
-          "sitemap entries need a declared site origin",
+          "missing_site_origin", "sitemap", "sitemap entries need a declared site origin",
           "declare the site origin; it is never derived from the Host header",
         ),
       )
@@ -353,8 +353,7 @@ pub fn Frontend::sitemap_entries(
 ///|
 pub fn render_sitemap(entries : Array[SitemapEntry]) -> String {
   let out : Array[String] = [
-    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
-    "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">",
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">",
   ]
   for entry in entries {
     out.push("<url><loc>" + escape_text(entry.loc) + "</loc>")

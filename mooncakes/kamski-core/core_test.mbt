@@ -302,11 +302,17 @@ test "route param names, stray brackets, and specificity ranks" {
     1,
   )
   assert_eq(
-    RoutePattern::compare_specificity(must_pattern("/a"), must_pattern("/a/[x]")),
+    RoutePattern::compare_specificity(
+      must_pattern("/a"),
+      must_pattern("/a/[x]"),
+    ),
     2,
   )
   assert_eq(
-    RoutePattern::compare_specificity(must_pattern("/a/[x]"), must_pattern("/a")),
+    RoutePattern::compare_specificity(
+      must_pattern("/a/[x]"),
+      must_pattern("/a"),
+    ),
     -2,
   )
   assert_eq(

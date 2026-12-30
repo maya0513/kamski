@@ -1,12 +1,9 @@
 ///|
 fn swap_frontend() -> Frontend {
   let layout = must(
-    layout_decl(
-      id="main",
-      wrap=fn(content) {
-        must(el("div", attrs=[attr("class", "layout")], children=[content]))
-      },
-    ),
+    layout_decl(id="main", wrap=fn(content) {
+      must(el("div", attrs=[attr("class", "layout")], children=[content]))
+    }),
   )
   let page = must(
     simple_page("/about", navigation=SwapNavigation, layouts=["main"]),
@@ -28,14 +25,10 @@ fn swap_frontend() -> Frontend {
 async test "FV-08 swap fragment only on exact layout scope match" {
   let front = swap_frontend()
   let fragment = front.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/about",
-      headers=[
-        ("x-kamski-swap", "1"),
-        ("x-kamski-layout", "main"),
-      ],
-    ),
+    make_request(@core.Method::Get, "/about", headers=[
+      ("x-kamski-swap", "1"),
+      ("x-kamski-layout", "main"),
+    ]),
     frontend_context(now_ms=1000L),
   )
   assert_eq(fragment.status, 200)
@@ -43,25 +36,20 @@ async test "FV-08 swap fragment only on exact layout scope match" {
   assert_true(fragment.body_text().contains("data-kamski-swap-head"))
   assert_false(fragment.body_text().contains("class=\"layout\""))
   let mismatch = front.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/about",
-      headers=[
-        ("x-kamski-swap", "1"),
-        ("x-kamski-layout", "other"),
-      ],
-    ),
+    make_request(@core.Method::Get, "/about", headers=[
+      ("x-kamski-swap", "1"),
+      ("x-kamski-layout", "other"),
+    ]),
     frontend_context(now_ms=1000L),
   )
   assert_eq(mismatch.headers.get("x-kamski-swap"), Some("full"))
   assert_true(mismatch.body_text().contains("<!DOCTYPE html>"))
   // A document page answers swap requests with a full document.
   let document = front.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/plain",
-      headers=[("x-kamski-swap", "1"), ("x-kamski-layout", "")],
-    ),
+    make_request(@core.Method::Get, "/plain", headers=[
+      ("x-kamski-swap", "1"),
+      ("x-kamski-layout", ""),
+    ]),
     frontend_context(now_ms=1000L),
   )
   assert_eq(document.headers.get("x-kamski-swap"), Some("full"))
@@ -72,11 +60,7 @@ async test "FV-08 swap fragment only on exact layout scope match" {
 async test "FV-09 spa JSON, full fallback, POST 404, HEAD keeps length" {
   let front = swap_frontend()
   let spa = front.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/app",
-      headers=[("x-kamski-spa", "1")],
-    ),
+    make_request(@core.Method::Get, "/app", headers=[("x-kamski-spa", "1")]),
     frontend_context(now_ms=1000L),
   )
   assert_eq(spa.status, 200)
@@ -85,11 +69,7 @@ async test "FV-09 spa JSON, full fallback, POST 404, HEAD keeps length" {
   assert_eq(@validation.json_field(body, "path"), Some(str("/app")))
   // A server page answers spa requests with a full document.
   let full = front.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/about",
-      headers=[("x-kamski-spa", "1")],
-    ),
+    make_request(@core.Method::Get, "/about", headers=[("x-kamski-spa", "1")]),
     frontend_context(now_ms=1000L),
   )
   assert_eq(full.headers.get("x-kamski-spa"), Some("full"))
@@ -108,33 +88,27 @@ async test "FV-09 spa JSON, full fallback, POST 404, HEAD keeps length" {
     frontend_context(now_ms=1000L),
   )
   assert_eq(head.body.length(), 0)
-  assert_eq(
-    head.headers.get("content-length"),
-    Some("\{get.body.length()}"),
-  )
+  assert_eq(head.headers.get("content-length"), Some("\{get.body.length()}"))
 }
 
 ///|
 test "FV-10 static resolver refuses traversal and dotfiles, sandboxes SVG" {
   let resolver = must(
-    static_resolver(
-      source=fn(path) {
-        match path {
-          "/robots.txt" => Some(static_file(@utf8.encode("User-agent: *")))
-          "/logo.svg" =>
-            Some(static_file(@utf8.encode("<svg></svg>")))
-          "/app.js" =>
-            Some(
-              static_file(
-                @utf8.encode("console.log(1)"),
-                content_type=Some("Text/JavaScript; Charset=UTF-8"),
-              ),
-            )
-          "/docs/index.html" => Some(static_file(@utf8.encode("<p>docs</p>")))
-          _ => None
-        }
-      },
-    ),
+    static_resolver(source=fn(path) {
+      match path {
+        "/robots.txt" => Some(static_file(@utf8.encode("User-agent: *")))
+        "/logo.svg" => Some(static_file(@utf8.encode("<svg></svg>")))
+        "/app.js" =>
+          Some(
+            static_file(
+              @utf8.encode("console.log(1)"),
+              content_type=Some("Text/JavaScript; Charset=UTF-8"),
+            ),
+          )
+        "/docs/index.html" => Some(static_file(@utf8.encode("<p>docs</p>")))
+        _ => None
+      }
+    }),
   )
   match resolver.resolve("/../secret") {
     StaticRejected => ()
@@ -165,8 +139,7 @@ test "FV-10 static resolver refuses traversal and dotfiles, sandboxes SVG" {
     _ => abort("app.js must be served")
   }
   match resolver.resolve("/docs") {
-    StaticServed(response) =>
-      assert_true(response.body_text().contains("docs"))
+    StaticServed(response) => assert_true(response.body_text().contains("docs"))
     _ => abort("directory index must be probed")
   }
   match resolver.resolve("/missing.txt") {
@@ -243,11 +216,9 @@ async test "FV-12 page cache hit, bump, bypass, and no set-cookie storage" {
   assert_eq(renders.val, 2)
   // A cookie bypasses too.
   let _ = front.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/cached",
-      headers=[("cookie", "session=abc")],
-    ),
+    make_request(@core.Method::Get, "/cached", headers=[
+      ("cookie", "session=abc"),
+    ]),
     frontend_context(now_ms=63000L),
   )
   assert_eq(renders.val, 3)
@@ -294,15 +265,15 @@ async test "FV-13 nonce responses are never stored and always fresh" {
   )
   assert_true(
     first.headers
-      .get("content-security-policy")
-      .unwrap()
-      .contains("'nonce-nonce1'"),
+    .get("content-security-policy")
+    .unwrap()
+    .contains("'nonce-nonce1'"),
   )
   assert_true(
     second.headers
-      .get("content-security-policy")
-      .unwrap()
-      .contains("'nonce-nonce2'"),
+    .get("content-security-policy")
+    .unwrap()
+    .contains("'nonce-nonce2'"),
   )
   assert_eq(second.headers.get("x-kamski-cache"), None)
 }

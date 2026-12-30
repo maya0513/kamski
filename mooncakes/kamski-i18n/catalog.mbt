@@ -60,21 +60,18 @@ pub fn catalog(
   for (tag, messages) in dictionaries {
     match Locale::parse(tag) {
       Err(error) => problems.push(error.cause)
-      Ok(locale) => {
-        if parsed.any(fn(entry) {
-            entry.0.to_string() == locale.to_string()
-          }) {
+      Ok(locale) =>
+        if parsed.any(fn(entry) { entry.0.to_string() == locale.to_string() }) {
           problems.push("locale \{locale.to_string()} is declared twice")
         } else {
           parsed.push((locale, messages))
         }
-      }
     }
   }
   let ancestors : Array[(String, Locale)] = []
   for (tag, ancestor_tag) in fallback_ancestors {
     match (Locale::parse(tag), Locale::parse(ancestor_tag)) {
-      (Ok(locale), Ok(ancestor)) => {
+      (Ok(locale), Ok(ancestor)) =>
         if !locale.has_ancestor(ancestor) ||
           locale.to_string() == ancestor.to_string() {
           problems.push(
@@ -86,16 +83,13 @@ pub fn catalog(
           problems.push(
             "fallback ancestor \{ancestor.to_string()} of \{locale.to_string()} is not a declared locale",
           )
-        } else if ancestors.any(fn(entry) {
-            entry.0 == locale.to_string()
-          }) {
+        } else if ancestors.any(fn(entry) { entry.0 == locale.to_string() }) {
           problems.push(
             "locale \{locale.to_string()} declares two fallback ancestors",
           )
         } else {
           ancestors.push((locale.to_string(), ancestor))
         }
-      }
       (Err(error), _) => problems.push(error.cause)
       (_, Err(error)) => problems.push(error.cause)
     }
@@ -125,9 +119,7 @@ pub fn catalog(
         continue
       }
       if seen_keys.contains(key) {
-        problems.push(
-          "locale \{locale.to_string()} declares key \{key} twice",
-        )
+        problems.push("locale \{locale.to_string()} declares key \{key} twice")
         continue
       }
       seen_keys.push(key)
@@ -144,7 +136,7 @@ pub fn catalog(
         SimpleFormat => Some(parse_simple_message(text))
       }
       match parts {
-        Some(parts) => {
+        Some(parts) =>
           match placeholder_kinds(parts, location) {
             Ok(kinds) => {
               parsed_messages.push((key, parts))
@@ -154,7 +146,6 @@ pub fn catalog(
             }
             Err(error) => problems.push("\{location}: \{error.cause}")
           }
-        }
         None => ()
       }
     }
@@ -256,7 +247,7 @@ pub fn catalog_from_json(
 ) -> Result[Catalog, @validation.DeclarationError] {
   let parsed : Array[(String, Array[(String, String)])] = []
   match dictionaries {
-    @json.Json::Object(locales) => {
+    @json.Json::Object(locales) =>
       for tag, dictionary in locales {
         match dictionary {
           @json.Json::Object(messages) => {
@@ -288,13 +279,10 @@ pub fn catalog_from_json(
             )
         }
       }
-    }
     _ =>
       return Err(
         decl_error(
-          "invalid_catalog",
-          "catalog",
-          "the dictionaries value is not an object keyed by locale",
+          "invalid_catalog", "catalog", "the dictionaries value is not an object keyed by locale",
           "pass an object like {\"en\": {\"key\": \"message\"}}",
         ),
       )

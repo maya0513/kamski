@@ -20,52 +20,44 @@ fn num(value : Double) -> @json.Json {
 ///|
 fn sample_catalog() -> Catalog {
   must(
-    catalog(
-      default_locale="en",
-      dictionaries=[
-        (
-          "en",
-          [
-            ("items", "{count, plural, one {# item} other {# items}}"),
-            ("hello", "Hello, {name}!"),
-            (
-              "rank",
-              "{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
-            ),
-            (
-              "pronoun",
-              "{gender, select, female {She} male {He} other {They}} arrived",
-            ),
-            ("price", "{amount, number, percent}"),
-            ("when", "{day, date, medium}"),
-            ("quoted", "'{name}' is literal, {name} is not, it''s fine"),
-            (
-              "nested",
-              "{count, plural, offset:1 =0 {nobody} one {you and # other} other {you and # others}}",
-            ),
-          ],
-        ),
-        (
-          "ja",
-          [
-            ("items", "{count, plural, other {# 件}}"),
-            ("hello", "こんにちは、{name}！"),
-            ("rank", "{place, selectordinal, other {#位}}"),
-            (
-              "pronoun",
-              "{gender, select, female {彼女} male {彼} other {彼ら}}が来た",
-            ),
-            ("price", "{amount, number, percent}"),
-            ("when", "{day, date, medium}"),
-            ("quoted", "'{name}' は文字どおり、{name} は違う"),
-            (
-              "nested",
-              "{count, plural, offset:1 =0 {誰もいない} other {あなたと他 # 人}}",
-            ),
-          ],
-        ),
-      ],
-    ),
+    catalog(default_locale="en", dictionaries=[
+      (
+        "en",
+        [
+          ("items", "{count, plural, one {# item} other {# items}}"),
+          ("hello", "Hello, {name}!"),
+          (
+            "rank", "{place, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+          ),
+          (
+            "pronoun", "{gender, select, female {She} male {He} other {They}} arrived",
+          ),
+          ("price", "{amount, number, percent}"),
+          ("when", "{day, date, medium}"),
+          ("quoted", "'{name}' is literal, {name} is not, it''s fine"),
+          (
+            "nested", "{count, plural, offset:1 =0 {nobody} one {you and # other} other {you and # others}}",
+          ),
+        ],
+      ),
+      (
+        "ja",
+        [
+          ("items", "{count, plural, other {# 件}}"),
+          ("hello", "こんにちは、{name}！"),
+          ("rank", "{place, selectordinal, other {#位}}"),
+          (
+            "pronoun", "{gender, select, female {彼女} male {彼} other {彼ら}}が来た",
+          ),
+          ("price", "{amount, number, percent}"),
+          ("when", "{day, date, medium}"),
+          ("quoted", "'{name}' は文字どおり、{name} は違う"),
+          (
+            "nested", "{count, plural, offset:1 =0 {誰もいない} other {あなたと他 # 人}}",
+          ),
+        ],
+      ),
+    ]),
   )
 }
 
@@ -98,13 +90,10 @@ test "IV-02 fallback chain drops variant, region, script in order" {
 
 ///|
 test "IV-03 catalog construction lists every problem" {
-  let result = catalog(
-    default_locale="en",
-    dictionaries=[
-      ("en", [("a", "A {name}"), ("b", "B")]),
-      ("ja", [("a", "A {count, number}"), ("c", "C")]),
-    ],
-  )
+  let result = catalog(default_locale="en", dictionaries=[
+    ("en", [("a", "A {name}"), ("b", "B")]),
+    ("ja", [("a", "A {count, number}"), ("c", "C")]),
+  ])
   match result {
     Ok(_) => abort("incomplete catalog must not build")
     Err(error) => {
@@ -115,20 +104,16 @@ test "IV-03 catalog construction lists every problem" {
   }
   // Duplicate declaration and missing default are construction errors.
   assert_true(
-    catalog(
-      default_locale="en",
-      dictionaries=[("en", []), ("EN", [])],
-    ) is Err(_),
+    catalog(default_locale="en", dictionaries=[("en", []), ("EN", [])])
+    is Err(_),
   )
-  assert_true(
-    catalog(default_locale="en", dictionaries=[("ja", [])]) is Err(_),
-  )
+  assert_true(catalog(default_locale="en", dictionaries=[("ja", [])]) is Err(_))
   // An unparseable message is a construction problem, not a runtime one.
   assert_true(
-    catalog(
-      default_locale="en",
-      dictionaries=[("en", [("a", "{count, plural, one {x}}")])],
-    ) is Err(_),
+    catalog(default_locale="en", dictionaries=[
+      ("en", [("a", "{count, plural, one {x}}")]),
+    ])
+    is Err(_),
   )
 }
 
@@ -149,14 +134,12 @@ test "IV-04 regional variant partially overrides its declared ancestor" {
   assert_eq(must(built.format_message("ja-JP", "b")), "い")
   // Without the ancestor declaration the same dictionary is incomplete.
   assert_true(
-    catalog(
-      default_locale="en",
-      dictionaries=[
-        ("en", [("a", "A"), ("b", "B")]),
-        ("ja", [("a", "あ"), ("b", "い")]),
-        ("ja-JP", [("a", "あ（日本）")]),
-      ],
-    ) is Err(_),
+    catalog(default_locale="en", dictionaries=[
+      ("en", [("a", "A"), ("b", "B")]),
+      ("ja", [("a", "あ"), ("b", "い")]),
+      ("ja-JP", [("a", "あ（日本）")]),
+    ])
+    is Err(_),
   )
 }
 
@@ -196,14 +179,15 @@ test "IV-06 select, selectordinal, nesting, quoting, type mismatch" {
     ),
     "They arrived",
   )
-  for (place, expected) in [
-    (1.0, "1st"),
-    (2.0, "2nd"),
-    (3.0, "3rd"),
-    (4.0, "4th"),
-    (11.0, "11th"),
-    (21.0, "21st"),
-  ] {
+  for
+    (place, expected) in [
+      (1.0, "1st"),
+      (2.0, "2nd"),
+      (3.0, "3rd"),
+      (4.0, "4th"),
+      (11.0, "11th"),
+      (21.0, "21st"),
+    ] {
     assert_eq(
       must(built.format_message("en", "rank", args=[("place", num(place))])),
       expected,
@@ -232,15 +216,11 @@ test "IV-06 select, selectordinal, nesting, quoting, type mismatch" {
   )
   // 2026-12-28T00:00:00Z
   assert_eq(
-    must(
-      built.format_message("en", "when", args=[("day", str("2026-12-28"))]),
-    ),
+    must(built.format_message("en", "when", args=[("day", str("2026-12-28"))])),
     "Dec 28, 2026",
   )
   assert_eq(
-    must(
-      built.format_message("ja", "when", args=[("day", str("2026-12-28"))]),
-    ),
+    must(built.format_message("ja", "when", args=[("day", str("2026-12-28"))])),
     "2026年12月28日",
   )
   // Type mismatch and missing arguments are errors, not empty text.
@@ -248,5 +228,7 @@ test "IV-06 select, selectordinal, nesting, quoting, type mismatch" {
     built.format_message("en", "items", args=[("count", str("two"))]) is Err(_),
   )
   assert_true(built.format_message("en", "hello") is Err(_))
-  assert_true(built.format_message("fr", "hello", args=[("name", str("x"))]) is Err(_))
+  assert_true(
+    built.format_message("fr", "hello", args=[("name", str("x"))]) is Err(_),
+  )
 }

@@ -54,10 +54,7 @@ pub fn parse_accept_language(header : String) -> Array[LanguageRange] {
 ///|
 /// Negotiates the catalog locale for an Accept-Language header.
 /// A missing header negotiates to the default locale.
-pub fn Catalog::negotiate(
-  self : Catalog,
-  header : String?,
-) -> Locale {
+pub fn Catalog::negotiate(self : Catalog, header : String?) -> Locale {
   let ranges = match header {
     Some(text) => parse_accept_language(text)
     None => []

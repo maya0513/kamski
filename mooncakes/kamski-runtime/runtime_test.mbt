@@ -18,13 +18,7 @@ fn make_request(
   path : String,
   headers~ : Array[(String, String)] = [],
 ) -> @core.Request {
-  must(
-    @core.Request::new(
-      method~,
-      path~,
-      headers=@core.Headers::new(headers),
-    ),
-  )
+  must(@core.Request::new(method~, path~, headers=@core.Headers::new(headers)))
 }
 
 ///|
@@ -33,21 +27,14 @@ fn context() -> @backend.DispatchContext {
 }
 
 ///|
-fn json_endpoint(
-  method : @core.Method,
-  path : String,
-) -> @backend.Endpoint {
+fn json_endpoint(method : @core.Method, path : String) -> @backend.Endpoint {
   must(
     @backend.endpoint(
       method~,
       path~,
       input=@backend.no_input(),
       output=@backend.OutputDecl::JsonOutput(
-        must(
-          @validation.object_schema([
-            ("ok", @validation.boolean_schema()),
-          ]),
-        ),
+        must(@validation.object_schema([("ok", @validation.boolean_schema())])),
       ),
       auth=@backend.AuthDecl::Public,
       handler=fn(_) {
@@ -83,23 +70,18 @@ fn sample_app(middleware_seen : @ref.Ref[Array[String]]) -> App {
   let front = must(
     @frontend.frontend(pages=[
       text_page("/about"),
-      text_page(
-        "/swap",
-        navigation=@frontend.NavigationMode::SwapNavigation,
-      ),
+      text_page("/swap", navigation=@frontend.NavigationMode::SwapNavigation),
     ]),
   )
   let resolver = must(
-    @frontend.static_resolver(
-      source=fn(path) {
-        match path {
-          "/robots.txt" =>
-            Some(@frontend.static_file(@utf8.encode("User-agent: *")))
-          "/swap" => Some(@frontend.static_file(@utf8.encode("static swap")))
-          _ => None
-        }
-      },
-    ),
+    @frontend.static_resolver(source=fn(path) {
+      match path {
+        "/robots.txt" =>
+          Some(@frontend.static_file(@utf8.encode("User-agent: *")))
+        "/swap" => Some(@frontend.static_file(@utf8.encode("static swap")))
+        _ => None
+      }
+    }),
   )
   let builder = app_builder()
   ignore(must(builder.router(router)))
@@ -107,9 +89,7 @@ fn sample_app(middleware_seen : @ref.Ref[Array[String]]) -> App {
   ignore(must(builder.static_files(resolver)))
   ignore(
     must(
-      builder.health(
-        must(@backend.health_decl(liveness_path=Some("/healthz"))),
-      ),
+      builder.health(must(@backend.health_decl(liveness_path=Some("/healthz")))),
     ),
   )
   builder.middleware(async fn(request, next) {
@@ -150,10 +130,7 @@ async test "RV-01 health, endpoint, static, middleware, page order" {
     context(),
   )
   assert_eq(static_file.headers.get("x-middleware"), Some("seen"))
-  let page = app.dispatch(
-    make_request(@core.Method::Get, "/about"),
-    context(),
-  )
+  let page = app.dispatch(make_request(@core.Method::Get, "/about"), context())
   assert_eq(page.status, 200)
   assert_true(page.body_text().contains("page /about"))
   assert_eq(page.headers.get("x-middleware"), Some("seen"))
@@ -170,10 +147,7 @@ async test "RV-02 bound path unbound method is JSON 404, unbound falls through" 
   assert_eq(unbound_method.status, 404)
   assert_true(unbound_method.body_text().contains("not_found"))
   // The page at /about still answers: its path is not endpoint-bound.
-  let page = app.dispatch(
-    make_request(@core.Method::Get, "/about"),
-    context(),
-  )
+  let page = app.dispatch(make_request(@core.Method::Get, "/about"), context())
   assert_eq(page.status, 200)
   let missing = app.dispatch(
     make_request(@core.Method::Get, "/nowhere"),
@@ -187,17 +161,13 @@ async test "RV-02 bound path unbound method is JSON 404, unbound falls through" 
 async test "RV-03 swap request suppresses the static file at the same path" {
   let seen = @ref.Ref([])
   let app = sample_app(seen)
-  let plain = app.dispatch(
-    make_request(@core.Method::Get, "/swap"),
-    context(),
-  )
+  let plain = app.dispatch(make_request(@core.Method::Get, "/swap"), context())
   assert_true(plain.body_text().contains("static swap"))
   let swapped = app.dispatch(
-    make_request(
-      @core.Method::Get,
-      "/swap",
-      headers=[("x-kamski-swap", "1"), ("x-kamski-layout", "")],
-    ),
+    make_request(@core.Method::Get, "/swap", headers=[
+      ("x-kamski-swap", "1"),
+      ("x-kamski-layout", ""),
+    ]),
     context(),
   )
   assert_false(swapped.body_text().contains("static swap"))
@@ -210,9 +180,7 @@ async test "RV-04 middleware order, next once, short-circuit, panic" {
   let builder = app_builder()
   ignore(
     must(
-      builder.frontend(
-        must(@frontend.frontend(pages=[text_page("/about")])),
-      ),
+      builder.frontend(must(@frontend.frontend(pages=[text_page("/about")]))),
     ),
   )
   builder.middleware(async fn(_, next) {
@@ -235,10 +203,7 @@ async test "RV-04 middleware order, next once, short-circuit, panic" {
     context(),
   )
   assert_eq(response.status, 200)
-  assert_eq(
-    order.val,
-    ["outer-in", "inner-in", "inner-out", "outer-out"],
-  )
+  assert_eq(order.val, ["outer-in", "inner-in", "inner-out", "outer-out"])
   // Short-circuit: downstream never runs.
   let short_builder = app_builder()
   ignore(
@@ -275,9 +240,7 @@ async test "RV-04 middleware order, next once, short-circuit, panic" {
       response
     }
   })
-  panic_builder.middleware(fn(_, _) raise {
-    @backend.raise_failure("boom")
-  })
+  panic_builder.middleware(fn(_, _) raise { @backend.raise_failure("boom") })
   let panic_app = must(panic_builder.build())
   let replaced = panic_app.dispatch(
     make_request(@core.Method::Get, "/about"),
@@ -297,9 +260,7 @@ test "RV-05 unpaired cache, health/page collision, site mismatch fail" {
           @frontend.frontend(pages=[
             text_page(
               "/cached",
-              cache=Some(
-                must(@frontend.page_cache_decl(ttl_seconds=60L)),
-              ),
+              cache=Some(must(@frontend.page_cache_decl(ttl_seconds=60L))),
             ),
           ]),
         ),
@@ -344,10 +305,7 @@ test "RV-05 unpaired cache, health/page collision, site mismatch fail" {
     must(
       site_builder.frontend(
         must(
-          @frontend.frontend(
-            pages=[text_page("/about")],
-            site=Some(other_site),
-          ),
+          @frontend.frontend(pages=[text_page("/about")], site=Some(other_site)),
         ),
       ),
     ),

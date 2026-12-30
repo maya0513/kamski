@@ -22,16 +22,14 @@ async fn health_response(
   health : @backend.HealthDecl,
   request : @core.Request,
 ) -> @core.Response? {
-  if request.method != @core.Method::Get &&
-    request.method != @core.Method::Head {
+  if request.method != @core.Method::Get && request.method != @core.Method::Head {
     return None
   }
   let ready = if health.liveness_path == Some(request.path) {
     Some(true)
   } else if health.readiness_path == Some(request.path) {
     match health.readiness {
-      Some(check) =>
-        Some(check() catch { _ => false })
+      Some(check) => Some(check() catch { _ => false })
       None => Some(true)
     }
   } else {
@@ -41,12 +39,13 @@ async fn health_response(
     None => None
     Some(ready) => {
       let response = @core.Response::json(
-        if ready { 200 } else { 503 },
+        if ready {
+          200
+        } else {
+          503
+        },
         @validation.json_object([
-          (
-            "status",
-            @json.Json::string(if ready { "ok" } else { "not_ready" }),
-          ),
+          ("status", @json.Json::string(if ready { "ok" } else { "not_ready" })),
         ]),
       )
       if request.method == @core.Method::Head {
@@ -99,8 +98,10 @@ pub async fn App::dispatch(
     request.headers.get("x-kamski-spa") == Some("1")
   let mut static_response : @core.Response? = None
   if !swap_or_spa &&
-    (request.method == @core.Method::Get ||
-      request.method == @core.Method::Head) {
+    (
+      request.method == @core.Method::Get ||
+      request.method == @core.Method::Head
+    ) {
     match self.static_files {
       Some(resolver) =>
         match resolver.resolve(request.path) {
@@ -117,7 +118,7 @@ pub async fn App::dispatch(
   // otherwise the page response.
   let downstream = async fn() -> @core.Response {
     match static_response {
-      Some(response) => {
+      Some(response) =>
         if request.method == @core.Method::Head {
           let headers = response.headers.entries()
           if response.headers.get("content-length") is None {
@@ -135,7 +136,6 @@ pub async fn App::dispatch(
         } else {
           response
         }
-      }
       None =>
         match self.front {
           Some(front) =>

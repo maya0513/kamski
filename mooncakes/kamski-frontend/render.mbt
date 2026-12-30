@@ -69,12 +69,7 @@ fn run_render(
   props : @json.Json,
   path : String,
 ) -> Result[RenderedContent, String] {
-  let context : PageContext = {
-    params,
-    props,
-    islands: front.islands,
-    path,
-  }
+  let context : PageContext = { params, props, islands: front.islands, path, }
   let render_result = (page.render)(context) catch {
     error => return Err("\{error}")
   }
@@ -188,7 +183,9 @@ fn plain_error_response(status : Int32) -> @core.Response {
     match
       @core.Response::new(
         status=500,
-        headers=@core.Headers::new([("content-type", "text/plain; charset=utf-8")]),
+        headers=@core.Headers::new([
+          ("content-type", "text/plain; charset=utf-8"),
+        ]),
         body=@utf8.encode("Internal Server Error"),
       ) {
       Ok(response) => response
@@ -247,10 +244,14 @@ fn error_response(
       match assemble_document(front, None, head, wrapped, None, nonce) {
         Ok(body) =>
           html_response(
-            front, status, body, error_page.layouts, nonce, extra_headers,
+            front,
+            status,
+            body,
+            error_page.layouts,
+            nonce,
+            extra_headers,
           )
-        Err(_) =>
-          append_headers(plain_error_response(status), extra_headers)
+        Err(_) => append_headers(plain_error_response(status), extra_headers)
       }
     }
   }

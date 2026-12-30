@@ -49,8 +49,7 @@ pub fn render_rss(
       None => ()
     }
     match item.author {
-      Some(author) =>
-        out.push("<author>" + escape_text(author) + "</author>")
+      Some(author) => out.push("<author>" + escape_text(author) + "</author>")
       None => ()
     }
     match item.published {
@@ -97,9 +96,7 @@ pub fn render_atom(
     Some(ms) => ms
     None =>
       return Err(
-        feed_error(
-          "the Atom feed has no updated date on the feed or any item",
-        ),
+        feed_error("the Atom feed has no updated date on the feed or any item"),
       )
   }
   let out : Array[String] = [
@@ -144,9 +141,7 @@ pub fn render_atom(
     }
     match item.author {
       Some(author) =>
-        out.push(
-          "<author><name>" + escape_text(author) + "</name></author>",
-        )
+        out.push("<author><name>" + escape_text(author) + "</name></author>")
       None => ()
     }
     match item.summary {

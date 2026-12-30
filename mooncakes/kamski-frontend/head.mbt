@@ -65,12 +65,7 @@ pub fn head_decl(
       }
     }
   }
-  Ok({
-    title,
-    metas: metas.copy(),
-    canonical,
-    alternates: alternates.copy(),
-  })
+  Ok({ title, metas: metas.copy(), canonical, alternates: alternates.copy(), })
 }
 
 ///|
@@ -192,8 +187,7 @@ pub fn merge_heads(
   match title {
     Some(text) =>
       if !resolved_metas.any(fn(meta) {
-          meta.identifier_kind == "property" &&
-          meta.identifier == "og:title"
+          meta.identifier_kind == "property" && meta.identifier == "og:title"
         }) {
         resolved_metas.push(meta_property("og:title", text))
       }

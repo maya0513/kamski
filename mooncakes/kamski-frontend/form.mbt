@@ -30,8 +30,9 @@ fn scalar_input_type(
   field : String,
   description : @json.Json,
 ) -> Result[(String, Array[String]), @validation.DeclarationError] {
-  let kind = json_string(@validation.json_field(description, "kind"))
-    .unwrap_or("")
+  let kind = json_string(@validation.json_field(description, "kind")).unwrap_or(
+    "",
+  )
   match kind {
     "string" => {
       let format = json_string(@validation.json_field(description, "format"))
@@ -64,18 +65,11 @@ fn scalar_input_type(
         _ =>
           Err(
             form_error(
-              field,
-              "a non-string literal cannot be carried by one input",
+              field, "a non-string literal cannot be carried by one input",
             ),
           )
       }
-    _ =>
-      Err(
-        form_error(
-          field,
-          "kind \{kind} cannot be carried by one input",
-        ),
-      )
+    _ => Err(form_error(field, "kind \{kind} cannot be carried by one input"))
   }
 }
 
@@ -84,8 +78,9 @@ fn form_field_for(
   name : String,
   description : @json.Json,
 ) -> Result[FormField, @validation.DeclarationError] {
-  let kind = json_string(@validation.json_field(description, "kind"))
-    .unwrap_or("")
+  let kind = json_string(@validation.json_field(description, "kind")).unwrap_or(
+    "",
+  )
   match kind {
     "optional" =>
       match @validation.json_field(description, "inner") {
@@ -108,8 +103,9 @@ fn form_field_for(
     "array" =>
       match @validation.json_field(description, "items") {
         Some(items) => {
-          let item_kind = json_string(@validation.json_field(items, "kind"))
-            .unwrap_or("")
+          let item_kind = json_string(@validation.json_field(items, "kind")).unwrap_or(
+            "",
+          )
           match scalar_input_type(name, items) {
             Ok((input_type, accept)) =>
               Ok({
@@ -166,9 +162,7 @@ pub fn form_fields(
     None | Some(@json.Json::Null) =>
       Err(
         decl_error(
-          "invalid_form_field",
-          "form",
-          "the body schema has no description, so form fields cannot be derived",
+          "invalid_form_field", "form", "the body schema has no description, so form fields cannot be derived",
           "declare the body with described kinds",
         ),
       )
@@ -183,10 +177,12 @@ pub fn form_fields(
       }
       let result : Array[FormField] = []
       for field in fields {
-        let name = json_string(@validation.json_field(field, "name"))
-          .unwrap_or("")
-        let schema = @validation.json_field(field, "schema")
-          .unwrap_or(@json.Json::null())
+        let name = json_string(@validation.json_field(field, "name")).unwrap_or(
+          "",
+        )
+        let schema = @validation.json_field(field, "schema").unwrap_or(
+          @json.Json::null(),
+        )
         match form_field_for(name, schema) {
           Ok(form_field) => result.push(form_field)
           Err(error) => return Err(error)
@@ -215,12 +211,14 @@ pub fn collect_form_values(
       .map(fn(entry) { entry.1 })
     if field.multiple {
       if !values.is_empty() || field.required {
-        pairs.push((
-          field.name,
-          @json.Json::array(
-            values.map(fn(value) { @json.Json::string(value) }),
+        pairs.push(
+          (
+            field.name,
+            @json.Json::array(
+              values.map(fn(value) { @json.Json::string(value) }),
+            ),
           ),
-        ))
+        )
       }
     } else if !values.is_empty() {
       let value = values[0]
@@ -233,8 +231,7 @@ pub fn collect_form_values(
     }
   }
   for (name, value) in entries {
-    if !known.contains(name) &&
-      !pairs.any(fn(pair) { pair.0 == name }) {
+    if !known.contains(name) && !pairs.any(fn(pair) { pair.0 == name }) {
       pairs.push((name, @json.Json::string(value)))
     }
   }

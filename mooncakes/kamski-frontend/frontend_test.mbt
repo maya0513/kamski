@@ -37,13 +37,10 @@ fn simple_page(
     render=fn(context) {
       Ok(
         must(
-          el(
-            "main",
-            children=[
-              must(el("h1", children=[text("Page")])),
-              text(context.path),
-            ],
-          ),
+          el("main", children=[
+            must(el("h1", children=[text("Page")])),
+            text(context.path),
+          ]),
         ),
       )
     },
@@ -76,20 +73,27 @@ fn make_request(
 ///|
 test "FV-01 render/navigation combinations outside the table fail" {
   assert_true(
-    simple_page("/a", render_mode=StaticRender, navigation=SpaNavigation) is Err(_),
+    simple_page("/a", render_mode=StaticRender, navigation=SpaNavigation)
+    is Err(_),
   )
   assert_true(
-    simple_page("/a", render_mode=ClientRender, navigation=SwapNavigation, client_script=Some("/app.js")) is Err(_),
-  )
-  assert_true(
-    simple_page("/a", render_mode=ServerRender, navigation=SpaNavigation) is Err(_),
-  )
-  assert_true(
-    error_page_decl(
-      status=404,
+    simple_page(
+      "/a",
       render_mode=ClientRender,
-      render=fn(_) { Ok(text("missing")) },
-    ) is Err(_),
+      navigation=SwapNavigation,
+      client_script=Some("/app.js"),
+    )
+    is Err(_),
+  )
+  assert_true(
+    simple_page("/a", render_mode=ServerRender, navigation=SpaNavigation)
+    is Err(_),
+  )
+  assert_true(
+    error_page_decl(status=404, render_mode=ClientRender, render=fn(_) {
+      Ok(text("missing"))
+    })
+    is Err(_),
   )
   // Inert declarations fail too.
   assert_true(
@@ -97,15 +101,12 @@ test "FV-01 render/navigation combinations outside the table fail" {
       "/a",
       render_mode=StaticRender,
       cache=Some(must(page_cache_decl(ttl_seconds=60L))),
-    ) is Err(_),
+    )
+    is Err(_),
   )
-  assert_true(
-    simple_page("/a", client_script=Some("/app.js")) is Err(_),
-  )
+  assert_true(simple_page("/a", client_script=Some("/app.js")) is Err(_))
   assert_true(simple_page("/a", render_mode=ClientRender) is Err(_))
-  assert_true(
-    simple_page("/posts/[id]", render_mode=StaticRender) is Err(_),
-  )
+  assert_true(simple_page("/posts/[id]", render_mode=StaticRender) is Err(_))
 }
 
 ///|
@@ -120,7 +121,8 @@ test "FV-02 same-shape pages and GET endpoints collide, POST coexists" {
     frontend(
       pages=[must(simple_page("/posts/[id]"))],
       endpoint_declarations=Some(declarations),
-    ) is Err(_),
+    )
+    is Err(_),
   )
   let post_declarations = @json.Json::array([
     obj([("method", str("POST")), ("path", str("/posts/[slug]"))]),
@@ -129,7 +131,8 @@ test "FV-02 same-shape pages and GET endpoints collide, POST coexists" {
     frontend(
       pages=[must(simple_page("/posts/[id]"))],
       endpoint_declarations=Some(post_declarations),
-    ) is Ok(_),
+    )
+    is Ok(_),
   )
 }
 
@@ -154,9 +157,7 @@ test "FV-03 static enumeration validates params and encodes paths" {
       simple_page(
         "/posts/[id]",
         render_mode=StaticRender,
-        static_paths=Some([
-          static_path([("id", @core.ParamValue::Single(bad))]),
-        ]),
+        static_paths=Some([static_path([("id", @core.ParamValue::Single(bad))])]),
       ),
     )
     assert_true(must(frontend(pages=[bad_page])).generate_static() is Err(_))
@@ -177,15 +178,16 @@ test "FV-03 static enumeration validates params and encodes paths" {
 ///|
 test "FV-04 text and attributes escape, raw_trusted does not" {
   let html = must(
-    el(
-      "p",
-      attrs=[attr("title", "a \"quote\" & <tag>")],
-      children=[text("<b>&"), raw_trusted("<b>raw</b>")],
-    ),
+    el("p", attrs=[attr("title", "a \"quote\" & <tag>")], children=[
+      text("<b>&"),
+      raw_trusted("<b>raw</b>"),
+    ]),
   )
   let rendered = render_html(html)
   assert_true(rendered.contains("&lt;b&gt;&amp;"))
-  assert_true(rendered.contains("title=\"a &quot;quote&quot; &amp; &lt;tag&gt;\""))
+  assert_true(
+    rendered.contains("title=\"a &quot;quote&quot; &amp; &lt;tag&gt;\""),
+  )
   assert_true(rendered.contains("<b>raw</b>"))
   assert_true(el("br", children=[text("x")]) is Err(_))
   assert_true(el("p", attrs=[attr("class", "a"), attr("class", "b")]) is Err(_))
@@ -234,7 +236,8 @@ test "FV-05 island markers carry props, trigger none carries nothing" {
       "counter",
       fallback=text("0"),
       props=Value::VObject([("count", Value::VString("three"))]),
-    ) is Err(_),
+    )
+    is Err(_),
   )
 }
 
@@ -245,7 +248,9 @@ test "FV-06 serializer tags, escapes, and depth boundary" {
     "{\"$kamski\":\"date\",\"value\":\"2026-12-28\"}",
   )
   assert_eq(
-    must(decode_value(must(encode_value(Value::VBigInt("-12345678901234567890"))))),
+    must(
+      decode_value(must(encode_value(Value::VBigInt("-12345678901234567890")))),
+    ),
     Value::VBigInt("-12345678901234567890"),
   )
   // A plain object with its own $kamski key round-trips as data.
@@ -277,19 +282,15 @@ test "FV-06 serializer tags, escapes, and depth boundary" {
 ///|
 test "FV-07 head merge is later-wins with og:title synthesis" {
   let site_head = must(
-    head_decl(
-      title=Some("Site"),
-      metas=[
-        meta_name("description", "site description"),
-        meta_property("og:description", "site og"),
-      ],
-    ),
+    head_decl(title=Some("Site"), metas=[
+      meta_name("description", "site description"),
+      meta_property("og:description", "site og"),
+    ]),
   )
   let page_head = must(
-    head_decl(
-      title=Some("Page"),
-      metas=[meta_name("description", "page description")],
-    ),
+    head_decl(title=Some("Page"), metas=[
+      meta_name("description", "page description"),
+    ]),
   )
   let merged = must(merge_heads([site_head, page_head]))
   assert_eq(merged.title, Some("Page"))
@@ -318,24 +319,20 @@ test "serializer bigint, date, tag, and depth boundaries" {
   for text in ["", "-", "01", "-01", "-0", "1a", "a1", "+1", "1.0"] {
     assert_true(encode_value(Value::VBigInt(text)) is Err(_))
   }
-  for text in [
-    "2026-12-28T10:30:00Z",
-    "2026-12-28T10:30:00+09:00",
-    "2026-12-28T10:30:00-05:00",
-  ] {
+  for
+    text in [
+      "2026-12-28T10:30:00Z", "2026-12-28T10:30:00+09:00", "2026-12-28T10:30:00-05:00",
+    ] {
     assert_eq(
       must(decode_value(must(encode_value(Value::VDate(text))))),
       Value::VDate(text),
     )
   }
-  for text in [
-    "2026-13-28T10:30:00Z",
-    "2026-12-28 10:30:00Z",
-    "2026-12-28T10:30:00",
-    "2026-12-28T10:30:0Z",
-    "2026-12-28T10:30:00*09:00",
-    "2026-12-28T10:30:00+0900",
-  ] {
+  for
+    text in [
+      "2026-13-28T10:30:00Z", "2026-12-28 10:30:00Z", "2026-12-28T10:30:00", "2026-12-28T10:30:0Z",
+      "2026-12-28T10:30:00*09:00", "2026-12-28T10:30:00+0900",
+    ] {
     assert_true(encode_value(Value::VDate(text)) is Err(_))
   }
   assert_eq(

@@ -43,10 +43,7 @@ test "TV-07 frontmatter split and YAML conversion contract" {
   // Core-schema scalars: yes and timestamps stay strings.
   assert_eq(must(yaml_scalar_to_json("yes")), str("yes"))
   assert_eq(must(yaml_scalar_to_json("on")), str("on"))
-  assert_eq(
-    must(yaml_scalar_to_json("2026-12-28")),
-    str("2026-12-28"),
-  )
+  assert_eq(must(yaml_scalar_to_json("2026-12-28")), str("2026-12-28"))
   assert_eq(must(yaml_scalar_to_json("true")), @json.Json::boolean(true))
   assert_eq(must(yaml_scalar_to_json("42")), @json.Json::number(42.0))
   assert_eq(must(yaml_scalar_to_json("0x10")), @json.Json::number(16.0))
@@ -60,7 +57,8 @@ test "TV-07 frontmatter split and YAML conversion contract" {
         (YamlString("a"), YamlInt(1L)),
         (YamlString("a"), YamlInt(2L)),
       ]),
-    ) is Err(_),
+    )
+    is Err(_),
   )
   assert_true(
     yaml_to_json(YamlMapping([(YamlInt(1L), YamlString("x"))])) is Err(_),
@@ -78,10 +76,7 @@ test "TV-07 frontmatter split and YAML conversion contract" {
       Ok(YamlMapping([(YamlString("title"), YamlString("Hi"))]))
     }),
   )
-  assert_eq(
-    @validation.json_field(data, "title"),
-    Some(str("Hi")),
-  )
+  assert_eq(@validation.json_field(data, "title"), Some(str("Hi")))
 }
 
 ///|
@@ -105,7 +100,8 @@ test "TV-08 manifest round-trips and refuses unknown keys and versions" {
     content_store_from_manifest(
       collections=[authors_collection(), posts_collection(ServerRuntime)],
       manifest=tampered,
-    ) is Err(_),
+    )
+    is Err(_),
   )
   let version_two = obj([
     ("version", @json.Json::number(2.0)),
@@ -115,7 +111,8 @@ test "TV-08 manifest round-trips and refuses unknown keys and versions" {
     content_store_from_manifest(
       collections=[authors_collection()],
       manifest=version_two,
-    ) is Err(_),
+    )
+    is Err(_),
   )
 }
 
@@ -147,7 +144,11 @@ test "TV-09 feeds convert dates, escape, and refuse relative links" {
   assert_true(atom.contains("<updated>2026-12-28T00:00:00Z</updated>"))
   assert_true(atom.contains("First &amp; foremost"))
   let relative = [
-    feed_item(title="X", link="/posts/x", published=Some("2026-12-28T00:00:00Z")),
+    feed_item(
+      title="X",
+      link="/posts/x",
+      published=Some("2026-12-28T00:00:00Z"),
+    ),
   ]
   assert_true(render_rss(feed, relative) is Err(_))
   assert_true(render_atom(feed, relative) is Err(_))

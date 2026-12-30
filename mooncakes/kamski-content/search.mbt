@@ -22,13 +22,13 @@ fn field_text(entry : Entry, field : String) -> String {
     Some(@json.Json::String(text)) => text
     Some(@json.Json::Array(items)) =>
       items
-        .filter_map(fn(item) {
-          match item {
-            @json.Json::String(text) => Some(text)
-            _ => None
-          }
-        })
-        .join(" ")
+      .filter_map(fn(item) {
+        match item {
+          @json.Json::String(text) => Some(text)
+          _ => None
+        }
+      })
+      .join(" ")
     _ => ""
   }
 }

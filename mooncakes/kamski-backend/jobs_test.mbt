@@ -278,22 +278,16 @@ test "cron fields, steps, and day conversion at their bounds" {
   assert_false(ranged.matches(epoch_ms(2023, 1, 2, 3, 4)))
   assert_false(ranged.matches(epoch_ms(2023, 1, 2, 3, 11)))
   assert_false(must_cron("* * * * *").matches(sunday + 1L))
-  assert_eq(
-    must_cron("30 4 1,15 * 5").trigger_expressions(),
-    ["30 4 1,15 * *", "30 4 * * 5"],
-  )
-  assert_eq(must_cron("30 4 1,15 * *").trigger_expressions(), [
-    "30 4 1,15 * *",
+  assert_eq(must_cron("30 4 1,15 * 5").trigger_expressions(), [
+    "30 4 1,15 * *", "30 4 * * 5",
   ])
+  assert_eq(must_cron("30 4 1,15 * *").trigger_expressions(), ["30 4 1,15 * *"])
   assert_eq(must_cron("30 4 * * 5").trigger_expressions(), ["30 4 * * 5"])
   let before_epoch = must_cron("59 23 31 12 *")
   assert_true(before_epoch.matches(-60000L))
   assert_eq(before_epoch.next_after(-120000L), -60000L)
   assert_eq(before_epoch.prev_at_or_before(-60000L), Some(-60000L))
-  assert_eq(
-    must_cron("0 0 * * *").prev_at_or_before(sunday),
-    Some(sunday),
-  )
+  assert_eq(must_cron("0 0 * * *").prev_at_or_before(sunday), Some(sunday))
   let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
   let mut year = 2023
   let mut month = 1

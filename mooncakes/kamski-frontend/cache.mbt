@@ -26,13 +26,10 @@ pub(all) struct CacheSnapshot {
 pub(open) trait PageCacheBackend {
   async fn snapshot(Self, Array[String]) -> Result[CacheSnapshot, String]
   async fn get(Self, String, Int64) -> Result[CachedPage?, String]
-  async fn put(
-    Self,
+  async fn put(Self, String, CachedPage, CacheSnapshot, Int64) -> Result[
+    Bool,
     String,
-    CachedPage,
-    CacheSnapshot,
-    Int64,
-  ) -> Result[Bool, String]
+  ]
   async fn bump(Self, String) -> Result[Unit, String]
 }
 
@@ -64,16 +61,13 @@ pub fn memory_page_cache(
     )
   }
   Ok({
-    state: @ref.Ref({ entries: [], generations: [], epoch: 0L }),
+    state: @ref.Ref({ entries: [], generations: [], epoch: 0L, }),
     max_tracked_tags,
   })
 }
 
 ///|
-fn MemoryPageCache::register_tag(
-  self : MemoryPageCache,
-  tag : String,
-) -> Int64 {
+fn MemoryPageCache::register_tag(self : MemoryPageCache, tag : String) -> Int64 {
   let state = self.state.val
   match find_in(state.generations, fn(entry) { entry.0 == tag }) {
     Some(entry) => entry.1
@@ -90,16 +84,13 @@ fn MemoryPageCache::register_tag(
 }
 
 ///|
-pub impl PageCacheBackend for MemoryPageCache with snapshot(
-  self,
-  tags,
-) {
+pub impl PageCacheBackend for MemoryPageCache with fn snapshot(self, tags) {
   let generations = tags.map(fn(tag) { (tag, self.register_tag(tag)) })
   Ok({ epoch: self.state.val.epoch, generations, })
 }
 
 ///|
-pub impl PageCacheBackend for MemoryPageCache with get(self, key, now_ms) {
+pub impl PageCacheBackend for MemoryPageCache with fn get(self, key, now_ms) {
   let state = self.state.val
   let found = find_in(state.entries, fn(entry) { entry.0 == key })
   match found {
@@ -109,9 +100,7 @@ pub impl PageCacheBackend for MemoryPageCache with get(self, key, now_ms) {
       let stale = snapshot.epoch != state.epoch ||
         snapshot.generations.any(fn(generation) {
           match
-            find_in(state.generations, fn(entry) {
-              entry.0 == generation.0
-            }) {
+            find_in(state.generations, fn(entry) { entry.0 == generation.0 }) {
             Some(current) => current.1 != generation.1
             None => true
           }
@@ -127,7 +116,7 @@ pub impl PageCacheBackend for MemoryPageCache with get(self, key, now_ms) {
 }
 
 ///|
-pub impl PageCacheBackend for MemoryPageCache with put(
+pub impl PageCacheBackend for MemoryPageCache with fn put(
   self,
   key,
   page,
@@ -141,15 +130,14 @@ pub impl PageCacheBackend for MemoryPageCache with put(
 }
 
 ///|
-pub impl PageCacheBackend for MemoryPageCache with bump(self, tag) {
+pub impl PageCacheBackend for MemoryPageCache with fn bump(self, tag) {
   let state = self.state.val
   let generation = self.register_tag(tag)
   let index = state.generations
     .mapi(fn(index, entry) { (index, entry) })
     .filter(fn(pair) { pair.1.0 == tag })
     .first_or_none()
-    .unwrap()
-    .0
+    .unwrap().0
   state.generations[index] = (tag, generation + 1L)
   Ok(())
 }
@@ -159,8 +147,7 @@ pub impl PageCacheBackend for MemoryPageCache with bump(self, tag) {
 /// before lookup (F-22): non-GET/HEAD, a query string, cookie or
 /// authorization headers, or cache-control no-cache/no-store.
 fn cache_bypassed(request : @core.Request) -> Bool {
-  if request.method != @core.Method::Get &&
-    request.method != @core.Method::Head {
+  if request.method != @core.Method::Get && request.method != @core.Method::Head {
     return true
   }
   if !request.query.is_empty() {

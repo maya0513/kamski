@@ -24,9 +24,8 @@ pub(all) struct FrontendConfig {
 ///|
 fn config_keys() -> Array[String] {
   [
-    "site", "siteOverrideEnv", "title", "lang", "swapNavigation",
-    "routesDir", "endpointsDir", "publicDir", "outDir", "openapi",
-    "trustedClientIpHeader", "csp",
+    "site", "siteOverrideEnv", "title", "lang", "swapNavigation", "routesDir", "endpointsDir",
+    "publicDir", "outDir", "openapi", "trustedClientIpHeader", "csp",
   ]
 }
 
@@ -40,10 +39,7 @@ pub fn parse_config(
     _ =>
       return Err(
         decl_error(
-          "invalid_config",
-          "config",
-          "the config is not an object",
-          "declare the config as an object of core settings",
+          "invalid_config", "config", "the config is not an object", "declare the config as an object of core settings",
         ),
       )
   }
@@ -148,10 +144,11 @@ pub fn parse_config(
           problems.push("unknown config csp key \{key}")
         }
       }
-      match @validation.json_field(
-        @validation.json_field(input, "csp").unwrap(),
-        "directives",
-      ) {
+      match
+        @validation.json_field(
+          @validation.json_field(input, "csp").unwrap(),
+          "directives",
+        ) {
         Some(@json.Json::Object(directive_fields)) => {
           let directives : Array[(String, Array[String])] = []
           for name, value in directive_fields {
@@ -200,10 +197,7 @@ pub fn parse_config(
   let title = string_field(input, "title", problems)
   let routes_dir = dir_field(input, "routesDir", "src/routes", problems)
   let endpoints_dir = dir_field(
-    input,
-    "endpointsDir",
-    "src/endpoints",
-    problems,
+    input, "endpointsDir", "src/endpoints", problems,
   )
   let public_dir = dir_field(input, "publicDir", "public", problems)
   let out_dir = dir_field(input, "outDir", "dist", problems)
