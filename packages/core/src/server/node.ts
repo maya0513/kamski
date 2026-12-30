@@ -1,8 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
-import { normalizeClientIp, setClientIp } from "../client-ip.ts";
+import { assertTrustedClientIpHeader, nodeClientIpOf, setClientIp } from "../client-ip.ts";
 import { errorMessage } from "../error.ts";
 import { assertLifecycle, type Lifecycle } from "../lifecycle.ts";
+import { drainAfterBestEffort } from "../request-scope.ts";
 import {
   prepareWebSocket,
   settleWebSocketUpgrade,
@@ -35,7 +36,6 @@ export interface ToFetchRequestOptions {
 
 export type BackendServer = ServerHandle;
 
-const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 const HOP_BY_HOP = new Set([
   "connection",
   "keep-alive",
@@ -47,41 +47,11 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 
-function assertTrustedHeader(name: string | undefined): void {
-  if (name !== undefined && !HEADER_NAME.test(name)) {
-    throw new Error("trustedClientIpHeader is not a valid header name");
-  }
-}
-
-function clientIpOf(
-  request: IncomingMessage,
-  trustedClientIpHeader: string | undefined,
-): string | undefined {
-  if (trustedClientIpHeader !== undefined) {
-    const declared = request.headers[trustedClientIpHeader.toLowerCase()];
-    const first = Array.isArray(declared) ? declared[0] : declared;
-    if (first !== undefined) {
-      const comma = first.indexOf(",");
-      const candidate = (comma === -1 ? first : first.slice(0, comma)).trim();
-      const normalized = normalizeClientIp(candidate);
-      if (normalized !== undefined) {
-        return normalized;
-      }
-    }
-  }
-  const socket: unknown = Reflect.get(request, "socket");
-  const remote: unknown =
-    typeof socket === "object" && socket !== null
-      ? Reflect.get(socket, "remoteAddress")
-      : undefined;
-  return typeof remote === "string" ? normalizeClientIp(remote) : undefined;
-}
-
 export async function toFetchRequest(
   request: IncomingMessage,
   options: ToFetchRequestOptions = {},
 ): Promise<Request> {
-  assertTrustedHeader(options.trustedClientIpHeader);
+  assertTrustedClientIpHeader(options.trustedClientIpHeader);
   const method = request.method ?? "GET";
   if (["CONNECT", "TRACE", "TRACK"].includes(method)) {
     throw new Error(`unsupported method ${method}`);
@@ -105,7 +75,7 @@ export async function toFetchRequest(
     request.resume();
   }
   const fetchRequest = new Request(`http://${host}${target}`, init);
-  const clientIp = clientIpOf(request, options.trustedClientIpHeader);
+  const clientIp = nodeClientIpOf(request, options.trustedClientIpHeader);
   if (clientIp !== undefined) {
     setClientIp(fetchRequest, clientIp);
   }
@@ -272,7 +242,7 @@ async function closeServer(state: ListenState): Promise<void> {
   });
 }
 
-async function drainInFlight(state: ListenState): Promise<void> {
+async function drainInFlight(state: ListenState, drainTimeoutMs: number): Promise<void> {
   while (state.inFlight > 0) {
     await new Promise<void>((resolvePromise) => {
       state.drainWaiters.push(resolvePromise);
@@ -282,15 +252,17 @@ async function drainInFlight(state: ListenState): Promise<void> {
     setTimeout(resolvePromise, 10);
   });
   if (state.inFlight > 0) {
-    await drainInFlight(state);
+    await drainInFlight(state, drainTimeoutMs);
+    return;
   }
+  await drainAfterBestEffort(drainTimeoutMs);
 }
 
 async function runShutdown(state: ListenState): Promise<void> {
   const closing = closeServer(state);
   const drainTimeoutMs = state.lifecycle?.drainTimeoutMs ?? 10_000;
   await Promise.race([
-    drainInFlight(state),
+    drainInFlight(state, drainTimeoutMs),
     new Promise<void>((resolvePromise) => {
       setTimeout(resolvePromise, drainTimeoutMs).unref();
     }),
@@ -336,7 +308,7 @@ export async function listen(
   handler: (request: Request) => Promise<Response>,
   options: ListenOptions = {},
 ): Promise<ServerHandle> {
-  assertTrustedHeader(options.trustedClientIpHeader);
+  assertTrustedClientIpHeader(options.trustedClientIpHeader);
   if (
     options.maxConnections !== undefined &&
     (!Number.isInteger(options.maxConnections) || options.maxConnections < 1)

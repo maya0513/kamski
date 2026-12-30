@@ -2,7 +2,13 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { applyQueuedSetCookies, requestSnapshot, responseSnapshot } from "@kamski-js/core/internal";
+import {
+  applyQueuedSetCookies,
+  beginRequestScope,
+  notifyAfterError,
+  requestSnapshot,
+  responseSnapshot,
+} from "@kamski-js/core/internal";
 import { textResponse } from "@kamski-js/frontend/internal";
 import { applyMiddleware } from "@kamski-js/frontend/internal/dev";
 import { toPosix } from "../build/shared.ts";
@@ -242,6 +248,17 @@ async function handleState(
     return;
   }
   hooks?.onRequest?.(requestSnapshot(request), ctxValue);
+  if (hooks?.onAfterError !== undefined) {
+    const scope = beginRequestScope(request, { transport: "page" });
+    scope.onAfterError = (error, info): void => {
+      notifyAfterError(hooks, {
+        ctx: ctxValue,
+        error,
+        info,
+        snapshot: requestSnapshot(request),
+      });
+    };
+  }
   const recorded: Recorded = { cookies: [], error: undefined, hasError: false };
   let response: Response;
   try {

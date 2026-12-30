@@ -1,11 +1,12 @@
-import type { DispatchHooks, RequestSnapshot } from "@kamski-js/core";
+import type { DispatchHooks } from "@kamski-js/core";
+import { notifyError, type ExecutionContextLike } from "@kamski-js/core/internal";
 import {
-  hasHookCallbacks,
-  notifyError,
-  notifyRequest,
-  notifyResponse,
-  requestSnapshot,
-} from "@kamski-js/core/internal";
+  createDispatchState,
+  finishDispatch,
+  notFoundResponse,
+  type DispatchBase,
+  type DispatchState,
+} from "./dispatch-state.ts";
 import type { Endpoint } from "./endpoint.ts";
 import type { RouteEntry } from "./route-entry.ts";
 import { dispatchIndexFor, type MatchedEntry } from "./dispatch-index.ts";
@@ -40,6 +41,7 @@ export { defineRoute, routeEntries } from "../routing/route-table.ts";
 export const DEFAULT_MAX_BODY_BYTES = 1_000_000;
 
 export interface DispatchOptions<Ctx = unknown> {
+  execution?: ExecutionContextLike | undefined;
   hooks?: DispatchHooks<Ctx> | undefined;
   invalidateCache?: ((tags: readonly string[]) => Promise<void>) | undefined;
   maxBodyBytes?: number | undefined;
@@ -49,14 +51,6 @@ export interface Dispatcher<Ctx = unknown> {
   (request: Request): Promise<Response>;
   declarations: EndpointDeclarationData[];
   readonly __ctx?: Ctx | undefined;
-}
-
-interface DispatchState<Ctx> {
-  ctx: Ctx;
-  hooks: DispatchHooks<Ctx> | undefined;
-  invalidateCache: ((tags: readonly string[]) => Promise<void>) | undefined;
-  maxBodyBytes: number;
-  snapshot: RequestSnapshot | null;
 }
 
 function assertMaxBodyBytes(value: number | undefined): number {
@@ -82,6 +76,7 @@ export function createDispatcher<Ctx>(
   const dispatch = (async (request: Request): Promise<Response> => {
     const response = await dispatchInternal(routes, request, {
       ctx,
+      execution: options.execution,
       hooks: options.hooks,
       invalidateCache: options.invalidateCache,
       maxBodyBytes,
@@ -90,10 +85,10 @@ export function createDispatcher<Ctx>(
       response ??
       notFoundResponse(request, {
         ctx,
+        execution: options.execution,
         hooks: options.hooks,
         invalidateCache: options.invalidateCache,
         maxBodyBytes,
-        snapshot: null,
       })
     );
   }) as Dispatcher<Ctx>;
@@ -109,6 +104,7 @@ export async function dispatchRequest<Ctx>(
 ): Promise<Response | null> {
   return dispatchInternal(routes, request, {
     ctx: options.ctx,
+    execution: options.execution,
     hooks: options.hooks,
     invalidateCache: options.invalidateCache,
     maxBodyBytes: assertMaxBodyBytes(options.maxBodyBytes),
@@ -119,22 +115,13 @@ async function dispatchInternal<Ctx>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   routes: readonly RouteEntry<any>[],
   request: Request,
-  base: {
-    ctx: Ctx;
-    hooks: DispatchHooks<Ctx> | undefined;
-    invalidateCache: ((tags: readonly string[]) => Promise<void>) | undefined;
-    maxBodyBytes: number;
-  },
+  base: DispatchBase<Ctx>,
 ): Promise<Response | null> {
   const { canonical, matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
   if (matched.length === 0) {
     return null;
   }
-  const state: DispatchState<Ctx> = { ...base, snapshot: null };
-  if (state.hooks !== undefined && hasHookCallbacks(state.hooks)) {
-    state.snapshot = requestSnapshot(request);
-    notifyRequest(state.hooks, { ctx: state.ctx, snapshot: state.snapshot });
-  }
+  const state = createDispatchState(request, base);
   let response: Response;
   try {
     response =
@@ -150,36 +137,13 @@ async function dispatchInternal<Ctx>(
         : json(500, { error: "internal_error" });
   }
   const stamped = stampResponse(response, request, state, matched);
-  if (state.hooks !== undefined && state.snapshot !== null) {
-    notifyResponse(state.hooks, {
-      ctx: state.ctx,
-      response: stamped,
-      snapshot: state.snapshot,
-    });
-  }
-  return stamped;
+  return finishDispatch(state, stamped);
 }
 
 function notifyDispatchError<Ctx>(state: DispatchState<Ctx>, error: unknown): void {
   if (state.hooks !== undefined && state.snapshot !== null) {
     notifyError(state.hooks, { ctx: state.ctx, error, snapshot: state.snapshot });
   }
-}
-
-function notFoundResponse<Ctx>(request: Request, state: DispatchState<Ctx>): Response {
-  if (state.hooks !== undefined && hasHookCallbacks(state.hooks)) {
-    state.snapshot = requestSnapshot(request);
-    notifyRequest(state.hooks, { ctx: state.ctx, snapshot: state.snapshot });
-  }
-  const response = stampResponse(json(404, { error: "not_found" }), request, state, []);
-  if (state.hooks !== undefined && state.snapshot !== null) {
-    notifyResponse(state.hooks, {
-      ctx: state.ctx,
-      response,
-      snapshot: state.snapshot,
-    });
-  }
-  return response;
 }
 
 async function routeResponse<Ctx>(

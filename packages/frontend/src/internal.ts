@@ -67,7 +67,16 @@ export {
   assertJobsDeclaration,
   assertLifecycle,
   attachJobQueue,
+  beginRequestScope,
   deepFreezePlain,
+  drainAfterBestEffort,
+  flushAfter,
+  notifyAfterError,
+  requestCtx,
+  scopedCtx,
+  scopeOfRequest,
+  type ExecutionContextLike,
+  type RequestScope,
 } from "@kamski-js/core/internal";
 export {
   assertPageCacheStoreDeclaration,

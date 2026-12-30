@@ -1,4 +1,5 @@
 import { assertKnownKeys } from "./assert.ts";
+import type { AfterRegistration } from "./request-scope.ts";
 import type { DeadLetter } from "./job-transitions.ts";
 import type { ResolvedJobSchedule } from "./job-schedule.ts";
 
@@ -32,8 +33,34 @@ export interface OccurrenceEnqueueRequest {
   job: string;
   occurrenceId: string;
   payload: unknown;
+  registerAfter?: AfterRegistration | undefined;
   schedule: ResolvedJobSchedule;
   scheduledAt: Date;
+}
+
+export interface EnqueueTrace {
+  registerAfter?: AfterRegistration | undefined;
+  traceparent?: string | undefined;
+}
+
+const ENQUEUE_TRACE = Symbol.for("kamski.enqueueTrace");
+
+export function withEnqueueTrace(
+  options: EnqueueOptions | undefined,
+  trace: EnqueueTrace,
+): EnqueueOptions {
+  if (trace.registerAfter === undefined && trace.traceparent === undefined) {
+    return options ?? {};
+  }
+  return { ...options, [ENQUEUE_TRACE]: trace } as EnqueueOptions;
+}
+
+export function enqueueTraceOf(options: EnqueueOptions | undefined): EnqueueTrace {
+  if (options === undefined) {
+    return {};
+  }
+  const trace: unknown = Reflect.get(options, ENQUEUE_TRACE);
+  return typeof trace === "object" && trace !== null ? trace : {};
 }
 
 export interface OccurrenceEnqueueResult {

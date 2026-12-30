@@ -1,3 +1,4 @@
+import { requestCtx, type RequestCtx } from "@kamski-js/core/internal";
 import { DEFAULT_CSRF_COOKIE } from "./client/csrf-cookie.ts";
 import {
   isCacheTaggedResult,
@@ -51,7 +52,7 @@ export function loadContext<
 >(
   ctx: Ctx,
   options: LoadContextOptions<Locale, Params, SearchParams> & { locale: Locale },
-): LoadContext<Ctx, Locale, Params, SearchParams>;
+): LoadContext<RequestCtx<Ctx>, Locale, Params, SearchParams>;
 export function loadContext<
   Ctx,
   Params = Record<never, never>,
@@ -59,15 +60,15 @@ export function loadContext<
 >(
   ctx: Ctx,
   options?: LoadContextOptions<string, Params, SearchParams>,
-): LoadContext<Ctx, string, Params, SearchParams>;
+): LoadContext<RequestCtx<Ctx>, string, Params, SearchParams>;
 export function loadContext<Ctx>(
   ctx: Ctx,
   overrides: LoadContextOptions<string, Record<string, unknown>, Record<string, unknown>> = {},
-): LoadContext<Ctx, string, Record<string, unknown>, Record<string, unknown>> {
+): LoadContext<RequestCtx<Ctx>, string, Record<string, unknown>, Record<string, unknown>> {
   const request = overrides.request ?? new Request("http://localhost/"),
     url = new URL(request.url);
   return {
-    ctx,
+    ctx: requestCtx(ctx, request, { transport: "page" }),
     locale: overrides.locale ?? "en",
     params: overrides.params ?? {},
     pathname: overrides.pathname ?? url.pathname,

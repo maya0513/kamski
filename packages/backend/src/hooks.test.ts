@@ -178,7 +178,7 @@ describe("dispatch hooks", () => {
 });
 
 describe("dispatch hooks ctx", () => {
-  it("passes the dispatch ctx to every callback by identity", async () => {
+  it("passes one request-scoped view of the dispatch ctx to every callback", async () => {
     const ctx = { tag: "app-ctx" };
     const seen: unknown[] = [];
     const hooks: DispatchHooks = {
@@ -212,7 +212,15 @@ describe("dispatch hooks ctx", () => {
     const missing = await handler(new Request("http://localhost/nope"));
     expect(missing.status).toBe(404);
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((entry) => entry === ctx)).toBe(true);
+    expect(
+      seen.every(
+        (entry) =>
+          typeof entry === "object" &&
+          entry !== null &&
+          (entry as { tag: string }).tag === "app-ctx",
+      ),
+    ).toBe(true);
+    expect(new Set(seen).size).toBe(4);
   });
 });
 

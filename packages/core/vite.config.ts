@@ -74,6 +74,18 @@ export default defineConfig({
       },
     },
     {
+      // The request scope owns fire-and-forget after tasks, reports unobserved
+      // Failures to the process log, and layers fields over an arbitrary ctx.
+      files: ["src/request-scope.ts", "src/observability.ts"],
+      rules: {
+        "no-void": "off",
+        "no-console": "off",
+        "max-params": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       // Parsed address groups are length-checked before indexed access.
       files: ["src/client-ip.ts"],
       rules: {

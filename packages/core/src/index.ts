@@ -85,10 +85,18 @@ export { requestSnapshot } from "./hooks.ts";
 export { setClientIp } from "./client-ip.ts";
 export {
   REQUEST_ID_HEADER,
+  type AfterErrorInfo,
   type DispatchHooks,
   type RequestSnapshot,
   type ResponseSnapshot,
 } from "./hooks.ts";
+export {
+  drainAfterBestEffort,
+  type AfterBestEffortTask,
+  type ExecutionContextLike,
+  type RequestCtx,
+  type RequestCtxFields,
+} from "./request-scope.ts";
 export { createJobsHarness, type JobsHarness, type JobsHarnessOptions } from "./jobs-harness.ts";
 export {
   assertJobsDeclaration,

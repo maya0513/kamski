@@ -317,3 +317,67 @@ describe("observability edges", () => {
     ).toThrow("observability metrics must implement increment()");
   });
 });
+
+describe("after error observability", () => {
+  it("logs and counts after failures with route labels", () => {
+    const logger = createMemoryLogger(),
+      metrics = createMemoryMetrics(),
+      hooks = defineObservability({ logger, metrics }),
+      snapshot = requestSnapshot(new Request("http://localhost/items", { method: "POST" }));
+    hooks.onAfterError?.(new Error("cleanup failed"), snapshot, null, {
+      route: "/items",
+      spanId: "00f067aa0ba902b7",
+      traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+      transport: "fetch",
+    });
+    hooks.onAfterError?.("plain", snapshot, null, {
+      route: "unmatched",
+      spanId: "00f067aa0ba902b7",
+      traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+      transport: "page",
+    });
+    expect(logger.records[0]).toMatchObject({
+      errorMessage: "cleanup failed",
+      errorName: "Error",
+      event: "http.after.failed",
+      level: "error",
+      method: "POST",
+      route: "/items",
+      spanId: "00f067aa0ba902b7",
+      traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+      transport: "fetch",
+    });
+    expect(logger.records[1]?.errorName).toBe("NonError");
+    expect(metrics.snapshot().counters).toContainEqual({
+      labels: { method: "POST", route: "/items", transport: "fetch" },
+      name: "http_after_errors_total",
+      value: 1,
+    });
+  });
+
+  it("forwards after errors through composed hooks", () => {
+    const seen: string[] = [];
+    const declared = {
+      onAfterError: async (): Promise<void> => {
+        seen.push("b");
+        throw new Error("composed after hook failed");
+      },
+    };
+    const hooks = composeHooks(
+        {
+          onAfterError: () => {
+            seen.push("a");
+          },
+        },
+        { ...declared },
+      ),
+      snapshot = requestSnapshot(new Request("http://localhost/items"));
+    hooks.onAfterError?.(new Error("late"), snapshot, null, {
+      route: "/items",
+      spanId: "00f067aa0ba902b7",
+      traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+      transport: "fetch",
+    });
+    expect(seen).toEqual(["a", "b"]);
+  });
+});

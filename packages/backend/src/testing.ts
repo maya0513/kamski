@@ -1,4 +1,4 @@
-import { setClientIp, type DispatchHooks } from "@kamski-js/core";
+import { drainAfterBestEffort, setClientIp, type DispatchHooks } from "@kamski-js/core";
 import type { Endpoint } from "./endpoints/endpoint.ts";
 import { createDispatcher } from "./endpoints/dispatch.ts";
 import { routeEntries } from "./routing/route-table.ts";
@@ -33,6 +33,7 @@ export interface TestClient {
   cookieHeader(): string;
   cookieValue(name: string): string | undefined;
   dispatch(request: Request): Promise<Response>;
+  drainAfter(timeoutMs?: number): Promise<void>;
   fetch(url: string, init?: RequestInit): Promise<Response>;
   request(method: string, path: string, options?: TestRequestOptions): Promise<Response>;
   setCookie(setCookie: string): void;
@@ -120,6 +121,9 @@ export function createTestClient<Ctx>(
     },
     async dispatch(request: Request): Promise<Response> {
       return send(request, undefined, false);
+    },
+    async drainAfter(timeoutMs?: number): Promise<void> {
+      await drainAfterBestEffort(timeoutMs);
     },
     async fetch(url: string, init: RequestInit = {}): Promise<Response> {
       const headers = withJar(new Headers(init.headers));

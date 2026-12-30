@@ -67,6 +67,10 @@ export function markWorkersRuntime(): void {
   }
 }
 
+export function isWorkersRuntime(): boolean {
+  return workersRuntime;
+}
+
 export function resetStoreScopeGuard(): void {
   guarded.clear();
   workersRuntime = false;

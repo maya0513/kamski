@@ -170,3 +170,35 @@ export function setClientIp(request: Request, ip: string): void {
 export function requestClientIp(request: Request): string | undefined {
   return registry().get(request);
 }
+
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+
+export function assertTrustedClientIpHeader(name: string | undefined): void {
+  if (name !== undefined && !HEADER_NAME.test(name)) {
+    throw new Error("trustedClientIpHeader is not a valid header name");
+  }
+}
+
+export function nodeClientIpOf(
+  request: { headers: Record<string, string | string[] | undefined> },
+  trustedClientIpHeader: string | undefined,
+): string | undefined {
+  if (trustedClientIpHeader !== undefined) {
+    const declared = request.headers[trustedClientIpHeader.toLowerCase()];
+    const first = Array.isArray(declared) ? declared[0] : declared;
+    if (first !== undefined) {
+      const comma = first.indexOf(",");
+      const candidate = (comma === -1 ? first : first.slice(0, comma)).trim();
+      const normalized = normalizeClientIp(candidate);
+      if (normalized !== undefined) {
+        return normalized;
+      }
+    }
+  }
+  const socket: unknown = Reflect.get(request, "socket");
+  const remote: unknown =
+    typeof socket === "object" && socket !== null
+      ? Reflect.get(socket, "remoteAddress")
+      : undefined;
+  return typeof remote === "string" ? normalizeClientIp(remote) : undefined;
+}

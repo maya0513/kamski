@@ -13,7 +13,10 @@ export interface ServerContext {
 }
 
 export interface ServerDeclaration<Ctx = unknown> {
-  createCtx(env: never, server?: ServerContext): Omit<Ctx, "jobQueue">;
+  createCtx(
+    env: never,
+    server?: ServerContext,
+  ): Omit<Ctx, "afterBestEffort" | "fetch" | "jobQueue" | "log" | "span">;
   health?: HealthDeclaration<Ctx> | undefined;
   hooks?: DispatchHooks<Ctx> | undefined;
   jobs?: JobsDeclaration<never> | undefined;
@@ -22,7 +25,7 @@ export interface ServerDeclaration<Ctx = unknown> {
 }
 
 const KNOWN_FIELDS = ["createCtx", "hooks", "pageCacheStore", "health", "lifecycle", "jobs"];
-const HOOK_NAMES = ["onRequest", "onResponse", "onError"];
+const HOOK_NAMES = ["onRequest", "onResponse", "onError", "onAfterError"];
 
 export function defineServer<Ctx>(declaration: ServerDeclaration<Ctx>): ServerDeclaration<Ctx> {
   return declaration;

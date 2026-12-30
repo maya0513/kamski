@@ -16,7 +16,15 @@ export interface ResponseSnapshot {
   readonly status: number;
 }
 
+export interface AfterErrorInfo {
+  route: string;
+  spanId: string;
+  traceId: string;
+  transport: string;
+}
+
 export interface DispatchHooks<Ctx = unknown> {
+  onAfterError?(error: unknown, snapshot: RequestSnapshot, ctx: Ctx, info: AfterErrorInfo): void;
   onError?(error: unknown, snapshot: RequestSnapshot, ctx: Ctx): void;
   onRequest?(snapshot: RequestSnapshot, ctx: Ctx): void;
   onResponse?(response: ResponseSnapshot, snapshot: RequestSnapshot, ctx: Ctx): void;
@@ -126,7 +134,10 @@ export function applyRequestId(
 
 export function hasHookCallbacks(hooks: DispatchHooks<never>): boolean {
   return (
-    hooks.onRequest !== undefined || hooks.onResponse !== undefined || hooks.onError !== undefined
+    hooks.onRequest !== undefined ||
+    hooks.onResponse !== undefined ||
+    hooks.onError !== undefined ||
+    hooks.onAfterError !== undefined
   );
 }
 
@@ -176,5 +187,14 @@ export function notifyError<Ctx>(
 ): void {
   safely(() => {
     contain(hooks.onError?.(notice.error, notice.snapshot, notice.ctx));
+  });
+}
+
+export function notifyAfterError<Ctx>(
+  hooks: DispatchHooks<Ctx>,
+  notice: { ctx: Ctx; error: unknown; info: AfterErrorInfo; snapshot: RequestSnapshot },
+): void {
+  safely(() => {
+    contain(hooks.onAfterError?.(notice.error, notice.snapshot, notice.ctx, notice.info));
   });
 }

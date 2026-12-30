@@ -19,6 +19,13 @@ import {
 } from "./job-transport.ts";
 import type { JobQueue } from "./job-queue.ts";
 import { isRecord } from "./record.ts";
+import {
+  beginJobScope,
+  flushAfter,
+  scopedCtx,
+  type AfterRegistration,
+  type RequestCtxFields,
+} from "./request-scope.ts";
 
 export type {
   EnqueueOptions,
@@ -49,7 +56,7 @@ export interface JobDefinition<
   Payload,
   Payloads extends Record<string, unknown> = Record<string, unknown>,
 > {
-  handler: JobHandler<Ctx & { jobQueue: JobQueue<Payloads> }, Payload>;
+  handler: JobHandler<Ctx & { jobQueue: JobQueue<Payloads> } & RequestCtxFields, Payload>;
   idempotency?: JobIdempotencyPolicy;
   maxAttempts?: number;
   payload: Schema<Payload>;
@@ -82,7 +89,12 @@ export interface JobsDeclaration<
   preparePayload(name: string, payload: unknown): { canonical: string; payload: unknown };
   readonly queue: ResolvedJobQueueDeclaration;
   retryDelayMs(name: string): number;
-  run(ctx: Ctx, name: string, payload: unknown, meta?: Partial<JobRunMeta>): Promise<void>;
+  run(
+    ctx: Ctx,
+    name: string,
+    payload: unknown,
+    meta?: Partial<JobRunMeta> & { registerAfter?: AfterRegistration | undefined },
+  ): Promise<void>;
   readonly schedules: ResolvedJobSchedule[];
 }
 
@@ -155,13 +167,28 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
     run: async (ctx, name, payload, meta = {}) => {
       const job = lookup(name);
       const prepared = prepare(name, payload);
-      await job.handler(ctx as never, prepared.payload as never, {
-        attempt: meta.attempt ?? 1,
-        id: meta.id ?? crypto.randomUUID(),
-        idempotencyKey: meta.idempotencyKey ?? null,
-        scheduleId: meta.scheduleId ?? null,
-        scheduledAt: meta.scheduledAt ?? null,
+      const id = meta.id ?? crypto.randomUUID();
+      const scope = beginJobScope({
+        jobName: name,
+        registerAfter: meta.registerAfter,
+        requestId: id,
       });
+      if (options.onError !== undefined) {
+        scope.onAfterError = (error: unknown): void => {
+          options.onError?.(error, { name });
+        };
+      }
+      try {
+        await job.handler(scopedCtx(ctx, scope) as never, prepared.payload as never, {
+          attempt: meta.attempt ?? 1,
+          id,
+          idempotencyKey: meta.idempotencyKey ?? null,
+          scheduleId: meta.scheduleId ?? null,
+          scheduledAt: meta.scheduledAt ?? null,
+        });
+      } finally {
+        flushAfter(scope);
+      }
     },
     schedules,
   };

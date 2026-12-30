@@ -94,7 +94,9 @@ describe("loadContext", () => {
   it("fills in empty params and a root request by default", () => {
     const ctx = { name: "app" },
       context = loadContext(ctx);
-    expect(context.ctx).toBe(ctx);
+    expect(context.ctx).not.toBe(ctx);
+    expect(context.ctx.name).toBe(ctx.name);
+    expect(typeof context.ctx.afterBestEffort).toBe("function");
     expect(context.params).toEqual({});
     expect(context.request.url).toBe("http://localhost/");
     expect(context.request.method).toBe("GET");

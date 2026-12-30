@@ -13,6 +13,7 @@ import {
   type OccurrenceEnqueueResult,
 } from "./job-queue.ts";
 import { jobQueueAccepts } from "./job-transitions.ts";
+import type { AfterRegistration } from "./request-scope.ts";
 import { pump, type MemoryState } from "./jobs-memory-state.ts";
 
 interface EnqueueJobArgs {
@@ -21,6 +22,7 @@ interface EnqueueJobArgs {
   idempotencyKey: string | null;
   name: string;
   payload: unknown;
+  registerAfter?: AfterRegistration | undefined;
   scheduleId: string | null;
   scheduledTime: number | null;
 }
@@ -113,6 +115,7 @@ export async function enqueueJob<Ctx>(
     idempotencyKey: args.idempotencyKey,
     name: args.name,
     payload: prepared.payload,
+    registerAfter: args.registerAfter,
     runAt: now + args.delayMs,
     scheduleId: args.scheduleId,
     scheduledTime: args.scheduledTime,
@@ -196,6 +199,7 @@ export async function enqueueOccurrence<Ctx>(
       idempotencyKey: request.idempotencyKey,
       name: request.job,
       payload: request.payload,
+      registerAfter: request.registerAfter,
       scheduleId: request.schedule.id,
       scheduledTime: request.scheduledAt.getTime(),
     });

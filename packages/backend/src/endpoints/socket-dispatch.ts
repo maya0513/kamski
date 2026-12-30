@@ -1,10 +1,15 @@
 import {
   applyQueuedSetCookies,
+  beginRequestScope,
+  flushAfter,
   hasHookCallbacks,
+  notifyAfterError,
   notifyError,
   notifyRequest,
   notifyResponse,
   requestSnapshot,
+  scopedCtx,
+  type ExecutionContextLike,
 } from "@kamski-js/core/internal";
 import { isWithResponse, type DispatchHooks, type SocketOutput } from "@kamski-js/core";
 import type { RouteEntry } from "./route-entry.ts";
@@ -26,6 +31,7 @@ export type SocketDispatchResult =
 
 export interface SocketDispatchOptions<Ctx = unknown> {
   ctx: Ctx;
+  execution?: ExecutionContextLike | undefined;
   hooks?: DispatchHooks<Ctx> | undefined;
   transport: SocketTransport;
 }
@@ -54,6 +60,35 @@ export async function dispatchSocket<Ctx>(
 }
 
 async function acceptSocket<Ctx>(
+  entry: RouteEntry,
+  params: Record<string, string | string[]>,
+  request: Request,
+  options: SocketDispatchOptions<Ctx>,
+): Promise<SocketDispatchResult> {
+  const scope = beginRequestScope(request, {
+    execution: options.execution,
+    transport: "socket",
+  });
+  const view = scopedCtx(options.ctx, scope);
+  const { hooks } = options;
+  if (hooks?.onAfterError !== undefined) {
+    scope.onAfterError = (error, info): void => {
+      notifyAfterError(hooks, {
+        ctx: view,
+        error,
+        info,
+        snapshot: requestSnapshot(request),
+      });
+    };
+  }
+  try {
+    return await acceptSocketInner(entry, params, request, { ...options, ctx: view });
+  } finally {
+    flushAfter(scope);
+  }
+}
+
+async function acceptSocketInner<Ctx>(
   entry: RouteEntry,
   params: Record<string, string | string[]>,
   request: Request,

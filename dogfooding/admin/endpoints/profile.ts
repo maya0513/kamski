@@ -27,6 +27,12 @@ export default defineEndpoint(
       session.data.userId,
       input.body.name,
     );
+    ctx.afterBestEffort(() => {
+      ctx.responseLog.unshift(`profile updated for ${session.data.userId}`);
+      if (ctx.responseLog.length > 30) {
+        ctx.responseLog.pop();
+      }
+    });
     return { name: input.body.name };
   },
 );

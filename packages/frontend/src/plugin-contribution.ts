@@ -97,7 +97,7 @@ function isMiddleware(value: unknown): value is Middleware {
   return typeof value === "function";
 }
 
-const HOOK_NAMES = ["onRequest", "onResponse", "onError"] as const;
+const HOOK_NAMES = ["onRequest", "onResponse", "onError", "onAfterError"] as const;
 
 export function assertServerPluginContribution(
   pluginName: string,

@@ -134,6 +134,7 @@ export async function runJob<Ctx>(state: MemoryState<Ctx>, job: PendingJob): Pro
       attempt: job.attempt,
       id: job.id,
       idempotencyKey: job.idempotencyKey,
+      registerAfter: job.registerAfter,
       scheduleId: job.scheduleId,
       scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime),
     });

@@ -28,12 +28,12 @@ describe("job queue runtime edges", () => {
         },
       },
     });
-    expect(() =>
-      attachJobQueue({ ctx: null as never, env: undefined, jobs, runtime: "node" }),
-    ).toThrow("attachJobQueue ctx must be an object");
+    expect(() => attachJobQueue({ ctx: null, env: undefined, jobs, runtime: "node" })).toThrow(
+      "attachJobQueue ctx must be an object",
+    );
     expect(() =>
       attachJobQueue({
-        ctx: { done: [], jobQueue: null } as { done: string[] },
+        ctx: { done: [], jobQueue: null } as never,
         env: undefined,
         jobs,
         runtime: "node",

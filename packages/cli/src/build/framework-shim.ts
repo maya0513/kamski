@@ -311,7 +311,7 @@ export function assertServerDeclaration(value: unknown): ServerDeclaration {
   if (value.hooks !== undefined) {
     if (!isRecord(value.hooks)) throw new TypeError("kamski server declaration hooks must be an object");
     for (const key of Object.keys(value.hooks)) {
-      if (!["onRequest", "onResponse", "onError"].includes(key)) throw new Error(\`kamski server declaration hooks has an unknown field "\${key}": known fields are onRequest, onResponse, onError\`);
+      if (!["onRequest", "onResponse", "onError", "onAfterError"].includes(key)) throw new Error(\`kamski server declaration hooks has an unknown field "\${key}": known fields are onRequest, onResponse, onError, onAfterError\`);
       if (value.hooks[key] !== undefined && typeof value.hooks[key] !== "function") throw new TypeError(\`kamski server declaration hooks.\${key} must be a function\`);
     }
   }
@@ -358,21 +358,21 @@ export function resolveServerPlugin(name: string, exported: unknown, options: un
     if (!isRecord(value.hooks)) throw new TypeError(\`\${where} hooks must be an object\`);
     const hooks: Record<string, unknown> = {};
     for (const key of Object.keys(value.hooks)) {
-      if (!["onRequest", "onResponse", "onError"].includes(key)) throw new Error(\`\${where} hooks has an unknown field "\${key}": known fields are onRequest, onResponse, onError\`);
+      if (!["onRequest", "onResponse", "onError", "onAfterError"].includes(key)) throw new Error(\`\${where} hooks has an unknown field "\${key}": known fields are onRequest, onResponse, onError, onAfterError\`);
       if (value.hooks[key] !== undefined && typeof value.hooks[key] !== "function") throw new TypeError(\`\${where} hooks.\${key} must be a function\`);
       hooks[key] = value.hooks[key];
     }
     contribution.hooks = hooks as DispatchHooks;
   }
-  const hasHooks = contribution.hooks !== undefined && ["onRequest", "onResponse", "onError"].some((key) => (contribution.hooks as Record<string, unknown>)[key] !== undefined);
+  const hasHooks = contribution.hooks !== undefined && ["onRequest", "onResponse", "onError", "onAfterError"].some((key) => (contribution.hooks as Record<string, unknown>)[key] !== undefined);
   if (contribution.middleware === undefined && !hasHooks) throw new Error(\`\${where} must declare middleware, hooks, or both\`);
   return contribution;
 }
 export function composePluginHooks(pluginHooks: readonly (DispatchHooks | undefined)[], appHooks: DispatchHooks | null | undefined): DispatchHooks | null {
-  const layers = [...pluginHooks, appHooks ?? undefined].filter((hooks): hooks is DispatchHooks => hooks !== undefined && ["onRequest", "onResponse", "onError"].some((key) => (hooks as Record<string, unknown>)[key] !== undefined));
+  const layers = [...pluginHooks, appHooks ?? undefined].filter((hooks): hooks is DispatchHooks => hooks !== undefined && ["onRequest", "onResponse", "onError", "onAfterError"].some((key) => (hooks as Record<string, unknown>)[key] !== undefined));
   if (layers.length === 0) return null;
   const composed: Record<string, unknown> = {};
-  for (const name of ["onRequest", "onResponse", "onError"]) {
+  for (const name of ["onRequest", "onResponse", "onError", "onAfterError"]) {
     const fns = layers.map((hooks) => (hooks as Record<string, unknown>)[name]).filter((fn): fn is (...args: never[]) => void => typeof fn === "function");
     if (fns.length > 0) composed[name] = (...args: never[]): void => { for (const fn of fns) Reflect.apply(fn, undefined, args); };
   }

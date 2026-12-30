@@ -12,6 +12,7 @@ import {
   type MemoryMetrics,
   type MemoryTracer,
   type JobQueueCtx,
+  type RequestCtx,
 } from "@kamski-js/backend";
 import { type SessionManager } from "@kamski-js/auth";
 import { type RateLimitStore } from "@kamski-js/stores";
@@ -58,7 +59,7 @@ export interface BaseCtx {
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export type AppCtx = JobQueueCtx<BaseCtx, AdminJobPayloads>;
+export type AppCtx = RequestCtx<JobQueueCtx<BaseCtx, AdminJobPayloads>>;
 
 export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
   bindSessionEnv(env);

@@ -10,6 +10,8 @@ export interface DeadLetter {
   scheduledAt: string | null;
 }
 
+import type { AfterRegistration } from "./request-scope.ts";
+
 export interface PendingJob {
   attempt: number;
   dedupeStoreKey: string | null;
@@ -17,6 +19,7 @@ export interface PendingJob {
   idempotencyKey: string | null;
   name: string;
   payload: unknown;
+  registerAfter?: AfterRegistration | undefined;
   runAt: number;
   scheduleId: string | null;
   scheduledTime: number | null;

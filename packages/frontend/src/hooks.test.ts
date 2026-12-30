@@ -108,7 +108,7 @@ describe("runtime observability hooks", () => {
     expect(recorded.responses).toHaveLength(0);
   });
 
-  it("passes the entry ctx to every hook by identity", async () => {
+  it("passes one request-scoped view of the entry ctx to every hook", async () => {
     const ctx = { tag: "app-ctx" };
     const seen: unknown[] = [];
     const hooks: DispatchHooks = {
@@ -132,7 +132,15 @@ describe("runtime observability hooks", () => {
     expect((await handler(new Request("http://localhost/live"))).status).toBe(200);
     expect((await handler(new Request("http://localhost/boom"))).status).toBe(500);
     expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((entry2) => entry2 === ctx)).toBe(true);
+    expect(
+      seen.every(
+        (entry2) =>
+          typeof entry2 === "object" &&
+          entry2 !== null &&
+          (entry2 as { tag: string }).tag === "app-ctx",
+      ),
+    ).toBe(true);
+    expect(new Set(seen).size).toBe(2);
   });
 
   it("passes undefined ctx when the entry exposes none", async () => {

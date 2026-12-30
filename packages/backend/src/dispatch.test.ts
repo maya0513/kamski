@@ -376,7 +376,7 @@ describe("handler results", () => {
     await expect(bad.json()).resolves.toEqual({ error: "response_validation_failed" });
   });
 
-  it("strips undeclared keys from responses and passes ctx through by identity", async () => {
+  it("strips undeclared keys from responses and passes a request-scoped ctx view", async () => {
     const ctx = { tag: "the-ctx" };
     let seenCtx: unknown;
     const leakyEp = defineEndpoint(
@@ -389,6 +389,8 @@ describe("handler results", () => {
     const res = await caller([entryOf(leakyEp)], ctx)("/leaky");
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ id: "1" });
-    expect(seenCtx).toBe(ctx);
+    expect(seenCtx).not.toBe(ctx);
+    expect((seenCtx as { tag: string }).tag).toBe("the-ctx");
+    expect(typeof (seenCtx as { afterBestEffort: unknown }).afterBestEffort).toBe("function");
   });
 });

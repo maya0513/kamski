@@ -1,23 +1,27 @@
 import {
   applyQueuedSetCookies,
-  applyRequestId,
+  beginRequestScope,
   canonicalPathname,
+  flushAfter,
   healthResponse,
-  notifyError,
-  notifyRequest,
-  notifyResponse,
-  requestSnapshot,
   type DispatchHooks,
+  type ExecutionContextLike,
   type HealthDeclaration,
 } from "@kamski-js/core/internal";
 import type { AnyJobsDeclaration, Lifecycle } from "@kamski-js/core";
 import type { KamskiConfig } from "../config.ts";
-import { firstPathSegment } from "../escape.ts";
 import type { OgImageRenderer } from "../render/og-png.ts";
 import { applyMiddleware, type Middleware } from "./middleware.ts";
-import { ogImageResponse, ogImageRouteMatch } from "./og-route.ts";
-import { errorResponse, notFoundResponse, outcomeToResponse } from "./page-response.ts";
+import { ogImageResponse } from "./og-route.ts";
+import { notFoundResponse, outcomeToResponse } from "./page-response.ts";
 import { createRouter, type Router } from "./router.ts";
+import {
+  canonicalRedirect,
+  dispatchWithHooks,
+  errorPageResponse,
+  splitLocale,
+  staticResponseFor,
+} from "./runtime-dispatch.ts";
 import type { RuntimeResult } from "./runtime-result.ts";
 
 export type { RuntimeStreamResult } from "./runtime-result.ts";
@@ -41,9 +45,13 @@ export interface RuntimeEntry {
     rateLimitRejectsMissingIp?: boolean | undefined;
     transport?: readonly string[] | undefined;
   }[];
-  executeBackend(request: Request): Promise<Response | null>;
+  executeBackend(request: Request, execution?: ExecutionContextLike): Promise<Response | null>;
   executeSocket?:
-    | ((request: Request, transport: unknown) => Promise<SocketUpgradeResult>)
+    | ((
+        request: Request,
+        transport: unknown,
+        execution?: ExecutionContextLike,
+      ) => Promise<SocketUpgradeResult>)
     | undefined;
   getCtx?: (() => Promise<unknown>) | undefined;
   health?: HealthDeclaration<never> | null | undefined;
@@ -124,124 +132,14 @@ export function createRuntimeApp(args: {
   };
 }
 
-function splitLocale(
-  config: KamskiConfig,
-  pathname: string,
-): { locale: string | undefined; routePath: string } | null {
-  const { i18n } = config;
-  if (i18n === undefined) {
-    return { locale: undefined, routePath: pathname };
-  }
-  const first = firstPathSegment(pathname);
-  if (i18n.locales.includes(first)) {
-    if (first === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
-      return null;
-    }
-    return { locale: first, routePath: pathname.slice(first.length + 1) || "/" };
-  }
-  if (i18n.prefixDefaultLocale) {
-    return null;
-  }
-  return { locale: i18n.defaultLocale, routePath: pathname };
-}
-
-function mutableCopy(response: Response): Response {
-  return new Response(response.body, {
-    headers: new Headers(response.headers),
-    status: response.status,
-    statusText: response.statusText,
-  });
-}
-
-async function staticResponseFor(args: {
-  app: RuntimeApp;
-  pathname: string;
-  request: Request;
-  staticResolver: StaticResolver;
-}): Promise<Response | null> {
-  const { app, pathname, request, staticResolver } = args;
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return null;
-  }
-  const staticResponse = await staticResolver(pathname, request);
-  if (staticResponse === null) {
-    return null;
-  }
-  const response = app.entry.middleware === null ? staticResponse : mutableCopy(staticResponse);
-  if (app.feedPaths?.has(pathname) === true) {
-    const feed = mutableCopy(response);
-    feed.headers.set("content-type", "application/rss+xml; charset=utf-8");
-    return feed;
-  }
-  return response;
-}
-
-async function dispatchWithHooks(args: {
-  entry: RuntimeEntry;
-  errorPage(): Promise<Response>;
-  finish(response: Response): Response;
-  hooks: DispatchHooks;
-  produce(onPagePhase: (() => void) | null): Promise<{ backend: boolean; response: Response }>;
-  request: Request;
-}): Promise<Response> {
-  const { entry, hooks, request } = args,
-    snapshot = requestSnapshot(request);
-  const held: { ctx: unknown } = { ctx: undefined };
-  let requestNotified = false;
-  const notifyPageRequest = (): void => {
-    if (!requestNotified) {
-      requestNotified = true;
-      notifyRequest(hooks, { ctx: held.ctx, snapshot });
-    }
-  };
-  try {
-    held.ctx = entry.getCtx === undefined ? undefined : await entry.getCtx();
-    const { backend, response } = await args.produce(notifyPageRequest);
-    if (backend) {
-      return response;
-    }
-    notifyPageRequest();
-    const identified = applyRequestId(args.finish(response), snapshot);
-    notifyResponse(hooks, { ctx: held.ctx, response: identified, snapshot });
-    return identified;
-  } catch (error) {
-    notifyError(hooks, { ctx: held.ctx, error, snapshot });
-    return applyRequestId(args.finish(await args.errorPage()), snapshot);
-  }
-}
-
-async function canonicalRedirect(args: {
-  app: RuntimeApp;
-  pathname: string;
-  request: Request;
-  search: string;
-  staticResolver: StaticResolver;
-}): Promise<Response | null> {
-  const { app, pathname, request, search, staticResolver } = args;
-  const split = splitLocale(app.config, pathname);
-  const page = split !== null && app.pages.match(split.routePath) !== null;
-  const og = ogImageRouteMatch({ config: app.config, pages: app.pages, pathname }) !== null;
-  const feed = app.feedPaths?.has(pathname) === true;
-  let staticFile = false;
-  if (!page && !og && !feed) {
-    staticFile = (await staticResolver(pathname, request)) !== null;
-  }
-  if (!page && !og && !feed && !staticFile) {
-    return null;
-  }
-  return new Response(null, {
-    headers: { location: `${pathname}${search}` },
-    status: 308,
-  });
-}
-
 export function createRuntimeHandler(
   app: RuntimeApp,
   staticResolver: StaticResolver,
-): (request: Request) => Promise<Response> {
+): (request: Request, execution?: ExecutionContextLike) => Promise<Response> {
   const loaderSrc = app.loaderSrc ?? "/assets/client.js",
     pageOptions = { config: app.config, loaderSrc, stylesheets: app.stylesheets };
-  return async (request) => {
+  return async (request, execution) => {
+    const scope = beginRequestScope(request, { execution, transport: "page" });
     const url = new URL(request.url),
       pathname = canonicalPathname(url.pathname),
       { entry } = app,
@@ -330,7 +228,7 @@ export function createRuntimeHandler(
           return { backend: false, response: health };
         }
       }
-      const backend = await entry.executeBackend(request);
+      const backend = await entry.executeBackend(request, execution);
       if (backend !== null) {
         return { backend: true, response: backend };
       }
@@ -354,29 +252,20 @@ export function createRuntimeHandler(
       return { backend: false, response };
     };
     const finish = (response: Response): Response => applyQueuedSetCookies(request, response);
-    const errorPage = async (): Promise<Response> => {
-      const response = await errorResponse({
-        ...pageOptions,
-        fallbackText: "internal error",
-        hasError: app.hasError,
-        pathname,
-        renderer: {
-          renderRoute: async (pattern: string, path: string): Promise<RuntimeResult> => {
-            const outcome = await entry.renderRoute(pattern, path, {}, app.config);
-            return outcome;
-          },
-        },
-      });
-      return response;
-    };
+    const errorPage = errorPageResponse.bind(null, { app, pageOptions, pathname });
     if (hooks === null) {
       try {
         const { backend, response } = await produce(null);
+        if (!backend) {
+          flushAfter(scope);
+        }
         return backend ? response : finish(response);
       } catch {
-        return finish(await errorPage());
+        const response = finish(await errorPage());
+        flushAfter(scope);
+        return response;
       }
     }
-    return dispatchWithHooks({ entry, errorPage, finish, hooks, produce, request });
+    return dispatchWithHooks({ entry, errorPage, finish, hooks, produce, request, scope });
   };
 }

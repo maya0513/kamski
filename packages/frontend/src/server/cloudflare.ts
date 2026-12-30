@@ -28,7 +28,11 @@ export interface WorkerEnv {
 }
 
 export interface Worker {
-  fetch(request: Request, env: WorkerEnv, ctx?: unknown): Promise<Response>;
+  fetch(
+    request: Request,
+    env: WorkerEnv,
+    execution?: { waitUntil(promise: Promise<unknown>): void },
+  ): Promise<Response>;
   queue(
     batch: QueueBatchLike,
     env: WorkerEnv,
@@ -151,7 +155,7 @@ export function createWorker(app: WorkerApp): Worker {
   }
 
   return {
-    async fetch(request, env): Promise<Response> {
+    async fetch(request, env, execution): Promise<Response> {
       currentEnv = env;
       app.entry.bindEnv?.(env);
       const header = app.config.trustedClientIpHeader;
@@ -161,7 +165,7 @@ export function createWorker(app: WorkerApp): Worker {
           setClientIp(request, ip);
         }
       }
-      const response = await handler(request);
+      const response = await handler(request, execution);
       return response;
     },
     async queue(batch, env, execution): Promise<void> {
@@ -173,6 +177,9 @@ export function createWorker(app: WorkerApp): Worker {
           ctx,
           deadLetter: env.JOBS_DLQ ?? null,
           jobs,
+          registerAfter: (afterPromise: Promise<void>): void => {
+            execution.waitUntil(afterPromise);
+          },
           onError: (error, body) => {
             const name = isRecord(body) && typeof body.name === "string" ? body.name : undefined;
             console.error(
@@ -192,6 +199,9 @@ export function createWorker(app: WorkerApp): Worker {
           cron: event.cron,
           ctx,
           jobs,
+          registerAfter: (afterPromise: Promise<void>): void => {
+            execution.waitUntil(afterPromise);
+          },
           scheduledAt: new Date(event.scheduledTime),
         });
       execution.waitUntil(promise);

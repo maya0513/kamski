@@ -8,6 +8,7 @@ import { dedupeStoreKey } from "./job-dedupe.ts";
 import type { QueueBatchLike, QueueMessageLike } from "./jobs-cloudflare.ts";
 import { assertJobsDeclaration, type AnyJobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
+import type { AfterRegistration } from "./request-scope.ts";
 
 interface ParsedEnvelope {
   id: string;
@@ -132,6 +133,7 @@ export async function handleQueueBatch<Ctx>(args: {
   deadLetter?: QueueBindingLike | null;
   jobs: AnyJobsDeclaration;
   onError?(error: unknown, body: unknown): void;
+  registerAfter?: AfterRegistration | undefined;
 }): Promise<void> {
   const jobs = assertJobsDeclaration(args.jobs, "handleQueueBatch jobs");
   assertDedupeStoreDeclared(jobs, "the Cloudflare queue transport");
@@ -140,7 +142,7 @@ export async function handleQueueBatch<Ctx>(args: {
     workers.transport !== "memory" && workers.consumer?.deadLetterQueue === false;
   const report = (error: unknown, body: unknown): boolean => {
     try {
-      (args.onError ?? jobs.onError)?.(error, body as { name: string });
+      (args.onError ?? jobs.onError)?.(error, body);
       return true;
     } catch {
       return false;
@@ -225,6 +227,7 @@ export async function handleQueueBatch<Ctx>(args: {
         attempt,
         id: envelope.id,
         idempotencyKey: envelope.idempotencyKey,
+        registerAfter: args.registerAfter,
         scheduleId: envelope.occurrence?.scheduleId ?? null,
         scheduledAt:
           envelope.occurrence === null ? null : new Date(envelope.occurrence.scheduledTime),

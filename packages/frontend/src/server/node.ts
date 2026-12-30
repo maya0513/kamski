@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "@kamski-js/core/internal";
 import {
+  drainAfterBestEffort,
   nextCronTime,
   startJobSchedules,
   type AnyJobsDeclaration,
@@ -238,16 +239,17 @@ export async function startServer(
     shuttingDown = true;
     runner?.stop();
     const drain = app.entry.drainJobs;
-    if (drain !== undefined) {
-      const timeoutMs =
-        options.lifecycle?.drainTimeoutMs ?? app.entry.lifecycle?.drainTimeoutMs ?? 10_000;
-      await Promise.race([
-        drain().catch((): void => undefined),
-        new Promise<void>((resolvePromise) => {
-          setTimeout(resolvePromise, timeoutMs);
-        }),
-      ]);
-    }
+    const timeoutMs =
+      options.lifecycle?.drainTimeoutMs ?? app.entry.lifecycle?.drainTimeoutMs ?? 10_000;
+    await Promise.race([
+      (async (): Promise<void> => {
+        await drain?.().catch((): void => undefined);
+        await drainAfterBestEffort(timeoutMs);
+      })(),
+      new Promise<void>((resolvePromise) => {
+        setTimeout(resolvePromise, timeoutMs);
+      }),
+    ]);
     await new Promise<void>((resolvePromise) => {
       server.close(() => {
         resolvePromise();

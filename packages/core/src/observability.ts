@@ -1,5 +1,5 @@
 import { errorMessage } from "./error.ts";
-import type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
+import type { AfterErrorInfo, DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -12,7 +12,11 @@ export interface LogRecord {
   method?: string;
   path?: string;
   requestId?: string;
+  route?: string;
+  spanId?: string;
   status?: number;
+  traceId?: string;
+  transport?: string;
   [key: string]: unknown;
 }
 
@@ -230,6 +234,31 @@ export function defineObservability<Ctx = unknown>(
   }
   const states = new WeakMap<RequestSnapshot, { errorName?: string; span?: Span }>();
   return {
+    onAfterError(error: unknown, snapshot: RequestSnapshot, ctx: Ctx, info: AfterErrorInfo): void {
+      const errorName = error instanceof Error ? error.name : "NonError";
+      safely(() => {
+        resolveSink(options.logger, ctx)?.log({
+          errorMessage: errorMessage(error),
+          errorName,
+          event: "http.after.failed",
+          level: "error",
+          method: snapshot.method,
+          path: pathOf(snapshot),
+          requestId: snapshot.requestId,
+          route: info.route,
+          spanId: info.spanId,
+          traceId: info.traceId,
+          transport: info.transport,
+        });
+      });
+      safely(() => {
+        resolveSink(options.metrics, ctx)?.increment("http_after_errors_total", {
+          method: snapshot.method,
+          route: info.route,
+          transport: info.transport,
+        });
+      });
+    },
     onError(error: unknown, snapshot: RequestSnapshot, ctx: Ctx): void {
       const errorName = error instanceof Error ? error.name : "NonError";
       const state = states.get(snapshot) ?? {};
@@ -315,6 +344,13 @@ export function composeHooks<Ctx = unknown>(
 ): DispatchHooks<Ctx> {
   const present = hooks.filter((hook) => hook !== undefined);
   return {
+    onAfterError(error: unknown, snapshot: RequestSnapshot, ctx: Ctx, info: AfterErrorInfo): void {
+      for (const hook of present) {
+        safely(() => {
+          contain(hook.onAfterError?.(error, snapshot, ctx, info));
+        });
+      }
+    },
     onError(error: unknown, snapshot: RequestSnapshot, ctx: Ctx): void {
       for (const hook of present) {
         safely(() => {

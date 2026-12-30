@@ -124,6 +124,7 @@ describe("authenticated endpoints", () => {
   it("updates the display name in the session and the user record", async () => {
     const app = makeApp();
     const admin = await logIn(app, "admin@console.example", "harbor-light");
+    app.ctx.responseLog.splice(0, app.ctx.responseLog.length, ...Array.from({ length: 29 }, (_, index) => `line ${index}`));
     const response = await call(app, "POST", "/api/profile", {
       body: { name: "Alex M." },
       cookie: admin.cookie,
@@ -132,6 +133,9 @@ describe("authenticated endpoints", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ name: "Alex M." });
     expect(app.ctx.users.find((user) => user.id === "u-admin")?.name).toBe("Alex M.");
+    await app.client.drainAfter(1000);
+    expect(app.ctx.responseLog).toHaveLength(30);
+    expect(app.ctx.responseLog[0]).toContain("profile updated");
     const me = await call(app, "GET", "/api/me", { cookie: admin.cookie });
     expect(((await me.json()) as { name: string }).name).toBe("Alex M.");
   });

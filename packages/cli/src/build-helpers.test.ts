@@ -139,7 +139,7 @@ describe("backendSource", () => {
     expect(backendSource({ endpointsFiles: [], openapi: null, pages: [] })).toEqual([
       "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean; transport: string[] }[] = [];",
       "export const openApiDocument: Record<string, unknown> | null = null;",
-      "export async function executeBackend(_request: Request): Promise<Response | null> {",
+      "export async function executeBackend(_request: Request, _execution?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response | null> {",
       "  return null;",
       "}",
       "export async function executeSocket(): Promise<null> {",

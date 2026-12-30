@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
 import preactRefresh from "@prefresh/vite";
-import { resolveConfig } from "@kamski-js/frontend/internal";
+import { drainAfterBestEffort, resolveConfig } from "@kamski-js/frontend/internal";
 import { createServer as createViteServer, type Plugin } from "vite";
 import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { appClientBoundary } from "../build/client-assets.ts";
@@ -222,6 +222,11 @@ export async function startDevServer(
           ]);
         } catch {}
         await closeHttp();
+        await drainAfterBestEffort(
+          "state" in ctx.status
+            ? (ctx.status.state.module.lifecycle?.drainTimeoutMs ?? 10_000)
+            : 10_000,
+        );
       },
       port,
       get shuttingDown(): boolean {

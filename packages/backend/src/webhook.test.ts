@@ -81,7 +81,9 @@ describe("webhook dispatch", () => {
     expect(seen).toHaveLength(1);
     expect(rawTexts).toEqual([BODY]);
     expect(seen[0]?.signature).toBe("sig");
-    expect(seen[0]?.ctx).toEqual({ secret: "s" });
+    expect(seen[0]?.ctx).toMatchObject({ secret: "s" });
+    const seenCtx = seen[0]?.ctx as { afterBestEffort: unknown };
+    expect(typeof seenCtx.afterBestEffort).toBe("function");
     expect(seen[0]?.headers.get("x-timestamp")).toBe("123");
   });
 

@@ -4,9 +4,10 @@ import {
   releaseScheduledClaims,
   settleScheduledOccurrence,
 } from "./job-claim.ts";
-import { occurrenceEnqueueOf, type JobQueue } from "./job-queue.ts";
+import { occurrenceEnqueueOf, withEnqueueTrace, type JobQueue } from "./job-queue.ts";
 import { scheduledOccurrenceId, type ResolvedJobSchedule } from "./job-schedule.ts";
 import { assertJobsDeclaration, type AnyJobsDeclaration } from "./jobs.ts";
+import type { AfterRegistration } from "./request-scope.ts";
 
 export interface ScheduledOccurrence {
   occurrenceId: string;
@@ -121,6 +122,7 @@ async function releaseQuietly(action: () => Promise<void>): Promise<boolean> {
 
 interface FireContext {
   ctx: unknown;
+  registerAfter?: AfterRegistration | undefined;
   jobs: AnyJobsDeclaration;
   occurrenceId: string;
   policy: ReturnType<AnyJobsDeclaration["idempotency"]>;
@@ -133,6 +135,7 @@ async function runDirect(fire: FireContext): Promise<void> {
   await fire.jobs.run(fire.ctx as never, fire.schedule.job, fire.schedule.payload, {
     id: fire.occurrenceId,
     idempotencyKey: fire.policy === null ? null : fire.occurrenceId,
+    registerAfter: fire.registerAfter,
     scheduleId: fire.schedule.id,
     scheduledAt: fire.scheduledAt,
   });
@@ -187,10 +190,17 @@ async function plainEnqueue(
 ): Promise<ScheduledOccurrenceResult> {
   const { jobs, occurrenceId, policy, schedule } = fire;
   const enqueue = async (): Promise<"duplicate" | "enqueued"> => {
-    const enqueued = await queue.enqueue(schedule.job, schedule.payload, {
-      id: occurrenceId,
-      ...(policy === null ? {} : { idempotencyKey: occurrenceId }),
-    });
+    const enqueued = await queue.enqueue(
+      schedule.job,
+      schedule.payload,
+      withEnqueueTrace(
+        {
+          id: occurrenceId,
+          ...(policy === null ? {} : { idempotencyKey: occurrenceId }),
+        },
+        { registerAfter: fire.registerAfter },
+      ),
+    );
     return enqueued.kind;
   };
   if (jobs.dedupeStore !== null) {
@@ -265,6 +275,7 @@ async function fireEnqueue(
       job: schedule.job,
       occurrenceId,
       payload: schedule.payload,
+      registerAfter: fire.registerAfter,
       schedule,
       scheduledAt,
     });
@@ -277,6 +288,7 @@ export async function fireScheduledOccurrence(args: {
   ctx: unknown;
   jobs: AnyJobsDeclaration;
   queue?: JobQueue;
+  registerAfter?: AfterRegistration | undefined;
   schedule: ResolvedJobSchedule;
   scheduledAt: Date;
 }): Promise<ScheduledOccurrenceResult> {
@@ -285,6 +297,7 @@ export async function fireScheduledOccurrence(args: {
   const occurrenceId = scheduledOccurrenceId(schedule.id, scheduledAt);
   const fire: FireContext = {
     ctx: args.ctx,
+    registerAfter: args.registerAfter,
     jobs,
     occurrenceId,
     policy: jobs.idempotency(schedule.job),
@@ -298,6 +311,7 @@ export async function fireScheduledOccurrence(args: {
 async function fireSequentially(args: {
   ctx: unknown;
   jobs: AnyJobsDeclaration;
+  registerAfter?: AfterRegistration | undefined;
   scheduledAt: Date;
   schedules: readonly ResolvedJobSchedule[];
 }): Promise<ScheduledOccurrenceResult[]> {
@@ -308,6 +322,7 @@ async function fireSequentially(args: {
   const first = await fireScheduledOccurrence({
     ctx: args.ctx,
     jobs: args.jobs,
+    registerAfter: args.registerAfter,
     schedule,
     scheduledAt: args.scheduledAt,
   });
@@ -318,6 +333,7 @@ export async function handleScheduled(args: {
   cron: string;
   ctx: unknown;
   jobs: AnyJobsDeclaration;
+  registerAfter?: AfterRegistration | undefined;
   scheduledAt?: Date;
 }): Promise<ScheduledOccurrenceResult[]> {
   const jobs = assertJobsDeclaration(args.jobs, "handleScheduled jobs");
@@ -335,5 +351,11 @@ export async function handleScheduled(args: {
   const firing = matching.filter((schedule) =>
     cronTriggerFires(schedule.cron, args.cron, scheduledAt),
   );
-  return fireSequentially({ ctx, jobs, scheduledAt, schedules: firing });
+  return fireSequentially({
+    ctx,
+    jobs,
+    registerAfter: args.registerAfter,
+    scheduledAt,
+    schedules: firing,
+  });
 }

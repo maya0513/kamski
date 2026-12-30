@@ -92,7 +92,7 @@ export function makeApp(): TestApp {
     hooks,
     invalidateCache,
   });
-  return { client, ctx, dispatch: client.dispatch, jobs: harness };
+  return { client, ctx: ctx as AppCtx, dispatch: client.dispatch, jobs: harness };
 }
 
 export type CallOptions = TestRequestOptions;

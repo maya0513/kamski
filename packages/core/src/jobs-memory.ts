@@ -1,5 +1,6 @@
 import { assertKnownKeys } from "./assert.ts";
 import {
+  enqueueTraceOf,
   MEMORY_JOB_DELAY_POLICY,
   resolveEnqueueOptions,
   type EnqueueOptions,
@@ -122,6 +123,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
         idempotencyKey: resolved.idempotencyKey ?? null,
         name,
         payload,
+        registerAfter: enqueueTraceOf(enqueueOptions).registerAfter,
         scheduleId: null,
         scheduledTime: null,
       });

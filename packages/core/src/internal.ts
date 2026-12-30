@@ -24,19 +24,42 @@ export { errorMessage, unknownKeyOf } from "./error.ts";
 export {
   applyRequestId,
   hasHookCallbacks,
+  notifyAfterError,
   notifyError,
   notifyRequest,
   notifyResponse,
   requestSnapshot,
   responseSnapshot,
   snapshotOf,
+  type AfterErrorInfo,
   type DispatchHooks,
   type RequestSnapshot,
   type ResponseSnapshot,
   type SnapshotState,
 } from "./hooks.ts";
+export {
+  afterBestEffort,
+  beginJobScope,
+  beginRequestScope,
+  drainAfterBestEffort,
+  flushAfter,
+  formatTraceparent,
+  newSpanId,
+  parseTraceparent,
+  pendingAfterCount,
+  requestCtx,
+  scopedCtx,
+  scopeOfRequest,
+  scopeOfSnapshot,
+  type AfterRegistration,
+  type ExecutionContextLike,
+  type RequestCtx,
+  type RequestScope,
+  type TraceContext,
+} from "./request-scope.ts";
 export { isHttpToken } from "./http-token.ts";
 export { assertDedupeStoreArgs } from "./job-dedupe.ts";
+export { enqueueTraceOf, withEnqueueTrace, type EnqueueTrace } from "./job-queue.ts";
 export { jobQueueBindingOf } from "./job-transport.ts";
 export { assertJobsDeclaration } from "./jobs.ts";
 export {

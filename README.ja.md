@@ -474,6 +474,12 @@ Cloudflare Queues には冪等性の原始機能が無いため、冪等性を�
 
 テストでは `@kamski-js/backend/testing` または `@kamski-js/frontend/testing` の `createJobsHarness({ jobs, createCtx })` を使います。`ctx.jobQueue` にメモリキューを入れ、`{ ctx, queue, drain, deadLetters, pendingCount, fireSchedule, fireCron }` を返します。宣言された Node transport が `"memory"` でない場合、キューの選択が必須です。分離されたメモリキューの `queue: "memory"` か、宣言された producer を本番ランタイムで実行する `queue: "declared"`（`runtime` と `env` で transport と binding を選択）です。declared モードでは、producer が `null` と宣言したフックは例外を投げます。`fireSchedule(id, scheduledAt)` と `fireCron(cron, scheduledAt)` は、重複排除と overlap 方針を含め、本番と同じ経路で occurrence を発火します。
 
+## 応答の後
+
+応答の後の作業は、呼び出し自体で耐久性を宣言します。`ctx.afterBestEffort(fn)` はベストエフォートです。フレームワークは応答が生成された後に `fn` を実行し、Workers では `waitUntil` に登録し、Node では追跡してシャットダウン時に lifecycle の `drainTimeoutMs` の範囲で drain します。プロセスや isolate が死ねば失われることがあるため、必ず起きなければならない作業はジョブです。応答前に `await ctx.jobQueue.enqueue(...)` します。`ctx.after` は無く、ベストエフォート呼び出しに耐久フラグもありません。この2つの形が宣言です。
+
+リクエストスコープのフィールドは、アプリ ctx 型の中で `JobQueueCtx` の隣に置く `RequestCtx<BaseCtx>` から来ます。`createCtx` はそれらを含まない基底 ctx を返し、基底 ctx にフィールド名のいずれかを宣言するとエラーです。エンドポイントハンドラ、ページの `load`、ジョブハンドラがスコープ付き ctx を受け取ります。タスクを登録できない transport は、浮かせる代わりに呼び出しを拒否します。Workers では生成された `fetch` が実行コンテキストを受け取って渡し、手書きの entry は `execution` を `dispatchRequest` やランタイムハンドラへ渡し、静的生成には後で実行する応答がありません。タスク内の失敗が応答を変えることはありません。失敗は `onAfterError` dispatch hook へ行き、`defineObservability` がそれを `http.after.failed` ログレコードと `http_after_errors_total` カウンタに変えます。受け取る hook が無ければプロセスログへ行きます。テストでは `drainAfterBestEffort(timeoutMs)` かテストクライアントの `drainAfter()` で追跡中のタスクを drain します。
+
 ## プラグイン
 
 プラグインは `kamski.config.ts` に、名前と、参加する realm ごとのモジュール参照を宣言します。build realm はレンダリング後にファイル群を出力ディレクトリへ書き、server realm はミドルウェアと dispatch hooks を提供し、vite realm はクライアントとサーバーのバンドルへ Vite プラグインを提供します。prepare realm は、Vite の外で動いてビルドが読むファイル群を書くツールのために、アプリを走査する前にアプリルート内の宣言されたファイル群を生成します。
