@@ -307,13 +307,14 @@ describe("passkey DER signatures", () => {
         new Uint8Array([0x30, 6, 0x03, 1, 1, 0x02, 1, 1]),
         new Uint8Array([0x30, 6, 0x02, 0, 0x02, 1, 1, 0]),
         new Uint8Array([0x30, 7, 0x02, 2, 0x80, 1, 0x02, 1, 1]),
+        new Uint8Array([0x30, 7, 0x02, 2, 0x81, 1, 0x02, 1, 1]),
         new Uint8Array([0x30, 8, 0x02, 3, 0, 0, 1, 0x02, 1, 1]),
         derEncodeSignature(
           new Uint8Array([...new Uint8Array(32).fill(1), ...new Uint8Array(32).fill(2)]),
         ),
       ];
     await Promise.all(
-      malformed.slice(0, 6).map((signature) =>
+      malformed.slice(0, 7).map((signature) =>
         expect(
           verifyPasskeyAssertion({
             challenge: "challenge-2",
@@ -329,7 +330,7 @@ describe("passkey DER signatures", () => {
         challenge: "challenge-2",
         credential,
         policy,
-        response: { ...good, signature: base64UrlEncode(malformed[6] as Uint8Array) },
+        response: { ...good, signature: base64UrlEncode(malformed[7] as Uint8Array) },
       }),
     ).rejects.toThrow("signature does not verify");
     const oversized = new Uint8Array([
@@ -352,6 +353,14 @@ describe("passkey DER signatures", () => {
         response: { ...good, signature: base64UrlEncode(oversized) },
       }),
     ).rejects.toThrow("DER encoded ECDSA signature");
+    await expect(
+      verifyPasskeyAssertion({
+        challenge: "challenge-2",
+        credential: { ...credential, signCount: 5 },
+        policy,
+        response: good,
+      }),
+    ).rejects.toThrow("authenticator sign count did not increase");
   });
 });
 

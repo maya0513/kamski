@@ -1,19 +1,18 @@
 {
   "packages": {
     "auth": {
-      "acceptedInReport": 18,
-      "acceptedRecords": 43,
-      "commit": "60b7cc82eb0db6e689e2826109ee4c41f79a2b45",
+      "acceptedInReport": 29,
+      "acceptedRecords": 54,
+      "commit": "801199711a68ad4673bbba8cfe97aa6901879480",
       "counts": {
-        "Killed": 646,
+        "Killed": 653,
         "CompileError": 250,
         "Pending": 804,
-        "Ignored": 18,
-        "Survived": 18
+        "Ignored": 29
       },
-      "rawKillRate": 0.9472140762463344,
+      "rawKillRate": 0.9574780058651027,
       "recordedAt": "2026-12-30",
-      "score": 0.9728915662650602
+      "score": 1
     },
     "backend": {
       "acceptedInReport": 19,

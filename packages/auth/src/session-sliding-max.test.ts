@@ -251,6 +251,13 @@ describe("updateSession under the absolute cap", () => {
       await store.set("plain-id", { userId: "7" }, { ttlSeconds: 3600 });
       await sessions.updateSession("plain-id", { userId: "8" });
       await expect(store.get("plain-id")).resolves.toBeUndefined();
+      now.mockReturnValue(T0);
+      const later = await sessions.createSession({ userId: "7" });
+      await store.set(later.session.id, { userId: "7" }, { ttlSeconds: 10_000 });
+      now.mockReturnValue(T0 + 5401 * 1000);
+      await sessions.updateSession(later.session.id, { userId: "8" });
+      now.mockReturnValue(T0);
+      await expect(store.get(later.session.id)).resolves.toBeUndefined();
     } finally {
       now.mockRestore();
     }

@@ -132,6 +132,9 @@ describe("session requirement declarations", () => {
 
 describe("sliding expiration validation", () => {
   it("names the missing ttlSeconds", () => {
+    expect(() => resolveSlidingExpiration(true, -1)).toThrow(
+      "slidingExpiration requires a positive ttlSeconds",
+    );
     expect(() => resolveSlidingExpiration(true, undefined)).toThrow(
       "slidingExpiration requires a positive ttlSeconds",
     );

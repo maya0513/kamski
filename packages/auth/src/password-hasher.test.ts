@@ -217,6 +217,7 @@ describe("password hasher transport declaration", () => {
       "workers",
     );
     expect(definePasswordHasher({ iterations: 600_000, transport: "node" }).transport).toBe("node");
+    expect(definePasswordHasher({ iterations: 1000, transport: "workers" }).iterations).toBe(1000);
     expect(definePasswordHasher({ iterations: 100_000 }).transport).toBeUndefined();
   });
 
@@ -273,6 +274,12 @@ describe("password hasher transport declaration", () => {
     const hasher = definePasswordHasher({ iterations: 100_000, transport: "workers" }),
       encoded = await hasher.hash("correct horse");
     await expect(hasher.verify("correct horse", encoded)).resolves.toBe(true);
+    await expect(
+      definePasswordHasher({ iterations: 1000, transport: "workers" }).verify(
+        "correct horse",
+        KNOWN_HASH,
+      ),
+    ).resolves.toBe(true);
   });
 
   it("names the cap when the runtime refuses the derivation", async () => {
@@ -372,6 +379,9 @@ describe("password hasher needsRehash", () => {
     expect(definePasswordHasher({ iterations: 1000 }).needsRehash(stored(10_000_000))).toBe(false);
     expect(definePasswordHasher({ iterations: 1000 }).needsRehash(stored(10_000_001))).toBe(true);
     expect(workers.needsRehash(stored(100_000))).toBe(false);
+    expect(
+      definePasswordHasher({ iterations: 1000, transport: "workers" }).needsRehash(stored(50_000)),
+    ).toBe(false);
     expect(workers.needsRehash(stored(100_001))).toBe(true);
   });
 

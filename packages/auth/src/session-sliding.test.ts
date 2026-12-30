@@ -75,6 +75,7 @@ describe("slidingExpiration option validation", () => {
     for (const options of [
       { slidingExpiration: true },
       { slidingExpiration: {}, ttlSeconds: 0 },
+      { slidingExpiration: true, ttlSeconds: -1 },
       { slidingExpiration: true, ttlSeconds: Number.POSITIVE_INFINITY },
     ] as const) {
       expectPlainError(() =>

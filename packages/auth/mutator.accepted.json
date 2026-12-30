@@ -11,6 +11,10 @@
     "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じpayloadを再署名して同一の署名を返す",
     "where": "src/session-cookies.ts:134:7 cache.clear(); -> ;"
   },
+  "14dz5g4okbq": {
+    "reason": "等価: indexは0から1ずつ増えてargumentに達するため、<と!=は一致する",
+    "where": "src/cbor.ts:92:23 index < argument -> index != argument"
+  },
   "173rl1bneb7": {
     "reason": "判定汚染: mutation-auth-3.test.tsのmaxLifetimeSeconds型エラーテストが殺すことを変異の手動適用で確認したが、mutator実行ではtimeout再実行後もSurvived判定になった",
     "where": "src/session-sliding.ts:45:6 typeof maxLifetimeSeconds !== \"number\" -> false"
@@ -23,6 +27,10 @@
     "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
     "where": "src/session-cookies.ts:125:31 { return cached; } -> {}"
   },
+  "1a119wjdtwy": {
+    "reason": "等価: indexは0から1ずつ増えて32に達するため、<と!=は一致する",
+    "where": "src/passkey.ts:92:23 index < 32 -> index != 32"
+  },
   "1c3s4sw53ni": {
     "reason": "等価: parseClientDataのcatchを空にするとundefinedが返り、checkClientDataのisRecord判定で同じ\"client data must be an object\"になる",
     "where": "src/passkey.ts:42:11 { throw new Error(\"client data must be an object\"); } -> {}"
@@ -30,6 +38,10 @@
   "1enp68psnv7": {
     "reason": "等価: derIntegerでvalueが単一の0バイトのときvalue[1]はundefinedで0x80未満の判定は偽になり、slice(1)で空になってもpaddedは同じ0埋めになる",
     "where": "src/passkey.ts:220:7 value.length > 1 -> value.length >= 1"
+  },
+  "1ipgoekvu5z": {
+    "reason": "等価: indexは0から1ずつ増えてargumentに達するため、<と!=は一致する",
+    "where": "src/cbor.ts:83:25 index < argument -> index != argument"
   },
   "1lhyhix1m99": {
     "reason": "等価: base64UrlDecodeの復号ループでindex===binary.lengthのときUint8Arrayへの範囲外代入は無視され、返るbytesは変わらない",
@@ -83,6 +95,10 @@
     "reason": "等価: SESSION_ID_PATTERNはASCII文字クラスだけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:10:3 /^(?:[0-9]+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]… -> /^(?:[0-9]+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]…"
   },
+  "2epyqwtopvd": {
+    "reason": "等価: derIntegerのvalueは長さ1以上が保証されるため、length>1とlength!=1は一致する",
+    "where": "src/passkey.ts:220:7 value.length > 1 -> value.length != 1"
+  },
   "2foqbi2h14t": {
     "reason": "等価: capRemainingMsAtでprefixに数字以外が混じるとNumber変換がNaNになり、Number.isSafeIntegerの判定で同じく0になる",
     "where": "src/session-sliding.ts:66:8 /^[0-9]+$/u -> /^[0-9]+/u"
@@ -99,6 +115,14 @@
     "reason": "等価: resolveCookieNamesの/^__host-/iuはASCII文字だけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:42:44 /^__host-/iu -> /^__host-/i"
   },
+  "8vy4bypo5u": {
+    "reason": "等価: indexは0から1ずつ増えてwidthに達するため、<と!=は一致する",
+    "where": "src/cbor.ts:34:23 index < width -> index != width"
+  },
+  "9zli31uqwh": {
+    "reason": "等価: 署名キャッシュはsizeが上限に達した時点でclearしてから1件入れるため、sizeは上限を超えず、>=と==は一致する",
+    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> cache.size == SIGN_CACHE_LIMIT"
+  },
   "ahno1rdkwt": {
     "reason": "等価: verifySignatureのimportKeyのextractableは返らないCryptoKeyの性質で、verifyの結果には現れない",
     "where": "src/passkey.ts:263:7 false -> true"
@@ -106,6 +130,10 @@
   "d0lw1yjg0a": {
     "reason": "等価: rotateSessionでmaxLifetimeMsが未定義のときremainingMsの判定がmaxLifetimeMsの定義を再確認し、newSessionIdもcreatedAtを使わないため、cappedの判定を緩めても結果は変わらない",
     "where": "src/session.ts:170:36 maxLifetimeMs !== undefined -> true"
+  },
+  "dob9195rt3": {
+    "reason": "等価: decodeAtのoffsetは読み取り済み範囲の末尾でbytes.lengthを超えないため、>=と==は一致する",
+    "where": "src/cbor.ts:54:7 offset >= bytes.length -> offset == bytes.length"
   },
   "e1zdm09vsy": {
     "reason": "等価: base64UrlDecodeのpadEndで不足したパディングはatobが受け付け、再エンコード照合も同じになるため、パディング長の計算は復号結果を変えない",
@@ -131,6 +159,14 @@
     "reason": "等価: timingSafeEqualは長さの差をdifferenceの初期値に含めるため、短い方の長さまで、または長さの位置まで比較してもdifferenceは変わらない",
     "where": "src/session-cookies.ts:108:23 index < length -> index <= length"
   },
+  "ieqergzc4q": {
+    "reason": "等価: requireSessionの型付き呼び出しではargsは最大でctxとredirectToの2つだけのため、length<2とlength!=2は一致する",
+    "where": "src/session.ts:149:36 args.length < 2 -> args.length != 2"
+  },
+  "k3951r944r": {
+    "reason": "等価: indexは0から1ずつ増えてbinary.lengthに達するため、<と!=は一致する",
+    "where": "src/auth-state.ts:19:23 index < binary.length -> index != binary.length"
+  },
   "kw7hsdhn0b": {
     "reason": "等価: capRemainingMsAtでドットが無いときprefixを変えてもsuffixが空文字列のままで、同じく0になる",
     "where": "src/session-sliding.ts:64:27 \"\" -> \"Stryker was here!\""
@@ -151,6 +187,10 @@
     "reason": "等価: capRemainingMsAtでドットが無いときprefixの判定を緩めてもsuffixが空文字列のままで、同じく0になる",
     "where": "src/session-sliding.ts:64:14 dot === -1 -> false"
   },
+  "q4a58dmr7h": {
+    "reason": "等価: indexは0から1ずつ増えてderived.lengthに達するため、<と!=は一致する",
+    "where": "src/password-hasher.ts:213:27 index < derived.length -> index != derived.length"
+  },
   "rabeia54bx": {
     "reason": "等価: 署名長以下のcookie値は区切り位置が負になり、区切り文字の検査で同じくnullになるため、長さの早期判定は結果を変えない",
     "where": "src/session-cookies.ts:148:32 value.length <= SIGNATURE_LENGTH -> value.length < SIGNATURE_LENGTH"
@@ -158,6 +198,10 @@
   "rrxoacxh5x": {
     "reason": "等価: capRemainingMsAtでドットが無いときsuffixの判定を緩めてもprefixが空文字列のままで数字判定に落ち、同じく0になる",
     "where": "src/session-sliding.ts:65:14 dot === -1 -> false"
+  },
+  "tsofojuc5q": {
+    "reason": "等価: indexは0から1ずつ増えてlengthに達するため、<と!=は一致する",
+    "where": "src/session-cookies.ts:108:23 index < length -> index != length"
   },
   "w7tne0y4wz": {
     "reason": "等価: verifySignatureのimportKeyのextractableは返らないCryptoKeyの性質で、verifyの結果には現れない",
