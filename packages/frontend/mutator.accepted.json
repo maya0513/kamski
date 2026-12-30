@@ -17,11 +17,11 @@
   },
   "19lv2rr1wmx": {
     "reason": "等価: requestMayUseCache と responseMayBeCached の Cache-Control パターンは ASCII の語と \\s・\\b だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/page-cache.ts:22:32 /(?:^|,)\\s*(?:no-cache|no-store)\\b/iu -> /(?:^|,)\\s*(?:no-cache|no-store)\\b/i"
+    "where": "src/routing/page-cache.ts:25:32 /(?:^|,)\\s*(?:no-cache|no-store)\\b/iu -> /(?:^|,)\\s*(?:no-cache|no-store)\\b/i"
   },
   "1eh8uxjqwz3": {
     "reason": "等価: cacheKeyFor では declaration.varyQuery が空なら内側の for が何も追加しないため、長さ判定を緩めても key は変わらない",
-    "where": "src/routing/page-cache.ts:58:7 declaration.varyQuery.length > 0 -> declaration.varyQuery.length >= 0"
+    "where": "src/routing/page-cache.ts:61:7 declaration.varyQuery.length > 0 -> declaration.varyQuery.length >= 0"
   },
   "1fk06sna5nv": {
     "reason": "等価: applyStaticHeaders では contentType の既定値は text/html・image/svg+xml の前方一致判定にだけ使われ、どちらの文字列でも一致しないため結果は変わらない",
@@ -37,7 +37,7 @@
   },
   "1ilztrxf1qd": {
     "reason": "等価: requestMayUseCache と responseMayBeCached の Cache-Control パターンは ASCII の語と \\s・\\b だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/page-cache.ts:42:32 /(?:^|,)\\s*(?:no-store|private)\\b/iu -> /(?:^|,)\\s*(?:no-store|private)\\b/i"
+    "where": "src/routing/page-cache.ts:45:32 /(?:^|,)\\s*(?:no-store|private)\\b/iu -> /(?:^|,)\\s*(?:no-store|private)\\b/i"
   },
   "1l30dd4smr": {
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
@@ -69,7 +69,7 @@
   },
   "1x7sezp3wky": {
     "reason": "等価: cacheKeyFor では declaration.varyQuery が空なら内側の for が何も追加しないため、長さ判定を緩めても key は変わらない",
-    "where": "src/routing/page-cache.ts:58:7 declaration.varyQuery.length > 0 -> true"
+    "where": "src/routing/page-cache.ts:61:7 declaration.varyQuery.length > 0 -> true"
   },
   "1yymkntb00x": {
     "reason": "等価: decodeScalarLeaf の bigint パターンは ASCII の符号と数字だけからなり、u フラグの有無は照合結果を変えない",
@@ -85,7 +85,7 @@
   },
   "21a08kouyxl": {
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:21:17 /^\\[(?<name>[^\\]]*)\\]$/u -> /^\\[(?<name>[^\\]]*)\\]$/"
+    "where": "src/routing/route-pattern.ts:31:17 /^\\[(?<name>[^\\]]*)\\]$/u -> /^\\[(?<name>[^\\]]*)\\]$/"
   },
   "29s9gz9x9p8": {
     "reason": "等価: matchHeaderSegment では suffix がその文字列と等しい場合も actual の末尾一致と切り取りが同じ capture を返すため、比較先の変更は結果を変えない",
@@ -121,7 +121,7 @@
   },
   "bki192mugs": {
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:20:20 /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/"
+    "where": "src/routing/route-pattern.ts:30:20 /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/"
   },
   "bpnlbfgya5": {
     "reason": "等価: lastPathSegment と lastPart は split(\"/\") の結果を全て走査し、split は常に1つ以上の要素を返すため初期値 last は必ず上書きされる",
@@ -153,7 +153,7 @@
   },
   "scgij0nw0o": {
     "reason": "等価: markdownRoute では data.trust が undefined なら typeof data.trust !== \"string\" も必ず真のため、undefined 判定を false に置き換えても結果は変わらない",
-    "where": "src/render/markdown.ts:167:7 data.trust === undefined -> false"
+    "where": "src/render/markdown.ts:201:7 data.trust === undefined -> false"
   },
   "vsh7yrav42": {
     "reason": "等価: matchHeaderSegment では suffix が空なら actual.endsWith(\"\") が常に真で早期 return しないため、suffix の空判定を外しても結果は変わらない",
