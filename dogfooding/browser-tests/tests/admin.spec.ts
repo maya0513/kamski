@@ -9,8 +9,10 @@ test("admin refuses a cross-origin form post to cache invalidation", async ({ pa
   );
   await page.getByRole("button", { name: "Submit cross-origin form" }).click();
   const response = await responsePromise;
-  expect([401, 403]).toContain(response.status());
-  await expect(page.locator("body")).toContainText(/csrf_failed|unauthorized/);
+  expect(response.status()).toBe(403);
+  await expect(page.locator("body")).toContainText(
+    "This action requires JavaScript: the endpoint does not accept a native form submission.",
+  );
 });
 
 test("admin invalidates a cache tag from the dashboard UI", async ({ page }) => {
