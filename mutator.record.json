@@ -31,7 +31,7 @@
     },
     "cli": {
       "acceptedInReport": 82,
-      "acceptedRecords": 82,
+      "acceptedRecords": 78,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 1349,

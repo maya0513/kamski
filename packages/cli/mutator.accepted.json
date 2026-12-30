@@ -1,35 +1,31 @@
 {
   "138wfem86yw": {
     "reason": "等価: packageRootOfのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:279:17 /^(.*)\\/(src|dist)\\//u -> /^(.*)\\/(src|dist)\\//"
+    "where": "src/build/client-boundary.ts:286:17 /^(.*)\\/(src|dist)\\//u -> /^(.*)\\/(src|dist)\\//"
   },
   "14uk34fbu97": {
     "reason": "等価: envLabelForMemberではcomputedが真のmember propertyはPrivateIdentifierであり得ないため、PrivateIdentifier判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:89:75 \"PrivateIdentifier\" -> \"\""
+    "where": "src/build/client-module-check.ts:55:75 \"PrivateIdentifier\" -> \"\""
   },
   "15d3wj0o9nl": {
     "reason": "等価: envLabelForMemberではcomputedが真のmember propertyはPrivateIdentifierであり得ないため、PrivateIdentifier判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:80:56 property?.type !== \"PrivateIdentifier\" -> true"
+    "where": "src/build/client-module-check.ts:46:56 property?.type !== \"PrivateIdentifier\" -> true"
   },
   "15wjc1yst5h": {
     "reason": "等価: assertClientImportのbuiltinNameのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:184:37 /^node:/u -> /^node:/"
+    "where": "src/build/client-boundary.ts:187:37 /^node:/u -> /^node:/"
   },
   "17vgqpz21o9": {
     "reason": "等価: assertClientImportの.server判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:254:5 /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs))?$/u -> /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs))?$/"
+    "where": "src/build/client-boundary.ts:261:5 /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs))?$/u -> /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs))?$/"
   },
   "18cnlhszpme": {
     "reason": "等価: assertNoOrphanEndpointDeclarationsの初期queueへの文字列追加はisCodeFile判定で読み飛ばされるため結果は変わらない",
     "where": "src/build/endpoint-orphans.ts:281:27 [] -> [\"Stryker was here!\"]"
   },
-  "19lz9pb9giw": {
-    "reason": "判定汚染: mutation-cli-boundary-2.test.tsのclientBoundaryOptions frameworkPathsテストが殺すことを変異の手動適用で確認したが、mutator実行ではtimeout再実行後もSurvived判定になった",
-    "where": "src/build/client-boundary.ts:299:70 \"/\" -> \"\""
-  },
   "19n2g8negcx": {
     "reason": "等価: visitの免除判定でkey位置にeval・Functionが現れる親は列挙したProperty・MethodDefinition・PropertyDefinition・TSMethodSignature・TSPropertySignature・ImportAttributeだけであり、親の型判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:214:9 parent.type === \"Property\" || parent.type === \"MethodDefini… -> true"
+    "where": "src/build/client-module-check.ts:198:9 parent.type === \"Property\" || parent.type === \"MethodDefini… -> true"
   },
   "19ntsgj626b": {
     "reason": "等価: assertClientImportのdrive判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
@@ -37,11 +33,11 @@
   },
   "19t44lslkd2": {
     "reason": "等価: assertClientImportではstripExtension(basename)がkamski.serverになる形はすべて.server正規表現にも一致するため、この比較は結果を変えない",
-    "where": "src/build/client-boundary.ts:255:5 stripExtension(basename) === \"kamski.server\" -> false"
+    "where": "src/build/client-boundary.ts:262:5 stripExtension(basename) === \"kamski.server\" -> false"
   },
   "1bi8lys1h77": {
     "reason": "等価: assertClientImportのallowedPaths既定値への文字列追加は、スラッシュで始まるresolvedと比較先・配下判定のどちらでも一致し得ないため結果は変わらない",
-    "where": "src/build/client-boundary.ts:238:46 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/client-boundary.ts:245:46 [] -> [\"Stryker was here!\"]"
   },
   "1c4dfsl6msa": {
     "reason": "等価: imageTransformerHashで解決済みファイルをqueueに重ねても先頭のfiles判定と再処理の冪等性で結果は変わらない",
@@ -49,35 +45,35 @@
   },
   "1cudbbq7tyd": {
     "reason": "等価: envLabelForMemberではcomputedが真のmember propertyはPrivateIdentifierであり得ないため、PrivateIdentifier判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:89:56 property?.type !== \"PrivateIdentifier\" -> true"
+    "where": "src/build/client-module-check.ts:55:56 property?.type !== \"PrivateIdentifier\" -> true"
   },
   "1cuf0hilthe": {
     "reason": "等価: clientBoundaryOptionsのreplacementDirのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:325:16 /\\/[^/]+$/u -> /\\/[^/]+$/"
+    "where": "src/build/client-boundary.ts:333:16 /\\/[^/]+$/u -> /\\/[^/]+$/"
   },
   "1d4m7hja4ym": {
     "reason": "等価: clientBoundaryOptionsではrootが空文字列か置換文字列のときroot末尾とpkgShortが一致し得ないため、rootの空判定はframeworkPathsを変えない",
-    "where": "src/build/client-boundary.ts:304:17 \"\" -> \"Stryker was here!\""
+    "where": "src/build/client-boundary.ts:311:17 \"\" -> \"Stryker was here!\""
   },
   "1ecrm1l3dvw": {
     "reason": "等価: assertClientImportのworkers判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:191:7 /\\.workers\\.(?:ts|tsx|js|jsx|mts|mjs)$/u -> /\\.workers\\.(?:ts|tsx|js|jsx|mts|mjs)$/"
+    "where": "src/build/client-boundary.ts:194:7 /\\.workers\\.(?:ts|tsx|js|jsx|mts|mjs)$/u -> /\\.workers\\.(?:ts|tsx|js|jsx|mts|mjs)$/"
   },
   "1emdicyjekv": {
     "reason": "等価: assertClientImportのdrive判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:198:5 /^[A-Za-z]:[\\\\/]/u -> /^[A-Za-z]:[\\\\/]/"
+    "where": "src/build/client-boundary.ts:201:5 /^[A-Za-z]:[\\\\/]/u -> /^[A-Za-z]:[\\\\/]/"
   },
   "1ghzfwi2jlv": {
     "reason": "等価: assertClientImportのcontentBase分割のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:227:66 /[\\\\/]/u -> /[\\\\/]/"
+    "where": "src/build/client-boundary.ts:230:66 /[\\\\/]/u -> /[\\\\/]/"
   },
   "1h3iy1k6go4": {
     "reason": "等価: visitでidとinitの組を持つノードはVariableDeclaratorだけであり、patternEnvLabelの入口判定を緩めても結果を変えない",
-    "where": "src/build/client-module-check.ts:195:7 node.type === \"VariableDeclarator\" -> true"
+    "where": "src/build/client-module-check.ts:162:7 node.type === \"VariableDeclarator\" -> true"
   },
   "1hgkb9k53do": {
     "reason": "等価: visitの免除判定でproperty位置にeval・Functionが現れる親はMemberExpressionだけであり、親の型判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:211:8 parent.type === \"MemberExpression\" -> true"
+    "where": "src/build/client-module-check.ts:195:8 parent.type === \"MemberExpression\" -> true"
   },
   "1hpis8cg11q": {
     "reason": "等価: imageTransformerHashのqueueはpush側のfiles判定で重複が抑えられ、重複を再処理しても同じdigestを書き戻すだけであるため、files判定は結果を変えない",
@@ -85,7 +81,7 @@
   },
   "1jgqfb8dbel": {
     "reason": "等価: frameworkPathReasonのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:101:5 /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(?:src|dist)\\/(.+)$… -> /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(?:src|dist)\\/(.+)$/"
+    "where": "src/build/client-boundary.ts:104:5 /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(?:src|dist)\\/(.+)$… -> /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(?:src|dist)\\/(.+)$/"
   },
   "1jqem660nos": {
     "reason": "等価: packageImportsのcatchでreturnを落としても後段のreturn {}に落ちるため、結果は変わらない",
@@ -101,19 +97,19 @@
   },
   "1myhjncijig": {
     "reason": "等価: generatedReasonではresolvedがgeneratedDirと等しいときslice(generatedDir.length+1)も空文字列になるため、relativeの分岐は結果を変えない",
-    "where": "src/build/client-boundary.ts:85:20 resolved === generatedDir -> false"
+    "where": "src/build/client-boundary.ts:88:20 resolved === generatedDir -> false"
   },
   "1ohpih62kkk": {
     "reason": "等価: aliasSpecifierのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:269:14 /^\\^/u -> /^\\^/"
+    "where": "src/build/client-boundary.ts:276:14 /^\\^/u -> /^\\^/"
   },
   "1p1tqll2nj5": {
     "reason": "等価: patternEnvLabelのRestElementはkeyもcomputedも持たずnameがnullになってenv判定を通らないため、RestElement判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:111:48 \"RestElement\" -> \"\""
+    "where": "src/build/client-module-check.ts:77:48 \"RestElement\" -> \"\""
   },
   "1qejyknj2x9": {
     "reason": "等価: underOrEqualのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:72:37 /\\/+$/u -> /\\/+$/"
+    "where": "src/build/client-boundary.ts:75:37 /\\/+$/u -> /\\/+$/"
   },
   "1qpgx5183eh": {
     "reason": "等価: analyzeModuleの初期importsへの文字列追加はresolveSpecifierで相対でも#でもないspecifierとして解決されないため結果は変わらない",
@@ -121,7 +117,7 @@
   },
   "1qswrkx1504": {
     "reason": "等価: assertClientImportの埋め込みimport判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:155:5 /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs|json)$/u -> /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs|json)$/"
+    "where": "src/build/client-boundary.ts:158:5 /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs|json)$/u -> /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs|json)$/"
   },
   "1rdm3s45h7m": {
     "reason": "等価: isFileSpecifierのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
@@ -141,7 +137,7 @@
   },
   "1sxxgjknbxr": {
     "reason": "等価: visitの免除判定でoperatorがinstanceofの親はBinaryExpressionだけであり、親の型判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:228:8 parent.type === \"BinaryExpression\" -> true"
+    "where": "src/build/client-module-check.ts:212:8 parent.type === \"BinaryExpression\" -> true"
   },
   "1tiz389bbi7": {
     "reason": "等価: analyzeModuleではcalleeがMemberExpressionならdirectはnullであり、declaredとcalleeの型判定を緩めてもnamespace判定の結果は変わらない",
@@ -161,11 +157,11 @@
   },
   "23m44t6gxq9": {
     "reason": "等価: visitでnameがeval・Functionの非IdentifierノードはPrivateIdentifierだけであり、その親はpropertyかkeyで免除されるため型判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:207:7 node.type === \"Identifier\" -> true"
+    "where": "src/build/client-module-check.ts:191:7 node.type === \"Identifier\" -> true"
   },
   "23rj3qrwv71": {
     "reason": "等価: clientBoundaryOptionsではrootが空文字列か置換文字列のときroot末尾とpkgShortが一致し得ないため、rootの空判定はframeworkPathsを変えない",
-    "where": "src/build/client-boundary.ts:304:8 root !== \"\" -> true"
+    "where": "src/build/client-boundary.ts:311:8 root !== \"\" -> true"
   },
   "24n06bllfjh": {
     "reason": "判定汚染: mutation-cli-orphans.test.tsのimageTransformerHash非コードimportテストが殺すことを変異の手動適用で確認したが、mutator実行ではSurvived判定になった",
@@ -173,19 +169,15 @@
   },
   "25f3i5owisf": {
     "reason": "等価: clientBoundaryOptionsのreplacementDirのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:324:16 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+    "where": "src/build/client-boundary.ts:332:16 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
   "25mo1jv9reg": {
     "reason": "等価: samePathOrExtensionlessではresolvedとtargetが等しければstripExtension後のstemも等しいため、等号判定を落としても後段のstem比較が同じ判定になる",
-    "where": "src/build/client-boundary.ts:68:10 resolved === target -> false"
+    "where": "src/build/client-boundary.ts:71:10 resolved === target -> false"
   },
   "27p1mjvewy1": {
     "reason": "等価: isImportMetaではMetaPropertyはimport.metaの形でしか現れないため、識別子判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:59:5 identifierName(nodeOf(node.meta)) === \"import\" -> true"
-  },
-  "27vckwr2w2o": {
-    "reason": "等価: propertyNameの#privateはenv・glob・globEager・eval・Function・processとの比較にだけ使われ、空文字列もどれとも一致しないため結果は変わらない",
-    "where": "src/build/client-module-check.ts:51:40 \"#private\" -> \"\""
+    "where": "src/build/client-module-check.ts:25:5 identifierName(nodeOf(node.meta)) === \"import\" -> true"
   },
   "2anaqlrl602": {
     "reason": "等価: scanCodeFilesの初期filesへの文字列追加は、assertNoOrphanEndpointDeclarationsの孤児走査で読み取りに失敗して読み飛ばされるため結果は変わらない",
@@ -201,7 +193,7 @@
   },
   "2cryc6nsejd": {
     "reason": "等価: clientBoundaryOptionsのinternal分岐のdirsは汎用subpath分岐のdirsと同一であるため、internal判定はserverOnlyPathsを変えない",
-    "where": "src/build/client-boundary.ts:333:13 subpath === \"internal\" -> false"
+    "where": "src/build/client-boundary.ts:341:13 subpath === \"internal\" -> false"
   },
   "2dri2oklibc": {
     "reason": "等価: analyzeModuleでentry.sourceはパーサが生成するASTではnullかノードでありundefinedにはならないため、undefined判定は結果を変えない",
@@ -209,39 +201,39 @@
   },
   "2eoayqdqplt": {
     "reason": "等価: clientBoundaryOptionsのdirsのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:331:55 /^\\/src\\//u -> /^\\/src\\//"
+    "where": "src/build/client-boundary.ts:339:55 /^\\/src\\//u -> /^\\/src\\//"
   },
   "2f7bwmdf90": {
     "reason": "等価: assertClientImportではpluginPathsの既定値への文字列追加は、slashで始まるresolvedと一致しないため結果は変わらない",
-    "where": "src/build/client-boundary.ts:216:53 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/client-boundary.ts:219:53 [] -> [\"Stryker was here!\"]"
   },
   "4b9ozby884": {
     "reason": "等価: assertClientImportのquery既定値はqueryKeysのraw・url・inline判定にだけ使われ、置換文字列はどれとも一致しないため結果は変わらない",
-    "where": "src/build/client-boundary.ts:142:34 \"\" -> \"Stryker was here!\""
+    "where": "src/build/client-boundary.ts:145:34 \"\" -> \"Stryker was here!\""
   },
   "5r2u3td7hf": {
     "reason": "等価: patternEnvLabelのRestElementはkeyもcomputedも持たずnameがnullになってenv判定を通らないため、RestElement判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:111:30 property.type === \"RestElement\" -> false"
+    "where": "src/build/client-module-check.ts:77:30 property.type === \"RestElement\" -> false"
   },
   "6xqw0osm8r": {
     "reason": "等価: visitでcalleeを持つノードはCallExpressionとNewExpressionだけであり、checkGlobの入口判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:174:7 node.type === \"CallExpression\" || node.type === \"NewExpress… -> true"
+    "where": "src/build/client-module-check.ts:138:7 node.type === \"CallExpression\" || node.type === \"NewExpress… -> true"
   },
   "8o568xwub6": {
     "reason": "等価: isImportMetaではMetaPropertyはimport.metaの形でしか現れないため、識別子判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:60:5 identifierName(nodeOf(node.property)) === \"meta\" -> true"
+    "where": "src/build/client-module-check.ts:26:5 identifierName(nodeOf(node.property)) === \"meta\" -> true"
   },
   "9o1dxxsyw3": {
     "reason": "等価: visitのFunction免除判定でparentKeyがcalleeになる親はCallExpressionとNewExpressionだけであり、親の型判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:233:12 parent.type === \"CallExpression\" || parent.type === \"NewExp… -> true"
+    "where": "src/build/client-module-check.ts:217:12 parent.type === \"CallExpression\" || parent.type === \"NewExp… -> true"
   },
   "a7dyb6621r": {
     "reason": "等価: identifierNameが読む位置(import specifierのlocal・callee・memberのobjectとproperty)でnameを持つ非IdentifierはPrivateIdentifierだけであり、namespace判定ではnamespacesに一致しないため型判定を緩めても結果は変わらない",
     "where": "src/build/endpoint-orphans.ts:76:26 node.type === \"Identifier\" -> true"
   },
   "amgw0l32e1": {
-    "reason": "等価: literalStringが読む位置(import source・computed member property・pattern key・glob引数)で文字列valueを持つのはLiteralだけであり、型判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:18:7 node.type === \"Literal\" -> true"
+    "reason": "等価: literalStringが読む位置(import source・import specifier・computed member property・pattern key・glob引数)で文字列valueを持つのはLiteralだけであり、型判定を緩めても結果は変わらない",
+    "where": "src/build/ast-node.ts:42:7 node.type === \"Literal\" -> true"
   },
   "b62lj7jssv": {
     "reason": "等価: frameworkPathReasonのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
@@ -249,35 +241,27 @@
   },
   "e8y3plnwtj": {
     "reason": "等価: visitでobjectとpropertyを持つノードはMemberExpressionだけであり、envLabelForMemberとmemberPartsの入口判定を緩めても結果は変わらない",
-    "where": "src/build/client-module-check.ts:184:7 node.type === \"MemberExpression\" -> true"
+    "where": "src/build/client-module-check.ts:148:7 node.type === \"MemberExpression\" -> true"
   },
   "f97j1y82v0": {
     "reason": "等価: markでは存在しないbaseを到達可能集合に入れても走査済みファイルとは一致せず、variantへの再帰も元のファイルに戻るため結果は変わらない",
     "where": "src/build/endpoint-orphans.ts:291:10 base !== null && existsSync(base) -> true"
   },
-  "hbe79qjksy": {
-    "reason": "等価: patternEnvLabelではcomputedでないidentifier keyのnameがnullになっても後段のcomputed判定が偽であるため、nameの計算方法は結果を変えない",
-    "where": "src/build/client-module-check.ts:117:28 property.computed === true -> true"
-  },
   "j546lyh73s": {
     "reason": "等価: analyzeModuleではcalleeがMemberExpressionならdirectはnullであり、declaredとcalleeの型判定を緩めてもnamespace判定の結果は変わらない",
     "where": "src/build/endpoint-orphans.ts:129:32 callee.type === \"MemberExpression\" -> true"
   },
-  "jawm2n3na2": {
-    "reason": "判定汚染: mutation-cli-module.test.tsのeval拒否テストが殺すことを変異の手動適用で確認したが、mutator実行ではSurvived判定になった",
-    "where": "src/build/client-module-check.ts:222:8 parent.type === \"TSEnumMember\" -> true"
-  },
   "kpbpijp0z2": {
     "reason": "等価: packageRootOfのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:278:14 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+    "where": "src/build/client-boundary.ts:285:14 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
   "lwvocpx6b8": {
     "reason": "等価: assertClientImportのbasename分割のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:143:32 /[\\\\/]/u -> /[\\\\/]/"
+    "where": "src/build/client-boundary.ts:146:32 /[\\\\/]/u -> /[\\\\/]/"
   },
   "ogp95kd41p": {
     "reason": "等価: envLabelForMemberではcomputedが真のmember propertyはPrivateIdentifierであり得ないため、PrivateIdentifier判定は結果を変えない",
-    "where": "src/build/client-module-check.ts:80:75 \"PrivateIdentifier\" -> \"\""
+    "where": "src/build/client-module-check.ts:46:75 \"PrivateIdentifier\" -> \"\""
   },
   "oq1ben4uwk": {
     "reason": "等価: literalSpecifierが読むsource位置で文字列valueを持つのはLiteralだけであり、型判定を緩めても結果は変わらない",
@@ -289,27 +273,27 @@
   },
   "ragbkd0qv0": {
     "reason": "等価: patternEnvLabelではlabelがnullのとき走査してもnullを返すため、早期returnの有無は結果を変えない",
-    "where": "src/build/client-module-check.ts:106:7 label === null -> false"
+    "where": "src/build/client-module-check.ts:72:7 label === null -> false"
   },
   "rmybvb88tv": {
     "reason": "等価: clientBoundaryOptionsでrootが空文字列になるのはpackageRootOfの貪欲な照合で先頭のsrc・dist区画が選ばれた場合だけであり、replacementDirの/src/置換は先頭一致と結果が変わらない",
-    "where": "src/build/client-boundary.ts:331:55 /^\\/src\\//u -> /\\/src\\//u"
+    "where": "src/build/client-boundary.ts:339:55 /^\\/src\\//u -> /\\/src\\//u"
   },
   "rxbynm6bal": {
     "reason": "等価: stripExtensionのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:64:23 /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs)$/u -> /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs)$/"
+    "where": "src/build/client-boundary.ts:67:23 /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs)$/u -> /\\.(?:ts|tsx|js|jsx|mts|cts|mjs|cjs)$/"
   },
   "sxqcqp81z5": {
     "reason": "等価: drive判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:310:23 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+    "where": "src/build/client-boundary.ts:317:23 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
   "uns2gw2k2q": {
     "reason": "等価: clientBoundaryOptionsのinternal分岐のdirsは汎用subpath分岐のdirsと同一であるため、internal判定はserverOnlyPathsを変えない",
-    "where": "src/build/client-boundary.ts:333:25 \"internal\" -> \"\""
+    "where": "src/build/client-boundary.ts:341:25 \"internal\" -> \"\""
   },
   "uzlg76idgq": {
     "reason": "等価: assertClientImportではnode:で始まるspecifierはstartsWith判定で同じく拒否されるため、builtinNameの置換文字列は結果を変えない",
-    "where": "src/build/client-boundary.ts:184:48 \"\" -> \"Stryker was here!\""
+    "where": "src/build/client-boundary.ts:187:48 \"\" -> \"Stryker was here!\""
   },
   "v802ggm4qu": {
     "reason": "等価: isTestFileのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
@@ -317,7 +301,7 @@
   },
   "yzf71l6lfv": {
     "reason": "等価: aliasSpecifierのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:270:14 /\\$$/u -> /\\$$/"
+    "where": "src/build/client-boundary.ts:277:14 /\\$$/u -> /\\$$/"
   },
   "yzi6c0sz27": {
     "reason": "等価: specifiersOfでImportExpressionとTSImportTypeのspecifierを重ねて集めても、imageTransformerHashのfilesとbareの重複除去で結果は変わらない",
@@ -325,6 +309,6 @@
   },
   "znt3er3u8p": {
     "reason": "等価: assertClientImportのserverOnlyPaths既定値への文字列追加は、スラッシュで始まるresolvedと比較先・配下判定のどちらでも一致し得ないため結果は変わらない",
-    "where": "src/build/client-boundary.ts:242:63 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/client-boundary.ts:249:63 [] -> [\"Stryker was here!\"]"
   }
 }
