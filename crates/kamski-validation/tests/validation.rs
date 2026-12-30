@@ -279,3 +279,78 @@ fn array_pattern_and_reference_issue_messages_and_params() {
         json!({ "field": "value", "collection": "halls" })
     );
 }
+
+#[test]
+fn email_and_date_boundaries() {
+    assert!(validate(&email(), &json!("a@b.co")).is_ok());
+    let local = "a".repeat(64);
+    let domain = format!("{}.{}.{}", "b".repeat(63), "c".repeat(63), "d".repeat(61));
+    let longest = format!("{local}@{domain}");
+    assert_eq!(longest.chars().count(), 254);
+    assert!(validate(&email(), &json!(longest)).is_ok());
+    assert!(validate(&date(), &json!("2028-10-31")).is_ok());
+    for bad in ["2028-11-31", "2028-02-29x"] {
+        assert_eq!(codes(validate(&date(), &json!(bad))), ["invalid_date"]);
+    }
+}
+
+#[test]
+fn literal_equality_compares_numbers_arrays_and_objects() {
+    assert_eq!(
+        codes(validate(&literal(json!(1)), &json!(2))),
+        ["not_a_literal"]
+    );
+    assert!(
+        validate(
+            &literal(json!(18446744073709551615u64)),
+            &json!(18446744073709551615u64)
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        codes(validate(
+            &literal(json!(18446744073709551615u64)),
+            &json!(9223372036854775808u64)
+        )),
+        ["not_a_literal"]
+    );
+    assert!(validate(&literal(json!([1, 2])), &json!([1, 2])).is_ok());
+    assert_eq!(
+        codes(validate(&literal(json!([1, 2])), &json!([1]))),
+        ["not_a_literal"]
+    );
+    assert_eq!(
+        codes(validate(&literal(json!([1])), &json!([1, 2]))),
+        ["not_a_literal"]
+    );
+    assert!(validate(&literal(json!({ "a": 1 })), &json!({ "a": 1 })).is_ok());
+    assert_eq!(
+        codes(validate(&literal(json!({})), &json!({ "a": 1 }))),
+        ["not_a_literal"]
+    );
+    assert_eq!(
+        codes(validate(&literal(json!({ "a": 1 })), &json!({}))),
+        ["not_a_literal"]
+    );
+}
+
+#[test]
+fn issue_cap_holds_when_one_item_adds_two_issues() {
+    let schema = array(number().int().unwrap().min(2.0).unwrap());
+    let mut items = vec![json!("x"); 99];
+    items.push(json!(1.5));
+    let issues = validate(&schema, &Value::Array(items)).unwrap_err();
+    assert_eq!(issues.len(), 100);
+}
+
+#[test]
+fn integral_numbers_normalize_at_the_i64_edges() {
+    assert_eq!(
+        validate(&number(), &json!(-9223372036854775808.0)).unwrap(),
+        json!(-9223372036854775808i64)
+    );
+    assert_eq!(
+        validate(&number(), &json!(9223372036854775808.0)).unwrap(),
+        json!(9223372036854775808.0)
+    );
+}

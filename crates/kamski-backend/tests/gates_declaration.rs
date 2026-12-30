@@ -74,6 +74,21 @@ fn rate_limit_declaration_errors_name_the_fix() {
         .unwrap()
         .to_string();
     assert!(error.contains("limit 0"), "{error}");
+    let error = build(RateLimit::new(1, 0, store()))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        error.contains("rate limit 1 declares windowSeconds 0"),
+        "{error}"
+    );
+    assert!(build(RateLimit::new(1, 1, store())).is_ok());
+    assert!(build(RateLimit::new(1, u64::MAX / 1000, store())).is_ok());
+    let error = build(RateLimit::new(1, u64::MAX / 1000 + 1, store()))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("windowSeconds"), "{error}");
     // 429 declared beside a limit, and a limit beside SSE.
     let error = Endpoint::builder()
         .method("POST")

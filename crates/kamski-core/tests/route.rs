@@ -201,3 +201,15 @@ fn specificity_order_is_static_then_param_then_rest() {
     assert_eq!(cmp("/users/[id]", "/users/[name]"), Ordering::Equal);
     assert_eq!(cmp("/users/new", "/users/old"), Ordering::Equal);
 }
+
+#[test]
+fn parameter_names_and_bracket_segments_are_validated() {
+    assert!(RoutePattern::parse("/users/[user_id]").is_ok());
+    assert!(RoutePattern::parse("/users/[user-id]").is_err());
+    let error = RoutePattern::parse("/users/[id").err().unwrap().to_string();
+    assert!(error.contains("malformed parameter"), "{error}");
+    let error = RoutePattern::parse("/users/id]").err().unwrap().to_string();
+    assert!(error.contains("malformed parameter"), "{error}");
+    assert!(RoutePattern::parse("/users/a[b").is_err());
+    assert!(RoutePattern::parse("/users/a]b").is_err());
+}
