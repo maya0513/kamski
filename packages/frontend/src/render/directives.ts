@@ -26,7 +26,6 @@ const FENCE = /^ {0,3}(?<fence>`{3,}|~{3,})/u;
 const PROP =
   /^(?<key>[A-Za-z][A-Za-z0-9_-]*)(?:=(?:"(?<double>(?:\\.|[^"\\])*)"|'(?<single>(?:''|[^'])*)'|(?<bare>[^\s}]+)))?/u;
 
-const registries = new WeakSet<object>();
 let registryCount = 0;
 
 function shown(value: unknown): string {
@@ -95,13 +94,20 @@ export function defineDirectives<D extends Record<string, { props: Schema<unknow
     definitions: Object.freeze(normalized),
     version: `${registryCount}:${Object.keys(normalized).join(",")}`,
   });
-  registries.add(registry);
   return registry;
 }
 
 export function assertDirectiveRegistry(value: unknown, label: string): DirectiveRegistry {
-  if (!isRecord(value) || !registries.has(value)) {
+  if (
+    !isRecord(value) ||
+    !isRecord(value.definitions) ||
+    typeof value.version !== "string" ||
+    value.version === ""
+  ) {
     throw new TypeError(`${label} must default-export defineDirectives({ ... })`);
+  }
+  for (const [name, entry] of Object.entries(value.definitions)) {
+    assertEntry(name, entry);
   }
   return value as unknown as DirectiveRegistry;
 }

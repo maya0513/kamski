@@ -23,4 +23,8 @@ Spider webs, mostly. Each one held a perfect white diagram that the sun would er
 
 One grasshopper jumped, landed badly, and sat thinking about it. By next week there will be none. The meadow is not empty in winter, only slower, and the frost is how it announces the change of pace.
 
+:::callout{kind="field-note" title="Field note"}
+Frost diagrams on spider webs last until about ten in the morning.
+:::
+
 Back to [all articles](/articles).
