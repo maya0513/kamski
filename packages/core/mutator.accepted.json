@@ -7,10 +7,6 @@
     "reason": "等価: parseCronはtrim後に/\\s+/uで分割するため空fieldは式が空の場合にしか生じず、その場合もfields.length!==5で同じエラーになり、filterの有無と述語は結果を変えない",
     "where": "src/cron.ts:95:18 expression .trim() .split(/\\s+/u) .filter((field) => field … -> expression .trim() .split(/\\s+/u)"
   },
-  "11gdup2n3u4": {
-    "reason": "等価: resolveSinkはsinkがundefinedのときisSinkResolverがfalseとなりsink自体(undefined)を返すため、早期returnの有無は結果を変えない",
-    "where": "src/observability.ts:177:27 { return undefined; } -> {}"
-  },
   "14fqt7o1rnb": {
     "reason": "等価: store-scopeの母音パターンはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/store-scope.ts:47:39 /^[aeiou]/u -> /^[aeiou]/"
@@ -21,7 +17,7 @@
   },
   "17ez6c2m3t8": {
     "reason": "等価: hooksのcontainはcandidate.catchのコールバック戻り値を捨てるため、nullとundefinedのどちらを返しても未処理rejectionの抑止と観測結果は変わらない",
-    "where": "src/hooks.ts:145:27 null -> undefined"
+    "where": "src/hooks.ts:160:27 null -> undefined"
   },
   "18s5o1sgtup": {
     "reason": "等価: routing/pathのrest・paramパターンは[^\\]]とASCIIだけからなり、uフラグの有無は照合と後続のPARAM_NAME検査の結果を変えない",
@@ -45,15 +41,11 @@
   },
   "1bf13zkxh4g": {
     "reason": "等価: queryRecordのURLSearchParamsコンストラクタ自体が先頭の\"?\"を取り除くため、startsWith(\"?\")によるsliceの有無はparamsを変えない",
-    "where": "src/routing/match.ts:94:38 search.startsWith(\"?\") -> false"
+    "where": "src/routing/match.ts:99:38 search.startsWith(\"?\") -> false"
   },
   "1cn2tex5mk7": {
     "reason": "等価: assertResolvedStoreScopeのisStoreScope(scope)が真になるのはscopeが文字列のときだけであり、typeof scope===\"string\"の検査はshownの判定を変えない",
     "where": "src/store-scope.ts:29:19 typeof scope === \"string\" -> true"
-  },
-  "1die3yi69gu": {
-    "reason": "等価: resolveSinkはsinkがundefinedのときisSinkResolverがfalseとなりsink自体(undefined)を返すため、早期returnの有無は結果を変えない",
-    "where": "src/observability.ts:177:7 sink === undefined -> false"
   },
   "1e0huffacv7": {
     "reason": "等価: http-tokenのTOKENはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
@@ -61,7 +53,7 @@
   },
   "1e1kmnqwm05": {
     "reason": "等価: resolveEnvはdefineProperty直後にresolved全体をObject.freezeするため、configurable・writableの初期値は凍結後のdescriptorと読み取り結果を変えない",
-    "where": "src/env-declaration.ts:66:19 true -> false"
+    "where": "src/env-declaration.ts:82:19 true -> false"
   },
   "1h0iqy05xji": {
     "reason": "等価: createMemoryJobDedupeStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
@@ -69,19 +61,19 @@
   },
   "1h7nesucuom": {
     "reason": "等価: requestUrlPartsはpathStart===-1のときvalidがfalseとなりURL解析へ落ちるため、authorityの切り取り方の違いは結果を変えない",
-    "where": "src/routing/match.ts:120:21 pathStart === -1 -> false"
+    "where": "src/routing/match.ts:125:21 pathStart === -1 -> false"
   },
   "1j8cpa0pu1y": {
-    "reason": "等価: observabilityのsafelyの戻り値はdefineObservability・composeHooksの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
-    "where": "src/observability.ts:188:12 false -> true"
+    "reason": "等価: observabilityのsafelyの戻り値はcomposeHooksの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
+    "where": "src/observability.ts:96:12 false -> true"
   },
   "1kpslbyxm4c": {
     "reason": "等価: parseSideの/^[0-9A-Fa-f]{1,4}$/uはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/client-ip.ts:27:10 /^[0-9A-Fa-f]{1,4}$/u -> /^[0-9A-Fa-f]{1,4}$/"
   },
   "1kqvb8gwcm3": {
-    "reason": "等価: observabilityのsafelyの戻り値はdefineObservability・composeHooksの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
-    "where": "src/observability.ts:186:12 true -> false"
+    "reason": "等価: observabilityのsafelyの戻り値はcomposeHooksの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
+    "where": "src/observability.ts:94:12 true -> false"
   },
   "1monuvokag6": {
     "reason": "等価: parseCronのtrimを外しても分割で生じた空fieldをfilterが除くためfieldsは変わらない",
@@ -133,7 +125,7 @@
   },
   "202mulm90f1": {
     "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
-    "where": "src/hooks.ts:66:81 { return parsed === undefined ? request.url : url.href; } -> {}"
+    "where": "src/hooks.ts:78:81 { return parsed === undefined ? request.url : url.href; } -> {}"
   },
   "20btmzhm28r": {
     "reason": "等価: formatIpv6の走査はindex===groups.lengthでgroups[index]がundefinedとなり0と等しくないため、index<groups.lengthの境界を緩めてもelse側のrun確定は変わらない",
@@ -141,7 +133,7 @@
   },
   "20f18vov30z": {
     "reason": "等価: env-declarationのENV_NAMEはASCII文字クラスだけからなり、uフラグの有無はdefineEnvの照合結果を変えない",
-    "where": "src/env-declaration.ts:23:18 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
+    "where": "src/env-declaration.ts:31:18 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
   "20g55mbr1gq": {
     "reason": "等価: createMemoryJobDedupeStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
@@ -173,11 +165,11 @@
   },
   "2bpq9nkzqhh": {
     "reason": "等価: hooksのSENSITIVE_HEADERとREQUEST_IDはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/hooks.ts:34:20 /^[A-Za-z0-9._-]{1,128}$/u -> /^[A-Za-z0-9._-]{1,128}$/"
+    "where": "src/hooks.ts:42:20 /^[A-Za-z0-9._-]{1,128}$/u -> /^[A-Za-z0-9._-]{1,128}$/"
   },
   "2bswu2s06u6": {
     "reason": "等価: resolveEnvはdefineProperty直後にresolved全体をObject.freezeするため、configurable・writableの初期値は凍結後のdescriptorと読み取り結果を変えない",
-    "where": "src/env-declaration.ts:63:23 true -> false"
+    "where": "src/env-declaration.ts:79:23 true -> false"
   },
   "2df9e59v07s": {
     "reason": "等価: applyQueuedSetCookiesはcookiesが空のときmutateがappendを一度も呼ばないため、withMutatedHeadersを通っても同一のresponseがそのまま返り、早期returnの有無は結果を変えない",
@@ -185,7 +177,7 @@
   },
   "2e8bxjvfesx": {
     "reason": "等価: requestUrlPartsのauthority検査パターンはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/routing/match.ts:125:6 /[?#\\\\]/u -> /[?#\\\\]/"
+    "where": "src/routing/match.ts:130:6 /[?#\\\\]/u -> /[?#\\\\]/"
   },
   "2eg6esmwth5": {
     "reason": "等価: assertJobDedupeStoreはisJobDedupeStoreの結果にかかわらずclaim・peek・complete・releaseとscopeを個別に再検査するため、isJobDedupeStore単体の判定とclaimの再検査は結果を変えない",
@@ -205,11 +197,11 @@
   },
   "4p05hop4as": {
     "reason": "等価: queryRecordのURLSearchParamsコンストラクタ自体が先頭の\"?\"を取り除くため、search.slice(1)とsearchのどちらを渡してもparamsは変わらない",
-    "where": "src/routing/match.ts:94:63 search.slice(1) -> search"
+    "where": "src/routing/match.ts:99:63 search.slice(1) -> search"
   },
   "51fr83qr6r": {
     "reason": "等価: hooksのSENSITIVE_HEADERとREQUEST_IDはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/hooks.ts:32:3 /^(?:authorization|cookie|proxy-authorization|set-cookie|x-… -> /^(?:authorization|cookie|proxy-authorization|set-cookie|x-…"
+    "where": "src/hooks.ts:40:3 /^(?:authorization|cookie|proxy-authorization|set-cookie|x-… -> /^(?:authorization|cookie|proxy-authorization|set-cookie|x-…"
   },
   "akityybrv4": {
     "reason": "等価: formatIpv6の走査はindex===groups.lengthでgroups[index]がundefinedとなり0と等しくないため、index<groups.lengthの境界を緩めてもelse側のrun確定は変わらない",
@@ -217,7 +209,7 @@
   },
   "bcrutksy6t": {
     "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
-    "where": "src/hooks.ts:66:47 \"\" -> \"Stryker was here!\""
+    "where": "src/hooks.ts:78:47 \"\" -> \"Stryker was here!\""
   },
   "ctbkh1gctw": {
     "reason": "等価: paginateのitems.sliceはstartがtotal以上でも空配列を返すため、start>=totalの早期分岐の有無と境界は結果を変えない",
@@ -245,7 +237,7 @@
   },
   "m6th7tsw2a": {
     "reason": "等価: observabilityのcontainはcandidate.catchのコールバック戻り値を捨てるため、nullとundefinedのどちらを返しても未処理rejectionの抑止と観測結果は変わらない",
-    "where": "src/observability.ts:195:27 null -> undefined"
+    "where": "src/observability.ts:103:27 null -> undefined"
   },
   "on4os4xtzu": {
     "reason": "等価: cronの数字・空白パターンはASCII文字クラスだけからなり、uフラグの有無はparseBase・parseStep・parseCronの照合結果を変えない",
@@ -273,7 +265,7 @@
   },
   "udvmymuawp": {
     "reason": "等価: hooksのsafelyの戻り値はnotifyRequest・notifyResponse・notifyErrorの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
-    "where": "src/hooks.ts:138:12 false -> true"
+    "where": "src/hooks.ts:153:12 false -> true"
   },
   "uf55h2pk56": {
     "reason": "等価: createMemoryJobDedupeStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
@@ -289,11 +281,11 @@
   },
   "vv30nx4ng6": {
     "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
-    "where": "src/hooks.ts:66:24 \"\" -> \"Stryker was here!\""
+    "where": "src/hooks.ts:78:24 \"\" -> \"Stryker was here!\""
   },
   "xgx067g80j": {
     "reason": "等価: hooksのsafelyの戻り値はnotifyRequest・notifyResponse・notifyErrorの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
-    "where": "src/hooks.ts:136:12 true -> false"
+    "where": "src/hooks.ts:151:12 true -> false"
   },
   "z3wserelbj": {
     "reason": "等価: createMemoryJobDedupeStoreのclaimでexistingが期限切れのときmakeRoomを呼んでも掃除がその期限切れ記録自体を消して空きを作るため、生存記録の退避は起きず結果は変わらない",
