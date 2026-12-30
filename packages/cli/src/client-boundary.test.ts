@@ -66,7 +66,6 @@ describe("assertClientImport", () => {
       check(String.raw`\\app\server\secret.ts`);
     }).toThrow("server-only modules");
   });
-
   it("rejects the server and content declaration files with or without extension", () => {
     expect(() => {
       check("../kamski.server.ts");
@@ -80,8 +79,10 @@ describe("assertClientImport", () => {
     expect(() => {
       check("../kamski.content");
     }).toThrow("content declaration file");
+    expect(() => {
+      check("../kamski.markdown.ts");
+    }).toThrow("markdown directive declaration file");
   });
-
   it("rejects the server declaration name even when the app has no server file", () => {
     expect(() => {
       assertClientImport({
@@ -91,7 +92,6 @@ describe("assertClientImport", () => {
       });
     }).toThrow("server-only modules");
   });
-
   it("rejects server-only modules by the *.server.ts convention", () => {
     expect(() => {
       check("../lib/sessions.server.ts");

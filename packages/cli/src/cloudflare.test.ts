@@ -85,7 +85,7 @@ describe("workerEntrySource and workerNameFor", () => {
         'import { createWorker } from "/fw/cloudflare.ts";',
         'import * as entry from "../server/entry-server.js";',
         "export default createWorker({",
-        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverDir":"server","contentFile":"kamski.content.ts","serverFile":"kamski.server.ts","title":"t"},',
+        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverDir":"server","contentFile":"kamski.content.ts","markdownFile":"kamski.markdown.ts","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
         "  feedPaths: [],",
         "  hasError: true,",

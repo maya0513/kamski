@@ -56,7 +56,10 @@ export function intentPrefetch(args: {
   if (declared === undefined) {
     return;
   }
-  const freshMs = prefetchFreshMs(declared.freshFor) ?? 0;
+  const freshMs = prefetchFreshMs(declared.freshFor);
+  if (freshMs === null) {
+    return;
+  }
   if (decision === "spa") {
     renderer?.prefetch(target, path, freshMs);
   } else if (decision === "swap" && canFetchSwap) {

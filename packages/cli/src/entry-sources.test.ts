@@ -38,6 +38,13 @@ describe("serverEntrySource markdown pages", () => {
     expect(source).toContain('import * as mod1 from "/app/routes/index.tsx";');
     expect(source).toContain('"/": routeModule<AppCtx>(mod1),');
   });
+  it("passes the directive registry to markdown pages when declared", () => {
+    const source = entryWith([{ pattern: "/guide", file: "guide.md", markdown: true }], {
+      markdownFile: "/app/kamski.markdown.ts",
+    });
+    expect(source).toContain('import directives from "/app/kamski.markdown.ts";');
+    expect(source).toContain('markdownRoute(mdSrc0, "guide.md", directives)');
+  });
   it("composes pages through composePage and passes slots and data to layouts", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(

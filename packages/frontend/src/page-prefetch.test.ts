@@ -11,6 +11,18 @@ describe("page prefetch declaration", () => {
       { default: Page, prefetch: declared, render: "client" },
       { default: Page, navigation: "swap", prefetch: declared, render: "static" },
       { default: Page, navigation: "swap", prefetch: declared, render: "server" },
+      {
+        default: Page,
+        navigation: "swap",
+        prefetch: { freshFor: "500ms", on: "intent" },
+        render: "static",
+      },
+      {
+        default: Page,
+        navigation: "swap",
+        prefetch: { freshFor: "2m", on: "intent" },
+        render: "static",
+      },
     ];
     for (const mod of accepted) {
       expect(() => {

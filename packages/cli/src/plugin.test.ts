@@ -112,7 +112,7 @@ describe("plugin server entry generation", () => {
 
 describe("plugin server entry writing", () => {
   it("resolves relative and package server modules into the generated entry", async () => {
-    const root = await pluginApp({}),
+    const root = await pluginApp({ "kamski.markdown.ts": "export default {};\n" }),
       entry = await writeServerEntry({
         backendInputs: {
           backend: null,
@@ -137,7 +137,7 @@ describe("plugin server entry writing", () => {
           layouts: [],
           middlewareFiles: [],
           notfoundFile: null,
-          routes: [],
+          routes: [{ file: "guide.md", markdown: true, pattern: "/guide" }],
         },
         openapi: null,
         root,
@@ -150,6 +150,7 @@ describe("plugin server entry writing", () => {
     expect(source).toContain('import { server as plugin1 } from "@acme/pkg/server";');
     expect(source).toContain('resolveServerPlugin("local", plugin0, {"on":true})');
     expect(source).toContain('resolveServerPlugin("pkg", plugin1, undefined)');
+    expect(source).toContain("kamski.markdown.ts");
   });
 });
 describe("plugin build outputs", () => {

@@ -6,7 +6,6 @@ export interface PrefetchDeclaration {
 }
 
 const FRESH_FOR = /^(?<amount>\d+)(?<unit>ms|s|m)$/u;
-const UNIT_MS: Record<string, number> = { m: 60_000, ms: 1, s: 1000 };
 export const MAX_PREFETCH_FRESH_MS = 300_000;
 
 export function prefetchFreshMs(freshFor: string): number | null {
@@ -15,8 +14,14 @@ export function prefetchFreshMs(freshFor: string): number | null {
     return null;
   }
   const amount = Number(match.groups?.amount);
-  const unit = match.groups?.unit ?? "";
-  const ms = amount * (UNIT_MS[unit] ?? 0);
+  const unit = match.groups?.unit;
+  let factor = 60_000;
+  if (unit === "ms") {
+    factor = 1;
+  } else if (unit === "s") {
+    factor = 1000;
+  }
+  const ms = amount * factor;
   return ms > 0 && ms <= MAX_PREFETCH_FRESH_MS ? ms : null;
 }
 

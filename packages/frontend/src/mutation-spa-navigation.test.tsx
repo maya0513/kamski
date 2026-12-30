@@ -20,6 +20,7 @@ const routes: ClientRoute[] = [
     layout: "/app",
     navigation: "spa",
     pattern: "/app/items/[id]",
+    prefetch: { freshFor: "30s", on: "intent" },
     render: "client",
     src: "/assets/pages/item.js",
   },
