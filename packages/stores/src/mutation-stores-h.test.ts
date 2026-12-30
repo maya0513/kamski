@@ -290,7 +290,7 @@ describe("d1 page cache survivor edges", () => {
     compat.close();
   });
 
-  it("does not settle invalidation until the generation bump run settles", async () => {
+  it("does not settle invalidation until the generation bump batch settles", async () => {
     const compat = createD1Compat(),
       gate = createGate(),
       preparedSql: string[] = [],
@@ -298,7 +298,8 @@ describe("d1 page cache survivor edges", () => {
         gatedDb({
           compat,
           gate,
-          gateRun: (sql) => sql.includes("INSERT INTO page_cache_tag_generations"),
+          gateBatch: (sqls) =>
+            sqls.some((sql) => sql.includes("INSERT INTO page_cache_tag_generations")),
           preparedSql,
         }),
       );
