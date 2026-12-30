@@ -34,6 +34,7 @@ export const validationMessageTemplates = {
   too_big: "{field} must be at most {max}",
   too_small: "{field} must be at least {min}",
   undeclared_event: '"{event}" is not a declared event',
+  unknown_field: "{field} is not a declared field",
 } as const;
 
 export type ValidationMessageCode = keyof typeof validationMessageTemplates;

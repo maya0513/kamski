@@ -40,6 +40,7 @@ export interface StandardSchema<
     readonly types?: { readonly input: Input; readonly output: Output };
   };
   readonly description?: Description;
+  readonly hasDefault?: true;
   readonly isOptional?: true;
   readonly _input?: Input;
   readonly _output?: Output;
@@ -61,6 +62,16 @@ export interface OptionalSchema<
   readonly isOptional: true;
   readonly _optionalInput?: Input;
   readonly _optionalOutput?: Output;
+}
+
+export interface DefaultSchema<
+  Output,
+  Input = Output,
+  Description extends SchemaDescription = SchemaDescription,
+> extends StandardSchema<Output, Input | undefined, Description> {
+  readonly hasDefault: true;
+  readonly _defaultInput?: Input;
+  readonly _defaultOutput?: Output;
 }
 
 export type Infer<S> = S extends StandardSchema<infer Output, unknown> ? Output : never;

@@ -45,6 +45,7 @@ describe("validation message catalog", () => {
       "too_big",
       "too_small",
       "undeclared_event",
+      "unknown_field",
     ]);
   });
 

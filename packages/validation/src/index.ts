@@ -1,6 +1,7 @@
 export {
   v,
   type ArrayOptions,
+  type ObjectOptions,
   type FileOptions,
   type NumberOptions,
   type ObjectInput,
@@ -17,6 +18,7 @@ export {
 } from "./messages.ts";
 export {
   makeSchema,
+  type DefaultSchema,
   type Infer,
   type InputOf,
   type Issue,

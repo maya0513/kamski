@@ -35,7 +35,11 @@ export type SchemaDescription =
       readonly minLength?: number;
       readonly maxLength?: number;
     }
-  | { readonly kind: "object"; readonly shape: Readonly<Record<string, SchemaDescription>> }
+  | {
+      readonly kind: "object";
+      readonly shape: Readonly<Record<string, SchemaDescription>>;
+      readonly strict?: true;
+    }
   | { readonly kind: "optional"; readonly inner: SchemaDescription }
   | { readonly kind: "union"; readonly options: readonly SchemaDescription[] }
   | {

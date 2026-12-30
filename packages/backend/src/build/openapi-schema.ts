@@ -70,7 +70,11 @@ export function descriptionToJsonSchema(description: SchemaDescription): JsonSch
           required.push(name);
         }
       }
-      const schema: JsonSchema = { properties, type: "object" };
+      const schema: JsonSchema = {
+        ...(description.strict === true ? { additionalProperties: false } : {}),
+        properties,
+        type: "object",
+      };
       if (required.length > 0) {
         schema.required = required;
       }
