@@ -48,19 +48,18 @@
       "score": 0.9711934156378601
     },
     "content": {
-      "acceptedInReport": 12,
-      "acceptedRecords": 12,
-      "commit": "60b7cc82eb0db6e689e2826109ee4c41f79a2b45",
+      "acceptedInReport": 15,
+      "acceptedRecords": 15,
+      "commit": "444453278587ff3d8e4cbdb3c2456a58f83c58e7",
       "counts": {
         "CompileError": 232,
         "Killed": 504,
-        "Survived": 3,
-        "Ignored": 12,
+        "Ignored": 15,
         "Timeout": 6
       },
       "rawKillRate": 0.9710982658959537,
       "recordedAt": "2026-12-30",
-      "score": 0.9941520467836257
+      "score": 1
     },
     "core": {
       "acceptedInReport": 27,
@@ -96,33 +95,31 @@
       "score": 0.9794754846066135
     },
     "i18n": {
-      "acceptedInReport": 37,
-      "acceptedRecords": 37,
-      "commit": "60b7cc82eb0db6e689e2826109ee4c41f79a2b45",
+      "acceptedInReport": 43,
+      "acceptedRecords": 43,
+      "commit": "444453278587ff3d8e4cbdb3c2456a58f83c58e7",
       "counts": {
-        "Killed": 739,
-        "Ignored": 37,
+        "Killed": 744,
+        "Ignored": 43,
         "CompileError": 388,
-        "Timeout": 12,
-        "Survived": 11
+        "Timeout": 12
       },
-      "rawKillRate": 0.9390088945362135,
+      "rawKillRate": 0.9453621346886912,
       "recordedAt": "2026-12-30",
-      "score": 0.9855643044619422
+      "score": 1
     },
     "images": {
-      "acceptedInReport": 5,
-      "acceptedRecords": 5,
-      "commit": "60b7cc82eb0db6e689e2826109ee4c41f79a2b45",
+      "acceptedInReport": 7,
+      "acceptedRecords": 7,
+      "commit": "444453278587ff3d8e4cbdb3c2456a58f83c58e7",
       "counts": {
-        "Killed": 161,
+        "Killed": 162,
         "CompileError": 64,
-        "Ignored": 5,
-        "Survived": 3
+        "Ignored": 7
       },
-      "rawKillRate": 0.9526627218934911,
+      "rawKillRate": 0.9585798816568047,
       "recordedAt": "2026-12-30",
-      "score": 0.9817073170731707
+      "score": 1
     },
     "stores": {
       "acceptedInReport": 155,

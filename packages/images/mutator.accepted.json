@@ -1,4 +1,8 @@
 {
+  "1fkujpdbgzs": {
+    "reason": "等価: imageAspectがtargetAspectより大きい場合は直前の分岐で処理されるため、else-ifでは<と!=は一致する",
+    "where": "src/crop.ts:55:14 imageAspect < targetAspect -> imageAspect != targetAspect"
+  },
   "1vlad826tlo": {
     "reason": "等価: PERCENT は ASCII の数字・ドット・% だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/crop.ts:9:17 /^\\d+(?:\\.\\d+)?%$/u -> /^\\d+(?:\\.\\d+)?%$/"
@@ -18,5 +22,9 @@
   "fst4c2v6y6": {
     "reason": "等価: imageAspect と targetAspect が等しいとき cropHeight の式 Math.round(image.width / targetAspect) は image.height に戻るため、等号で分岐に入っても切り取り範囲は変わらない",
     "where": "src/crop.ts:55:14 imageAspect < targetAspect -> imageAspect <= targetAspect"
+  },
+  "kre42ompi0": {
+    "reason": "等価: rowは0から1ずつ増えてcropHeightに達するため、<と!=は一致する",
+    "where": "src/crop.ts:62:21 row < cropHeight -> row != cropHeight"
   }
 }

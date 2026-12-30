@@ -15,6 +15,14 @@
     "reason": "等価: compareRanked は left.entry.id と right.entry.id が異なる場合にだけその比較に届くため、<= と < は同じ順序を返す",
     "where": "src/search.ts:53:12 left.entry.id < right.entry.id -> left.entry.id <= right.entry.id"
   },
+  "1h1gfc99127": {
+    "reason": "等価: priorityは0・1・2・3のいずれかだけを取るため、>0と!=0は一致する",
+    "where": "src/access.ts:283:9 priority > 0 -> priority != 0"
+  },
+  "1o9nnmnt341": {
+    "reason": "等価: termScoreは出現回数と正の重みの積の和で負にならないため、>0と!=0は一致する",
+    "where": "src/search.ts:87:11 termScore > 0 -> termScore != 0"
+  },
   "1um1bnuze6c": {
     "reason": "等価: searchEntries では split(/\\s/u) で生じる空文字列の term が直後の filter で除かれるため、空白の連続を1つとして割るかどうかは terms の列を変えない",
     "where": "src/search.ts:70:12 /\\s+/u -> /\\s/u"
@@ -30,6 +38,10 @@
   "26iki4elmy2": {
     "reason": "等価: COLLECTION_NAME は ASCII の英数字と _- だけからなるため、u フラグの有無で assertCollectionName の照合結果は変わらない",
     "where": "src/declare.ts:49:25 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  },
+  "2cbikjq2hvo": {
+    "reason": "等価: matchedは一致した語の数で負にならないため、>0と!=0は一致する",
+    "where": "src/search.ts:92:9 matched > 0 -> matched != 0"
   },
   "2wiipxiijl": {
     "reason": "等価: searchEntries では terms が空なら matched が付かず、fields が空なら termScore が付かないため、早期 return の本体を空にしても空配列を返す",

@@ -1,4 +1,8 @@
 {
+  "103gi93e8y5": {
+    "reason": "等価: parser.indexはsource.lengthを超えないため、>=lengthと==lengthは一致する",
+    "where": "src/icu-parse.ts:122:7 parser.index >= parser.source.length -> parser.index == parser.source.length"
+  },
   "170glc0w894": {
     "reason": "等価: placeholderNames は SIMPLE_PLACEHOLDER の replaceAll の戻り値を使わず names への追加だけが目的のため、コールバックの戻り値を変えても名前の集合は変わらない",
     "where": "src/message.ts:140:11 { cause: error } -> {}"
@@ -19,9 +23,9 @@
     "reason": "等価: parseChoices の offset パターンは ASCII の数字だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/icu-parse.ts:212:12 /^\\d+$/u -> /^\\d+$/"
   },
-  "1io2o8koccy": {
-    "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
-    "where": "src/format.ts:39:3 map.set(key, created); -> ;"
+  "1j4fk6kz4el": {
+    "reason": "等価: parser.indexはsource.lengthを超えないため、>=lengthと==lengthは一致する",
+    "where": "src/icu-parse.ts:201:9 parser.index >= parser.source.length -> parser.index == parser.source.length"
   },
   "1kjl48n7fzl": {
     "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
@@ -39,10 +43,6 @@
     "reason": "等価: VARIANT は ASCII の英数字だけからなるため、u フラグの有無で canonicalLocaleTag の照合結果は変わらない",
     "where": "src/config.ts:40:17 /^(?:[A-Za-z][0-9A-Za-z]{4,7}|\\d[0-9A-Za-z]{3})$/u -> /^(?:[A-Za-z][0-9A-Za-z]{4,7}|\\d[0-9A-Za-z]{3})$/"
   },
-  "1xafbwm8mwv": {
-    "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
-    "where": "src/format.ts:26:37 left < right -> false"
-  },
   "22kzg4q4gqu": {
     "reason": "判定汚染: mutation-i18n.test.ts の「rejects invalid ICU messages in dictionaries」は変異を手で適用すると失敗するが、mutator の実行では full dry run でも Survived のままだったため、テスト不足ではなく判定側の問題として受容する",
     "where": "src/message.ts:158:5 expectedNames.size === actualNames.size -> true"
@@ -55,17 +55,25 @@
     "reason": "等価: messagesDirValue のドライブ判定パターンは ASCII の英字と : だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/config.ts:131:56 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
-  "249ssdraenp": {
-    "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
-    "where": "src/format.ts:26:52 -1 -> +1"
-  },
   "24a0dd9gvsp": {
     "reason": "等価: SELECT_SELECTOR は ASCII の英数字と _- だけからなるため、u フラグの有無で validateSelector の照合結果は変わらない",
     "where": "src/icu-parse.ts:6:25 /^[A-Za-z0-9][A-Za-z0-9_-]*$/u -> /^[A-Za-z0-9][A-Za-z0-9_-]*$/"
   },
+  "24vj08yosnl": {
+    "reason": "等価: parser.indexはsource.lengthを超えず1ずつ進むため、<lengthと!=lengthは一致する",
+    "where": "src/icu-parse.ts:119:10 parser.index < parser.source.length -> parser.index != parser.source.length"
+  },
+  "27wil79rlkz": {
+    "reason": "等価: parser.indexはsource.lengthを超えず1ずつ進むため、<lengthと!=lengthは一致する",
+    "where": "src/icu-parse.ts:159:5 parser.index < parser.source.length -> parser.index != parser.source.length"
+  },
   "287ukzc0hrt": {
     "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
     "where": "src/format.ts:36:42 { map.clear(); } -> {}"
+  },
+  "28ct5ypt5in": {
+    "reason": "等価: parser.indexはsource.lengthを超えず1ずつ進むため、<lengthと!=lengthは一致する",
+    "where": "src/icu-parse.ts:32:10 parser.index < parser.source.length -> parser.index != parser.source.length"
   },
   "2cjbcmke7h5": {
     "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
@@ -74,6 +82,10 @@
   "2egav8b13if": {
     "reason": "等価: NAME_START は ASCII の英字と _$ だけからなるため、u フラグの有無で parseName の照合結果は変わらない",
     "where": "src/icu-parse.ts:3:20 /[A-Za-z_$]/u -> /[A-Za-z_$]/"
+  },
+  "2fm1chqragm": {
+    "reason": "等価: parser.indexはsource.lengthを超えず1ずつ進むため、<lengthと!=lengthは一致する",
+    "where": "src/icu-parse.ts:41:10 parser.index < parser.source.length -> parser.index != parser.source.length"
   },
   "3xdnx7t6xw": {
     "reason": "等価: formatChoice の exact 判定は validateSelector が許す selector のうち = で始まるものだけが数値に読めるため、startsWith の引数を空文字列にしても選ばれる choice は変わらない",
@@ -95,6 +107,10 @@
     "reason": "判定汚染: mutation-i18n.test.ts の「exempts validation and page partial overrides」は変異を手で適用すると失敗するが、mutator の実行では full dry run でも Survived のままだったため、テスト不足ではなく判定側の問題として受容する",
     "where": "src/message.ts:115:39 { return icuPlaceholderNames(parseIcuMessage(message)); } -> {}"
   },
+  "9pgql7b74z": {
+    "reason": "等価: cachedはmap.sizeが上限に達した時点でclearしてから1件入れるため、sizeは上限を超えず、>=と==は一致する",
+    "where": "src/format.ts:36:7 map.size >= MAX_CACHED_FORMATTERS -> map.size == MAX_CACHED_FORMATTERS"
+  },
   "9xzpu9zxkz": {
     "reason": "等価: REGION は ASCII の英字と数字だけからなるため、u フラグの有無で canonicalLocaleTag の照合結果は変わらない",
     "where": "src/config.ts:39:16 /^(?:[A-Za-z]{2}|\\d{3})$/u -> /^(?:[A-Za-z]{2}|\\d{3})$/"
@@ -107,6 +123,10 @@
     "reason": "等価: checkDictionaries で config.defaultLocale 自身を走査対象に含めても fallback と同じ辞書との比較になるため、notes も例外も変わらない",
     "where": "src/message.ts:180:18 entry !== config.defaultLocale -> true"
   },
+  "cy0783izfy": {
+    "reason": "等価: parser.indexはsource.lengthを超えないため、>=lengthと==lengthは一致する",
+    "where": "src/icu-parse.ts:248:7 parser.index >= parser.source.length -> parser.index == parser.source.length"
+  },
   "dbawtfcei3": {
     "reason": "判定汚染: mutation-i18n.test.ts の「exempts validation and page partial overrides」は変異を手で適用すると失敗するが、mutator の実行では full dry run でも Survived のままだったため、テスト不足ではなく判定側の問題として受容する",
     "where": "src/message.ts:115:7 config.messageFormat === \"icu\" -> false"
@@ -114,6 +134,10 @@
   "f20hl8zuc0": {
     "reason": "等価: NAME_PART は ASCII の英数字と _$ だけからなるため、u フラグの有無で readWhile の照合結果は変わらない",
     "where": "src/icu-parse.ts:4:19 /[A-Za-z0-9_$]/u -> /[A-Za-z0-9_$]/"
+  },
+  "gb9k28ltyt": {
+    "reason": "等価: parser.indexはsource.lengthを超えないため、>=lengthと==lengthは一致する",
+    "where": "src/icu-parse.ts:184:7 parser.index >= parser.source.length -> parser.index == parser.source.length"
   },
   "ic5lcwikak": {
     "reason": "等価: checkDictionaries で config.defaultLocale 自身を走査しても fallback と同じ辞書との比較になるため、notes も例外も変わらない",
@@ -123,6 +147,10 @@
     "reason": "等価: readWhile では末尾で peek が空文字列を返し、NAME_PART と parseArgument の英字パターンは空文字列に一致しないため、<= にしても読み取りは同じ位置で終わる",
     "where": "src/icu-parse.ts:32:10 parser.index < parser.source.length -> parser.index <= parser.source.length"
   },
+  "leztcahhn9": {
+    "reason": "等価: parser.indexはsource.lengthを超えず1ずつ進むため、<lengthと!=lengthは一致する",
+    "where": "src/icu-parse.ts:72:10 parser.index < parser.source.length -> parser.index != parser.source.length"
+  },
   "mr9e71imen": {
     "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
     "where": "src/format.ts:36:7 map.size >= MAX_CACHED_FORMATTERS -> map.size > MAX_CACHED_FORMATTERS"
@@ -130,10 +158,6 @@
   "oba495crzq": {
     "reason": "判定汚染: mutation-i18n.test.ts の「falls back to the default dictionary, not the last locale」は変異を手で適用すると失敗するが、mutator の実行では full dry run でも Survived のままだったため、テスト不足ではなく判定側の問題として受容する",
     "where": "src/message.ts:96:11 message === undefined -> true"
-  },
-  "r14d94kikj": {
-    "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
-    "where": "src/format.ts:32:31 { return existing; } -> {}"
   },
   "rho1gael2c": {
     "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",

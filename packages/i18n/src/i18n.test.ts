@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { baseI18nConfig } from "./config.test-helpers.ts";
 import {
   alternatesForPath,
@@ -203,6 +203,33 @@ describe("Intl formatters", () => {
     expect(fmt.percent(0.5)).toBe("50%");
     expect(fmt.relativeTime(1, "day", { numeric: "auto" })).toBe("tomorrow");
     expect(fmt.list(["a", "b", "c"])).toBe("a, b, and c");
+  });
+
+  it("constructs one formatter for the same options in either key order", () => {
+    let constructions = 0;
+    const counting = new Proxy(Intl.NumberFormat, {
+      construct(target, args) {
+        constructions += 1;
+        return Reflect.construct(target, args) as Intl.NumberFormat;
+      },
+    });
+    vi.stubGlobal("Intl", { ...Intl, NumberFormat: counting });
+    try {
+      const first = formatNumber("en-US", 1.5, {
+        maximumFractionDigits: 3,
+        minimumFractionDigits: 3,
+        minimumIntegerDigits: 3,
+      });
+      const second = formatNumber("en-US", 1.5, {
+        minimumIntegerDigits: 3,
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+      });
+      expect(second).toBe(first);
+      expect(constructions).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("reuses formatters across option key order and mutation", () => {
