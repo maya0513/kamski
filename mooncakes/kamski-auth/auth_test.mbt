@@ -244,6 +244,16 @@ async test "AV-06 sliding renewal, expiry, absolute cap" {
     absolute_cap_ms=Some(25000L),
   )
   let grant = manager.create(obj([]), 0L).unwrap()
+  let early = manager
+    .read(request_with_cookies(grant.set_cookies), 4000L)
+    .unwrap()
+  assert_eq(early.session.unwrap().expires_at_ms, 10000L)
+  assert_true(early.set_cookies.is_empty())
+  let halfway = manager
+    .read(request_with_cookies(grant.set_cookies), 5000L)
+    .unwrap()
+  assert_eq(halfway.session.unwrap().expires_at_ms, 10000L)
+  assert_true(halfway.set_cookies.is_empty())
   // Past half the ttl: renewal extends, id and csrf stay.
   let renewed = manager
     .read(request_with_cookies(grant.set_cookies), 6000L)
@@ -268,6 +278,18 @@ async test "AV-06 sliding renewal, expiry, absolute cap" {
     .read(request_with_cookies(grant.set_cookies), 26000L)
     .unwrap()
   assert_true(later.session is None)
+  let capped_ttl = make_manager(
+    store,
+    ttl_ms=Some(10000L),
+    sliding=true,
+    absolute_cap_ms=Some(10000L),
+  )
+  let capped_grant = capped_ttl.create(obj([]), 0L).unwrap()
+  let at_cap_ttl = capped_ttl
+    .read(request_with_cookies(capped_grant.set_cookies), 6000L)
+    .unwrap()
+  assert_eq(at_cap_ttl.session.unwrap().expires_at_ms, 10000L)
+  assert_true(at_cap_ttl.set_cookies.is_empty())
   // Plain expiry without sliding.
   let plain = make_manager(store, ttl_ms=Some(5000L))
   let short = plain.create(obj([]), 0L).unwrap()
