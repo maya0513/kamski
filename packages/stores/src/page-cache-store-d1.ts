@@ -33,50 +33,75 @@ async function d1TagGenerationsOf(db: D1DatabaseLike, tags: readonly string[]): 
   );
 }
 
-async function bumpD1TagGeneration(db: D1DatabaseLike, tag: string): Promise<void> {
+async function batchAll(
+  db: D1DatabaseLike,
+  statements: ReturnType<D1DatabaseLike["prepare"]>[],
+): Promise<void> {
+  for (let index = 0; index < statements.length; index += 100) {
+    await db.batch(statements.slice(index, index + 100));
+  }
+}
+
+async function bumpD1TagGenerations(db: D1DatabaseLike, tags: readonly string[]): Promise<void> {
   const results = await db.batch([
       db.prepare("SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1"),
-      db.prepare("SELECT generation FROM page_cache_tag_generations WHERE tag = ?").bind(tag),
+      ...tags.map((tag) =>
+        db.prepare("SELECT generation FROM page_cache_tag_generations WHERE tag = ?").bind(tag),
+      ),
     ]),
-    epoch = tagGenerationEpochOf(
+    stored = new Map<string, unknown>(
+      tags.map((tag, index) => [
+        tag,
+        (results[index + 1]?.results[0] as { generation?: unknown } | undefined)?.generation,
+      ]),
+    );
+  let epoch = tagGenerationEpochOf(
       (results[0]?.results[0] as { epoch?: unknown } | undefined)?.epoch,
     ),
-    base = epoch * TAG_GENERATION_EPOCH_SCALE,
-    current = storedGeneration(
-      (results[1]?.results[0] as { generation?: unknown } | undefined)?.generation,
-      epoch,
-    ),
-    countRow = await db
-      .prepare(
-        "SELECT COUNT(*) AS count FROM page_cache_tag_generations WHERE generation > ? AND generation < ?",
-      )
-      .bind(base, base + TAG_GENERATION_EPOCH_SCALE)
-      .first<{ count: number }>(),
-    trackedCount = (countRow as { count: number }).count;
-  if (
-    current - base + 1 >= TAG_GENERATION_EPOCH_SCALE ||
-    (current === base && trackedCount >= MAX_TAG_GENERATIONS)
-  ) {
-    const nextEpoch = epoch + 1;
-    await db.batch([
-      db
-        .prepare(
-          "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
-        )
-        .bind(nextEpoch),
-      db.prepare("DELETE FROM page_cache_tag_generations"),
-      db
-        .prepare("INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?)")
-        .bind(tag, nextEpoch * TAG_GENERATION_EPOCH_SCALE + 1),
-    ]);
-  } else {
-    await db
-      .prepare(
-        "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?) ON CONFLICT(tag) DO UPDATE SET generation = excluded.generation",
-      )
-      .bind(tag, current + 1)
-      .run();
+    base = epoch * TAG_GENERATION_EPOCH_SCALE;
+  const countRow = await db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM page_cache_tag_generations WHERE generation > ? AND generation < ?",
+    )
+    .bind(base, base + TAG_GENERATION_EPOCH_SCALE)
+    .first<{ count: number }>();
+  let trackedCount = (countRow as { count: number }).count;
+  const statements: ReturnType<D1DatabaseLike["prepare"]>[] = [];
+  for (const tag of tags) {
+    const current = storedGeneration(stored.get(tag), epoch);
+    if (
+      current - base + 1 >= TAG_GENERATION_EPOCH_SCALE ||
+      (current === base && trackedCount >= MAX_TAG_GENERATIONS)
+    ) {
+      epoch += 1;
+      base = epoch * TAG_GENERATION_EPOCH_SCALE;
+      trackedCount = 1;
+      stored.clear();
+      statements.push(
+        db
+          .prepare(
+            "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
+          )
+          .bind(epoch),
+        db.prepare("DELETE FROM page_cache_tag_generations"),
+        db
+          .prepare("INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?)")
+          .bind(tag, base + 1),
+      );
+    } else {
+      statements.push(
+        db
+          .prepare(
+            "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?) ON CONFLICT(tag) DO UPDATE SET generation = excluded.generation",
+          )
+          .bind(tag, current + 1),
+      );
+      if (current === base) {
+        trackedCount += 1;
+      }
+    }
   }
+  await batchAll(db, statements);
 }
 
 export function createD1PageCacheStore(
@@ -118,17 +143,21 @@ export function createD1PageCacheStore(
     },
     invalidateTags: async (tags): Promise<void> => {
       await ensure();
-      for (const tag of new Set(tags)) {
-        await db.batch([
+      const unique = [...new Set(tags)];
+      if (unique.length === 0) {
+        return;
+      }
+      await batchAll(db, [
+        ...unique.map((tag) =>
           db
             .prepare(
               "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
             )
             .bind(tag),
-          db.prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)"),
-        ]);
-        await bumpD1TagGeneration(db, tag);
-      }
+        ),
+        db.prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)"),
+      ]);
+      await bumpD1TagGenerations(db, unique);
     },
     scope: "shared",
     set: async (key, value, setOptions): Promise<void> => {

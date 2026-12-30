@@ -196,6 +196,7 @@ export function describePageCacheStoreContract(
       const { store } = handle;
       await expect(store.tagGenerations?.([])).resolves.toEqual([]);
       await store.set("a", cachedPage("one"), { tagGenerations: [], tags: [], ttlMs: 60_000 });
+      await store.invalidateTags([]);
       await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
     });
 

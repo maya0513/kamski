@@ -69,35 +69,41 @@ export function createSqlitePageCacheStore(options: {
       const epoch = epochOf();
       return tags.map((tag) => generationOf(tag, epoch));
     },
-    bump = (tag: string): void => {
-      const epoch = epochOf(),
+    bumpAll = (tags: readonly string[]): void => {
+      let epoch = epochOf(),
         base = epoch * TAG_GENERATION_EPOCH_SCALE,
-        current = generationOf(tag, epoch),
         trackedCount = driver
           .prepare(
             "SELECT COUNT(*) AS count FROM page_cache_tag_generations WHERE generation > ? AND generation < ?",
           )
           .get(base, base + TAG_GENERATION_EPOCH_SCALE)?.count as number;
-      if (
-        current - base + 1 >= TAG_GENERATION_EPOCH_SCALE ||
-        (current === base && trackedCount >= MAX_TAG_GENERATIONS)
-      ) {
-        const nextEpoch = epoch + 1;
-        driver
-          .prepare(
-            "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
-          )
-          .run(nextEpoch);
-        driver.prepare("DELETE FROM page_cache_tag_generations").run();
-        driver
-          .prepare("INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?)")
-          .run(tag, nextEpoch * TAG_GENERATION_EPOCH_SCALE + 1);
-      } else {
-        driver
-          .prepare(
-            "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?) ON CONFLICT(tag) DO UPDATE SET generation = excluded.generation",
-          )
-          .run(tag, current + 1);
+      const upsert = driver.prepare(
+        "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?) ON CONFLICT(tag) DO UPDATE SET generation = excluded.generation",
+      );
+      for (const tag of tags) {
+        const current = generationOf(tag, epoch);
+        if (
+          current - base + 1 >= TAG_GENERATION_EPOCH_SCALE ||
+          (current === base && trackedCount >= MAX_TAG_GENERATIONS)
+        ) {
+          epoch += 1;
+          base = epoch * TAG_GENERATION_EPOCH_SCALE;
+          trackedCount = 1;
+          driver
+            .prepare(
+              "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
+            )
+            .run(epoch);
+          driver.prepare("DELETE FROM page_cache_tag_generations").run();
+          driver
+            .prepare("INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?)")
+            .run(tag, base + 1);
+        } else {
+          upsert.run(tag, current + 1);
+          if (current === base) {
+            trackedCount += 1;
+          }
+        }
       }
     },
     removeEntry = (key: string): void => {
@@ -122,18 +128,21 @@ export function createSqlitePageCacheStore(options: {
       return page;
     },
     invalidateTags: async (tags): Promise<void> => {
+      const unique = [...new Set(tags)];
+      if (unique.length === 0) {
+        return;
+      }
       driver.transact(() => {
-        for (const tag of new Set(tags)) {
-          driver
-            .prepare(
-              "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
-            )
-            .run(tag);
-          driver
-            .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
-            .run();
-          bump(tag);
+        const removeTagged = driver.prepare(
+          "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
+        );
+        for (const tag of unique) {
+          removeTagged.run(tag);
         }
+        driver
+          .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
+          .run();
+        bumpAll(unique);
       });
     },
     scope: driver.scope,
