@@ -4,7 +4,7 @@ import { validationMessage, validationMessageTemplates } from "./index.ts";
 describe("validation message catalog", () => {
   it("names the field and the expected shape in every template", () => {
     for (const [code, template] of Object.entries(validationMessageTemplates)) {
-      expect(template, code).toMatch(/^\{field\}|^"\{event\}"|^the event/u);
+      expect(template, code).toMatch(/^\{field\}|^"\{event\}"|^the event|^body field/u);
       expect(template, code).not.toMatch(/\.$/u);
       expect(template, code).toMatch(
         /\bmust\b|\bis required\b|\bis not\b|\bdoes not\b|\bfailed\b/u,
@@ -38,8 +38,10 @@ describe("validation message catalog", () => {
       "not_an_object",
       "not_null",
       "pattern_mismatch",
+      "repeated_field",
       "required",
       "stream_error",
+      "stream_failed",
       "string_too_long",
       "string_too_short",
       "too_big",
@@ -60,5 +62,12 @@ describe("validation message catalog", () => {
     expect(validationMessage("invalid_form_data", { field: "body" })).toBe(
       "body must be valid form data",
     );
+    expect(validationMessage("repeated_field", { field: "name" })).toBe(
+      'body field "name" must not be repeated',
+    );
+    expect(validationMessage("stream_error", { cause: "source broke" })).toBe(
+      "the event stream failed: source broke",
+    );
+    expect(validationMessage("stream_failed", {})).toBe("the event stream failed");
   });
 });

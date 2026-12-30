@@ -1,4 +1,4 @@
-import type { Issue, Schema } from "@kamski-js/validation";
+import { validationMessage, type Issue, type Schema } from "@kamski-js/validation";
 import { issueFor } from "@kamski-js/validation/internal";
 
 export interface SseEvent {
@@ -172,10 +172,7 @@ export function typedSseResponse(
     } catch (error) {
       const originalMessage = error instanceof Error ? error.message : String(error);
       const streamIssue = issueFor([], "stream_error", { cause: originalMessage });
-      const failure = {
-        code: "stream_error",
-        message: "the event stream failed",
-      };
+      const failure = { code: streamIssue.code, message: validationMessage("stream_failed", {}) };
       const schema = options.errorSchema;
       if (schema === undefined) {
         report("error", [streamIssue], error);

@@ -1,5 +1,6 @@
 import { isMultipartBody } from "@kamski-js/core";
 import type { Issue, Schema } from "@kamski-js/validation";
+import { issueFor } from "@kamski-js/validation/internal";
 import { json } from "./json.ts";
 import type { InputSpec } from "./endpoint-options.ts";
 
@@ -263,14 +264,7 @@ async function parseMultipart(
       method: "POST",
     }).formData();
   } catch {
-    return issueOutcome([
-      {
-        code: "invalid_form_data",
-        message: "body must be valid form data",
-        params: { field: "body" },
-        path: ["body"],
-      },
-    ]);
+    return issueOutcome([issueFor(["body"], "invalid_form_data", { field: "body" })]);
   }
   return finishMultipart(schema, form, options);
 }
@@ -307,14 +301,7 @@ export function parseJsonBody(
   try {
     parsed = JSON.parse(text) as unknown;
   } catch {
-    return issueOutcome([
-      {
-        code: "invalid_json",
-        message: "body must be valid JSON",
-        params: { field: "body" },
-        path: ["body"],
-      },
-    ]);
+    return issueOutcome([issueFor(["body"], "invalid_json", { field: "body" })]);
   }
   return validateBody(schema, parsed);
 }

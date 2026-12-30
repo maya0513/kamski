@@ -1,4 +1,5 @@
 import type { Issue, Schema } from "@kamski-js/validation";
+import { issueFor } from "@kamski-js/validation/internal";
 import { json } from "./json.ts";
 import type { WebhookDeclaration } from "./endpoint-options.ts";
 import {
@@ -75,12 +76,7 @@ export function parseWebhookBytes(
     for (const [name] of entries) {
       if (seen.has(name) && !arrayKeys.has(name)) {
         if (!repeated.some((issue) => issue.params?.field === name)) {
-          repeated.push({
-            code: "repeated_field",
-            message: `body field "${name}" must not be repeated`,
-            params: { field: name },
-            path: ["body", name],
-          });
+          repeated.push(issueFor(["body", name], "repeated_field", { field: name }));
         }
       }
       seen.add(name);
