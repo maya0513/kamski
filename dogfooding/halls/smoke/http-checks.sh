@@ -1,8 +1,9 @@
 status_is 200 /
 body_has "Community Halls" /
 body_has "Willow Hall" /
-status_is 200 /ja/
-body_has "近所のホール" /ja/
+status_is 308 /ja/
+status_is 200 /ja
+body_has "近所のホール" /ja
 status_is 200 /guide
 body_has "Booking rules" /guide
 status_is 200 /guide/booking-rules

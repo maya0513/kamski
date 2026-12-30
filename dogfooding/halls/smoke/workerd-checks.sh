@@ -1,7 +1,8 @@
 status_is 200 /
 body_has "Community Halls" /
 body_has "Willow Hall" /
-status_is 200 /ja/
+status_is 308 /ja/
+status_is 200 /ja
 status_is 200 /guide/booking-rules
 body_has "first confirmed booking" /guide/booking-rules
 status_is 200 /status
