@@ -157,8 +157,9 @@ describe("AdminActions island", () => {
     const { container } = mount(<AdminActions />);
     await flush();
     buttonByText(container, "Invalidate console-status cache").click();
-    await flush();
-    expect(container.textContent).toContain('Cache tag "console-status" invalidated.');
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain('Cache tag "console-status" invalidated.');
+    });
   });
 
   it("reports invalidation failures for members", async () => {
@@ -168,8 +169,9 @@ describe("AdminActions island", () => {
     const { container } = mount(<AdminActions />);
     await flush();
     buttonByText(container, "Invalidate console-status cache").click();
-    await flush();
-    expect(container.textContent).toContain("Invalidation failed.");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Invalidation failed.");
+    });
   });
 });
 
