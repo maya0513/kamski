@@ -3,6 +3,14 @@
     "reason": "等価: readBodyBytes では arrayBuffer の読み取り失敗時に catch を空にしても直後の return が同じ空の bytes を返すため、応答は変わらない",
     "where": "src/endpoints/body.ts:48:15 { return { bytes: new Uint8Array(0) }; } -> {}"
   },
+  "10d7c9kiehp": {
+    "reason": "等価: paramsの各fieldは先にstring-likeであることが確認され、string-likeなdescriptionの中にfileは現れないため、このassertNoFileは到達しない",
+    "where": "src/endpoints/declaration-checks.ts:141:38 \"params\" -> \"\""
+  },
+  "10xeoyqbqux": {
+    "reason": "等価: originsが空の場合は先にthrowするため、ここではlengthが1以上で、length>1とlength!=1は一致する",
+    "where": "src/endpoints/cors-declaration.ts:74:32 origins.length > 1 -> origins.length != 1"
+  },
   "13t3yblht35": {
     "reason": "等価: snapshot が null の場合 applyRequestId は応答をそのまま返すため、ガードを true にしても結果は変わらない",
     "where": "src/endpoints/dispatch-input.ts:119:7 state.snapshot !== null -> true"
@@ -14,6 +22,10 @@
   "151w0j6bpye": {
     "reason": "等価: readBodyBytes では正規表現を通っても Number(declaredLength) が NaN になる値は上限比較が偽になり、前後の空白は Number が読み飛ばすため、照合の緩和や trim の除去で 413 判定は変わらない",
     "where": "src/endpoints/body.ts:35:5 /^\\d+$/u -> /\\d+$/u"
+  },
+  "154cz4hpfw": {
+    "reason": "等価: indexは0から1ずつ増えてlengthに達するため、<と!=は一致する",
+    "where": "src/routing/route-table.ts:33:23 index < length -> index != length"
   },
   "155o4ywim4w": {
     "reason": "等価: 保存可能な応答では body が実際の本文で上書きされ、保存可能でない場合は初期値を使わずに解放するため、初期文字列を変えても結果は変わらない",
@@ -27,6 +39,10 @@
     "reason": "等価: responses が undefined のとき assertDeclaredResponses(undefined) は空オブジェクトを返して何もせず、戻り値も使われないため、ガードを true にしても結果は変わらない",
     "where": "src/endpoints/declaration-checks.ts:331:7 openapi.responses !== undefined -> true"
   },
+  "1722dequ1qw": {
+    "reason": "等価: 置換文字列に角括弧は含まれず、対応する角括弧はどちらの置換でも消え、対応しない角括弧はどちらの置換でも残るため、不正なplaceholderの検出は変わらない",
+    "where": "src/endpoints/transport-declaration.ts:130:67 \"x\" -> \"\""
+  },
   "17gtj2bvm5r": {
     "reason": "等価: mergeVary の呼び出しは applyCorsActualHeaders の \"Origin\" だけであり空白を含まないため、additions の trim を外しても vary は変わらない",
     "where": "src/endpoints/cors.ts:20:21 entry.trim() -> entry"
@@ -38,6 +54,10 @@
   "19akdle3ws": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
     "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> false"
+  },
+  "19em7dx3a7e": {
+    "reason": "等価: 同じrequestのscopeは再利用され、socket処理の中でtransportはsocketに設定されるため、途中のtransport指定は観測できない",
+    "where": "src/endpoints/dispatch.ts:226:29 \"socket\" -> \"\""
   },
   "19t3kdse30n": {
     "reason": "等価: readBodyBytes の content-length パターンは ASCII の数字だけからなるため、u フラグの有無で照合結果は変わらない",
@@ -71,6 +91,10 @@
     "reason": "等価: declarationState では body が未宣言のとき formBody が真になっても bodyArrayKeys の判定で body の有無を再び検査して空集合になるため、formBody の body 検査を外しても状態は変わらない",
     "where": "src/endpoints/declaration-state.ts:64:5 body !== undefined -> true"
   },
+  "1k78bgqzzqs": {
+    "reason": "等価: descriptionが無い場合は先の確認でthrowするため、describedSchemaのposition表示は到達しない",
+    "where": "src/endpoints/declaration-checks.ts:246:5 `${subject} for status ${status}` -> ``"
+  },
   "1nqfiau0oj4": {
     "reason": "等価: formatSseEvent の改行パターンは CR と LF だけからなるため、u フラグの有無で data の分割結果は変わらない",
     "where": "src/sse.ts:88:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
@@ -78,6 +102,10 @@
   "1pry30kwiiw": {
     "reason": "等価: outputSchema が使われるのは json 出力の成功応答だけであり、raw は rawEssences、no-content は専用分岐、csv・sse・socket は手前で拒否されるため、条件を true にしても結果は変わらない",
     "where": "src/endpoints/handler-result.ts:99:24 kind === \"json\" -> true"
+  },
+  "1rvici1h722": {
+    "reason": "等価: plain(undefined)はnullを返すため、headersが無い場合の結果はどちらでもnullになる",
+    "where": "src/endpoints/introspection.ts:211:18 declared.headers === undefined -> false"
   },
   "1s73c5z4iu6": {
     "reason": "等価: formatSseEvent の CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
@@ -115,6 +143,10 @@
     "reason": "等価: catch で body に空文字列を代入し直す処理は初期値と同じであり、空にしてもその後の解放判定は変わらない",
     "where": "src/endpoints/idempotency.ts:294:13 { body = \"\"; } -> {}"
   },
+  "22vl9rjd8yj": {
+    "reason": "等価: 同じrequestのscopeは再利用され、socket処理の中でtransportはsocketに設定されるため、途中のtransport指定は観測できない",
+    "where": "src/endpoints/socket-dispatch.ts:174:32 { transport: \"socket\" } -> {}"
+  },
   "24jwt4a21mb": {
     "reason": "等価: ステータスは整数キーから得られ、JavaScript のオブジェクトでは整数キーが数値順に列挙されるため、比較関数を a+b にしても昇順は変わらない",
     "where": "src/endpoints/declared-response.ts:46:27 a - b -> a + b"
@@ -139,6 +171,14 @@
     "reason": "等価: suppliedValid の CR/LF パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/endpoints/socket-dispatch-input.ts:45:40 /[\\r\\n]/u -> /[\\r\\n]/"
   },
+  "2benxf4aq5d": {
+    "reason": "等価: paramsの各fieldは先にstring-likeであることが確認され、string-likeなdescriptionの中にfileは現れないため、このassertNoFileは到達しない",
+    "where": "src/endpoints/declaration-checks.ts:141:3 assertNoFile(description, context, \"params\"); -> ;"
+  },
+  "2fhcpbk4lh3": {
+    "reason": "等価: 同じrequestのscopeは再利用され、socket処理の中でtransportはsocketに設定されるため、途中のtransport指定は観測できない",
+    "where": "src/endpoints/socket-dispatch.ts:71:16 \"socket\" -> \"\""
+  },
   "2fio8x5ngub": {
     "reason": "等価: assertRequirementOpenApi の securityScheme 名パターンは ASCII の英数字と ._- だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/endpoints/declaration-checks.ts:321:47 /^[A-Za-z][A-Za-z0-9._-]*$/u -> /^[A-Za-z][A-Za-z0-9._-]*$/"
@@ -159,6 +199,10 @@
     "reason": "等価: パラメータ名は宣言可能な名前の形に制限され、初期値の文字列と一致することはないため、空配列をその文字列だけの配列にしても未宣言判定は変わらない",
     "where": "src/endpoints/dispatch.ts:187:9 [] -> [\"Stryker was here!\"]"
   },
+  "hev49cuhxt": {
+    "reason": "等価: withScopeSpanのrunSpanがcallbackの戻り値のPromiseをawaitするため、handlerの完了と失敗は同じように伝わる",
+    "where": "src/endpoints/dispatch.ts:330:30 await endpoint.handler(input, state.ctx, resolved) -> endpoint.handler(input, state.ctx, resolved)"
+  },
   "hla8dfx6pp": {
     "reason": "等価: suppliedValid の CR/LF パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/endpoints/socket-dispatch-input.ts:33:57 /[\\r\\n]/u -> /[\\r\\n]/"
@@ -175,6 +219,10 @@
     "reason": "等価: 保存可能でない応答でも本文を読んだ後に解放され、clone の失敗は catch されるため、条件を true にしても保存・解放の結果は変わらない",
     "where": "src/endpoints/idempotency.ts:291:7 storable -> true"
   },
+  "k7g0j3gtj0": {
+    "reason": "等価: windowSecondsが負の場合はwindowMsが1未満になり、同じメッセージでthrowするため、<=0と==0で結果は一致する",
+    "where": "src/endpoints/rate-limit-declaration.ts:70:5 entry.windowSeconds <= 0 -> entry.windowSeconds == 0"
+  },
   "k9y3c5cyfm": {
     "reason": "等価: encodeValue は undefined の項目を正準形から除くため、idempotencyFingerprint で body が undefined のとき項目を加えても指紋は変わらない",
     "where": "src/endpoints/idempotency.ts:119:7 input.body !== undefined -> true"
@@ -190,6 +238,10 @@
   "rc21vx2122": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
     "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> (target.endpoint.input?.body !== undefined && SAFELISTED_RE…"
+  },
+  "ry3cs3uokf": {
+    "reason": "等価: indexは0から1ずつ増えてlengthに達するため、<と!=は一致する",
+    "where": "src/endpoints/idempotency.ts:80:27 index < value.length -> index != value.length"
   },
   "sd09v4mvok": {
     "reason": "等価: assertDiscoveredEndpoint の declared は paramNames との照合にだけ使われ、path parameter 名は core の PARAM_NAME により空白を含まないため、既定値を変えても missing の判定は変わらない",
