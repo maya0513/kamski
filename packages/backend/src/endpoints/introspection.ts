@@ -153,12 +153,13 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
     bodyDeclaration = { description: descriptionOf(body), kind: "json" };
   }
   const { formResponse } = endpoint;
-  const formResponseDeclaration =
-    formResponse === undefined
-      ? null
-      : "redirect" in formResponse
+  let formResponseDeclaration: EndpointDeclarationData["formResponse"] = null;
+  if (formResponse !== undefined) {
+    formResponseDeclaration =
+      "redirect" in formResponse
         ? { redirect: formResponse.redirect }
         : { page: formResponse.page };
+  }
   return {
     auth:
       endpoint.access?.kind === "required"
