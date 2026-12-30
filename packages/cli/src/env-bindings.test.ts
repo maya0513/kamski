@@ -20,6 +20,22 @@ describe("client env boundary", () => {
     await expect(
       check('import * as env from "#kamski/env";\nconst a = env.clientEnv.APP_NAME;'),
     ).resolves.toBeUndefined();
+    await expect(
+      check(
+        'import * as env from "#kamski/env";\nconst a = env.other.APP_SECRET;\nconst b = env.clientEnv["APP_NAME"];\nconst c = other.APP_SECRET;',
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      check('import { clientEnv } from "./env.ts";\nconst secret = clientEnv.APP_SECRET;'),
+    ).resolves.toBeUndefined();
+    await expect(
+      check(
+        'import { other } from "#kamski/env";\nconst a = other().APP_SECRET;\nconst b = other.clientEnv.APP_SECRET;',
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      check('import { clientEnv } from "#kamski/env";\nfor (const { APP_SECRET } in {}) {}'),
+    ).resolves.toBeUndefined();
   });
 
   it("allows renamed, default, and string-keyed accessor reads of public vars", async () => {
@@ -43,6 +59,14 @@ describe("client env boundary", () => {
     await expect(
       check('import { useClientEnv } from "#kamski/env";\nconst { APP_SECRET } = useClientEnv();'),
     ).rejects.toThrow('non-public env var "APP_SECRET"');
+    await expect(
+      check('import * as env from "#kamski/env";\nconst secret = env.clientEnv.APP_SECRET;'),
+    ).rejects.toThrow('non-public env var "APP_SECRET"');
+    await expect(
+      check(
+        'import { useClientEnv } from "#kamski/env";\nconst { ["APP_SECRET"]: secret } = useClientEnv();',
+      ),
+    ).rejects.toThrow('non-public env var "APP_SECRET"');
   });
 
   it("rejects undeclared and computed env keys", async () => {
@@ -56,6 +80,11 @@ describe("client env boundary", () => {
     ).rejects.toThrow("literal keys");
     await expect(
       check('import { clientEnv } from "#kamski/env";\nconst { ...rest } = clientEnv;'),
+    ).rejects.toThrow("literal keys");
+    await expect(
+      check(
+        'import { clientEnv } from "#kamski/env";\nconst key = "APP_NAME";\nconst { [key]: value } = clientEnv;',
+      ),
     ).rejects.toThrow("literal keys");
   });
 });

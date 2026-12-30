@@ -9,6 +9,7 @@ export default defineConfig({
       "src/client-module-check.test.ts",
       "src/endpoint-orphans-limits.test.ts",
       "src/endpoint-orphans.test.ts",
+      "src/env-bindings.test.ts",
       "src/image-transformer-hash-edges.test.ts",
       "src/image-transformer-hash.test.ts",
       "src/image-transformer.test.ts",

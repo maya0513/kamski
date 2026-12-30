@@ -31,6 +31,17 @@ describe("client boundary declaration files and declared modules", () => {
     expect(() => {
       check("fs");
     }).toThrow("Node.js builtin");
+    for (const builtin of ["sqlite", "test"]) {
+      expect(() => {
+        check(builtin);
+      }).toThrow("Node.js builtin");
+    }
+    expect(() => {
+      check("#kamski/env");
+    }).not.toThrow();
+    expect(() => {
+      check("../.kamski/env.ts");
+    }).toThrow('use "#kamski/env" instead of a relative path');
   });
 
   it("rejects the config declaration file by exact reason", () => {
@@ -172,6 +183,10 @@ describe("client boundary specifier shapes", () => {
     expect(derived.serverOnlyPaths).toContain("/fw/packages/auth/dist");
     expect(derived.serverOnlyPaths).toContain("/fw/packages/auth/src");
     expect(derived.frameworkPaths).toEqual(["/fw/packages/auth"]);
+    const windows = clientBoundaryOptions(options, [
+      { find: "@kamski-js/backend", replacement: String.raw`C:\fw\packages\backend\index.js` },
+    ]);
+    expect(windows.frameworkPaths).toContain("/fw/packages/backend");
   });
 });
 

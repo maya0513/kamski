@@ -1,7 +1,15 @@
 {
+  "129wr6idjt1": {
+    "reason": "等価: allowedPathsとserverOnlyPathsが未指定の場合に混入する文字列は実在の解決済みパスと一致せず、その配下にもならないため、判定は変わらない",
+    "where": "src/build/client-boundary.ts:245:46 [] -> [\"Stryker was here!\"]"
+  },
   "138wfem86yw": {
     "reason": "等価: packageRootOfのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:286:17 /^(.*)\\/(src|dist)\\//u -> /^(.*)\\/(src|dist)\\//"
+  },
+  "13mgeao30s7": {
+    "reason": "等価: RestElementを通常のpropertyとして読んでもkeyが無くnullとして扱われ、同じliteral keysのエラーになる",
+    "where": "src/build/client-module-check.ts:167:31 \"RestElement\" -> \"\""
   },
   "14uk34fbu97": {
     "reason": "等価: envLabelForMemberではcomputedが真のmember propertyはPrivateIdentifierであり得ないため、PrivateIdentifier判定は結果を変えない",
@@ -47,6 +55,10 @@
     "reason": "等価: clientBoundaryOptionsのreplacementDirのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:333:16 /\\/[^/]+$/u -> /\\/[^/]+$/"
   },
+  "1d3fpiev2la": {
+    "reason": "等価: builtinModulesの名前はnode:で始まるか接頭辞を持たないため、アンカーとuフラグの有無で除去結果は変わらない",
+    "where": "src/build/client-boundary.ts:42:68 /^node:/u -> /^node:/"
+  },
   "1d4m7hja4ym": {
     "reason": "等価: clientBoundaryOptionsではrootが空文字列か置換文字列のときroot末尾とpkgShortが一致し得ないため、rootの空判定はframeworkPathsを変えない",
     "where": "src/build/client-boundary.ts:311:17 \"\" -> \"Stryker was here!\""
@@ -58,6 +70,10 @@
   "1emdicyjekv": {
     "reason": "等価: assertClientImportのdrive判定のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:201:5 /^[A-Za-z]:[\\\\/]/u -> /^[A-Za-z]:[\\\\/]/"
+  },
+  "1fo3dt72q7h": {
+    "reason": "等価: builtinModulesの名前はnode:で始まるか接頭辞を持たないため、アンカーとuフラグの有無で除去結果は変わらない",
+    "where": "src/build/client-boundary.ts:42:68 /^node:/u -> /node:/u"
   },
   "1ghzfwi2jlv": {
     "reason": "等価: assertClientImportのcontentBase分割のパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
@@ -143,6 +159,10 @@
     "reason": "等価: analyzeModuleではcalleeがMemberExpressionならdirectはnullであり、declaredとcalleeの型判定を緩めてもnamespace判定の結果は変わらない",
     "where": "src/build/endpoint-orphans.ts:129:11 declared === null && callee.type === \"MemberExpression\" -> (declared === null || callee.type === \"MemberExpression\")"
   },
+  "1y3ydtdoxnz": {
+    "reason": "等価: default importのspecifierにはimportedが無く、clientEnvともuseClientEnvとも一致しないため、ImportSpecifier判定を緩めても記録される名前は変わらない",
+    "where": "src/build/client-env-check.ts:41:18 specifier.type === \"ImportSpecifier\" -> true"
+  },
   "231jxufo0pi": {
     "reason": "判定汚染: mutation-cli-orphans.test.tsのimageTransformerHash非コードimportテストが殺すことを変異の手動適用で確認したが、mutator実行ではSurvived判定になった",
     "where": "src/build/image-transformer-hash.ts:10:75 \".cjs\" -> \"\""
@@ -174,6 +194,10 @@
   "27p1mjvewy1": {
     "reason": "等価: isImportMetaではMetaPropertyはimport.metaの形でしか現れないため、識別子判定は結果を変えない",
     "where": "src/build/client-module-check.ts:25:5 identifierName(nodeOf(node.meta)) === \"import\" -> true"
+  },
+  "284i2daoz4x": {
+    "reason": "等価: allowedPathsとserverOnlyPathsが未指定の場合に混入する文字列は実在の解決済みパスと一致せず、その配下にもならないため、判定は変わらない",
+    "where": "src/build/client-boundary.ts:249:63 [] -> [\"Stryker was here!\"]"
   },
   "2anaqlrl602": {
     "reason": "等価: scanCodeFilesの初期filesへの文字列追加は、assertNoOrphanEndpointDeclarationsの孤児走査で読み取りに失敗して読み飛ばされるため結果は変わらない",
@@ -215,6 +239,10 @@
     "reason": "等価: visitでcalleeを持つノードはCallExpressionとNewExpressionだけであり、checkGlobの入口判定を緩めても結果は変わらない",
     "where": "src/build/client-module-check.ts:138:7 node.type === \"CallExpression\" || node.type === \"NewExpress… -> true"
   },
+  "7zobkeuakb": {
+    "reason": "等価: パス区切り文字だけを見る正規表現で、uフラグの有無で一致する文字は変わらない",
+    "where": "src/build/client-boundary.ts:234:68 /[\\\\/]/u -> /[\\\\/]/"
+  },
   "8o568xwub6": {
     "reason": "等価: isImportMetaではMetaPropertyはimport.metaの形でしか現れないため、識別子判定は結果を変えない",
     "where": "src/build/client-module-check.ts:26:5 identifierName(nodeOf(node.property)) === \"meta\" -> true"
@@ -230,6 +258,10 @@
   "b62lj7jssv": {
     "reason": "等価: frameworkPathReasonのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:105:5 /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/u -> /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/"
+  },
+  "dxqfqo6vvq": {
+    "reason": "等価: パーサが生成するASTでobjectとpropertyを持つのはMemberExpressionだけのため、型判定を緩めてもnamespace判定の結果は変わらない",
+    "where": "src/build/client-env-check.ts:93:7 unwrapped.type === \"MemberExpression\" -> true"
   },
   "e8y3plnwtj": {
     "reason": "等価: visitでobjectとpropertyを持つノードはMemberExpressionだけであり、envLabelForMemberとmemberPartsの入口判定を緩めても結果は変わらない",
@@ -282,6 +314,10 @@
   "uns2gw2k2q": {
     "reason": "等価: clientBoundaryOptionsのinternal分岐のdirsは汎用subpath分岐のdirsと同一であるため、internal判定はserverOnlyPathsを変えない",
     "where": "src/build/client-boundary.ts:341:25 \"internal\" -> \"\""
+  },
+  "uzhdmkqbqe": {
+    "reason": "等価: RestElementを通常のpropertyとして読んでもkeyが無くnullとして扱われ、同じliteral keysのエラーになる",
+    "where": "src/build/client-module-check.ts:167:13 property.type === \"RestElement\" -> false"
   },
   "uzlg76idgq": {
     "reason": "等価: assertClientImportではnode:で始まるspecifierはstartsWith判定で同じく拒否されるため、builtinNameの置換文字列は結果を変えない",

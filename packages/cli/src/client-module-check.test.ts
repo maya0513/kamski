@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vite-plus/test";
+import { literalString, propertyName } from "./build/ast-node.ts";
 import { assertClientModule } from "./build/client-module-check.ts";
 
 async function check(code: string, id = "/app/routes/page.tsx"): Promise<void> {
   return assertClientModule({ code, id });
 }
+
+describe("ast node helpers", () => {
+  it("reads only literal strings and names private properties", () => {
+    expect(literalString({ type: "Identifier", value: "x" })).toBeNull();
+    expect(
+      propertyName({
+        computed: false,
+        object: { type: "ThisExpression" },
+        property: { name: "secret", type: "PrivateIdentifier" },
+        type: "MemberExpression",
+      }),
+    ).toBe("#private");
+  });
+});
 
 describe("assertClientModule dynamic imports", () => {
   it("allows literal dynamic imports and literal glob patterns", async () => {
@@ -82,6 +97,7 @@ describe("assertClientModule environment reads", () => {
       check(
         "console.log(process.cwd(), import.meta.url, globalThis.process.cwd());\n" +
           "const { cwd } = process;\n" +
+          "const { 1: one } = process;\n" +
           "const { [key]: value } = other;\n" +
           'const { ["cwd"]: here } = process;\n' +
           "const { ...rest } = process;\n" +
@@ -106,6 +122,7 @@ describe("assertClientModule runtime code generation", () => {
         'self.eval("1");',
         'export const run = Function("return 1");',
         'export const run = new Function("return 1");',
+        "const eval = 1;",
         'export const run = globalThis.Function("return 1");',
         'export const run = globalThis?.Function("return 1");',
         "export class Holder { [eval]() { return 1; } }",
