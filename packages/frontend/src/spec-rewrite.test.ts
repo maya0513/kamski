@@ -177,6 +177,7 @@ describe("generated client data from backend introspection", () => {
         key: "GET /api/things/[id]",
         method: "GET",
         path: "/api/things/[id]",
+        transport: ["fetch"],
       },
     ]);
   });

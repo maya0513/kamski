@@ -51,7 +51,9 @@ describe("openapi framework response parts", () => {
       doc = documentOf(routes),
       profile = operationOf(doc, "/profile", "post");
     expect(profile.responses["401"]?.description).toBe("Unauthorized");
-    expect(profile.responses["403"]?.description).toBe("CSRF verification failed");
+    expect(profile.responses["403"]?.description).toBe(
+      "CSRF verification failed; Native form submission not accepted",
+    );
     const health = operationOf(doc, "/health", "get");
     expect(health.responses).not.toHaveProperty("401");
     expect(health.responses).not.toHaveProperty("403");

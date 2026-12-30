@@ -1,6 +1,7 @@
 import { isMultipartBody } from "@kamski-js/core";
 import type { Endpoint } from "../endpoints/endpoint.ts";
 import type { RouteEntry } from "../endpoints/route-entry.ts";
+import { transportOf } from "../endpoints/transport-declaration.ts";
 import { schemaToJsonSchema } from "./openapi-schema.ts";
 import { contextOf, type Parameter } from "./openapi-parts.ts";
 
@@ -77,12 +78,14 @@ export function requestBodyOf(entry: RouteEntry): Record<string, unknown> | unde
     return undefined;
   }
   const context = contextOf(entry);
+  const transport = transportOf(endpoint);
+  const form = transport.includes("form");
   if (isMultipartBody(body)) {
+    const schema = schemaToJsonSchema(body.schema, "its multipart body schema", context);
     return {
       content: {
-        "multipart/form-data": {
-          schema: schemaToJsonSchema(body.schema, "its multipart body schema", context),
-        },
+        "multipart/form-data": { schema },
+        ...(form ? { "application/x-www-form-urlencoded": { schema } } : {}),
       },
       required: true,
     };
@@ -90,12 +93,16 @@ export function requestBodyOf(entry: RouteEntry): Record<string, unknown> | unde
   const contentType = endpoint.webhook?.contentType ?? "application/json";
   const position =
     endpoint.webhook === undefined ? "its JSON body schema" : "its webhook body schema";
-  return {
-    content: {
-      [contentType]: { schema: schemaToJsonSchema(body as never, position, context) },
-    },
-    required: true,
-  };
+  const schema = schemaToJsonSchema(body as never, position, context);
+  const content: Record<string, { schema: typeof schema }> = {};
+  if (transport.includes("fetch") || endpoint.webhook !== undefined) {
+    content[contentType] = { schema };
+  }
+  if (form) {
+    content["application/x-www-form-urlencoded"] = { schema };
+    content["multipart/form-data"] = { schema };
+  }
+  return { content, required: true };
 }
 
 export function rateLimitExtension(endpoint: Endpoint): Record<string, unknown>[] | undefined {

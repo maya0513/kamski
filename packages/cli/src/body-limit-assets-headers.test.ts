@@ -54,6 +54,8 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
       rateLimits: [],
       responseHeaders: {},
       status: 200,
+      formResponse: null,
+      transport: ["fetch"],
       webhook: null,
     },
     file: "posts.ts",

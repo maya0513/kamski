@@ -38,6 +38,7 @@ export interface RuntimeEntry {
     method?: string | undefined;
     path: string;
     rateLimitRejectsMissingIp?: boolean | undefined;
+    transport?: readonly string[] | undefined;
   }[];
   executeBackend(request: Request): Promise<Response | null>;
   executeSocket?:

@@ -143,6 +143,10 @@ export interface WebhookDeclaration<Ctx = unknown> {
   verify: (args: WebhookVerifyArgs<Ctx>) => boolean | Promise<boolean>;
 }
 
+export type EndpointTransport = "fetch" | "form";
+
+export type FormResponseDeclaration = { page: string } | { redirect: string };
+
 export interface CorsDeclaration {
   credentials?: boolean | undefined;
   exposeHeaders?: readonly string[] | undefined;
@@ -298,12 +302,14 @@ export interface BaseEndpointOptions<
   auth: "public" | { requires: Requires };
   cors?: CorsDeclaration | undefined;
   errors?: Errors | undefined;
+  formResponse?: FormResponseDeclaration | undefined;
   idempotency?: IdempotencyDeclaration<Spec, Ctx, Requires> | undefined;
   input?: Spec | undefined;
   method: MethodType;
   path: string;
   rateLimits?: readonly RateLimitDeclaration<Spec, Ctx>[] | undefined;
   responseHeaders?: Headers | undefined;
+  transport?: readonly EndpointTransport[] | undefined;
   webhook?: WebhookDeclaration<Ctx> | undefined;
 }
 

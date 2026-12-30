@@ -5,6 +5,25 @@ import { isNode, type AstNode } from "./ast-node.ts";
 import { parseModuleProgram } from "./parse-module.ts";
 import { toPosix } from "./shared.ts";
 
+export interface EndpointListEntry {
+  file: string;
+  method: string;
+  path: string;
+  rateLimitRejectsMissingIp?: boolean | undefined;
+  transport?: string[] | undefined;
+}
+
+export interface BuildResult {
+  endpoints: EndpointListEntry[];
+  feedPaths: string[];
+  notes: string[];
+  outDir: string;
+  pages: number;
+  pluginPaths: string[];
+  skipped: string[];
+  written: string[];
+}
+
 export async function scanFiles(dir: string): Promise<string[]> {
   const files: string[] = [];
   const walk = async (current: string): Promise<void> => {

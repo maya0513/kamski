@@ -86,7 +86,9 @@ describe("cors preflight", () => {
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-origin")).toBe(PARTNER);
     expect(response.headers.get("access-control-allow-methods")).toBe("GET, POST");
-    expect(response.headers.get("access-control-allow-headers")).toBe("content-type, x-api-key");
+    expect(response.headers.get("access-control-allow-headers")).toBe(
+      "content-type, x-api-key, x-kamski-transport",
+    );
     expect(response.headers.get("access-control-allow-credentials")).toBeNull();
     expect(response.headers.get("access-control-max-age")).toBe("0");
     expect(response.headers.get("access-control-expose-headers")).toBeNull();
@@ -96,7 +98,7 @@ describe("cors preflight", () => {
     );
     expect(credentialed.headers.get("access-control-allow-credentials")).toBe("true");
     expect(credentialed.headers.get("access-control-max-age")).toBe("600");
-    expect(credentialed.headers.get("access-control-allow-headers")).toBeNull();
+    expect(credentialed.headers.get("access-control-allow-headers")).toBe("x-kamski-transport");
   });
 
   it("derives requirement and idempotency headers into allowHeaders", async () => {
@@ -122,7 +124,9 @@ describe("cors preflight", () => {
     );
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
-    expect(response.headers.get("access-control-allow-headers")).toBe("authorization");
+    expect(response.headers.get("access-control-allow-headers")).toBe(
+      "authorization, x-kamski-transport",
+    );
     expect(response.headers.get("access-control-max-age")).toBeNull();
   });
 
@@ -330,7 +334,7 @@ describe("cors coverage edges", () => {
     );
     expect(response.status).toBe(204);
     expect(response.headers.get("access-control-allow-headers")).toBe(
-      "content-type, idempotency-key",
+      "content-type, idempotency-key, x-kamski-transport",
     );
     expect(seen).toEqual(["request", "response"]);
   });
@@ -371,6 +375,8 @@ describe("cors derived header edges", () => {
       preflight("/api/dedupe", { method: "POST", origin: PARTNER }),
     );
     expect(response.status).toBe(204);
-    expect(response.headers.get("access-control-allow-headers")).toBe("content-type");
+    expect(response.headers.get("access-control-allow-headers")).toBe(
+      "content-type, x-kamski-transport",
+    );
   });
 });

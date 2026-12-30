@@ -51,6 +51,7 @@ describe("generateOpenApi framework error responses", () => {
     expect(Object.keys(operationOf(doc, "/echo", "post").responses)).toEqual([
       "200",
       "400",
+      "403",
       "404",
       "413",
       "415",
@@ -96,7 +97,9 @@ describe("generateOpenApi framework error responses", () => {
       type: "object",
     });
     expect(profile.responses["401"]?.description).toBe("Unauthorized");
-    expect(profile.responses["403"]?.description).toBe("CSRF verification failed");
+    expect(profile.responses["403"]?.description).toBe(
+      "CSRF verification failed; Native form submission not accepted",
+    );
     expect(profile.responses["404"]?.description).toBe("Not found");
     expect(profile.responses["413"]?.description).toBe("Payload too large");
     expect(profile.responses["415"]?.description).toBe("Unsupported media type");
@@ -151,7 +154,7 @@ describe("generateOpenApi framework error responses", () => {
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       ),
       operation = operationOf(documentOf([entryOf(limited)]), "/limited", "post");
-    expect(Object.keys(operation.responses)).toEqual(["200", "404", "429", "500"]);
+    expect(Object.keys(operation.responses)).toEqual(["200", "403", "404", "429", "500"]);
     expect(responseSchema(operation, "429")).toEqual(errorSchema("rate_limited"));
     expect(operation.responses["429"]?.description).toBe("Too many requests.");
     expect(operation.responses["429"]?.headers?.["retry-after"]).toEqual({

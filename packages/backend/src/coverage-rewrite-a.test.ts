@@ -252,6 +252,7 @@ describe("coverage rewrite body and cors", () => {
       "x-key",
       "x-csrf-token",
       "idempotency-key",
+      "x-kamski-transport",
     ]);
     const corsEp = defineEndpoint(
       {

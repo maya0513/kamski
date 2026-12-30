@@ -91,6 +91,7 @@ describe("createApiClient", () => {
     expect(calls[0]?.init.headers).toEqual({
       authorization: "Bearer token",
       "content-type": "application/json",
+      "x-kamski-transport": "fetch",
     });
   });
 
@@ -340,7 +341,7 @@ describe("createApiClient literal segments and error shapes", () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
       client = makeClient(routes, { fetch });
     await client.request("GET /api/health");
-    expect(calls[0]?.init.headers).toEqual({});
+    expect(calls[0]?.init.headers).toEqual({ "x-kamski-transport": "fetch" });
   });
 });
 

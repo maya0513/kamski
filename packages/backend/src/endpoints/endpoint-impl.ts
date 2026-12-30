@@ -10,11 +10,12 @@ export function defineEndpointImpl(options: RawEndpointOptions, handler: unknown
   if (typeof handler !== "function") {
     throw new TypeError(`${head.context} must declare a handler function`);
   }
-  const declared = assertOutputAndResponses(head.options, head.context);
+  const declared = assertOutputAndResponses(head.options, head.context, head.segments);
   const endpoint = {
     access: head.access,
     ...(declared.cors === undefined ? {} : { cors: declared.cors }),
     errors: declared.errors,
+    ...(declared.formResponse === undefined ? {} : { formResponse: declared.formResponse }),
     handler,
     ...(declared.idempotency === undefined ? {} : { idempotency: declared.idempotency }),
     input: head.input,
@@ -27,6 +28,7 @@ export function defineEndpointImpl(options: RawEndpointOptions, handler: unknown
     responseHeaders: declared.responseHeaders,
     segments: Object.freeze(head.segments),
     status: declared.status,
+    transport: declared.transport,
     ...(declared.webhook === undefined ? {} : { webhook: declared.webhook }),
   };
   return Object.freeze(brandEndpoint(endpoint)) as Endpoint;

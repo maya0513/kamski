@@ -275,7 +275,7 @@ export function backendSource(args: {
 }): string[] {
   if (args.endpointsFiles.length === 0) {
     return [
-      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] = [];",
+      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean; transport: string[] }[] = [];",
       "export const openApiDocument: Record<string, unknown> | null = null;",
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
@@ -294,13 +294,14 @@ export function backendSource(args: {
     "];",
     "const backendRoutes = createRouteEntries(discoveredEndpoints);",
     `assertNoEndpointConflicts(${JSON.stringify(patterns)}, backendRoutes);`,
-    "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] = discoveredEndpoints.map((found) => ({",
+    "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean; transport: string[] }[] = discoveredEndpoints.map((found) => ({",
     "  file: found.file,",
     "  method: found.endpoint.method,",
     "  path: found.endpoint.path,",
     "  rateLimitRejectsMissingIp: (found.endpoint.rateLimits ?? []).some(",
     '    (rateLimit) => rateLimit.key === "ip" && rateLimit.onMissingIp === "reject",',
     "  ),",
+    '  transport: [...(found.endpoint.transport ?? ["fetch"])],',
     "})).toSorted((a, b) => a.method.localeCompare(b.method) || a.path.localeCompare(b.path));",
     args.openapi === null
       ? "export const openApiDocument: Record<string, unknown> | null = null;"

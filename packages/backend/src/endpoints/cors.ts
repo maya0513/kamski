@@ -1,6 +1,7 @@
 import type { Endpoint } from "./endpoint.ts";
 import { headerFieldNames } from "./declaration-checks-headers.ts";
 import { json } from "./json.ts";
+import { transportOf } from "./transport-declaration.ts";
 import type { RouteEntry } from "./route-entry.ts";
 
 const SAFELISTED_REQUEST_HEADERS = new Set(["accept", "accept-language", "content-language"]);
@@ -95,6 +96,9 @@ export function derivedAllowHeaders(endpoint: Endpoint): string[] {
   }
   if (endpoint.idempotency !== undefined) {
     add("idempotency-key");
+  }
+  if (transportOf(endpoint).includes("fetch")) {
+    add("x-kamski-transport");
   }
   return derived;
 }

@@ -28,6 +28,8 @@ function declaration(overrides: Partial<EndpointDeclarationData> = {}): Endpoint
     rateLimits: [],
     responseHeaders: {},
     status: 200,
+    formResponse: null,
+    transport: ["fetch"],
     webhook: null,
     ...overrides,
   };
@@ -276,9 +278,11 @@ describe("expectedClientSource from declarations", () => {
       "/app/endpoints",
     );
     expect(source).toContain(
-      '{ key: "POST /api/orders", method: "POST", path: "/api/orders", idempotency: true, errorStatuses: [400,409,422] }',
+      '{ key: "POST /api/orders", method: "POST", path: "/api/orders", idempotency: true, transport: ["fetch"], errorStatuses: [400,409,422] }',
     );
-    expect(source).toContain('{ key: "GET /api/health", method: "GET", path: "/api/health" }');
+    expect(source).toContain(
+      '{ key: "GET /api/health", method: "GET", path: "/api/health", transport: ["fetch"] }',
+    );
   });
 
   it("marks signed webhook endpoints in the generated route data", () => {
@@ -297,7 +301,7 @@ describe("expectedClientSource from declarations", () => {
       "/app/endpoints",
     );
     expect(source).toContain(
-      '{ key: "POST /api/webhooks/payment", method: "POST", path: "/api/webhooks/payment", webhook: true }',
+      '{ key: "POST /api/webhooks/payment", method: "POST", path: "/api/webhooks/payment", webhook: true, transport: ["fetch"] }',
     );
   });
 
@@ -327,7 +331,7 @@ describe("expectedClientSource from declarations", () => {
       "/app/endpoints",
     );
     expect(source).toContain(
-      '{ key: "DELETE /api/me", method: "DELETE", path: "/api/me", cors: { credentials: true }, noContent: true, errorStatuses: [412], responseHeaders: [{"name":"etag","required":true}], errorHeaders: {"412":[{"name":"etag","required":true}]} },',
+      '{ key: "DELETE /api/me", method: "DELETE", path: "/api/me", cors: { credentials: true }, noContent: true, transport: ["fetch"], errorStatuses: [412], responseHeaders: [{"name":"etag","required":true}], errorHeaders: {"412":[{"name":"etag","required":true}]} },',
     );
   });
 });

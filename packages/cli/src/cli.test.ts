@@ -214,9 +214,9 @@ describe("cli build", () => {
     expect(await main(["build", await copyFixture("mini-full"), "--verbose"])).toBe(0);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("3 endpoint(s), 3 skipped route(s)"));
     expect(log).toHaveBeenCalledWith(expect.stringContaining("built "));
-    expect(log).toHaveBeenCalledWith("endpoint GET /api/health (health.ts)");
-    expect(log).toHaveBeenCalledWith("endpoint GET /api/me (me.ts)");
-    expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts)");
+    expect(log).toHaveBeenCalledWith("endpoint GET /api/health (health.ts) transport=fetch");
+    expect(log).toHaveBeenCalledWith("endpoint GET /api/me (me.ts) transport=fetch");
+    expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts) transport=fetch");
     expect(log).toHaveBeenCalledWith("skipped (rendered at request time): /users/[id]");
     expect(log).toHaveBeenCalledWith(
       "note [skipped-page] load for /old returned a redirect; redirects cannot be represented in static output, so the page was skipped",

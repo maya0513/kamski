@@ -1,6 +1,7 @@
 import type { RawOutput } from "@kamski-js/core";
 import type { RouteEntry } from "../endpoints/route-entry.ts";
 import { outputKindOf } from "../endpoints/declaration-state.ts";
+import { transportOf } from "../endpoints/transport-declaration.ts";
 import { addPart, responsesFromParts } from "./openapi-access.ts";
 import {
   applyCorsPreflightOperations,
@@ -83,6 +84,15 @@ function operationOf(
   const rateLimits = rateLimitExtension(endpoint);
   if (rateLimits !== undefined) {
     operation["x-kamski-rate-limits"] = rateLimits;
+  }
+  if (["DELETE", "PATCH", "POST", "PUT"].includes(endpoint.method)) {
+    operation["x-kamski-transport"] = [...transportOf(endpoint)];
+    if (endpoint.formResponse !== undefined) {
+      operation["x-kamski-form-response"] =
+        "redirect" in endpoint.formResponse
+          ? { redirect: endpoint.formResponse.redirect }
+          : { page: endpoint.formResponse.page };
+    }
   }
   if (parameters.length > 0) {
     operation.parameters = parameters;

@@ -101,6 +101,7 @@ function routeDataSource(declaration: EndpointDeclarationData): string {
   if (declaration.output.kind === "socket") {
     parts.push("socket: true");
   }
+  parts.push(`transport: ${JSON.stringify(declaration.transport)}`);
   const { fields, unavailable } = bodyFieldsOf(declaration);
   if (unavailable) {
     parts.push("formUnavailable: true");

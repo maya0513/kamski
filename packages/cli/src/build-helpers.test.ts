@@ -35,6 +35,8 @@ function discovery(
       rateLimits: [],
       responseHeaders: {},
       status: 200,
+      formResponse: null,
+      transport: ["fetch"],
       webhook: null,
       ...overrides,
     },
@@ -134,7 +136,7 @@ describe("assertIslandDefaultExports", () => {
 describe("backendSource", () => {
   it("produces the exact no-endpoints lines", () => {
     expect(backendSource({ endpointsFiles: [], openapi: null, pages: [] })).toEqual([
-      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] = [];",
+      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean; transport: string[] }[] = [];",
       "export const openApiDocument: Record<string, unknown> | null = null;",
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
@@ -231,10 +233,10 @@ describe("writeClientModule", () => {
     });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
-      '{ key: "POST /api/upload", method: "POST", path: "/api/upload", multipart: true }',
+      '{ key: "POST /api/upload", method: "POST", path: "/api/upload", multipart: true, transport: ["fetch"] }',
     );
     expect(source).toContain(
-      '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true }',
+      '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true, transport: ["fetch"] }',
     );
   });
 });
@@ -283,7 +285,7 @@ describe("writeClientModule route data", () => {
     });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
-      '{ key: "POST /api/custom", method: "POST", path: "/api/custom", formUnavailable: true }',
+      '{ key: "POST /api/custom", method: "POST", path: "/api/custom", transport: ["fetch"], formUnavailable: true }',
     );
   });
 });

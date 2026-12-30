@@ -60,7 +60,8 @@ export function declarationState(endpoint: Endpoint): DeclarationState {
   }
   const body = endpoint.input?.body;
   const formBody =
-    endpoint.webhook?.contentType === "application/x-www-form-urlencoded" &&
+    (endpoint.webhook?.contentType === "application/x-www-form-urlencoded" ||
+      (endpoint.transport ?? []).includes("form")) &&
     body !== undefined &&
     !isMultipartBody(body);
   const state: DeclarationState = {

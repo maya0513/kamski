@@ -26,6 +26,12 @@ import { endpointDeclaration, type EndpointDeclarationData } from "./introspecti
 import { json } from "./json.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
 import { stampResponse, validatedInput } from "./dispatch-input.ts";
+import {
+  formDocumentResponse,
+  htmlErrorResponse,
+  isFormNavigation,
+  transportRefusal,
+} from "./transport.ts";
 
 export type { RouteEntry } from "./route-entry.ts";
 export { defineRoute, routeEntries } from "../routing/route-table.ts";
@@ -115,7 +121,11 @@ async function dispatchInternal<Ctx>(
     response = await routeResponse(matched, request, state);
   } catch (error) {
     notifyDispatchError(state, error);
-    response = json(500, { error: "internal_error" });
+    const match = matched.find((candidate) => candidate.entry.method === request.method);
+    response =
+      match !== undefined && isFormNavigation(match.entry.endpoint, request)
+        ? htmlErrorResponse(500, "The submission could not be completed.")
+        : json(500, { error: "internal_error" });
   }
   const stamped = stampResponse(response, request, state, matched);
   if (state.hooks !== undefined && state.snapshot !== null) {
@@ -201,6 +211,22 @@ async function endpointResponse<Ctx>(
   if (forgedAccess(endpoint, entry)) {
     return json(403, { error: "forbidden" });
   }
+  const gate = transportRefusal(endpoint, request);
+  if (gate.response !== null) {
+    return gate.response;
+  }
+  const response = await acceptedEndpointResponse(match, request, state, gate.formNavigation);
+  return gate.formNavigation ? formDocumentResponse(endpoint, params, response) : response;
+}
+
+async function acceptedEndpointResponse<Ctx>(
+  match: MatchedEntry,
+  request: Request,
+  state: DispatchState<Ctx>,
+  formNavigation: boolean,
+): Promise<Response> {
+  const { entry, params } = match;
+  const { endpoint } = entry;
   const corsRefused = corsActualRefusal(endpoint, request);
   if (corsRefused !== null) {
     return corsRefused;
@@ -249,12 +275,19 @@ async function endpointResponse<Ctx>(
     body !== undefined &&
     bodyBytes !== null &&
     bodyBytes.length > 0 &&
-    !bodyMediaTypeAccepted(body, request) &&
+    !bodyMediaTypeAccepted(body, request, formNavigation) &&
     endpoint.webhook === undefined
   ) {
     return json(415, { error: "unsupported_media_type" });
   }
-  const input = await validatedInput(endpoint, params, request, bodyBytes, state.maxBodyBytes);
+  const input = await validatedInput(
+    endpoint,
+    params,
+    request,
+    bodyBytes,
+    state.maxBodyBytes,
+    formNavigation,
+  );
   if ("response" in input) {
     return input.response;
   }

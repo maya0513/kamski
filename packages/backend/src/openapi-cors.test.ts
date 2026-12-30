@@ -74,14 +74,18 @@ describe("openapi cors", () => {
       getOperation = operationOf(document, "/api/products", "get"),
       postOperation = operationOf(document, "/api/products", "post");
     expect(getOperation["x-kamski-cors"]).toEqual({
-      allowHeaders: [],
+      allowHeaders: ["x-kamski-transport"],
       allowMethods: ["GET", "POST"],
       credentials: true,
       exposeHeaders: ["x-total-count"],
       maxAge: 600,
       origins: [PARTNER],
     });
-    expect(postOperation["x-kamski-cors"]?.allowHeaders).toEqual(["content-type", "x-api-key"]);
+    expect(postOperation["x-kamski-cors"]?.allowHeaders).toEqual([
+      "content-type",
+      "x-api-key",
+      "x-kamski-transport",
+    ]);
     expect(
       getOperation.responses?.["200"]?.headers?.["access-control-allow-origin"]?.required,
     ).toBe(false);
@@ -142,7 +146,7 @@ describe("openapi cors", () => {
     expect(optionsOperation.responses?.["403"]).toBeDefined();
     expect(optionsOperation["x-kamski-cors-preflight"]).toEqual([
       {
-        allowHeaders: [],
+        allowHeaders: ["x-kamski-transport"],
         allowMethods: ["GET"],
         credentials: true,
         exposeHeaders: ["x-total-count"],
@@ -151,7 +155,7 @@ describe("openapi cors", () => {
         origins: [PARTNER],
       },
       {
-        allowHeaders: ["content-type", "x-api-key"],
+        allowHeaders: ["content-type", "x-api-key", "x-kamski-transport"],
         allowMethods: ["POST"],
         credentials: false,
         method: "POST",

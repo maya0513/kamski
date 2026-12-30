@@ -86,6 +86,7 @@ describe("cors preflight responses", () => {
     expect(response.status).toBe(204);
     expect(Object.fromEntries(response.headers)).toEqual({
       "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "x-kamski-transport",
       "access-control-allow-methods": "GET",
       "access-control-allow-origin": PARTNER,
       "access-control-max-age": "600",
@@ -116,7 +117,9 @@ describe("cors preflight responses", () => {
       }),
     );
     expect(allowed.status).toBe(204);
-    expect(allowed.headers.get("access-control-allow-headers")).toBe("x-allowed");
+    expect(allowed.headers.get("access-control-allow-headers")).toBe(
+      "x-allowed, x-kamski-transport",
+    );
   });
 
   it("ignores empty entries in the requested headers list", () => {

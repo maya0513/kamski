@@ -170,8 +170,15 @@ function emptyFileOmitted(
   });
 }
 
-export function bodyMediaTypeAccepted(body: InputSpec["body"], request: Request): boolean {
+export function bodyMediaTypeAccepted(
+  body: InputSpec["body"],
+  request: Request,
+  formNavigation = false,
+): boolean {
   const essence = mediaEssence(request.headers.get("content-type"));
+  if (formNavigation) {
+    return essence === "multipart/form-data" || essence === "application/x-www-form-urlencoded";
+  }
   if (isMultipartBody(body)) {
     return essence === "multipart/form-data";
   }
@@ -185,21 +192,42 @@ export async function parseBodyBytes(
   body: InputSpec["body"],
   bytes: Uint8Array,
   request: Request,
-  options: { arrayKeys: ReadonlySet<string>; maxBodyBytes: number },
+  options: { arrayKeys: ReadonlySet<string>; formNavigation?: boolean; maxBodyBytes: number },
 ): Promise<BodyOutcome> {
   if (body === undefined) {
     return { issues: [], response: null, value: undefined };
   }
-  if (!bodyMediaTypeAccepted(body, request)) {
+  if (!bodyMediaTypeAccepted(body, request, options.formNavigation === true)) {
     if (bytes.length === 0 && !isMultipartBody(body)) {
       return parseJsonBody(body as never, bytes, options.maxBodyBytes);
     }
     return responseOutcome(json(415, { error: "unsupported_media_type" }));
   }
+  if (options.formNavigation === true) {
+    return parseFormBody(body, bytes, request, options);
+  }
   if (isMultipartBody(body)) {
     return parseMultipart(body.schema, bytes, request, options);
   }
   return parseJsonBody(body as never, bytes, options.maxBodyBytes);
+}
+
+async function parseFormBody(
+  body: NonNullable<InputSpec["body"]>,
+  bytes: Uint8Array,
+  request: Request,
+  options: { arrayKeys: ReadonlySet<string>; maxBodyBytes: number },
+): Promise<BodyOutcome> {
+  const schema = (isMultipartBody(body) ? body.schema : body) as Schema<unknown>;
+  if (mediaEssence(request.headers.get("content-type")) === "multipart/form-data") {
+    return parseMultipart(schema, bytes, request, options);
+  }
+  const text = new TextDecoder().decode(bytes);
+  if (decodedTooLarge(text, options.maxBodyBytes)) {
+    return responseOutcome(json(413, { error: "payload_too_large" }));
+  }
+  const entries = [...new URLSearchParams(text).entries()];
+  return validateBody(schema, formRecord(entries, options.arrayKeys));
 }
 
 export async function readBodyValue(

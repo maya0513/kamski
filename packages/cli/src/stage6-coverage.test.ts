@@ -241,6 +241,8 @@ describe("stage 6 build branches", () => {
             rateLimits: [],
             responseHeaders: {},
             status: 101,
+            formResponse: null,
+            transport: ["fetch"],
             webhook: null,
           },
         },

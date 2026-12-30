@@ -19,6 +19,8 @@ function declaration(overrides: Partial<EndpointDeclarationData> = {}): Endpoint
     rateLimits: [],
     responseHeaders: {},
     status: 200,
+    formResponse: null,
+    transport: ["fetch"],
     webhook: null,
     ...overrides,
   };
@@ -140,7 +142,9 @@ describe("clientModuleSource", () => {
     expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
     expect(source).toContain('"GET /api/health": typeof endpoint0;');
     expect(source).toContain('"POST /api/echo": typeof endpoint1;');
-    expect(source).toContain('{ key: "POST /api/echo", method: "POST", path: "/api/echo" },');
+    expect(source).toContain(
+      '{ key: "POST /api/echo", method: "POST", path: "/api/echo", transport: ["fetch"] },',
+    );
     expect(source).toContain(
       "export type Headers = { [K in keyof EndpointMap]: ApiCallHeaders<EndpointMap[K]> };",
     );
@@ -171,7 +175,7 @@ describe("clientModuleSource", () => {
       ],
     });
     expect(source).toContain(
-      '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true },',
+      '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true, transport: ["fetch"] },',
     );
   });
 
@@ -196,7 +200,7 @@ describe("clientModuleSource", () => {
       ],
     });
     expect(source).toContain(
-      '{ key: "POST /api/login", method: "POST", path: "/api/login", errorStatuses: [401,429], rawErrorStatuses: [429] },',
+      '{ key: "POST /api/login", method: "POST", path: "/api/login", transport: ["fetch"], errorStatuses: [401,429], rawErrorStatuses: [429] },',
     );
   });
 });
@@ -224,7 +228,7 @@ describe("clientModuleSource route data", () => {
       ],
     });
     expect(source).toContain(
-      '{ key: "DELETE /api/records/[id]", method: "DELETE", path: "/api/records/[id]", noContent: true, errorStatuses: [412], responseHeaders: [{"name":"etag","required":true}], errorHeaders: {"412":[{"name":"etag","required":true}]} },',
+      '{ key: "DELETE /api/records/[id]", method: "DELETE", path: "/api/records/[id]", noContent: true, transport: ["fetch"], errorStatuses: [412], responseHeaders: [{"name":"etag","required":true}], errorHeaders: {"412":[{"name":"etag","required":true}]} },',
     );
   });
 
@@ -269,7 +273,7 @@ describe("clientModuleSource route data", () => {
         "",
         "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
         "  return createApiClient<EndpointMap>([",
-        '    { key: "GET /api/health", method: "GET", path: "/api/health" },',
+        '    { key: "GET /api/health", method: "GET", path: "/api/health", transport: ["fetch"] },',
         "  ], options);",
         "}",
         "",

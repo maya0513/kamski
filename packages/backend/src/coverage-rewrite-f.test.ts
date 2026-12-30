@@ -61,6 +61,7 @@ describe("coverage rewrite final branches", () => {
           ],
         } as never,
         "GET /x",
+        [],
       ),
     ).toBeDefined();
     const messages = socket({ receive: v.object({ n: v.number() }), send: v.null() });

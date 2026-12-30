@@ -27,6 +27,7 @@ export async function validatedInput(
   request: Request,
   bodyBytes: Uint8Array | null,
   maxBodyBytes: number,
+  formNavigation = false,
 ): Promise<{ response: Response } | { value: ValidatedInput }> {
   const issues: Issue[] = [];
   const value: ValidatedInput = { headers: {}, params: {}, query: {} };
@@ -59,6 +60,7 @@ export async function validatedInput(
       endpoint.webhook === undefined
         ? await parseBodyBytes(body, bodyBytes, request, {
             arrayKeys,
+            formNavigation,
             maxBodyBytes,
           })
         : parseWebhookBytes(body as never, bodyBytes, request, {

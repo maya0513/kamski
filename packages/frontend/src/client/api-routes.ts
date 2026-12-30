@@ -28,6 +28,7 @@ export interface ApiRouteData {
   responseHeaders?: ApiHeaderDeclaration[] | undefined;
   socket?: boolean | undefined;
   sse?: boolean | undefined;
+  transport?: readonly string[] | undefined;
   webhook?: boolean | undefined;
 }
 
@@ -45,6 +46,7 @@ export interface EndpointDeclarationData {
   output: { kind: string };
   path: string;
   responseHeaders: Record<string, { required: boolean }>;
+  transport?: readonly string[] | undefined;
   webhook: unknown;
 }
 
@@ -133,6 +135,9 @@ function applyRouteFlags(route: ApiRouteData, declaration: EndpointDeclarationDa
   }
   if (declaration.cors !== null) {
     route.cors = { credentials: declaration.cors.credentials };
+  }
+  if (declaration.transport !== undefined) {
+    route.transport = [...declaration.transport];
   }
 }
 

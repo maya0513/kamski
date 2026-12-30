@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BuildResult } from "./build.ts";
+import type { EndpointListEntry } from "./build-helpers.ts";
 import { analyzeBundle, measureFile } from "./bundle-report.ts";
 
 export interface NoteSummary {
@@ -91,7 +92,7 @@ export interface BuildReport {
     server: BundleMeasure | null;
     workers: BundleMeasure | null;
   };
-  endpoints: { file: string; method: string; path: string }[];
+  endpoints: EndpointListEntry[];
   feedPaths: string[];
   notes: NoteSummary;
   pages: number;
@@ -163,7 +164,9 @@ export function formatBuildReport(report: BuildReport, verbose: boolean): string
       lines.push(`built ${file}`);
     }
     for (const endpoint of report.endpoints) {
-      lines.push(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})`);
+      const transport =
+        endpoint.transport === undefined ? "" : ` transport=${endpoint.transport.join(",")}`;
+      lines.push(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})${transport}`);
     }
     for (const skipped of report.skipped) {
       lines.push(`skipped (rendered at request time): ${skipped}`);

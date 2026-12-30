@@ -24,6 +24,8 @@ import {
 } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import type {
+  EndpointTransport,
+  FormResponseDeclaration,
   IdempotencyDeclaration,
   InputSpec,
   Method,
@@ -116,6 +118,7 @@ export interface Endpoint<Ctx = unknown, Types extends EndpointTypes = EndpointT
   readonly access: EndpointAccess;
   readonly cors?: NormalizedCorsDeclaration | undefined;
   readonly errors: Record<number, NormalizedDeclaredResponse>;
+  readonly formResponse?: FormResponseDeclaration | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly handler: (...args: any[]) => any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -129,6 +132,7 @@ export interface Endpoint<Ctx = unknown, Types extends EndpointTypes = EndpointT
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly segments: readonly Segment[];
   readonly status: number;
+  readonly transport: readonly EndpointTransport[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly webhook?: WebhookDeclaration<any> | undefined;
 }

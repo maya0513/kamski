@@ -306,6 +306,7 @@ describe("createApiClient declared input headers", () => {
     expect(calls[0]?.init.headers).toEqual({
       "x-base": "1",
       "x-count": "3",
+      "x-kamski-transport": "fetch",
       "x-token": "abc",
     });
   });

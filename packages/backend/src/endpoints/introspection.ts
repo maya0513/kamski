@@ -8,6 +8,7 @@ import {
 import type { SchemaDescription } from "@kamski-js/validation";
 import type { Endpoint } from "./endpoint.ts";
 import { outputKindOf } from "./declaration-state.ts";
+import { transportOf } from "./transport-declaration.ts";
 import type { RouteEntry } from "./route-entry.ts";
 
 export type StoreDeclarationData = { kind: "ctx" } | { kind: "store"; scope: string };
@@ -27,6 +28,7 @@ export interface EndpointDeclarationData {
     origins: string[];
   } | null;
   errors: { description: unknown; headers: unknown; status: number }[];
+  formResponse: { page: string } | { redirect: string } | null;
   idempotency: {
     maxStoredResponseBytes: number;
     principal: "custom";
@@ -53,6 +55,7 @@ export interface EndpointDeclarationData {
   }[];
   responseHeaders: Record<string, { description?: string; required: boolean }>;
   status: number;
+  transport: string[];
   webhook: {
     contentType: string;
     signatureHeader: string;
@@ -170,6 +173,12 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
             maxAge: endpoint.cors.maxAge ?? null,
             origins: [...endpoint.cors.origins],
           },
+    formResponse:
+      endpoint.formResponse === undefined
+        ? null
+        : "redirect" in endpoint.formResponse
+          ? { redirect: endpoint.formResponse.redirect }
+          : { page: endpoint.formResponse.page },
     errors: Object.entries(endpoint.errors ?? {})
       .map(([status, declared]) => ({
         description:
@@ -212,6 +221,7 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
       { description?: string; required: boolean }
     >,
     status: endpoint.status,
+    transport: [...transportOf(endpoint)],
     webhook:
       endpoint.webhook === undefined
         ? null

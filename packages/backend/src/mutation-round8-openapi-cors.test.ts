@@ -94,7 +94,7 @@ describe("cors decoration", () => {
     });
     expect(operation).toEqual({
       "x-kamski-cors": {
-        allowHeaders: [],
+        allowHeaders: ["x-kamski-transport"],
         allowMethods: ["GET"],
         credentials: true,
         exposeHeaders: ["x-total-count"],
@@ -331,7 +331,7 @@ describe("cors preflight operation", () => {
       },
       "x-kamski-cors-preflight": [
         {
-          allowHeaders: [],
+          allowHeaders: ["x-kamski-transport"],
           allowMethods: ["GET"],
           credentials: true,
           exposeHeaders: ["x-total-count"],
@@ -340,7 +340,7 @@ describe("cors preflight operation", () => {
           origins: ["https://partner.example"],
         },
         {
-          allowHeaders: [],
+          allowHeaders: ["x-kamski-transport"],
           allowMethods: ["POST"],
           credentials: false,
           method: "POST",

@@ -3,6 +3,7 @@ import type { Endpoint } from "../endpoints/endpoint.ts";
 import type { Requirement } from "../endpoints/endpoint-options.ts";
 import type { RouteEntry } from "../endpoints/route-entry.ts";
 import { outputKindOf } from "../endpoints/declaration-state.ts";
+import { transportOf } from "../endpoints/transport-declaration.ts";
 import {
   addPart,
   statusDescription,
@@ -239,6 +240,22 @@ export function frameworkParts(entry: RouteEntry, parts: Parts): void {
       description: "Unsupported media type",
       schema: errorBodySchema("unsupported_media_type"),
     });
+  }
+  const transport = transportOf(endpoint);
+  if (["DELETE", "PATCH", "POST", "PUT"].includes(endpoint.method) && transport.length === 1) {
+    if (transport[0] === "form") {
+      addPart(parts, 403, {
+        contentType: "application/json",
+        description: "Transport not accepted",
+        schema: errorBodySchema("transport_not_accepted"),
+      });
+    } else {
+      addPart(parts, 403, {
+        contentType: "text/html",
+        description: "Native form submission not accepted",
+        schema: { type: "string" },
+      });
+    }
   }
   addPart(parts, 404, {
     contentType: "application/json",

@@ -76,6 +76,11 @@ function assertRequestable(key: string, route: ApiRouteData): void {
   if (route.socket === true) {
     throw new Error(`endpoint ${key} is a socket endpoint: use socket() instead of request()`);
   }
+  if (route.transport !== undefined && !route.transport.includes("fetch")) {
+    throw new Error(
+      `endpoint ${key} does not accept the fetch transport: submit it as a native form instead of request()`,
+    );
+  }
 }
 
 function baseHeaders(
@@ -182,6 +187,7 @@ export async function requestEndpoint(
   const url = buildUrl(state.options.baseUrl, route.path, input),
     headers = baseHeaders(state.options, input),
     isCrossOrigin = crossOrigin(state.options.baseUrl);
+  headers["x-kamski-transport"] = "fetch";
   applyCsrfHeader(headers, state.options, isCrossOrigin);
   applyIdempotencyHeader({ headers, input, key, route });
   const body = requestBody(headers, route, input),

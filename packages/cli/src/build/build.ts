@@ -8,6 +8,7 @@ import {
   assertNoPublicRuntimeCollisions,
   assertRequiredAssets,
   copyPublicFiles,
+  type BuildResult,
   openapiArg,
   partitionRendered,
   scanFiles,
@@ -32,16 +33,7 @@ import { prepareWorkersVariants } from "./workers-variants.ts";
 import { prepareWorkDir } from "../server/cloudflare-files.ts";
 import { buildOutputs } from "./build-output-phase.ts";
 
-export interface BuildResult {
-  endpoints: { file: string; method: string; path: string; rateLimitRejectsMissingIp?: boolean }[];
-  feedPaths: string[];
-  notes: string[];
-  outDir: string;
-  pages: number;
-  pluginPaths: string[];
-  skipped: string[];
-  written: string[];
-}
+export type { BuildResult } from "./build-helpers.ts";
 
 export interface ServerEntryLike {
   endpointList: BuildResult["endpoints"];

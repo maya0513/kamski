@@ -39,7 +39,7 @@ describe("endpoint declaration", () => {
     expect(() =>
       assertDeclaration({ auth: "public", extra: 1, method: "GET", path: "/x" }),
     ).toThrow(
-      'endpoint GET /x declares an unknown field "extra": known fields are auth, cors, errors, idempotency, input, method, output, path, rateLimits, responseHeaders, status, webhook',
+      'endpoint GET /x declares an unknown field "extra": known fields are auth, cors, errors, formResponse, idempotency, input, method, output, path, rateLimits, responseHeaders, status, transport, webhook',
     );
     expect(() =>
       assertDeclaration({ auth: "public", input: "no", method: "GET", path: "/x" }),
@@ -102,6 +102,7 @@ describe("endpoint declaration", () => {
         rateLimits: [{ key: "ip", limit: 5, onMissingIp: "reject", store, windowSeconds: 60 }],
       } as never,
       "endpoint POST /x",
+      [],
     );
     expect(result.rateLimits?.[0]?.sessionIndex).toBe(0);
     const other = {
@@ -117,6 +118,7 @@ describe("endpoint declaration", () => {
         rateLimits: [{ key: "ip", limit: 5, onMissingIp: "reject", store, windowSeconds: 60 }],
       } as never,
       "endpoint POST /second",
+      [],
     );
     expect(second.rateLimits?.[0]?.sessionIndex).toBe(1);
     expect(() =>
@@ -129,6 +131,7 @@ describe("endpoint declaration", () => {
           rateLimits: [{ key: "ip", limit: 5, onMissingIp: "reject", store, windowSeconds: 60 }],
         } as never,
         "endpoint GET /events",
+        [],
       ),
     ).toThrow(
       "endpoint GET /events declares rateLimits beside sse events: a stream cannot answer a rate limit denial after it opens",

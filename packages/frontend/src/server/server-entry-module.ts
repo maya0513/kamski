@@ -12,6 +12,7 @@ export interface EndpointSummary {
   method: string;
   path: string;
   rateLimitRejectsMissingIp?: boolean | undefined;
+  transport?: readonly string[] | undefined;
 }
 
 export interface ServerEntryModule extends RuntimeEntry {

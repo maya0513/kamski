@@ -177,13 +177,13 @@ describe("output and response declaration subjects", () => {
   it("refuses a body output on HEAD and names streamed outputs by their own rule", () => {
     const sseOutput = sse({ tick: v.string() }),
       socketOutput = socket({ receive: v.string(), send: v.string() });
-    expect(() => assertOutputAndResponses(headOptions(okOutput), CTX)).toThrow(
+    expect(() => assertOutputAndResponses(headOptions(okOutput), CTX, [])).toThrow(
       `${CTX} declares a body output on HEAD: a HEAD response carries no body, so declare output: noContent() and put the metadata in responseHeaders`,
     );
-    expect(() => assertOutputAndResponses(headOptions(sseOutput), CTX)).toThrow(
+    expect(() => assertOutputAndResponses(headOptions(sseOutput), CTX, [])).toThrow(
       "declares sse events: sse endpoints must use GET",
     );
-    expect(() => assertOutputAndResponses(headOptions(socketOutput), CTX)).toThrow(
+    expect(() => assertOutputAndResponses(headOptions(socketOutput), CTX, [])).toThrow(
       'declares a socket output with method HEAD: a socket endpoint declares method "GET"',
     );
   });
@@ -199,6 +199,7 @@ describe("output and response declaration subjects", () => {
           path: "/x",
         } as never,
         CTX,
+        [],
       ),
     ).toThrow(`${CTX} declares error responses with status 299`);
     expect(() =>
@@ -211,6 +212,7 @@ describe("output and response declaration subjects", () => {
           responseHeaders: { "content-type": "Owned" },
         } as never,
         CTX,
+        [],
       ),
     ).toThrow(`${CTX} declares responseHeaders with the header "content-type"`);
   });

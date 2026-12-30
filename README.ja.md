@@ -60,7 +60,7 @@ function Counter(props: { initial: number }) {
 export default defineIsland(Counter, { trigger: "load" });
 ```
 
-mutation には JavaScript が必要です。生成フォームとアイランドは生成クライアントを使ってブラウザからエンドポイントを呼びます。JavaScript が無効でも静的ページとサーバー描画ページは読め、通常のリンク遷移もできますが、サインインや生成フォームの送信など状態を変更する操作は実行されません。生成フォームの属性は `<form {...formControls.attrs} ref={formRef}>` のように form 要素へ spread してください（path params のあるエンドポイントでは `attrs(params)`）。hydration 前や JavaScript 無効時の送信は、フィールド値を URL に載せる代わりにエンドポイントへ POST され、JSON エンドポイントは `415` を返して mutation は実行されません。JavaScript 無しで mutation を受け付けなければならないアプリは、その経路を生成フォームとアイランドの仕組みの外で自ら宣言します。
+mutation には既定で JavaScript が必要です。生成フォームとアイランドは生成クライアントを使ってブラウザからエンドポイントを呼び、状態変更エンドポイントは宣言が無い限りその fetch transport のみを受理します。JavaScript が無効でも静的ページとサーバー描画ページは読め、通常のリンク遷移もできますが、サインインや生成フォームの送信など状態を変更する操作は実行されません。生成フォームの属性は `<form {...formControls.attrs} ref={formRef}>` のように form 要素へ spread してください（path params のあるエンドポイントでは `attrs(params)`）。hydration 前や JavaScript 無効時の送信は、フィールド値を URL に載せる代わりにエンドポイントへ POST され、エンドポイントはハンドラ実行前に HTML エラーで拒否して mutation は実行されません。JavaScript 無しで mutation を受理するエンドポイントは `transport: ["fetch", "form"]`（または `["form"]` のみ）と、ドキュメント遷移への応答 `formResponse: { redirect: "/thanks" }` または `formResponse: { page: "<!doctype html>..." }` を宣言します。応答宣言のない form 受理はビルドエラーです。宣言したエンドポイントへのネイティブ form 送信は、フォームフィールドを body として同じハンドラを実行し、成功時は宣言したリダイレクト先またはページを、失敗時は HTML エラーを返します。生成クライアントの multipart 送信は fetch transport のままで、ネイティブ form と混同されません。ビルドレポートと OpenAPI ドキュメントには各エンドポイントの transport が載ります。
 
 ## エンドポイント
 

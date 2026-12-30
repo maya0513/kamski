@@ -12,6 +12,8 @@ import { v } from "@kamski-js/validation";
 import { isSchema, type EndpointAccess } from "./endpoint.ts";
 import type {
   EndpointOptions,
+  EndpointTransport,
+  FormResponseDeclaration,
   IdempotencyDeclaration,
   InputSpec,
   Method,
@@ -47,6 +49,7 @@ import {
   assertWebhookPlacement,
   declaredCorsOf,
 } from "./endpoint-placement.ts";
+import { assertTransportDeclaration } from "./transport-declaration.ts";
 
 export type RawEndpointOptions = Omit<EndpointOptions, "errors" | "status"> & {
   errors?: Record<number, unknown> | undefined;
@@ -58,6 +61,7 @@ const OPTION_FIELDS = [
   "auth",
   "cors",
   "errors",
+  "formResponse",
   "idempotency",
   "input",
   "method",
@@ -66,6 +70,7 @@ const OPTION_FIELDS = [
   "rateLimits",
   "responseHeaders",
   "status",
+  "transport",
   "webhook",
 ];
 
@@ -219,7 +224,8 @@ function assertBodyDeclaration(
   const formWebhook =
     typeof webhook?.contentType === "string" &&
     webhook.contentType.trim().toLowerCase() === "application/x-www-form-urlencoded";
-  if (!formWebhook) {
+  const formTransport = Array.isArray(options.transport) && options.transport.includes("form");
+  if (!formWebhook && !formTransport) {
     assertNoCoerce(description, context, "a JSON body");
   }
   assertNoFile(description, context, "body");
@@ -228,16 +234,19 @@ function assertBodyDeclaration(
 export interface OutputDeclarationResult {
   cors: NormalizedCorsDeclaration | undefined;
   errors: Record<number, NormalizedDeclaredResponse>;
+  formResponse: FormResponseDeclaration | undefined;
   idempotency: IdempotencyDeclaration | undefined;
   rateLimits: RuntimeRateLimit[] | undefined;
   responseHeaders: NormalizedResponseHeaders;
   status: number;
+  transport: readonly EndpointTransport[];
   webhook: WebhookDeclaration | undefined;
 }
 
 export function assertOutputAndResponses(
   options: RawEndpointOptions,
   context: string,
+  segments: readonly Segment[],
 ): OutputDeclarationResult {
   const output: unknown = options.output;
   if (!isOutputDeclaration(output)) {
@@ -282,7 +291,24 @@ export function assertOutputAndResponses(
     declaredWebhook: webhook,
     options,
   });
-  return { cors, errors, idempotency, rateLimits, responseHeaders, status, webhook };
+  const { formResponse, transport } = assertTransportDeclaration({
+    context,
+    declaredIdempotency: idempotency,
+    declaredWebhook: webhook,
+    options,
+    segments,
+  });
+  return {
+    cors,
+    errors,
+    formResponse,
+    idempotency,
+    rateLimits,
+    responseHeaders,
+    status,
+    transport,
+    webhook,
+  };
 }
 
 function isOutputDeclaration(output: unknown): boolean {
