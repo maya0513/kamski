@@ -98,3 +98,57 @@ describe("delay rounding", () => {
     expect(effectiveDelayMs(1500, { maxDelayMs: 0, rounding: "ceil-to-seconds" })).toBe(2000);
   });
 });
+
+describe("job queue binding source", () => {
+  it("reads the cloudflare queue binding from the binding source, not the declared env", async () => {
+    const sent: unknown[] = [];
+    const attached = attachJobQueue({
+      bindingSource: {
+        JOBS: {
+          send: async (body: unknown) => {
+            sent.push(body);
+          },
+        },
+        UNDECLARED: "raw",
+      },
+      ctx: { done: [] as string[] },
+      env: { DECLARED: "yes" },
+      jobs: tickJobs(),
+      runtime: "workers",
+    });
+    await attached.runtime?.queue.enqueue("tick", null, { id: "one" });
+    expect(sent).toEqual([{ id: "one", name: "tick", payload: null }]);
+  });
+
+  it("passes only the declared env to a custom producer while binding from the source", () => {
+    const seen: unknown[] = [];
+    const jobs = defineJobs({
+      jobs: { tick: { handler: () => {}, payload: v.null() } },
+      queue: {
+        workers: {
+          binding: "TASKS",
+          producer: (args) => {
+            seen.push({ binding: args.binding !== null, env: args.env });
+            return {
+              deadLetters: null,
+              delayPolicy: { maxDelayMs: 0, rounding: "exact" as const },
+              drain: null,
+              enqueue: async () => ({ effectiveDelayMs: 0, id: "x", kind: "enqueued" as const }),
+              enqueueOccurrence: null,
+              pendingCount: null,
+            };
+          },
+          transport: "custom",
+        },
+      },
+    });
+    createJobQueueRuntime({
+      bindingSource: { TASKS: { send: async () => {} }, UNDECLARED: "raw" },
+      ctx: async () => ({ done: [] }),
+      env: { DECLARED: "yes" },
+      jobs,
+      runtime: "workers",
+    });
+    expect(seen).toEqual([{ binding: true, env: { DECLARED: "yes" } }]);
+  });
+});

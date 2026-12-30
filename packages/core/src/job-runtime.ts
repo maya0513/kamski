@@ -19,6 +19,7 @@ export interface JobQueueRuntime<Payloads extends Record<string, unknown>> {
 
 function createProducer<Ctx, Payloads extends Record<string, unknown>>(
   args: {
+    bindingSource?: unknown;
     ctx(): Promise<Ctx> | Ctx;
     env: unknown;
     onError?: ((error: unknown, job: { name: string }) => void) | undefined;
@@ -38,10 +39,15 @@ function createProducer<Ctx, Payloads extends Record<string, unknown>>(
     }) as JobProducer<Payloads>;
   }
   if (transport.transport === "cloudflare") {
-    return createQueueProducer<Payloads>(queueBinding(args.env, transport.binding), jobs);
+    return createQueueProducer<Payloads>(
+      queueBinding(args.bindingSource ?? args.env, transport.binding),
+      jobs,
+    );
   }
   const binding: QueueBindingLike | null =
-    transport.binding === null ? null : queueBinding(args.env, transport.binding);
+    transport.binding === null
+      ? null
+      : queueBinding(args.bindingSource ?? args.env, transport.binding);
   const created = transport.producer({
     binding,
     ctx: async (): Promise<Ctx> => args.ctx(),
@@ -52,6 +58,7 @@ function createProducer<Ctx, Payloads extends Record<string, unknown>>(
 }
 
 export function createJobQueueRuntime<Ctx, Payloads extends Record<string, unknown>>(args: {
+  bindingSource?: unknown;
   ctx(): Promise<Ctx> | Ctx;
   env: unknown;
   jobs: AnyJobsDeclaration;
@@ -78,6 +85,7 @@ export function createJobQueueRuntime<Ctx, Payloads extends Record<string, unkno
 }
 
 export function attachJobQueue<Ctx, Payloads extends Record<string, unknown>>(args: {
+  bindingSource?: unknown;
   ctx: Ctx;
   ctxForJobs?(): Promise<Ctx> | Ctx;
   env: unknown;
@@ -97,6 +105,7 @@ export function attachJobQueue<Ctx, Payloads extends Record<string, unknown>>(ar
     );
   }
   const runtime = createJobQueueRuntime({
+    bindingSource: args.bindingSource,
     ctx: (): Promise<Ctx> | Ctx => (args.ctxForJobs === undefined ? args.ctx : args.ctxForJobs()),
     env: args.env,
     jobs: args.jobs,

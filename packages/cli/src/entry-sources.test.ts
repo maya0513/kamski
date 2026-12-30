@@ -170,6 +170,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
     expect(source).toContain("deepFreezePlain,");
     expect(source).toContain("const attached = attachJobQueue({");
+    expect(source).toContain("bindingSource: { ...((source.env ?? {})");
     expect(source).toContain("sharedCtx = deepFreezePlain(attached.ctx) as unknown as AppCtx;");
     expect(source).toContain("export async function drainJobs(): Promise<void> {");
     expect(source).toContain(
