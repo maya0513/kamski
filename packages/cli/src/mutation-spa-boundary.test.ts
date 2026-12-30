@@ -224,7 +224,9 @@ describe("generated source lines", () => {
     const imports = moduleImportLines({ modules: [mod], root: "/app", routesDir: "routes" });
     expect(imports[0]).toContain("import mdSrc0_en_US from");
     const record = modulesRecordLines([mod]);
-    expect(record.join("\n")).toContain('"/guide": markdownRoute(mdSrc0, "guide.md"),');
+    expect(record.join("\n")).toContain(
+      '"/guide": withMarkdownParams("/guide", markdownRoute(mdSrc0, "guide.md")),',
+    );
     const localized = modulesRecordLines([
       { ...mod, markdownI18n: { defaultLocale: "en-US", missingContent: "fallback" as const } },
     ]);

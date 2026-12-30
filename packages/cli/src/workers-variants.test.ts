@@ -106,7 +106,7 @@ describe("workers variants in buildApp", () => {
 
 async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null): Promise<string> {
   const app = await copyFixture("mini-workers");
-  await linkWorkspacePackages(app, ["frontend", "backend"]);
+  await linkWorkspacePackages(app, ["frontend", "backend", "validation"]);
   if (mutate !== null) {
     await mutate(app);
   }

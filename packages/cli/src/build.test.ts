@@ -170,7 +170,7 @@ describe("scanFiles and loadAppConfig", () => {
 
 async function checkFixture(fixture: string): Promise<string> {
   const app = await copyFixture(fixture);
-  await linkWorkspacePackages(app, ["frontend", "backend"]);
+  await linkWorkspacePackages(app, ["frontend", "backend", "validation"]);
   await buildApp(app);
   return generatedTypeErrors(app, [".kamski/entry-*.tsx"]);
 }

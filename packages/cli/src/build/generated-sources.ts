@@ -73,11 +73,11 @@ export function modulesRecordLines(modules: readonly PageModuleDescriptor[]): st
           )
           .join(", ");
         lines.push(
-          `  ${JSON.stringify(mod.key)}: localizedMarkdownRoute([${sources}], ${JSON.stringify(mod.markdownI18n)}),`,
+          `  ${JSON.stringify(mod.key)}: withMarkdownParams(${JSON.stringify(mod.key)}, localizedMarkdownRoute([${sources}], ${JSON.stringify(mod.markdownI18n)})),`,
         );
       } else {
         lines.push(
-          `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${index}, ${JSON.stringify(mod.file)}),`,
+          `  ${JSON.stringify(mod.key)}: withMarkdownParams(${JSON.stringify(mod.key)}, markdownRoute(mdSrc${index}, ${JSON.stringify(mod.file)})),`,
         );
       }
     } else {

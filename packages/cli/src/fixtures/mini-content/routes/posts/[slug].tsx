@@ -1,13 +1,15 @@
 import { definePage, notFound, type LoadContext } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 import { getCollection, getEntry, resolveReference } from "#kamski/content";
 
 export const page = definePage({
 render: "static",
+params: v.object({ slug: v.string() }),
 getStaticPaths() {
   return getCollection("posts").map((post) => ({ params: { slug: post.id } }));
 },
-load({ params }: LoadContext) {
-  const post = getEntry("posts", params.slug ?? "");
+load({ params }: LoadContext<unknown, string, { slug: string }>) {
+  const post = getEntry("posts", params.slug);
   if (post === undefined) {
     return notFound();
   }

@@ -192,7 +192,9 @@ describe("plugin dev server", () => {
       join(app, "routes/blog/[slug].tsx"),
       `
         import { definePage } from "@kamski-js/frontend";
+        import { v } from "@kamski-js/validation";
         export const page = definePage({
+          params: v.object({ slug: v.string() }),
           render: "static",
           getStaticPaths: () => [{ params: { slug: "hello" } }],
         });

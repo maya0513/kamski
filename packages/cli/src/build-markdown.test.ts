@@ -54,7 +54,7 @@ describe("buildApp markdown fixture", () => {
 
   it("type-checks the generated entries and route types", async () => {
     const app = await copyFixture("mini-markdown");
-    await linkWorkspacePackages(app, ["frontend", "backend"]);
+    await linkWorkspacePackages(app, ["frontend", "backend", "validation"]);
     await buildApp(app);
     const errors = await generatedTypeErrors(app, [".kamski/entry-*.tsx", ".kamski/types.d.ts"]);
     expect(errors).toBe("");

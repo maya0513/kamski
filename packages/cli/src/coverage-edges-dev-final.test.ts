@@ -245,8 +245,8 @@ describe("final dev edge branches 3", () => {
     await writeFile(
       join(throwing, "routes", "blog", "[slug].tsx"),
       [
-        'import { definePage } from "@kamski-js/frontend";',
-        "export const page = definePage({",
+        'import { definePage } from "@kamski-js/frontend";\nimport { v } from "@kamski-js/validation";',
+        "export const page = definePage({ params: v.object({ slug: v.string() }),",
         "  getStaticPaths() { throw new Error('paths boom'); },",
         '  render: "static",',
         "  load() { return {}; },",

@@ -1,7 +1,9 @@
 import { Image, definePage, notFound, type PageProps } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
+  params: v.object({ id: v.string() }),
   load: async ({ params }) => {
     const client = apiClient();
     try {

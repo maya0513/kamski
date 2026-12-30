@@ -1,13 +1,15 @@
 import { definePage } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
 render: "server",
 cache: { tags: ["numbers"], ttlSeconds: 60, varyQuery: ["q"] },
-load({ ctx, request }: { ctx: AppCtx; request: Request }) {
+searchParams: v.object({ q: v.default(v.string(), "") }),
+load({ ctx, searchParams }: { ctx: AppCtx; searchParams: { q: string } }) {
   ctx.counter.count += 1;
-  return { n: ctx.counter.count, q: new URL(request.url).searchParams.get("q") ?? "" };
+  return { n: ctx.counter.count, q: searchParams.q };
 },
 });
 

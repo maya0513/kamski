@@ -1,7 +1,9 @@
 import { definePage } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 
 export const page = definePage({
 render: "server",
+params: v.object({ id: v.string() }),
 load({ params }: { params: Record<string, string> }) {
   return params.id === "7" ? { name: "Ada" } : {};
 },

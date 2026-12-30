@@ -25,7 +25,6 @@ const serverFileEntryArgs = serverEntryArgs({
   pages: [{ pattern: "/", file: "index.tsx" }],
   serverFile: "/app/kamski.server.ts",
 });
-
 describe("serverEntrySource markdown pages", () => {
   it("imports markdown sources raw and synthesizes modules with markdownRoute", () => {
     const source = entryWith([
@@ -33,19 +32,22 @@ describe("serverEntrySource markdown pages", () => {
       { pattern: "/", file: "index.tsx" },
     ]);
     expect(source).toContain('import mdSrc0 from "/app/routes/guide.md?raw";');
-    expect(source).toContain('"/guide": markdownRoute(mdSrc0, "guide.md"),');
+    expect(source).toContain(
+      '"/guide": withMarkdownParams("/guide", markdownRoute(mdSrc0, "guide.md")),',
+    );
     expect(source).toContain('import * as mod1 from "/app/routes/index.tsx";');
     expect(source).toContain('"/": routeModule<AppCtx>(mod1),');
   });
   it("composes pages through composePage and passes slots and data to layouts", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0)",
+      "composePage(mod.default, { ...props, params, searchParams, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0)",
     );
-    expect(source).toContain("{ params, locale, pathname, slots: composed.slots, data: mod.data }");
+    expect(source).toContain(
+      "{ params, searchParams, locale, pathname, slots: composed.slots, data: mod.data }",
+    );
   });
 });
-
 describe("serverEntrySource runtime wiring", () => {
   it("exports a null middleware and the runtime functions without a middleware file", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
@@ -133,7 +135,6 @@ describe("serverEntrySource runtime wiring", () => {
     expect(source).toContain("export const middleware: Middleware | null = middlewareFn;");
   });
 });
-
 describe("serverEntrySource backend wiring", () => {
   it("emits a null executeBackend and an empty endpoint list without endpoints", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
@@ -186,7 +187,7 @@ describe("serverEntrySource load wiring", () => {
   it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "const value: unknown = await (mod.load as LoadFunction<unknown, string, Record<string, string | string[]>>)({ ctx: await ensureCtx(), locale, params, pathname: url.pathname, request, searchParams: url.searchParams });",
+      "const value: unknown = await (mod.load as LoadFunction<unknown, string, Record<string, unknown>>)({ ctx: await ensureCtx(), locale, params, pathname: url.pathname, request, searchParams });",
     );
     expect(source).toContain(
       "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx(), locale }));",

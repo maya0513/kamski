@@ -64,7 +64,7 @@ describe("buildApp content collections fixture", () => {
 
   it("type-checks the generated content module and its consumers", async () => {
     const app = await copyFixture("mini-content");
-    await linkWorkspacePackages(app, ["frontend", "backend"]);
+    await linkWorkspacePackages(app, ["frontend", "backend", "validation"]);
     await buildApp(app);
     const errors = await generatedTypeErrors(app, [
       ".kamski/entry-*.tsx",

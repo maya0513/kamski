@@ -2,7 +2,7 @@ function frameworkShimChunk0(): string {
   return `export * from "@kamski-js/frontend/internal";
 import { Component, Fragment, h, type ComponentChildren, type ComponentType } from "preact";
 import { Slot } from "@kamski-js/frontend";
-import { assertHealthDeclaration, assertJobsDeclaration, assertLifecycle, assertPageCacheStoreDeclaration, attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, normalizePageCache as normalizePageCacheImpl, renderFeedXml, renderPageStream, resolvePageCacheStore, resolveSite as resolveSiteImpl, type DispatchHooks, type FeedOutput, type HealthDeclaration, type Lifecycle, type Middleware, type PageCacheStore } from "@kamski-js/frontend/internal";
+import { assertHealthDeclaration, assertJobsDeclaration, assertLifecycle, assertPageCacheStoreDeclaration, assertPageInputDeclaration, attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, markdownParamsSchema, normalizePageCache as normalizePageCacheImpl, renderFeedXml, renderPageStream, resolvePageCacheStore, resolveSite as resolveSiteImpl, type DispatchHooks, type FeedOutput, type HealthDeclaration, type Lifecycle, type Middleware, type PageCacheStore } from "@kamski-js/frontend/internal";
 export { attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, resolvePageCacheStore };
 export async function renderPageResolved(node: ComponentChildren, options: { imageManifest?: unknown; islandInfo?: unknown } = {}): Promise<{ bodyHtml: string; islands: { id: number; name: string; props: string; src: string; trigger: string }[] }> {
   const iterator = renderPageStream(node as never, options as never)[Symbol.asyncIterator]();
@@ -47,8 +47,8 @@ export type { DispatchHooks, FeedOutput, HealthDeclaration, Lifecycle, Middlewar
 export interface NormalizedPageCache { tags: string[]; ttlMs: number; varyHeaders: string[]; varyQuery: string[] }
 export interface PageDeclarationSummary { cache?: boolean | undefined; hasLoad?: boolean; navigation?: string | undefined; prefetch?: string | undefined; render: string; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: string }
 export interface ExpandedPath { params: Record<string, string | string[]> | undefined; path: string }
-export type LoadFunction<Ctx, Locale, Params> = (context: { ctx: Ctx; locale: Locale; params: Params; pathname: string; request: Request; searchParams: URLSearchParams }) => unknown;
-export interface RouteModule<Ctx = unknown> { [key: string]: unknown; cache?: unknown | undefined; data?: unknown | undefined; default: ComponentType<never>; getStaticPaths: (context: { ctx: Ctx; locale: string }) => Promise<never> | never; load?: unknown | undefined; meta?: unknown | undefined; navigation?: string | undefined; prefetch?: string | undefined; render?: string | undefined; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: unknown }
+export type LoadFunction<Ctx, Locale, Params> = (context: { ctx: Ctx; locale: Locale; params: Params; pathname: string; request: Request; searchParams: Record<string, unknown> }) => unknown;
+export interface RouteModule<Ctx = unknown> { [key: string]: unknown; cache?: unknown | undefined; data?: unknown | undefined; default: ComponentType<never>; getStaticPaths: (context: { ctx: Ctx; locale: string }) => Promise<never> | never; load?: unknown | undefined; meta?: unknown | undefined; navigation?: string | undefined; params?: unknown | undefined; prefetch?: string | undefined; render?: string | undefined; searchParams?: unknown | undefined; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: unknown }
 export type RuntimeResult = Record<string, unknown>;
 export type RenderAllItem = Record<string, unknown>;
 export interface PageMessages { defaultLocale: string; messages: Record<string, Record<string, string>> }
@@ -57,7 +57,11 @@ export function pageMessageText(messages: PageMessages | undefined, locale: stri
   return messages?.messages[locale]?.[key] ?? (messages === undefined ? undefined : messages.messages[messages.defaultLocale]?.[key]) ?? standard[key] ?? key;
 }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
-const PAGE_FIELDS = ["render", "navigation", "prefetch", "load", "getStaticPaths", "cache", "streaming", "loading", "error", "notFound", "title", "meta", "data", "sitemap"];
+const PAGE_FIELDS = ["render", "navigation", "prefetch", "params", "searchParams", "load", "getStaticPaths", "cache", "streaming", "loading", "error", "notFound", "title", "meta", "data", "sitemap"];
+export function withMarkdownParams<Ctx>(pattern: string, mod: RouteModule<Ctx>): RouteModule<Ctx> {
+  const params = markdownParamsSchema(pattern);
+  return params === undefined ? mod : { ...mod, params };
+}
 export function routeModule<Ctx = unknown>(input: { default: ComponentType<never>; page?: object }): RouteModule<Ctx> {
   const record: unknown = input;
   if (!isRecord(record)) throw new TypeError("page declaration must be an object");
@@ -175,6 +179,7 @@ function frameworkShimChunk1(): string {
       }
     }
   }
+  assertPageInputDeclaration(pattern, record as never);
 }
 export function assertLayoutDeclaration(pattern: string, value: unknown): boolean {
   if (value === undefined) return false;
@@ -223,7 +228,7 @@ function validateTags(pattern: string, tags: readonly unknown[]): string[] {
 }
 function assertProps(pattern: string, props: unknown): Record<string, unknown> {
   if (!isRecord(props)) throw new TypeError(\`load for \${pattern} must return a props object, redirect(), notFound(), or withCacheTags()\`);
-  for (const key of ["params", "request", "kamskiLoadResult"]) if (Object.hasOwn(props, key)) throw new Error(\`load for \${pattern} must not return the reserved keys "params", "request", or "kamskiLoadResult" in props\`);
+  for (const key of ["params", "searchParams", "request", "kamskiLoadResult"]) if (Object.hasOwn(props, key)) throw new Error(\`load for \${pattern} must not return the reserved keys "params", "searchParams", "request", or "kamskiLoadResult" in props\`);
   return props;
 }
 export type LoadOutcome = { cacheTags: string[]; kind: "props"; props: Record<string, unknown> } | { kind: "redirect"; status: number; url: string } | { kind: "notfound" };

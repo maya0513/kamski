@@ -1,12 +1,14 @@
 import { definePage, AsyncBoundary } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 import Note from "../islands/Note.tsx";
 import { waitForGate } from "../server/gate.ts";
 
 export const page = definePage({
 render: "server",
 streaming: true,
-load({ searchParams }: { searchParams: URLSearchParams }) {
-  return { gated: searchParams.has("gate") };
+searchParams: v.object({ gate: v.optional(v.string()) }),
+load({ searchParams }: { searchParams: { gate?: string } }) {
+  return { gated: searchParams.gate !== undefined };
 },
 });
 

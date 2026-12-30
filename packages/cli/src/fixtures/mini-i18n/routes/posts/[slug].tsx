@@ -1,14 +1,16 @@
 import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
 import { getCollection, getEntry, resolveReference } from "#kamski/content";
 import type { Locale } from "#kamski/i18n";
 
 export const page = definePage({
 render: "static",
+params: v.object({ slug: v.string() }),
 getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
   return getCollection("posts", locale).map((post) => ({ params: { slug: post.id } }));
 },
-load({ locale, params }: LoadContext<unknown, Locale>) {
-  const post = getEntry("posts", params.slug ?? "", locale);
+load({ locale, params }: LoadContext<unknown, Locale, { slug: string }>) {
+  const post = getEntry("posts", params.slug, locale);
   if (post === undefined) {
     return notFound();
   }

@@ -1,0 +1,8 @@
+{
+  "name": "mini-page-input",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

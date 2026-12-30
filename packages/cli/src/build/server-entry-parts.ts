@@ -100,6 +100,8 @@ export function serverEntryContext(args: ServerEntryArgs) {
     "responseMayBeCached",
     "routeModule",
     "triggerToString",
+    "validatePageInput",
+    "withMarkdownParams",
     ...(hasServer ? ["assertServerDeclaration", "attachJobQueue", "deepFreezePlain"] : []),
     ...(hasServer ? ["createPrefixedPageCacheStore", "resolvePageCacheStore"] : []),
     ...(feedsFiles.length > 0 ? ["assertFeedDefinition", "renderFeed"] : []),
@@ -135,6 +137,8 @@ export function serverEntryContext(args: ServerEntryArgs) {
       "responseMayBeCached",
       "routeModule",
       "triggerToString",
+      "validatePageInput",
+      "withMarkdownParams",
     ];
     return order.indexOf(a) - order.indexOf(b);
   });
