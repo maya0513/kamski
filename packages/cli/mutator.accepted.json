@@ -35,10 +35,6 @@
     "reason": "等価: assertClientImportではstripExtension(basename)がkamski.serverになる形はすべて.server正規表現にも一致するため、この比較は結果を変えない",
     "where": "src/build/client-boundary.ts:262:5 stripExtension(basename) === \"kamski.server\" -> false"
   },
-  "1bi8lys1h77": {
-    "reason": "等価: assertClientImportのallowedPaths既定値への文字列追加は、スラッシュで始まるresolvedと比較先・配下判定のどちらでも一致し得ないため結果は変わらない",
-    "where": "src/build/client-boundary.ts:245:46 [] -> [\"Stryker was here!\"]"
-  },
   "1c4dfsl6msa": {
     "reason": "等価: imageTransformerHashで解決済みファイルをqueueに重ねても先頭のfiles判定と再処理の冪等性で結果は変わらない",
     "where": "src/build/image-transformer-hash.ts:143:11 !files.has(resolved) -> true"
@@ -231,10 +227,6 @@
     "reason": "等価: identifierNameが読む位置(import specifierのlocal・callee・memberのobjectとproperty)でnameを持つ非IdentifierはPrivateIdentifierだけであり、namespace判定ではnamespacesに一致しないため型判定を緩めても結果は変わらない",
     "where": "src/build/endpoint-orphans.ts:76:26 node.type === \"Identifier\" -> true"
   },
-  "amgw0l32e1": {
-    "reason": "等価: literalStringが読む位置(import source・import specifier・computed member property・pattern key・glob引数)で文字列valueを持つのはLiteralだけであり、型判定を緩めても結果は変わらない",
-    "where": "src/build/ast-node.ts:42:7 node.type === \"Literal\" -> true"
-  },
   "b62lj7jssv": {
     "reason": "等価: frameworkPathReasonのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/build/client-boundary.ts:105:5 /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/u -> /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/"
@@ -306,9 +298,5 @@
   "yzi6c0sz27": {
     "reason": "等価: specifiersOfでImportExpressionとTSImportTypeのspecifierを重ねて集めても、imageTransformerHashのfilesとbareの重複除去で結果は変わらない",
     "where": "src/build/image-transformer-hash.ts:58:7 node.type === \"ImportDeclaration\" || node.type === \"ExportA… -> true"
-  },
-  "znt3er3u8p": {
-    "reason": "等価: assertClientImportのserverOnlyPaths既定値への文字列追加は、スラッシュで始まるresolvedと比較先・配下判定のどちらでも一致し得ないため結果は変わらない",
-    "where": "src/build/client-boundary.ts:249:63 [] -> [\"Stryker was here!\"]"
   }
 }

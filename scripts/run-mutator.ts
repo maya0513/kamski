@@ -78,7 +78,7 @@ function recordRun(packageName: string): void {
   );
   writeFileSync(recordPath, `${JSON.stringify({ packages: sorted }, null, 2)}\n`);
   console.log(
-    `${packageName}: recorded raw kill rate ${entry.rawKillRate === null ? "n/a" : entry.rawKillRate.toFixed(4)}, score ${entry.score === null ? "n/a" : entry.score.toFixed(4)}, accepted records ${acceptedRecords} in mutator.record.json`,
+    `${packageName}: recorded raw kill rate ${entry.rawKillRate === null ? "n/a" : entry.rawKillRate.toFixed(4)}, score ${entry.score === null ? "n/a" : entry.score.toFixed(4)}, accepted records ${acceptedRecords}, pending mutants ${counts.Pending ?? 0} in mutator.record.json`,
   );
 }
 

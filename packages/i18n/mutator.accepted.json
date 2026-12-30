@@ -39,14 +39,6 @@
     "reason": "等価: VARIANT は ASCII の英数字だけからなるため、u フラグの有無で canonicalLocaleTag の照合結果は変わらない",
     "where": "src/config.ts:40:17 /^(?:[A-Za-z][0-9A-Za-z]{4,7}|\\d[0-9A-Za-z]{3})$/u -> /^(?:[A-Za-z][0-9A-Za-z]{4,7}|\\d[0-9A-Za-z]{3})$/"
   },
-  "1qyn4w1mqzw": {
-    "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
-    "where": "src/format.ts:36:7 map.size >= MAX_CACHED_FORMATTERS -> map.size < MAX_CACHED_FORMATTERS"
-  },
-  "1tzgi6e91zw": {
-    "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
-    "where": "src/format.ts:26:37 left < right -> true"
-  },
   "1xafbwm8mwv": {
     "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
     "where": "src/format.ts:26:37 left < right -> false"
@@ -78,10 +70,6 @@
   "2cjbcmke7h5": {
     "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
     "where": "src/format.ts:37:5 map.clear(); -> ;"
-  },
-  "2crm3hk8yls": {
-    "reason": "等価: cached の保持・追い出しは性能だけのためのもので、同じ locale と options から同じ Intl フォーマッタを再生成するため、整形結果は変わらない",
-    "where": "src/format.ts:36:7 map.size >= MAX_CACHED_FORMATTERS -> false"
   },
   "2egav8b13if": {
     "reason": "等価: NAME_START は ASCII の英字と _$ だけからなるため、u フラグの有無で parseName の照合結果は変わらない",
@@ -127,10 +115,6 @@
     "reason": "等価: NAME_PART は ASCII の英数字と _$ だけからなるため、u フラグの有無で readWhile の照合結果は変わらない",
     "where": "src/icu-parse.ts:4:19 /[A-Za-z0-9_$]/u -> /[A-Za-z0-9_$]/"
   },
-  "hx5wkurbpq": {
-    "reason": "等価: readWhile では末尾で peek が空文字列を返し、NAME_PART と parseArgument の英字パターンは空文字列に一致しないため、長さ判定を外しても読み取りは同じ位置で終わる",
-    "where": "src/icu-parse.ts:32:10 parser.index < parser.source.length -> true"
-  },
   "ic5lcwikak": {
     "reason": "等価: checkDictionaries で config.defaultLocale 自身を走査しても fallback と同じ辞書との比較になるため、notes も例外も変わらない",
     "where": "src/message.ts:179:38 Object.entries(byLocale).filter( ([entry]) => entry !== con… -> Object.entries(byLocale)"
@@ -158,10 +142,6 @@
   "t559t3wpwh": {
     "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
     "where": "src/format.ts:26:37 left < right -> left <= right"
-  },
-  "tfnue1sco1": {
-    "reason": "等価: stableOptions は cached のキー生成だけに使われ、キー列が変わっても同じ locale と options から同じ Intl フォーマッタを再生成するか別キーで保持するだけのため、整形結果は変わらない",
-    "where": "src/format.ts:26:37 left < right -> left >= right"
   },
   "wljtq3n44o": {
     "reason": "等価: LANGUAGE は ASCII の英字だけからなるため、u フラグの有無で canonicalLocaleTag の照合結果は変わらない",

@@ -2,7 +2,7 @@
   "packages": {
     "auth": {
       "acceptedInReport": 48,
-      "acceptedRecords": 48,
+      "acceptedRecords": 43,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 1339,
@@ -16,7 +16,7 @@
     },
     "backend": {
       "acceptedInReport": 65,
-      "acceptedRecords": 65,
+      "acceptedRecords": 55,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 4331,
@@ -31,7 +31,7 @@
     },
     "cli": {
       "acceptedInReport": 82,
-      "acceptedRecords": 78,
+      "acceptedRecords": 75,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 1349,
@@ -59,7 +59,7 @@
     },
     "core": {
       "acceptedInReport": 75,
-      "acceptedRecords": 73,
+      "acceptedRecords": 65,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 2259,
@@ -74,7 +74,7 @@
     },
     "frontend": {
       "acceptedInReport": 40,
-      "acceptedRecords": 40,
+      "acceptedRecords": 37,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 1818,
@@ -88,7 +88,7 @@
     },
     "i18n": {
       "acceptedInReport": 42,
-      "acceptedRecords": 42,
+      "acceptedRecords": 37,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 844,
@@ -102,7 +102,7 @@
     },
     "images": {
       "acceptedInReport": 6,
-      "acceptedRecords": 6,
+      "acceptedRecords": 5,
       "commit": "2ad5e991fbc9bb8628b9a8c3ca2e4e8c7554b753",
       "counts": {
         "Killed": 178,

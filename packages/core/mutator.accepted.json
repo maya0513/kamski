@@ -55,10 +55,6 @@
     "reason": "等価: resolveEnvはdefineProperty直後にresolved全体をObject.freezeするため、configurable・writableの初期値は凍結後のdescriptorと読み取り結果を変えない",
     "where": "src/env-declaration.ts:82:19 true -> false"
   },
-  "1h0iqy05xji": {
-    "reason": "等価: createMemoryJobDedupeStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
-    "where": "src/job-dedupe.ts:136:11 record.expiresAt <= now -> false"
-  },
   "1h7nesucuom": {
     "reason": "等価: requestUrlPartsはpathStart===-1のときvalidがfalseとなりURL解析へ落ちるため、authorityの切り取り方の違いは結果を変えない",
     "where": "src/routing/match.ts:125:21 pathStart === -1 -> false"
@@ -99,10 +95,6 @@
     "reason": "等価: parseCronはtrim後に/\\s+/uで分割するため空fieldは式が空の場合にしか生じず、その場合もfields.length!==5で同じエラーになり、filterの有無と述語は結果を変えない",
     "where": "src/cron.ts:98:24 field !== \"\" -> true"
   },
-  "1rtvotakeb3": {
-    "reason": "等価: createMemoryEndpointIdempotencyStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
-    "where": "src/endpoint-idempotency-store.ts:138:42 { if (record.expiresAt <= now) { records.delete(key); } } -> {}"
-  },
   "1v8ltkpt2uq": {
     "reason": "等価: cronの数字・空白パターンはASCII文字クラスだけからなり、uフラグの有無はparseBase・parseStep・parseCronの照合結果を変えない",
     "where": "src/cron.ts:31:8 /^\\d+$/u -> /^\\d+$/"
@@ -111,10 +103,6 @@
     "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
     "where": "src/hooks.ts:67:12 parsed === undefined -> false"
   },
-  "1wd1ncuw3d9": {
-    "reason": "等価: createMemoryEndpointIdempotencyStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
-    "where": "src/endpoint-idempotency-store.ts:139:11 record.expiresAt <= now -> false"
-  },
   "1ydeqo35k97": {
     "reason": "等価: rawのfirstDeclared初期値はdeclaredが空でないことが保証され先頭entryで必ず上書きされるため、初期文字列は結果を変えない",
     "where": "src/outputs.ts:77:23 \"\" -> \"Stryker was here!\""
@@ -122,14 +110,6 @@
   "1zar1y8q7nw": {
     "reason": "等価: paginateのitems.sliceはstartがtotal以上でも空配列を返すため、start>=totalの早期分岐の有無と境界は結果を変えない",
     "where": "src/pagination.ts:32:12 start >= total -> start > total"
-  },
-  "202mulm90f1": {
-    "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
-    "where": "src/hooks.ts:78:81 { return parsed === undefined ? request.url : url.href; } -> {}"
-  },
-  "20btmzhm28r": {
-    "reason": "等価: formatIpv6の走査はindex===groups.lengthでgroups[index]がundefinedとなり0と等しくないため、index<groups.lengthの境界を緩めてもelse側のrun確定は変わらない",
-    "where": "src/client-ip.ts:85:9 index < groups.length -> true"
   },
   "20f18vov30z": {
     "reason": "等価: env-declarationのENV_NAMEはASCII文字クラスだけからなり、uフラグの有無はdefineEnvの照合結果を変えない",
@@ -187,10 +167,6 @@
     "reason": "等価: cloudflareCronExpressionsのdayOfMonthRestricted分岐と末尾の既定分岐は同じ文字列配列を返すため、この分岐の成否は結果を変えない",
     "where": "src/cron.ts:209:7 schedule.dayOfMonthRestricted -> true"
   },
-  "2fodlm911p1": {
-    "reason": "等価: assertJobDedupeStoreはisJobDedupeStoreの結果にかかわらずclaim・peek・complete・releaseとscopeを個別に再検査するため、isJobDedupeStore単体の判定とclaimの再検査は結果を変えない",
-    "where": "src/job-dedupe.ts:101:67 { return typeof Reflect.get(value, \"claim\") === \"function\";… -> { return true; }"
-  },
   "3nrncfkcqf": {
     "reason": "等価: formatIpv6のbestStart初期値はbestLengthが2以上になるとき必ずrunStartで上書きされ、bestLength<2では使われないため初期値の符号は結果を変えない",
     "where": "src/client-ip.ts:80:19 -1 -> +1"
@@ -211,10 +187,6 @@
     "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
     "where": "src/hooks.ts:78:47 \"\" -> \"Stryker was here!\""
   },
-  "ctbkh1gctw": {
-    "reason": "等価: paginateのitems.sliceはstartがtotal以上でも空配列を返すため、start>=totalの早期分岐の有無と境界は結果を変えない",
-    "where": "src/pagination.ts:32:12 start >= total -> false"
-  },
   "dcvcaluibw": {
     "reason": "等価: secondCanonicalOfの内部Error(\"mismatch\")はcatchで捨てられ固定文のpayloadErrorに置き換わるため、その文字列は外に現れない",
     "where": "src/job-payload.ts:186:23 \"mismatch\" -> \"\""
@@ -230,10 +202,6 @@
   "koguxs7ihk": {
     "reason": "等価: outputsのMEDIA_TYPEはASCII文字クラスと.*だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/outputs.ts:66:20 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]… -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]…"
-  },
-  "liqv5wpq2y": {
-    "reason": "等価: createMemoryJobDedupeStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
-    "where": "src/job-dedupe.ts:135:42 { if (record.expiresAt <= now) { records.delete(key); } } -> {}"
   },
   "m6th7tsw2a": {
     "reason": "等価: observabilityのcontainはcandidate.catchのコールバック戻り値を捨てるため、nullとundefinedのどちらを返しても未処理rejectionの抑止と観測結果は変わらない",

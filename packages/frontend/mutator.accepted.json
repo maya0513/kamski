@@ -67,10 +67,6 @@
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/escape.ts:17:27 /[&<>]/gu -> /[&<>]/g"
   },
-  "1x7sezp3wky": {
-    "reason": "等価: cacheKeyFor では declaration.varyQuery が空なら内側の for が何も追加しないため、長さ判定を緩めても key は変わらない",
-    "where": "src/routing/page-cache.ts:61:7 declaration.varyQuery.length > 0 -> true"
-  },
   "1yymkntb00x": {
     "reason": "等価: decodeScalarLeaf の bigint パターンは ASCII の符号と数字だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/serializer-decode.ts:214:5 /^-?\\d+$/u -> /^-?\\d+$/"
@@ -82,10 +78,6 @@
   "20un21h5jr5": {
     "reason": "等価: assetCacheControl・parseHeadersFile・matchHeaderSegment・substituteCaptures・buildUrl の各パターンは ASCII 文字・\\s・スラッシュだけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:131:11 /^\\s/u -> /^\\s/"
-  },
-  "21a08kouyxl": {
-    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:31:17 /^\\[(?<name>[^\\]]*)\\]$/u -> /^\\[(?<name>[^\\]]*)\\]$/"
   },
   "29s9gz9x9p8": {
     "reason": "等価: matchHeaderSegment では suffix がその文字列と等しい場合も actual の末尾一致と切り取りが同じ capture を返すため、比較先の変更は結果を変えない",
@@ -118,10 +110,6 @@
   "behadjvj9i": {
     "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/escape.ts:21:27 /[&<>\"]/gu -> /[&<>\"]/g"
-  },
-  "bki192mugs": {
-    "reason": "等価: パターンはASCII文字・文字クラス・明示したUnicodeエスケープの範囲だけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/routing/route-pattern.ts:30:20 /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/"
   },
   "bpnlbfgya5": {
     "reason": "等価: lastPathSegment と lastPart は split(\"/\") の結果を全て走査し、split は常に1つ以上の要素を返すため初期値 last は必ず上書きされる",

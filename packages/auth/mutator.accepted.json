@@ -11,10 +11,6 @@
     "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、クリア条件や保持の有無が変わっても同じpayloadを再署名して同一の署名を返す",
     "where": "src/session-cookies.ts:134:7 cache.clear(); -> ;"
   },
-  "15uqxj7ycp7": {
-    "reason": "等価: 署名長以下のcookie値は区切り位置が負になり、区切り文字の検査で同じくnullになるため、長さの早期判定は結果を変えない",
-    "where": "src/session-cookies.ts:148:32 value.length <= SIGNATURE_LENGTH -> false"
-  },
   "173rl1bneb7": {
     "reason": "判定汚染: mutation-auth-3.test.tsのmaxLifetimeSeconds型エラーテストが殺すことを変異の手動適用で確認したが、mutator実行ではtimeout再実行後もSurvived判定になった",
     "where": "src/session-sliding.ts:45:6 typeof maxLifetimeSeconds !== \"number\" -> false"
@@ -46,10 +42,6 @@
   "1r6y0hykqnk": {
     "reason": "等価: rotateSessionのcappedはmaxLifetimeMsが定義済みのときだけ真になり、cappedが偽なら短絡してremainingMsはundefinedのままになる",
     "where": "src/session.ts:174:21 maxLifetimeMs !== undefined -> true"
-  },
-  "1rxsi3hwsr4": {
-    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
-    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> cache.size < SIGN_CACHE_LIMIT"
   },
   "1suuloailpm": {
     "reason": "等価: derIntegerの長さ超過は、length===0の判定とderToRawSignatureの2番目の整数のタグ・終端位置の検査で同じmalformed判定になる",
@@ -91,10 +83,6 @@
     "reason": "等価: SESSION_ID_PATTERNはASCII文字クラスだけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:10:3 /^(?:[0-9]+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]… -> /^(?:[0-9]+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]…"
   },
-  "2dubkqqsr8t": {
-    "reason": "等価: derIntegerでvalueが単一の0バイトのときvalue[1]はundefinedで0x80未満の判定は偽になり、slice(1)で空になってもpaddedは同じ0埋めになる",
-    "where": "src/passkey.ts:220:7 value.length > 1 -> true"
-  },
   "2foqbi2h14t": {
     "reason": "等価: capRemainingMsAtでprefixに数字以外が混じるとNumber変換がNaNになり、Number.isSafeIntegerの判定で同じく0になる",
     "where": "src/session-sliding.ts:66:8 /^[0-9]+$/u -> /^[0-9]+/u"
@@ -107,10 +95,6 @@
     "reason": "等価: resolveCookieNamesの/^__(?:host|secure)-/iuはASCII文字だけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:57:7 /^__(?:host|secure)-/iu -> /^__(?:host|secure)-/i"
   },
-  "6z1neii8nh": {
-    "reason": "等価: createSignerの署名キャッシュは性能のみのためのもので、保持やクリアの条件が変わっても同じpayloadを再署名して同一の署名を返す",
-    "where": "src/session-cookies.ts:133:9 cache.size >= SIGN_CACHE_LIMIT -> false"
-  },
   "7vhbrf6zn5": {
     "reason": "等価: resolveCookieNamesの/^__host-/iuはASCII文字だけからなり、iフラグを残したままuフラグを外しても照合結果を変えない",
     "where": "src/session-cookies.ts:42:44 /^__host-/iu -> /^__host-/i"
@@ -122,10 +106,6 @@
   "d0lw1yjg0a": {
     "reason": "等価: rotateSessionでmaxLifetimeMsが未定義のときremainingMsの判定がmaxLifetimeMsの定義を再確認し、newSessionIdもcreatedAtを使わないため、cappedの判定を緩めても結果は変わらない",
     "where": "src/session.ts:170:36 maxLifetimeMs !== undefined -> true"
-  },
-  "dz9j6l87hw": {
-    "reason": "等価: definePasswordResetRequestEndpointのafterIssueのcatchを空にしても直後の同じ{ok:true}へ落ちる",
-    "where": "src/password-reset-endpoints.ts:139:15 { return { ok: true }; } -> {}"
   },
   "e1zdm09vsy": {
     "reason": "等価: base64UrlDecodeのpadEndで不足したパディングはatobが受け付け、再エンコード照合も同じになるため、パディング長の計算は復号結果を変えない",

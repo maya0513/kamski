@@ -3,10 +3,6 @@
     "reason": "等価: PERCENT は ASCII の数字・ドット・% だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/crop.ts:9:17 /^\\d+(?:\\.\\d+)?%$/u -> /^\\d+(?:\\.\\d+)?%$/"
   },
-  "2bulcy2y3vu": {
-    "reason": "等価: else if は imageAspect > targetAspect でない場合にしか届かず、等しいとき cropHeight の式 Math.round(image.width / targetAspect) は image.height に戻るため、条件を true にしても切り取り範囲は変わらない",
-    "where": "src/crop.ts:55:14 imageAspect < targetAspect -> true"
-  },
   "6xxd1clbsi": {
     "reason": "等価: positionFractions の分割パターンは \\s+ だけからなり \\s の一致集合は u フラグで変わらないため、分割結果は変わらない",
     "where": "src/crop.ts:16:54 /\\s+/u -> /\\s+/"

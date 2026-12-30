@@ -71,10 +71,6 @@
     "reason": "等価: declarationState では body が未宣言のとき formBody が真になっても bodyArrayKeys の判定で body の有無を再び検査して空集合になるため、formBody の body 検査を外しても状態は変わらない",
     "where": "src/endpoints/declaration-state.ts:64:5 body !== undefined -> true"
   },
-  "1m18ljkevym": {
-    "reason": "等価: body が宣言され本文がありメディアタイプが合わない場合は、後段の parseBodyBytes も同じ 415 unsupported_media_type を返すため、このガードを false にしても応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined && bodyBytes !== null && bodyBytes.lengt… -> false"
-  },
   "1nqfiau0oj4": {
     "reason": "等価: formatSseEvent の改行パターンは CR と LF だけからなるため、u フラグの有無で data の分割結果は変わらない",
     "where": "src/sse.ts:88:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
@@ -82,14 +78,6 @@
   "1pry30kwiiw": {
     "reason": "等価: outputSchema が使われるのは json 出力の成功応答だけであり、raw は rawEssences、no-content は専用分岐、csv・sse・socket は手前で拒否されるため、条件を true にしても結果は変わらない",
     "where": "src/endpoints/handler-result.ts:99:24 kind === \"json\" -> true"
-  },
-  "1q7j82msdoe": {
-    "reason": "等価: body が宣言されていない場合は bodyBytes が null のままとなり、body 判定を変えても後段の bodyBytes 判定でガードは成立しないため、415 応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined -> body === undefined"
-  },
-  "1qpx6sz0mhm": {
-    "reason": "等価: dispatch の早期 415 は validatedInput の parseBodyBytes が同じ media type 検査で同じ 415 を返し、その応答が他の検証 issue より先に返るため、早期判定の本文を空にしても応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:271:5 { return json(415, { error: \"unsupported_media_type\" }); } -> {}"
   },
   "1s73c5z4iu6": {
     "reason": "等価: formatSseEvent の CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
@@ -119,10 +107,6 @@
     "reason": "等価: 正規表現は ASCII の印字可能文字だけを対象とするため、u フラグの有無で一致結果は変わらない",
     "where": "src/endpoints/idempotency.ts:193:8 /^[!-~]{1,512}$/u -> /^[!-~]{1,512}$/"
   },
-  "21hz2o33doj": {
-    "reason": "等価: 正規表現は ASCII のメディアタイプ文字だけを対象とするため、u フラグの有無で一致結果は変わらない",
-    "where": "src/endpoints/body.ts:188:5 /^[!#$%&'*+.^_`|~0-9a-z-]+\\/[!#$%&'*+.^_`|~0-9a-z-]+\\+json$… -> /^[!#$%&'*+.^_`|~0-9a-z-]+\\/[!#$%&'*+.^_`|~0-9a-z-]+\\+json$/"
-  },
   "21tth8zrk31": {
     "reason": "判定汚染: assertRequirementOpenApi に description \"described\" を渡す mutation-backend-d のテストは、typeof 検査を true に手で書き換えると失敗することを確認済みであり、実行時の Survived は判定汚染による",
     "where": "src/endpoints/declaration-checks.ts:281:9 typeof openapi.description !== \"string\" -> true"
@@ -142,10 +126,6 @@
   "25kktepsuos": {
     "reason": "等価: assertDeclaration の METHODS は文字列だけからなるため、method が集合に含まれることが文字列であることを含み、typeof の検査を外しても判定と received の表記は変わらない",
     "where": "src/endpoints/endpoint-declaration.ts:95:7 typeof raw.method !== \"string\" -> false"
-  },
-  "261442piea5": {
-    "reason": "等価: acceptSocketInner の snapshot は hooks があるときにだけ notifyRequest と notifyResponse と notifyError へ渡り、hooks にコールバックが無いときは notify 側が何もしないため、snapshot を作っても観測結果は変わらない",
-    "where": "src/endpoints/socket-dispatch.ts:101:20 hooks !== undefined && hasHookCallbacks(hooks) -> true"
   },
   "26tl4zhg9z2": {
     "reason": "等価: assertRateLimitPlacement の requires に入る文字列には kamskiKind が無いため、auth が未宣言のときの既定値を変えても sessionIndex は変わらない",
@@ -170,10 +150,6 @@
   "96ymym08uy": {
     "reason": "等価: suppliedHeadersValid の CR/LF パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/endpoints/handler-result.ts:35:40 /[\\r\\n]/u -> /[\\r\\n]/"
-  },
-  "9c48eaamu8": {
-    "reason": "等価: ステータスは整数キーから得られ、JavaScript のオブジェクトでは整数キーが数値順に列挙されるため、比較関数を a+b にしても昇順は変わらない",
-    "where": "src/build/openapi-access.ts:153:61 a - b -> a + b"
   },
   "dxrrruow07": {
     "reason": "等価: endpointDeclaration の errors は整数キーとして Object.entries で昇順に列挙されるため、sort の比較を変えても errors の順序は変わらない",
@@ -203,18 +179,6 @@
     "reason": "等価: encodeValue は undefined の項目を正準形から除くため、idempotencyFingerprint で body が undefined のとき項目を加えても指紋は変わらない",
     "where": "src/endpoints/idempotency.ts:119:7 input.body !== undefined -> true"
   },
-  "kxzp34y9il": {
-    "reason": "等価: successPart が contentTypes の先頭を既に part として加えており、同じ part の重複は mergeContent と mergeHeaders と mergeDescription で吸収されるため、slice(1) を外しても operationOf の応答は変わらない",
-    "where": "src/build/openapi.ts:45:31 (endpoint.output as RawOutput).contentTypes.slice(1) -> (endpoint.output as RawOutput).contentTypes"
-  },
-  "lfjwxyrzvz": {
-    "reason": "等価: body が宣言されていない場合は bodyBytes が null のままとなり、body 判定を変えても後段の bodyBytes 判定でガードは成立しないため、415 応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined -> true"
-  },
-  "m3yiv1w82q": {
-    "reason": "等価: windowSeconds が 0 の場合は windowMs が 1 未満となり、同じ型・同じ文面のエラーになるため、0 以下判定を緩めても結果は変わらない",
-    "where": "src/endpoints/rate-limit-declaration.ts:70:5 entry.windowSeconds <= 0 -> false"
-  },
   "naof0ieprk": {
     "reason": "等価: readBodyBytes では正規表現を通っても Number(declaredLength) が NaN になる値は上限比較が偽になり、前後の空白は Number が読み飛ばすため、照合の緩和や trim の除去で 413 判定は変わらない",
     "where": "src/endpoints/body.ts:35:5 /^\\d+$/u -> /^\\d+/u"
@@ -226,10 +190,6 @@
   "rc21vx2122": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
     "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> (target.endpoint.input?.body !== undefined && SAFELISTED_RE…"
-  },
-  "rxuzmlr5en": {
-    "reason": "等価: canonical の各項目は JSON 文字列化したキーで始まり値の区切りが復元できるため、項目間の区切り文字を外しても mergeContent の等値判定は変わらない",
-    "where": "src/build/openapi-access.ts:114:13 \",\" -> \"\""
   },
   "sd09v4mvok": {
     "reason": "等価: assertDiscoveredEndpoint の declared は paramNames との照合にだけ使われ、path parameter 名は core の PARAM_NAME により空白を含まないため、既定値を変えても missing の判定は変わらない",
