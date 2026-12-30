@@ -209,3 +209,48 @@ test "VV-31..39 core validation behavior" {
   )
   assert_true(union_schema([]) is Err(_))
 }
+
+///|
+test "boundary values are accepted exactly at the bound" {
+  let literal = literal_schema(@json.Json::string("fixed"))
+  assert_eq(codes(literal.validate(@json.Json::string("fixed"))), [])
+  assert_eq(codes(literal.validate(@json.Json::string("other"))), [
+    "not_a_literal",
+  ])
+  let integer = must(number_schema(int=true))
+  assert_eq(codes(integer.validate(@json.Json::number(3))), [])
+  assert_eq(codes(integer.validate(@json.Json::number(3.5))), [
+    "not_an_integer",
+  ])
+  let any_file = must(file_schema())
+  assert_eq(codes(any_file.validate(file_value("a", "text/plain", 0))), [])
+  let typed = must(file_schema(types=["text/plain"]))
+  assert_eq(codes(typed.validate(file_value("a", "not-a-mime", 1))), [
+    "invalid_file_type",
+  ])
+  let text = must(string_schema())
+  let bounded = must(array_schema(text, min_items=2, max_items=2))
+  let two = @json.Json::array([@json.Json::string("x"), @json.Json::string("y")])
+  assert_eq(codes(bounded.validate(two)), [])
+  let reference = must(reference_schema("halls"))
+  assert_eq(codes(reference.validate(@json.Json::string("hall-1"))), [])
+  assert_eq(codes(reference.validate(@json.Json::string(""))), [
+    "not_a_reference",
+  ])
+  let noisy = custom_schema(fn(_) {
+    let issues : Array[Issue] = []
+    for _ in 0..<150 {
+      issues.push({
+        path: [],
+        code: "custom",
+        message: "custom issue",
+        params: [],
+      })
+    }
+    Err(issues)
+  })
+  match noisy.validate(@json.Json::null()) {
+    Err(issues) => assert_eq(issues.length(), 100)
+    Ok(_) => abort("expected issues")
+  }
+}
