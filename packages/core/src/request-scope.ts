@@ -1,7 +1,14 @@
 import { requestSnapshot, type AfterErrorInfo, type RequestSnapshot } from "./hooks.ts";
 import { requestRegistry } from "./request-registry.ts";
 import { isWorkersRuntime } from "./store-scope.ts";
-import { logToScope, runSpan, scopedFetch, scopedJobQueue, startChildSpan } from "./trace-scope.ts";
+import {
+  layeredView,
+  logToScope,
+  runSpan,
+  scopedFetch,
+  scopedJobQueue,
+  startChildSpan,
+} from "./trace-scope.ts";
 import { traceContextOf, type TraceContext } from "./traceparent.ts";
 import { trackAfter } from "./after-drain.ts";
 
@@ -364,18 +371,7 @@ export function scopedCtx<Ctx>(ctx: Ctx, scope: RequestScope): RequestCtx<Ctx> {
   ) {
     fields.jobQueue = scopedJobQueue(scope, jobQueue as never);
   }
-  const view = new Proxy(ctx, {
-    get: (target, property): unknown =>
-      property in fields ? fields[property as string] : Reflect.get(target, property, target),
-    getOwnPropertyDescriptor: (target, property): PropertyDescriptor | undefined =>
-      property in fields
-        ? { configurable: true, enumerable: true, value: fields[property as string] }
-        : Reflect.getOwnPropertyDescriptor(target, property),
-    has: (target, property): boolean => property in fields || Reflect.has(target, property),
-    ownKeys: (target): (string | symbol)[] => [...Reflect.ownKeys(target), ...Object.keys(fields)],
-    set: (target, property, value): boolean =>
-      property in fields ? false : Reflect.set(target, property, value, target),
-  });
+  const view = layeredView(ctx, fields);
   scope.cachedView = { base: ctx, view };
   viewBases.set(view, ctx);
   return view as RequestCtx<Ctx>;

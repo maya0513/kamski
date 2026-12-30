@@ -227,30 +227,52 @@ interface QueueLike {
   enqueue(name: string, payload: unknown, options?: unknown): Promise<unknown>;
 }
 
-export function scopedJobQueue(scope: RequestScope, queue: QueueLike): QueueLike {
-  return new Proxy(queue, {
-    get: (target, property): unknown => {
-      if (property === "enqueue") {
-        return async (name: string, payload: unknown, options?: unknown): Promise<unknown> =>
-          withScopeSpan(scope, "job.enqueue", { job: name }, async (span) => {
-            const result = await target.enqueue(
-              name,
-              payload,
-              withEnqueueTrace(options as never, {
-                traceparent: formatTraceparent(
-                  scope.trace.traceId,
-                  span.spanId,
-                  scope.trace.sampled,
-                ),
-              }),
-            );
-            return result;
-          });
-      }
-      const value: unknown = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
+export function layeredView(
+  base: object,
+  fields: Record<string, unknown>,
+  bindFunctions = false,
+): object {
+  return new Proxy(
+    {},
+    {
+      get: (_target, property): unknown => {
+        if (property in fields) {
+          return fields[property as string];
+        }
+        const value: unknown = Reflect.get(base, property, base);
+        return bindFunctions && typeof value === "function" ? value.bind(base) : value;
+      },
+      getOwnPropertyDescriptor: (_target, property): PropertyDescriptor | undefined => {
+        if (property in fields) {
+          return { configurable: true, enumerable: true, value: fields[property as string] };
+        }
+        const descriptor = Reflect.getOwnPropertyDescriptor(base, property);
+        return descriptor === undefined ? undefined : { ...descriptor, configurable: true };
+      },
+      getPrototypeOf: (): object | null => Reflect.getPrototypeOf(base),
+      has: (_target, property): boolean => property in fields || Reflect.has(base, property),
+      ownKeys: (): (string | symbol)[] => [
+        ...new Set([...Reflect.ownKeys(base), ...Object.keys(fields)]),
+      ],
+      set: (_target, property, value): boolean =>
+        property in fields ? false : Reflect.set(base, property, value, base),
     },
-  });
+  );
+}
+
+export function scopedJobQueue(scope: RequestScope, queue: QueueLike): QueueLike {
+  const enqueue = async (name: string, payload: unknown, options?: unknown): Promise<unknown> =>
+    withScopeSpan(scope, "job.enqueue", { job: name }, async (span) => {
+      const result = await queue.enqueue(
+        name,
+        payload,
+        withEnqueueTrace(options as never, {
+          traceparent: formatTraceparent(scope.trace.traceId, span.spanId, scope.trace.sampled),
+        }),
+      );
+      return result;
+    });
+  return layeredView(queue, { enqueue }, true) as QueueLike;
 }
 
 export function bindSinks(scope: RequestScope, sinks: BoundSinks): void {

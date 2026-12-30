@@ -165,6 +165,41 @@ describe("scoped ctx", () => {
     expect(Reflect.set(view, "afterBestEffort", () => undefined)).toBe(false);
   });
 
+  it("layers request fields over a frozen ctx with a frozen job queue", async () => {
+    const sent: unknown[] = [];
+    const queue = Object.freeze({
+      enqueue: async (name: string, payload: unknown) => {
+        sent.push({ name, payload });
+        return { id: "job-1" };
+      },
+      label: "queue",
+      pending: () => 0,
+    });
+    const base = Object.freeze({ jobQueue: queue, name: "app" });
+    const view = requestCtx(base, new Request("http://localhost/items"));
+    expect(view.name).toBe("app");
+    await view.jobQueue.enqueue("tick", null);
+    expect(sent).toEqual([{ name: "tick", payload: null }]);
+    expect((view.jobQueue as unknown as { label: string }).label).toBe("queue");
+    expect((view.jobQueue as unknown as { pending(): number }).pending()).toBe(0);
+    expect(Object.keys(view).toSorted()).toEqual([
+      "afterBestEffort",
+      "fetch",
+      "jobQueue",
+      "log",
+      "name",
+      "span",
+    ]);
+    expect(Object.getOwnPropertyDescriptor(view, "name")).toMatchObject({
+      configurable: true,
+      value: "app",
+      writable: false,
+    });
+    expect(Object.getPrototypeOf(view)).toBe(Object.prototype);
+    expect("missing" in view).toBe(false);
+    expect(Reflect.set(view, "name", "renamed")).toBe(false);
+  });
+
   it("passes primitive ctx through and rejects reserved fields", () => {
     const scope = beginRequestScope(new Request("http://localhost/items"));
     expect(scopedCtx(null, scope)).toBeNull();
