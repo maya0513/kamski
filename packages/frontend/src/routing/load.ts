@@ -1,28 +1,30 @@
 import { isRecord } from "../config-helpers.ts";
 import { firstCodePoint } from "../escape.ts";
-import type { RouteParams } from "./route-pattern.ts";
+export { expandCacheTags } from "./page-cache.ts";
 
 export interface LoadContext<
   Ctx = unknown,
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
 > {
   ctx: Ctx;
   locale: Locale;
   params: Params;
   pathname: string;
   request: Request;
-  searchParams: URLSearchParams;
+  searchParams: SearchParams;
 }
 
 export interface ClientLoadContext<
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
 > {
   locale: Locale;
   params: Params;
   pathname: string;
-  searchParams: URLSearchParams;
+  searchParams: SearchParams;
   signal: AbortSignal;
 }
 
@@ -55,8 +57,9 @@ export type LoadResult<Props extends object = object> =
 export type LoadFunction<
   Ctx = unknown,
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
-> = (context: LoadContext<Ctx, Locale, Params>) => LoadResult | Promise<LoadResult>;
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
+> = (context: LoadContext<Ctx, Locale, Params, SearchParams>) => LoadResult | Promise<LoadResult>;
 
 export type ClientLoadResult<Props extends object = object> =
   | Props
@@ -65,8 +68,11 @@ export type ClientLoadResult<Props extends object = object> =
 
 export type ClientLoadFunction<
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
-> = (context: ClientLoadContext<Locale, Params>) => ClientLoadResult | Promise<ClientLoadResult>;
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
+> = (
+  context: ClientLoadContext<Locale, Params, SearchParams>,
+) => ClientLoadResult | Promise<ClientLoadResult>;
 
 type UnwrapLoadResult<Result> =
   Result extends CacheTaggedResult<infer Props>
@@ -140,7 +146,7 @@ export function isPropsObject(value: unknown): value is Record<string, unknown> 
   return isRecord(value);
 }
 
-const RESERVED_PROPS_KEYS = ["params", "request", "kamskiLoadResult"];
+const RESERVED_PROPS_KEYS = ["params", "request", "searchParams", "kamskiLoadResult"];
 
 function assertProps(pattern: string, props: unknown): Record<string, unknown> {
   if (!isPropsObject(props)) {
@@ -151,7 +157,7 @@ function assertProps(pattern: string, props: unknown): Record<string, unknown> {
   for (const key of RESERVED_PROPS_KEYS) {
     if (Object.hasOwn(props, key)) {
       throw new Error(
-        `load for ${pattern} must not return the reserved keys "params", "request", or "kamskiLoadResult" in props`,
+        `load for ${pattern} must not return the reserved keys "params", "request", "searchParams", or "kamskiLoadResult" in props`,
       );
     }
   }
@@ -368,33 +374,4 @@ export function normalizePageCache(
     varyHeaders: validateVaryHeaders(pattern, value.varyHeaders),
     varyQuery: validateVaryQuery(pattern, value.varyQuery),
   };
-}
-
-export function expandCacheTags(
-  pattern: string,
-  tags: readonly string[],
-  params: RouteParams,
-): string[] {
-  const expanded: string[] = [];
-  for (const tag of tags) {
-    const value = tag.replaceAll(
-      /\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/gu,
-      (_match, name: string) => {
-        const param = params[name];
-        if (param === undefined) {
-          throw new Error(
-            `cache for ${pattern} tag ${tag} needs param ${name} and the route supplied none`,
-          );
-        }
-        return Array.isArray(param) ? param.join("/") : param;
-      },
-    );
-    if (value.length > 128) {
-      throw new Error(`cache for ${pattern} must expand tags to at most 128 characters`);
-    }
-    if (!expanded.includes(value)) {
-      expanded.push(value);
-    }
-  }
-  return expanded;
 }

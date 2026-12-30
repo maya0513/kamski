@@ -1,4 +1,5 @@
 import type { NormalizedPageCache } from "./load.ts";
+import type { RouteParams } from "./route-pattern.ts";
 
 export interface PageCacheRequestOptions {
   nonceSource?: boolean | undefined;
@@ -71,4 +72,33 @@ export function cacheKeyFor(
     key += value === null ? "\n-" : `\n${value.length}:${value}`;
   }
   return key;
+}
+
+export function expandCacheTags(
+  pattern: string,
+  tags: readonly string[],
+  params: RouteParams,
+): string[] {
+  const expanded: string[] = [];
+  for (const tag of tags) {
+    const value = tag.replaceAll(
+      /\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/gu,
+      (_match, name: string) => {
+        const param = params[name];
+        if (param === undefined) {
+          throw new Error(
+            `cache for ${pattern} tag ${tag} needs param ${name} and the route supplied none`,
+          );
+        }
+        return Array.isArray(param) ? param.join("/") : param;
+      },
+    );
+    if (value.length > 128) {
+      throw new Error(`cache for ${pattern} must expand tags to at most 128 characters`);
+    }
+    if (!expanded.includes(value)) {
+      expanded.push(value);
+    }
+  }
+  return expanded;
 }

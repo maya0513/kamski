@@ -94,7 +94,7 @@ describe("loadContext", () => {
     expect(context.request.url).toBe("http://localhost/");
     expect(context.request.method).toBe("GET");
     expect(context.pathname).toBe("/");
-    expect(context.searchParams.toString()).toBe("");
+    expect(context.searchParams).toEqual({});
   });
 
   it("keeps the given params and request", () => {
@@ -103,11 +103,11 @@ describe("loadContext", () => {
     expect(context.params).toEqual({ slug: "lamp" });
     expect(context.request).toBe(request);
     expect(context.pathname).toBe("/products");
-    expect(context.searchParams.get("sort")).toBe("asc");
+    expect(context.searchParams).toEqual({});
   });
 
   it("keeps an explicitly given pathname and searchParams", () => {
-    const searchParams = new URLSearchParams("q=field"),
+    const searchParams = { q: "field" },
       context = loadContext({ name: "app" }, { pathname: "/search", searchParams });
     expect(context.pathname).toBe("/search");
     expect(context.searchParams).toBe(searchParams);

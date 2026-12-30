@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { v } from "@kamski-js/validation";
 import {
   assertRouteModuleDeclarations,
   routeModule as typedRouteModule,
@@ -122,6 +123,7 @@ describe("routeModule", () => {
       page: {
         getStaticPaths: stubGetStaticPaths,
         load: stubLoad,
+        params: v.object({ slug: v.string() }),
         render: "static",
         title: "hello",
       },

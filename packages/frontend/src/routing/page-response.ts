@@ -4,6 +4,7 @@ import { firstPathSegment } from "../escape.ts";
 import { renderDocument, type DocumentOptions } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
 import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
+import { pageInputIssuesResponse } from "./page-input.ts";
 import type { RenderedResult, RouteRenderer, RuntimeResult } from "./runtime-result.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 
@@ -257,6 +258,9 @@ export async function outcomeToResponse(
       headers: redirectHeaders(outcome.redirect.url),
       status: outcome.redirect.status,
     });
+  }
+  if ("invalid" in outcome) {
+    return pageInputIssuesResponse(outcome.invalid.issues);
   }
   if ("notfound" in outcome) {
     const response = await notFoundResponse(options);

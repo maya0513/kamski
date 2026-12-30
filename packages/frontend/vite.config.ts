@@ -66,6 +66,13 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/routing/page-input.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       files: ["src/routing/page-meta.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
@@ -76,6 +83,18 @@ export default defineConfig({
       files: ["src/client/api-types.ts"],
       rules: {
         "typescript/method-signature-style": "off",
+        "typescript/no-generated-empty-object-type": "off",
+      },
+    },
+    {
+      // 宣言のない params と searchParams は空の型として表す。
+      files: [
+        "src/routing/load.ts",
+        "src/routing/page-declaration.ts",
+        "src/routing/page-link.ts",
+        "src/testing.ts",
+      ],
+      rules: {
         "typescript/no-generated-empty-object-type": "off",
       },
     },

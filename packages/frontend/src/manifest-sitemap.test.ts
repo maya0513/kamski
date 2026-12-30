@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { v } from "@kamski-js/validation";
 import {
   assertLayoutDeclaration,
   assertRouteModuleDeclarations,
@@ -6,6 +7,8 @@ import {
 } from "./routing/manifest.ts";
 
 const Page = (): null => null;
+const idParams = v.object({ id: v.string() });
+const slugParams = v.object({ slug: v.string() });
 
 function routeModule(overrides: Partial<RouteModule> = {}): RouteModule {
   return { default: Page, ...overrides };
@@ -20,7 +23,10 @@ describe("sitemap and layout declarations", () => {
     expect(() => {
       assertRouteModuleDeclarations("/app", bad);
     }).toThrow("must declare notFound as a component function");
-    assertRouteModuleDeclarations("/app/[id]", routeModule({ notFound: Page, render: "client" }));
+    assertRouteModuleDeclarations(
+      "/app/[id]",
+      routeModule({ notFound: Page, params: idParams, render: "client" }),
+    );
   });
 
   it("accepts sitemap declarations in every render kind", () => {
@@ -29,9 +35,16 @@ describe("sitemap and layout declarations", () => {
     assertRouteModuleDeclarations("/", routeModule({ sitemap: false }));
     assertRouteModuleDeclarations(
       "/app/[id]",
-      routeModule({ render: "client", sitemap: ["/app/willow", "/app/cedar"] }),
+      routeModule({
+        params: idParams,
+        render: "client",
+        sitemap: ["/app/willow", "/app/cedar"],
+      }),
     );
-    assertRouteModuleDeclarations("/guide/[slug]", routeModule({ sitemap: [] }));
+    assertRouteModuleDeclarations(
+      "/guide/[slug]",
+      routeModule({ params: slugParams, sitemap: [] }),
+    );
   });
 
   it("rejects malformed sitemap declarations", () => {

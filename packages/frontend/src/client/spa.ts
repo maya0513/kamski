@@ -1,6 +1,7 @@
 import { fireAndForget } from "../fire-and-forget.ts";
 import { h, render } from "preact";
 import { resolveClientLoadOutcome } from "../routing/load.ts";
+import { validatePageInput } from "../routing/page-input.ts";
 import { assertPageMeta, type PageMeta } from "../routing/page-meta.ts";
 import { resolvePageMeta, resolvePageTitle } from "../routing/page-head.ts";
 import type { ClientRouteMatch } from "./route-table.ts";
@@ -171,9 +172,15 @@ function drawNotFound(ctx: ShowContext, mod: PageModule): void {
   }
 }
 
+interface ValidatedInput {
+  params: Record<string, unknown>;
+  searchParams: Record<string, unknown>;
+}
+
 async function loadProps(
   ctx: ShowContext,
   mod: PageModule,
+  input: ValidatedInput,
 ): Promise<Record<string, unknown> | null> {
   const { load } = mod.page;
   if (typeof load !== "function") {
@@ -181,9 +188,9 @@ async function loadProps(
   }
   const result: unknown = await (load as (context: Record<string, unknown>) => Promise<unknown>)({
     locale: ctx.match.locale,
-    params: ctx.match.params,
+    params: input.params,
     pathname: ctx.match.pathname,
-    searchParams: new URL(ctx.options.url, globalThis.location.href).searchParams,
+    searchParams: input.searchParams,
     signal: ctx.signal,
   });
   if (ctx.gen !== ctx.state.generation) {
@@ -202,12 +209,19 @@ async function loadProps(
   return outcome.props;
 }
 
-function drawPage(ctx: ShowContext, mod: PageModule, props: Record<string, unknown>): void {
+function drawPage(args: {
+  ctx: ShowContext;
+  input: ValidatedInput;
+  mod: PageModule;
+  props: Record<string, unknown>;
+}): void {
+  const { ctx, input, mod, props } = args;
   const pageProps = {
       ...props,
       locale: ctx.match.locale,
-      params: ctx.match.params,
+      params: input.params,
       pathname: ctx.match.pathname,
+      searchParams: input.searchParams,
     },
     title = resolvePageTitle({
       fallback: ctx.state.options.defaultTitle ?? document.title,
@@ -233,9 +247,22 @@ function drawPage(ctx: ShowContext, mod: PageModule, props: Record<string, unkno
 
 async function showLoaded(ctx: ShowContext, mod: PageModule): Promise<void> {
   try {
-    const props = await loadProps(ctx, mod);
+    const { search } = new URL(ctx.options.url, globalThis.location.href);
+    const input = validatePageInput(mod.page, ctx.match.params, search);
+    if (input.kind === "notfound") {
+      drawNotFound(ctx, mod);
+      return;
+    }
+    if (input.kind === "invalid") {
+      const error = Object.assign(new Error("searchParams do not match the page declaration"), {
+        issues: input.issues,
+      });
+      drawError({ ctx, error, fresh: false, mod });
+      return;
+    }
+    const props = await loadProps(ctx, mod, input);
     if (props !== null) {
-      drawPage(ctx, mod, props);
+      drawPage({ ctx, input, mod, props });
     }
   } catch (error) {
     if (ctx.gen === ctx.state.generation) {

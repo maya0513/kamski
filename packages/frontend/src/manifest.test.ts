@@ -253,7 +253,7 @@ describe("assertRouteModuleDeclarations", () => {
   it("accepts render-specific declarations on the matching render kind", () => {
     expect(() => {
       assertRouteModuleDeclarations(
-        "/blog/[slug]",
+        "/blog",
         routeModule({ getStaticPaths: stubGetStaticPaths, load: stubLoad, render: "static" }),
       );
     }).not.toThrow();

@@ -1,5 +1,6 @@
 import { isRecord } from "../config-helpers.ts";
 import { normalizePageCache, type PageCacheDeclaration } from "./load.ts";
+import { assertPageInputDeclaration } from "./page-input.ts";
 import type { RouteModule } from "./page-declaration.ts";
 export { type LayoutDeclaration } from "./page-declaration.ts";
 import { assertPageMeta } from "./page-meta.ts";
@@ -238,4 +239,5 @@ export function assertRouteModuleDeclarations(pattern: string, mod: RouteModule)
   assertStateComponents(pattern, value);
   assertNavigationCombination(pattern, value);
   assertPageFields(pattern, value);
+  assertPageInputDeclaration(pattern, value);
 }

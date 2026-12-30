@@ -149,10 +149,12 @@ export {
   type RedirectResult,
 } from "./routing/load.ts";
 export { defineMiddleware, type Middleware, type MiddlewareNext } from "./routing/middleware.ts";
+export { pageHref, type PageLinkInput } from "./routing/page-link.ts";
 export type { PageMeta } from "./routing/page-meta.ts";
 export {
   defineLayout,
   definePage,
+  type AnyPageInputSchema,
   type ClientPageDeclaration,
   type GetStaticPaths,
   type LayoutDeclaration,

@@ -99,11 +99,12 @@ describe("resolveLoadOutcome", () => {
     }
   });
 
-  it("rejects the reserved keys params, request and kamskiLoadResult in props", () => {
+  it("rejects the reserved keys in props", () => {
     const message =
-      'load for /p must not return the reserved keys "params", "request", or "kamskiLoadResult" in props';
+      'load for /p must not return the reserved keys "params", "request", "searchParams", or "kamskiLoadResult" in props';
     expect(() => resolveLoadOutcome("/p", { params: {} })).toThrow(message);
     expect(() => resolveLoadOutcome("/p", { request: null })).toThrow(message);
+    expect(() => resolveLoadOutcome("/p", { searchParams: {} })).toThrow(message);
     expect(() => resolveLoadOutcome("/p", { kamskiLoadResult: "props" })).toThrow(message);
   });
 });
@@ -200,7 +201,7 @@ describe("load ctx typing", () => {
         params: {},
         pathname: "/typed",
         request: new Request("http://localhost/typed"),
-        searchParams: new URLSearchParams(),
+        searchParams: {},
       }),
     );
     expect(outcome).toEqual({ cacheTags: [], kind: "props", props: { tenant: "acme" } });

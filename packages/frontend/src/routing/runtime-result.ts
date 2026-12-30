@@ -1,6 +1,7 @@
 import type { LocaleAlternate } from "@kamski-js/i18n";
 import type { IslandInstance } from "../render/island.ts";
 import type { RenderedPage } from "../render/render.ts";
+import type { Issue } from "@kamski-js/validation";
 import type { NavigationMode } from "./page-declaration.ts";
 import type { PageMeta } from "./page-meta.ts";
 
@@ -31,6 +32,7 @@ export interface RuntimeStreamResult {
 
 export type RuntimeResult =
   | RenderedResult
+  | { invalid: { issues: Issue[] } }
   | { notfound: true }
   | { redirect: { status: number; url: string } }
   | { skipped: true }

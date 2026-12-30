@@ -1,5 +1,5 @@
+import type { InputOf, Schema } from "@kamski-js/validation";
 import type { ComponentChildren, ComponentType } from "preact";
-import { isRecord } from "../config-helpers.ts";
 import type {
   ClientLoadFunction,
   ClientLoadProps,
@@ -21,8 +21,22 @@ export type PageTitle<Props> = string | ((props: Props) => string);
 export type PageMetaDeclaration<Props> = PageMeta | ((props: Props) => PageMeta | undefined);
 export type PageLoad = (context: never) => LoadResult | Promise<unknown>;
 
-export interface StaticPath {
-  params: Record<string, string | string[]>;
+export type AnyPageInputSchema = Schema<Record<string, unknown>, Record<string, unknown>>;
+
+export type PageSchemaOutput<Declared> = [Declared] extends [undefined]
+  ? Record<never, never>
+  : [NonNullable<Declared>] extends [Schema<infer Output>]
+    ? Output
+    : Record<never, never>;
+
+export type PageSchemaInput<Declared> = [Declared] extends [undefined]
+  ? Record<never, never>
+  : [NonNullable<Declared>] extends [Schema<unknown>]
+    ? InputOf<NonNullable<Declared>>
+    : Record<never, never>;
+
+export interface StaticPath<ParamsInput = Record<string, string | string[]>> {
+  params: ParamsInput;
 }
 
 export interface StaticPathsContext<Ctx = unknown, Locale extends string = string> {
@@ -30,23 +44,30 @@ export interface StaticPathsContext<Ctx = unknown, Locale extends string = strin
   locale: Locale;
 }
 
-export type StaticPathsFunction<Ctx = unknown, Locale extends string = string> = (
+export type StaticPathsFunction<
+  Ctx = unknown,
+  Locale extends string = string,
+  ParamsInput = Record<string, string | string[]>,
+> = (
   context: StaticPathsContext<Ctx, Locale>,
-) => readonly StaticPath[] | Promise<readonly StaticPath[]>;
+) => readonly StaticPath<ParamsInput>[] | Promise<readonly StaticPath<ParamsInput>[]>;
 
-export type GetStaticPaths<Ctx = unknown, Locale extends string = string> = StaticPathsFunction<
-  Ctx,
-  Locale
->;
+export type GetStaticPaths<
+  Ctx = unknown,
+  Locale extends string = string,
+  ParamsInput = Record<string, string | string[]>,
+> = StaticPathsFunction<Ctx, Locale, ParamsInput>;
 
 export interface PageBaseProps<
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = RouteParams,
+  Params = RouteParams,
+  SearchParams = Record<never, never>,
 > {
   locale: Locale;
   params: Params;
   pathname: string;
   request?: Request | undefined;
+  searchParams: SearchParams;
 }
 
 export interface LoadingProps<
@@ -83,13 +104,15 @@ export interface NotFoundProps<
 export interface LayoutProps<
   Locale extends string = string,
   Data = Record<string, unknown>,
-  Params extends Record<string, string | string[]> = RouteParams,
+  Params = RouteParams,
+  SearchParams = Record<string, unknown>,
 > {
   children?: ComponentChildren | undefined;
   data?: Data | undefined;
   locale: Locale;
   params: Params;
   pathname: string;
+  searchParams?: SearchParams | undefined;
   slots: Record<string, ComponentChildren>;
 }
 
@@ -102,36 +125,50 @@ export interface LayoutDeclaration<
   notFound?: ComponentType<NotFoundProps<Locale, Params>> | undefined;
 }
 
+type DeclarationProps<Props, Locale, ParamsSchema, SearchSchema> = Props & {
+  locale: Locale;
+  params: PageSchemaOutput<ParamsSchema>;
+  pathname: string;
+  searchParams: PageSchemaOutput<SearchSchema>;
+};
+
 interface PageDeclarationBase<
   Props,
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 > {
   data?: Record<string, unknown> | undefined;
-  meta?: PageMetaDeclaration<Props & { locale: Locale; params: Params; pathname: string }>;
+  meta?: PageMetaDeclaration<DeclarationProps<Props, Locale, ParamsSchema, SearchSchema>>;
+  params?: ParamsSchema;
+  searchParams?: SearchSchema;
   sitemap?: SitemapDeclaration | undefined;
-  title?: PageTitle<Props & { locale: Locale; params: Params; pathname: string }>;
+  title?: PageTitle<DeclarationProps<Props, Locale, ParamsSchema, SearchSchema>>;
 }
 
 export interface StaticPageDeclaration<
   Ctx = unknown,
   Locale extends string = string,
   Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
 > extends PageDeclarationBase<
-  Load extends LoadFunction<never, never, never> ? LoadProps<Load> : Record<string, unknown>,
+  Load extends LoadFunction<never, never, never, never> ? LoadProps<Load> : Record<string, unknown>,
   Locale,
-  Params
+  ParamsSchema
 > {
   cache?: never;
   error?: never;
-  getStaticPaths?: StaticPathsFunction<Ctx, Locale> | ((context: never) => unknown) | undefined;
+  getStaticPaths?:
+    | StaticPathsFunction<Ctx, Locale, PageSchemaInput<ParamsSchema>>
+    | ((context: never) => unknown)
+    | undefined;
   load?: Load;
   loading?: never;
   navigation?: "document" | "swap" | undefined;
   notFound?: never;
   prefetch?: never;
   render?: "static" | undefined;
+  searchParams?: never;
   streaming?: never;
 }
 
@@ -139,11 +176,13 @@ export interface ServerPageDeclaration<
   Ctx = unknown,
   Locale extends string = string,
   Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 > extends PageDeclarationBase<
-  Load extends LoadFunction<never, never, never> ? LoadProps<Load> : Record<string, unknown>,
+  Load extends LoadFunction<never, never, never, never> ? LoadProps<Load> : Record<string, unknown>,
   Locale,
-  Params
+  ParamsSchema,
+  SearchSchema
 > {
   cache?: PageCacheDeclaration | undefined;
   error?: never;
@@ -160,19 +199,23 @@ export interface ServerPageDeclaration<
 export interface ClientPageDeclaration<
   Locale extends string = string,
   Load extends PageLoad | undefined = ClientLoadFunction<Locale> | undefined,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 > extends PageDeclarationBase<
-  Load extends ClientLoadFunction<never, never> ? ClientLoadProps<Load> : Record<string, unknown>,
+  Load extends ClientLoadFunction<never, never, never>
+    ? ClientLoadProps<Load>
+    : Record<string, unknown>,
   Locale,
-  Params
+  ParamsSchema,
+  SearchSchema
 > {
   cache?: never;
-  error?: ComponentType<PageErrorProps<Locale, Params>> | undefined;
+  error?: ComponentType<PageErrorProps<Locale>> | undefined;
   getStaticPaths?: never;
   load?: Load;
-  loading?: ComponentType<LoadingProps<Locale, Params>> | undefined;
+  loading?: ComponentType<LoadingProps<Locale>> | undefined;
   navigation?: "document" | "spa" | undefined;
-  notFound?: ComponentType<NotFoundProps<Locale, Params>> | undefined;
+  notFound?: ComponentType<NotFoundProps<Locale>> | undefined;
   prefetch?: PrefetchMode | undefined;
   render: "client";
   streaming?: never;
@@ -182,49 +225,84 @@ export type PageDeclaration<
   Ctx = unknown,
   Locale extends string = string,
   Load extends PageLoad | undefined = LoadFunction<Ctx, Locale> | undefined,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  ParamsSchema extends AnyPageInputSchema | undefined = undefined,
+  SearchSchema extends AnyPageInputSchema | undefined = undefined,
 > =
-  | StaticPageDeclaration<Ctx, Locale, Load, Params>
-  | ServerPageDeclaration<Ctx, Locale, Load, Params>
-  | ClientPageDeclaration<Locale, Load, Params>;
+  | StaticPageDeclaration<Ctx, Locale, Load, ParamsSchema>
+  | ServerPageDeclaration<Ctx, Locale, Load, ParamsSchema, SearchSchema>
+  | ClientPageDeclaration<Locale, Load, ParamsSchema, SearchSchema>;
 
-type LoadContextProps<Load> = Load extends (context: infer Context) => unknown
-  ? Context extends { locale: infer Locale; params: infer Params }
-    ? { locale: Locale; params: Params; pathname: string }
-    : { locale: string; params: Record<string, string>; pathname: string }
-  : { locale: string; params: Record<string, string>; pathname: string };
+type LoadLocale<Load> = Load extends (context: infer Context) => unknown
+  ? Context extends { locale: infer Locale }
+    ? Locale
+    : string
+  : string;
 
-export type PageProps<Page = unknown> = Page extends { load?: infer Load }
-  ? (NonNullable<Load> extends LoadFunction<never, never, never>
-      ? LoadProps<NonNullable<Load>>
-      : NonNullable<Load> extends ClientLoadFunction<never, never>
-        ? ClientLoadProps<NonNullable<Load>>
-        : Record<string, unknown>) &
-      LoadContextProps<NonNullable<Load>>
-  : { locale: string; params: Record<string, string>; pathname: string };
+type DeclaredField<Page, Key extends string> = Key extends keyof Page ? Page[Key] : undefined;
+
+export type PageProps<Page = unknown> = (Page extends { load?: infer Load }
+  ? NonNullable<Load> extends LoadFunction<never, never, never, never>
+    ? LoadProps<NonNullable<Load>>
+    : NonNullable<Load> extends ClientLoadFunction<never, never, never>
+      ? ClientLoadProps<NonNullable<Load>>
+      : Record<string, unknown>
+  : Record<string, unknown>) & {
+  locale: Page extends { load?: infer Load } ? LoadLocale<NonNullable<Load>> : string;
+  params: PageSchemaOutput<DeclaredField<Page, "params">>;
+  pathname: string;
+  searchParams: PageSchemaOutput<DeclaredField<Page, "searchParams">>;
+};
 
 export function definePage<
   Locale extends string,
-  Params extends Record<string, string | string[]>,
-  Load extends ClientLoadFunction<Locale, Params>,
+  ParamsSchema extends AnyPageInputSchema | undefined,
+  SearchSchema extends AnyPageInputSchema | undefined,
+  Load extends ClientLoadFunction<
+    Locale,
+    PageSchemaOutput<ParamsSchema>,
+    PageSchemaOutput<SearchSchema>
+  >,
 >(
-  declaration: ClientPageDeclaration<Locale, Load, Params>,
-): ClientPageDeclaration<Locale, Load, Params>;
+  declaration: ClientPageDeclaration<Locale, Load, ParamsSchema, SearchSchema>,
+): ClientPageDeclaration<Locale, Load, ParamsSchema, SearchSchema>;
 export function definePage<
   Ctx,
   Locale extends string,
-  Params extends Record<string, string | string[]>,
-  Load extends LoadFunction<Ctx, Locale, Params>,
+  ParamsSchema extends AnyPageInputSchema | undefined,
+  SearchSchema extends AnyPageInputSchema | undefined,
+  Load extends LoadFunction<
+    Ctx,
+    Locale,
+    PageSchemaOutput<ParamsSchema>,
+    PageSchemaOutput<SearchSchema>
+  >,
 >(
-  declaration:
-    | StaticPageDeclaration<Ctx, Locale, Load, Params>
-    | ServerPageDeclaration<Ctx, Locale, Load, Params>,
-):
-  | StaticPageDeclaration<Ctx, Locale, Load, Params>
-  | ServerPageDeclaration<Ctx, Locale, Load, Params>;
-export function definePage<Load extends PageLoad | undefined>(
-  declaration: PageDeclaration<unknown, string, Load>,
-): PageDeclaration<unknown, string, Load>;
+  declaration: ServerPageDeclaration<Ctx, Locale, Load, ParamsSchema, SearchSchema>,
+): ServerPageDeclaration<Ctx, Locale, Load, ParamsSchema, SearchSchema>;
+export function definePage<
+  Ctx,
+  Locale extends string,
+  ParamsSchema extends AnyPageInputSchema | undefined,
+  Load extends LoadFunction<Ctx, Locale, PageSchemaOutput<ParamsSchema>>,
+>(
+  declaration: StaticPageDeclaration<Ctx, Locale, Load, ParamsSchema>,
+): StaticPageDeclaration<Ctx, Locale, Load, ParamsSchema>;
+export function definePage<
+  Locale extends string,
+  ParamsSchema extends AnyPageInputSchema | undefined,
+  SearchSchema extends AnyPageInputSchema | undefined,
+>(
+  declaration: ClientPageDeclaration<Locale, undefined, ParamsSchema, SearchSchema>,
+): ClientPageDeclaration<Locale, undefined, ParamsSchema, SearchSchema>;
+export function definePage<
+  ParamsSchema extends AnyPageInputSchema | undefined,
+  SearchSchema extends AnyPageInputSchema | undefined,
+>(
+  declaration: ServerPageDeclaration<unknown, string, undefined, ParamsSchema, SearchSchema>,
+): ServerPageDeclaration<unknown, string, undefined, ParamsSchema, SearchSchema>;
+export function definePage<ParamsSchema extends AnyPageInputSchema | undefined>(
+  declaration: StaticPageDeclaration<unknown, string, undefined, ParamsSchema>,
+): StaticPageDeclaration<unknown, string, undefined, ParamsSchema>;
 export function definePage(declaration: PageDeclaration): PageDeclaration {
   return declaration;
 }
@@ -236,84 +314,4 @@ export function defineLayout<
   return declaration;
 }
 
-export const PAGE_DECLARATION_FIELDS = [
-  "render",
-  "navigation",
-  "prefetch",
-  "load",
-  "getStaticPaths",
-  "cache",
-  "streaming",
-  "loading",
-  "error",
-  "notFound",
-  "title",
-  "meta",
-  "data",
-  "sitemap",
-] as const;
-
-export interface RouteModule {
-  cache?: PageCacheDeclaration | undefined;
-  data?: Record<string, unknown> | undefined;
-  default: ComponentType<never>;
-  error?: ComponentType<ErrorComponentProps> | undefined;
-  getStaticPaths?:
-    | ((...args: never[]) => readonly StaticPath[] | Promise<readonly StaticPath[]>)
-    | undefined;
-  load?: ((...args: never[]) => unknown) | undefined;
-  loading?: ComponentType<Record<string, unknown>> | undefined;
-  meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
-  navigation?: NavigationMode | undefined;
-  notFound?: ComponentType<Record<string, unknown>> | undefined;
-  prefetch?: PrefetchMode | undefined;
-  render?: RenderMode | undefined;
-  sitemap?: boolean | readonly string[] | undefined;
-  streaming?: boolean | undefined;
-  title?: string | ((props: Record<string, unknown>) => string) | undefined;
-}
-
-function isComponentType(value: unknown): value is ComponentType<never> {
-  return typeof value === "function";
-}
-
-export function routeModule(input: {
-  default: ComponentType<never>;
-  page?: PageDeclaration | undefined;
-}): RouteModule {
-  const value: unknown = input;
-  if (!isRecord(value)) {
-    throw new TypeError("page declaration must be an object");
-  }
-  const record = value;
-  for (const field of [...PAGE_DECLARATION_FIELDS, "mode", "prerender"]) {
-    if (Object.hasOwn(record, field)) {
-      throw new Error(
-        `page module exports ${field} beside the component: declare it with export const page = definePage({ ${field}: ... })`,
-      );
-    }
-  }
-  if (!isComponentType(record.default)) {
-    throw new TypeError("page declaration must be an object with a default component export");
-  }
-  const { page } = record;
-  if (page === undefined) {
-    return { default: record.default };
-  }
-  if (!isRecord(page)) {
-    throw new TypeError("page declaration must be an object");
-  }
-  const declaration = page;
-  if (Object.hasOwn(declaration, "mode")) {
-    throw new Error('page declaration field "mode" is no longer supported: declare render instead');
-  }
-  for (const key of Object.keys(declaration)) {
-    if (!(PAGE_DECLARATION_FIELDS as readonly string[]).includes(key)) {
-      throw new Error(
-        `page declaration has an unknown field "${key}": known fields are ${PAGE_DECLARATION_FIELDS.join(", ")}`,
-      );
-    }
-  }
-  const module: RouteModule = { ...declaration, default: record.default };
-  return module;
-}
+export { PAGE_DECLARATION_FIELDS, routeModule, type RouteModule } from "./route-module.ts";

@@ -33,31 +33,37 @@ export function loadProps<Props extends object>(
 
 export interface LoadContextOptions<
   Locale extends string = string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
 > {
   locale?: Locale | undefined;
   params?: Params | undefined;
   pathname?: string | undefined;
   request?: Request | undefined;
-  searchParams?: URLSearchParams | undefined;
+  searchParams?: SearchParams | undefined;
 }
 
 export function loadContext<
   Ctx,
   Locale extends string,
-  Params extends Record<string, string | string[]> = Record<string, string>,
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
 >(
   ctx: Ctx,
-  options: LoadContextOptions<Locale, Params> & { locale: Locale },
-): LoadContext<Ctx, Locale, Params>;
+  options: LoadContextOptions<Locale, Params, SearchParams> & { locale: Locale },
+): LoadContext<Ctx, Locale, Params, SearchParams>;
 export function loadContext<
   Ctx,
-  Params extends Record<string, string | string[]> = Record<string, string>,
->(ctx: Ctx, options?: LoadContextOptions<string, Params>): LoadContext<Ctx, string, Params>;
+  Params = Record<string, string>,
+  SearchParams = Record<never, never>,
+>(
+  ctx: Ctx,
+  options?: LoadContextOptions<string, Params, SearchParams>,
+): LoadContext<Ctx, string, Params, SearchParams>;
 export function loadContext<Ctx>(
   ctx: Ctx,
-  overrides: LoadContextOptions<string, Record<string, string | string[]>> = {},
-): LoadContext<Ctx, string, Record<string, string | string[]>> {
+  overrides: LoadContextOptions<string, Record<string, unknown>, Record<string, unknown>> = {},
+): LoadContext<Ctx, string, Record<string, unknown>, Record<string, unknown>> {
   const request = overrides.request ?? new Request("http://localhost/"),
     url = new URL(request.url);
   return {
@@ -66,7 +72,7 @@ export function loadContext<Ctx>(
     params: overrides.params ?? {},
     pathname: overrides.pathname ?? url.pathname,
     request,
-    searchParams: overrides.searchParams ?? url.searchParams,
+    searchParams: overrides.searchParams ?? {},
   };
 }
 

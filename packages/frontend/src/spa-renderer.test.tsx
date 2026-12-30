@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { v } from "@kamski-js/validation";
 import { createClientPageRenderer } from "./client/spa.ts";
 import { notFound, redirect } from "./routing/load.ts";
 import { flush, sequentially } from "../../../scripts/test-helpers/async-helpers.ts";
@@ -28,15 +29,17 @@ describe("createClientPageRenderer", () => {
         ),
         page: {
           load: async (context: {
-            searchParams: URLSearchParams;
+            searchParams: { tab?: string };
             signal: AbortSignal;
           }): Promise<{ name: string }> => {
-            seen.push(context.searchParams.get("tab"), context.signal.aborted);
+            seen.push(context.searchParams.tab, context.signal.aborted);
             return new Promise((resolve) => {
               resolveLoad = resolve;
             });
           },
           loading: () => <p>loading item</p>,
+          params: v.object({ id: v.string() }),
+          searchParams: v.object({ tab: v.optional(v.string()) }),
           meta: (props: { name: string }) => ({ description: `about ${props.name}` }),
           title: (props: { name: string }) => `Item ${props.name}`,
         },
@@ -247,5 +250,58 @@ describe("createClientPageRenderer errors", () => {
     await missing.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("Not found.");
     expect(document.title).toBe("App");
+  });
+});
+
+describe("declared page input in the spa renderer", () => {
+  it("draws notFound when a path param does not match the declaration", async () => {
+    let loaded = false;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => ({
+        default: () => <main>item</main>,
+        page: {
+          load: async () => {
+            loaded = true;
+            return {};
+          },
+          notFound: () => <p>no such item</p>,
+          params: v.object({ id: v.coerce.number({ int: true }) }),
+        },
+      }),
+      root,
+    });
+    await renderer.show(itemMatch("/items/[id]", { id: "x" }), {
+      onRedirect: vi.fn(),
+      url: "/items/x",
+    });
+    expect(loaded).toBe(false);
+    expect(root.textContent).toContain("no such item");
+  });
+
+  it("draws the declared error with issues when searchParams do not match", async () => {
+    let loaded = false;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => ({
+        default: () => <main>item</main>,
+        page: {
+          error: (props: { error: unknown }) => {
+            const { issues } = props.error as { issues: { code: string }[] };
+            return <p>bad search: {issues.map((issue) => issue.code).join(",")}</p>;
+          },
+          load: async () => {
+            loaded = true;
+            return {};
+          },
+          params: v.object({ id: v.string() }),
+          searchParams: v.object({ page: v.coerce.number({ int: true }) }),
+        },
+      }),
+      root,
+    });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7?page=two" });
+    expect(loaded).toBe(false);
+    expect(root.textContent).toContain("bad search: not_a_number");
   });
 });

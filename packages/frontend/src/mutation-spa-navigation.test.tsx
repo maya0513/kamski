@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { v } from "@kamski-js/validation";
 import { installClientNavigation, navigate } from "./client/navigation.ts";
 import type { ClientRoute } from "./routing/navigation.ts";
 import { flush } from "../../../scripts/test-helpers/async-helpers.ts";
@@ -242,10 +243,11 @@ describe("install and uninstall listeners", () => {
       importModule: async () => ({
         default: () => <main>items</main>,
         page: {
-          load: async (ctx: { searchParams: URLSearchParams }) => {
-            seen.push(ctx.searchParams.get("tab") ?? "");
+          load: async (ctx: { searchParams: { tab?: string } }) => {
+            seen.push(ctx.searchParams.tab ?? "");
             return {};
           },
+          searchParams: v.object({ tab: v.optional(v.string()) }),
         },
       }),
       url: "/app/items?tab=info#top",

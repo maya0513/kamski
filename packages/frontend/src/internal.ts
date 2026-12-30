@@ -13,6 +13,12 @@ export {
   validateCspConfig,
 } from "./routing/csp.ts";
 export { redirect, notFound, normalizePageCache } from "./routing/load.ts";
+export {
+  assertPageInputDeclaration,
+  pageInputIssuesResponse,
+  markdownParamsSchema,
+  validatePageInput,
+} from "./routing/page-input.ts";
 export { buildRouteManifest, expandStaticPaths } from "./routing/manifest.ts";
 export { clientPageSlug, navigationSpread } from "./routing/navigation.ts";
 export { cacheKeyFor, requestMayUseCache, responseMayBeCached } from "./routing/page-cache.ts";

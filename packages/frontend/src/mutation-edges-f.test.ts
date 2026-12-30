@@ -259,8 +259,8 @@ describe("page meta and declaration edges", () => {
     expect(() => assertLayoutDeclaration("/p", { bogus: component })).toThrow(
       'layout /p declaration has an unknown field "bogus": known fields are loading, error, notFound',
     );
-    expect(() => routeModule({ default: component, page: { bogus: true } } as never)).toThrow(
-      'page declaration has an unknown field "bogus": known fields are render, navigation, prefetch, load, getStaticPaths, cache, streaming, loading, error, notFound, title, meta, data, sitemap',
+    expect(() => routeModule({ default: component, page: { bogus: true } })).toThrow(
+      'page declaration has an unknown field "bogus": known fields are render, navigation, prefetch, params, searchParams, load, getStaticPaths, cache, streaming, loading, error, notFound, title, meta, data, sitemap',
     );
   });
 });
