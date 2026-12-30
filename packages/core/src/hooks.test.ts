@@ -91,6 +91,7 @@ describe("notify functions", () => {
     expect(hasHookCallbacks({ onRequest: () => {} })).toBe(true);
     expect(hasHookCallbacks({ onResponse: () => {} })).toBe(true);
     expect(hasHookCallbacks({ onError: () => {} })).toBe(true);
+    expect(hasHookCallbacks({ onAfterError: () => {} })).toBe(true);
   });
 
   it("calls each registered hook with its notice", () => {

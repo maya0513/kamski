@@ -38,6 +38,7 @@ describe("normalizeClientIp", () => {
     expect(normalizeClientIp("1:2:3:4:5:6:7")).toBeUndefined();
     expect(normalizeClientIp("1::2::3")).toBeUndefined();
     expect(normalizeClientIp("1:2:3:4:5:6:7::8")).toBeUndefined();
+    expect(normalizeClientIp("1:2:3:4:5:6:7:8::9")).toBeUndefined();
     expect(normalizeClientIp("12345::")).toBeUndefined();
     expect(normalizeClientIp("1.2.3.4::")).toBeUndefined();
     expect(normalizeClientIp("::ffff:1.2.3.4:5")).toBeUndefined();

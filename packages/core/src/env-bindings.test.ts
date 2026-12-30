@@ -126,9 +126,10 @@ describe("bindings declaration", () => {
       TASKS: tasks,
     });
     expect(resolved.DB).toBe(db);
+    expect(Object.keys(resolved)).toEqual(["CACHE", "DB", "PHOTOS", "TASKS"]);
     expect(Object.isFrozen(resolved)).toBe(true);
     expect(() => resolveBindings(declaration, { CACHE: cache, DB: db })).toThrow(
-      "PHOTOS (r2) binding is missing",
+      "bindings declaration is not satisfied:\n- PHOTOS (r2) binding is missing\n- TASKS (queue) binding is missing",
     );
     expect(() =>
       resolveBindings(declaration, { CACHE: {}, DB: db, PHOTOS: photos, TASKS: tasks }),
@@ -136,6 +137,7 @@ describe("bindings declaration", () => {
     const partial = resolveBindings(declaration, { DB: db }, { required: false });
     expect(partial.DB).toBe(db);
     expect(partial.CACHE).toBeUndefined();
+    expect(Object.keys(partial)).toEqual(["CACHE", "DB", "PHOTOS", "TASKS"]);
     expect(() => resolveBindings(declaration, { CACHE: {} }, { required: false })).toThrow(
       "CACHE (kv) binding does not provide the declared interface",
     );
@@ -157,6 +159,9 @@ describe("bindings declaration", () => {
         DB: { kind: "sql", [Symbol.for("kamski.bindingSpec")]: true } as never,
       }),
     ).toThrow("binding DB must be declared with binding.*");
+    const brand = Symbol.for("kamski.bindingSpec");
+    const foreign = defineBindings({ DB: { kind: "d1", [brand]: true } as never });
+    expect(bindingSummary(foreign)).toEqual([{ kind: "d1", name: "DB" }]);
   });
 });
 

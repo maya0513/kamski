@@ -110,6 +110,7 @@ describe("assertPositiveInteger", () => {
   it("accepts positive integers and rejects zero, negatives, and fractions", () => {
     expect(() => {
       assertPositiveInteger("limit", 1);
+      assertPositiveInteger("limit", 2);
     }).not.toThrow();
     for (const value of [0, -1, 1.5, Number.NaN]) {
       expect(() => {

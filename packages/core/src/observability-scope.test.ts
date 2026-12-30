@@ -331,3 +331,39 @@ describe("job trace propagation", () => {
     expect(runSpan?.parentSpanId).toBeNull();
   });
 });
+
+describe("request span binding and ending", () => {
+  it("binds sinks once per scope and leaves a valid traceparent unmarked", () => {
+    const { base, hooks, logger, tracer } = observedCtx();
+    const request = new Request("http://localhost/items", {
+      headers: { traceparent: `00-${TRACE_ID}-${PARENT_SPAN_ID}-01` },
+    });
+    const scope = beginRequestScope(request);
+    const ctx = scopedCtx(base, scope);
+    notifyRequest(hooks, { ctx, snapshot: scope.snapshot });
+    notifyResponse(hooks, { ctx, response: new Response("ok"), snapshot: scope.snapshot });
+    ctx.log("info", "item.viewed");
+    expect(logger.records.filter((record) => record.event === "item.viewed")).toHaveLength(1);
+    const requestSpan = tracer.spans.find((span) => span.name === "http.request");
+    expect(requestSpan).toBeDefined();
+    expect(Object.hasOwn(requestSpan?.attributes ?? {}, "traceparentInvalid")).toBe(false);
+  });
+
+  it("ends the request span with the elapsed duration and no error name", () => {
+    const { base, hooks, tracer } = observedCtx();
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    try {
+      const scope = beginRequestScope(new Request("http://localhost/items"));
+      const ctx = scopedCtx(base, scope);
+      notifyRequest(hooks, { ctx, snapshot: scope.snapshot });
+      now.mockReturnValue(1250);
+      flushAfter(scope);
+    } finally {
+      now.mockRestore();
+    }
+    const requestSpan = tracer.spans.find((span) => span.name === "http.request");
+    expect(requestSpan?.attributes.durationMs).toBe(250);
+    expect(requestSpan?.attributes.status).toBe(200);
+    expect(Object.hasOwn(requestSpan?.attributes ?? {}, "errorName")).toBe(false);
+  });
+});

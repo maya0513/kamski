@@ -7,6 +7,14 @@
     "reason": "等価: parseCronはtrim後に/\\s+/uで分割するため空fieldは式が空の場合にしか生じず、その場合もfields.length!==5で同じエラーになり、filterの有無と述語は結果を変えない",
     "where": "src/cron.ts:95:18 expression .trim() .split(/\\s+/u) .filter((field) => field … -> expression .trim() .split(/\\s+/u)"
   },
+  "11pv7wyfbye": {
+    "reason": "等価: safelyの戻り値は全ての呼び出し側で捨てられるため、trueとfalseの入れ替えは観測できない",
+    "where": "src/define-observability.ts:40:12 false -> true"
+  },
+  "12xq774fo8c": {
+    "reason": "等価: resolveBindingsは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
+    "where": "src/bindings.ts:257:21 true -> false"
+  },
   "14fqt7o1rnb": {
     "reason": "等価: store-scopeの母音パターンはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/store-scope.ts:47:39 /^[aeiou]/u -> /^[aeiou]/"
@@ -19,6 +27,10 @@
     "reason": "等価: hooksのcontainはcandidate.catchのコールバック戻り値を捨てるため、nullとundefinedのどちらを返しても未処理rejectionの抑止と観測結果は変わらない",
     "where": "src/hooks.ts:160:27 null -> undefined"
   },
+  "18ghirjvita": {
+    "reason": "等価: 同じoptionsが重複して記録されてもbindObservabilityForCtxはnew Setで一意化してから束縛するため、観測できる束縛は1回だけになる",
+    "where": "src/define-observability.ts:142:9 !known.includes(options) -> true"
+  },
   "18s5o1sgtup": {
     "reason": "等価: routing/pathのrest・paramパターンは[^\\]]とASCIIだけからなり、uフラグの有無は照合と後続のPARAM_NAME検査の結果を変えない",
     "where": "src/routing/path.ts:42:16 /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[^\\]]*)\\]$/"
@@ -30,6 +42,14 @@
   "19m1v22ypeq": {
     "reason": "等価: normalizeClientIpの角括弧入口条件を緩めても内側でstartsWith(\"[\")とendsWith(\"]\")と\":\"を再検査し、入口を通らなかった角括弧入り文字列はparseIpv4・parseIpv6の文字種検査でundefinedになるため結果は変わらない",
     "where": "src/client-ip.ts:112:36 endsWith -> startsWith"
+  },
+  "1a37nfbdfi9": {
+    "reason": "等価: 期限切れレコードはexpiresAtが最も小さい側にあり、容量確保では期限切れでないレコードより先に追い出されるため、残しても観測できる保持内容は変わらない",
+    "where": "src/endpoint-idempotency-store.ts:139:11 record.expiresAt <= now -> record.expiresAt == now"
+  },
+  "1b4v3sjja1l": {
+    "reason": "等価: makeRoomが容量を空けてから入れるためrecords.sizeはmaxEntriesを超えず、size<maxEntriesとsize!=maxEntriesは一致する",
+    "where": "src/job-dedupe.ts:132:9 records.size < maxEntries -> records.size != maxEntries"
   },
   "1b9119ve5o9": {
     "reason": "等価: normalizeClientIpの角括弧入口条件を緩めても内側でstartsWith(\"[\")とendsWith(\"]\")と\":\"を再検査し、入口を通らなかった角括弧入り文字列はparseIpv4・parseIpv6の文字種検査でundefinedになるため結果は変わらない",
@@ -55,6 +75,10 @@
     "reason": "等価: resolveEnvはdefineProperty直後にresolved全体をObject.freezeするため、configurable・writableの初期値は凍結後のdescriptorと読み取り結果を変えない",
     "where": "src/env-declaration.ts:82:19 true -> false"
   },
+  "1eebry0emes": {
+    "reason": "等価: offsetは0から1ずつ増えてSEARCH_DAYSに達するため、<と!=は一致する",
+    "where": "src/cron.ts:160:24 offset < SEARCH_DAYS -> offset != SEARCH_DAYS"
+  },
   "1h7nesucuom": {
     "reason": "等価: requestUrlPartsはpathStart===-1のときvalidがfalseとなりURL解析へ落ちるため、authorityの切り取り方の違いは結果を変えない",
     "where": "src/routing/match.ts:125:21 pathStart === -1 -> false"
@@ -66,6 +90,10 @@
   "1kpslbyxm4c": {
     "reason": "等価: parseSideの/^[0-9A-Fa-f]{1,4}$/uはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/client-ip.ts:27:10 /^[0-9A-Fa-f]{1,4}$/u -> /^[0-9A-Fa-f]{1,4}$/"
+  },
+  "1kqmzrfnlol": {
+    "reason": "等価: daysOfMonthは1から31までの値の集合でsizeは31を超えないため、size<31とsize!=31は一致する",
+    "where": "src/cron.ts:113:27 daysOfMonth.size < 31 -> daysOfMonth.size != 31"
   },
   "1kqvb8gwcm3": {
     "reason": "等価: observabilityのsafelyの戻り値はcomposeHooksの全呼び出し箇所で使われないため、true・falseの反転は観測結果を変えない",
@@ -87,6 +115,10 @@
     "reason": "等価: routing/pathのPARAM_NAMEはASCII文字クラスだけからなり、uフラグの有無はparseParamSegmentの照合結果を変えない",
     "where": "src/routing/path.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
+  "1qp2rbzcjwg": {
+    "reason": "等価: resolveBindingsは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
+    "where": "src/bindings.ts:267:19 true -> false"
+  },
   "1qr1aavqs9l": {
     "reason": "等価: withReturnPathの/[?#]/uはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/routing/path.ts:117:39 /[?#]/u -> /[?#]/"
@@ -94,6 +126,10 @@
   "1rshiu94lr0": {
     "reason": "等価: parseCronはtrim後に/\\s+/uで分割するため空fieldは式が空の場合にしか生じず、その場合もfields.length!==5で同じエラーになり、filterの有無と述語は結果を変えない",
     "where": "src/cron.ts:98:24 field !== \"\" -> true"
+  },
+  "1uxxvjdle1f": {
+    "reason": "等価: indexは0から1ずつ増えてcurrent.lengthに達するため、<と!=は一致する",
+    "where": "src/job-payload.ts:92:25 index < current.length -> index != current.length"
   },
   "1v8ltkpt2uq": {
     "reason": "等価: cronの数字・空白パターンはASCII文字クラスだけからなり、uフラグの有無はparseBase・parseStep・parseCronの照合結果を変えない",
@@ -123,6 +159,14 @@
     "reason": "等価: createMemoryEndpointIdempotencyStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
     "where": "src/endpoint-idempotency-store.ts:140:9 records.delete(key); -> ;"
   },
+  "23bd41plyhr": {
+    "reason": "等価: startがtotalを超える場合はsliceが空配列を返すため、start>=totalとstart==totalで結果は一致する",
+    "where": "src/pagination.ts:32:12 start >= total -> start == total"
+  },
+  "23qae2kj9zi": {
+    "reason": "等価: daysOfWeekは0から6までの値の集合でsizeは7を超えないため、size<7とsize!=7は一致する",
+    "where": "src/cron.ts:114:26 daysOfWeek.size < 7 -> daysOfWeek.size != 7"
+  },
   "24h1zbexd5z": {
     "reason": "等価: createMemoryJobDedupeStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
     "where": "src/job-dedupe.ts:136:36 { records.delete(key); } -> {}"
@@ -150,6 +194,10 @@
   "2bswu2s06u6": {
     "reason": "等価: resolveEnvはdefineProperty直後にresolved全体をObject.freezeするため、configurable・writableの初期値は凍結後のdescriptorと読み取り結果を変えない",
     "where": "src/env-declaration.ts:79:23 true -> false"
+  },
+  "2c7qao3j0kr": {
+    "reason": "等価: resolveBindingsは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
+    "where": "src/bindings.ts:264:23 true -> false"
   },
   "2df9e59v07s": {
     "reason": "等価: applyQueuedSetCookiesはcookiesが空のときmutateがappendを一度も呼ばないため、withMutatedHeadersを通っても同一のresponseがそのまま返り、早期returnの有無は結果を変えない",
@@ -179,6 +227,10 @@
     "reason": "等価: hooksのSENSITIVE_HEADERとREQUEST_IDはASCII文字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/hooks.ts:40:3 /^(?:authorization|cookie|proxy-authorization|set-cookie|x-… -> /^(?:authorization|cookie|proxy-authorization|set-cookie|x-…"
   },
+  "5p0s1jg8uj": {
+    "reason": "等価: offsetは0から1ずつ増えてSEARCH_DAYSに達するため、<と!=は一致する",
+    "where": "src/cron.ts:184:24 offset < SEARCH_DAYS -> offset != SEARCH_DAYS"
+  },
   "akityybrv4": {
     "reason": "等価: formatIpv6の走査はindex===groups.lengthでgroups[index]がundefinedとなり0と等しくないため、index<groups.lengthの境界を緩めてもelse側のrun確定は変わらない",
     "where": "src/client-ip.ts:85:9 index < groups.length -> index <= groups.length"
@@ -191,13 +243,33 @@
     "reason": "等価: secondCanonicalOfの内部Error(\"mismatch\")はcatchで捨てられ固定文のpayloadErrorに置き換わるため、その文字列は外に現れない",
     "where": "src/job-payload.ts:186:23 \"mismatch\" -> \"\""
   },
+  "fayonfcug9": {
+    "reason": "等価: retainUntilがnowより前なら残るレコードは期限切れとして扱われ、容量確保でも最も小さいexpiresAtから追い出されるため、観測できる保持内容は変わらない",
+    "where": "src/endpoint-idempotency-store.ts:181:11 retainUntil <= now -> retainUntil == now"
+  },
+  "gjus3ja5go": {
+    "reason": "等価: retainUntilがnowより前なら残るレコードは期限切れとして扱われ、容量確保でも最も小さいexpiresAtから追い出されるため、観測できる保持内容は変わらない",
+    "where": "src/job-dedupe.ts:167:11 retainUntil <= now -> retainUntil == now"
+  },
+  "ho17dy4m6k": {
+    "reason": "等価: clientEnvValuesは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
+    "where": "src/env-declaration.ts:120:17 true -> false"
+  },
   "hvvg7ntu2k": {
     "reason": "等価: routing/pathのrest・paramパターンは[^\\]]とASCIIだけからなり、uフラグの有無は照合と後続のPARAM_NAME検査の結果を変えない",
     "where": "src/routing/path.ts:43:17 /^\\[(?<name>[^\\]]*)\\]$/u -> /^\\[(?<name>[^\\]]*)\\]$/"
   },
+  "icn8gznliv": {
+    "reason": "等価: resolveBindingsは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
+    "where": "src/bindings.ts:254:25 true -> false"
+  },
   "js6hyaee52": {
     "reason": "等価: assertJobDedupeStoreはisJobDedupeStoreの結果にかかわらずclaim・peek・complete・releaseとscopeを個別に再検査するため、isJobDedupeStore単体の判定とclaimの再検査は結果を変えない",
     "where": "src/job-dedupe.ts:113:5 typeof Reflect.get(value, \"claim\") !== \"function\" -> false"
+  },
+  "ju2a8xn401": {
+    "reason": "等価: indexは0から1ずつ増えてgroups.lengthに達するため、<と!=は一致する",
+    "where": "src/client-ip.ts:85:9 index < groups.length -> index != groups.length"
   },
   "koguxs7ihk": {
     "reason": "等価: outputsのMEDIA_TYPEはASCII文字クラスと.*だけからなり、uフラグの有無は照合結果を変えない",
@@ -207,6 +279,10 @@
     "reason": "等価: observabilityのcontainはcandidate.catchのコールバック戻り値を捨てるため、nullとundefinedのどちらを返しても未処理rejectionの抑止と観測結果は変わらない",
     "where": "src/observability.ts:103:27 null -> undefined"
   },
+  "n71ecrqn92": {
+    "reason": "等価: safelyの戻り値は全ての呼び出し側で捨てられるため、trueとfalseの入れ替えは観測できない",
+    "where": "src/define-observability.ts:38:12 true -> false"
+  },
   "on4os4xtzu": {
     "reason": "等価: cronの数字・空白パターンはASCII文字クラスだけからなり、uフラグの有無はparseBase・parseStep・parseCronの照合結果を変えない",
     "where": "src/cron.ts:30:8 /^\\d+$/u -> /^\\d+$/"
@@ -214,6 +290,10 @@
   "ov0crv6j0h": {
     "reason": "等価: parseIpv4の/^\\d{1,3}$/uはASCIIの数字クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/client-ip.ts:9:10 /^\\d{1,3}$/u -> /^\\d{1,3}$/"
+  },
+  "phmgljw6r9": {
+    "reason": "等価: 期限切れレコードはexpiresAtが最も小さい側にあり、容量確保では期限切れでないレコードより先に追い出されるため、残しても観測できる保持内容は変わらない",
+    "where": "src/job-dedupe.ts:136:11 record.expiresAt <= now -> record.expiresAt == now"
   },
   "q5w3y28gwq": {
     "reason": "等価: parseCronの/\\s+/uを/\\s/uにしても連続空白で生じる空fieldをfilterが除くためfieldsは変わらない",
@@ -223,9 +303,17 @@
     "reason": "等価: createMemoryEndpointIdempotencyStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
     "where": "src/endpoint-idempotency-store.ts:139:11 record.expiresAt <= now -> record.expiresAt < now"
   },
+  "rn7c5n2jed": {
+    "reason": "等価: makeRoomが容量を空けてから入れるためrecords.sizeはmaxEntriesを超えず、size<maxEntriesとsize!=maxEntriesは一致する",
+    "where": "src/endpoint-idempotency-store.ts:135:9 records.size < maxEntries -> records.size != maxEntries"
+  },
   "rrr6nmxp98": {
     "reason": "等価: csvのcellText・escapeCell・csvContentDispositionのパターンはASCII範囲と空白クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/csv.ts:101:10 /[\",\\r\\n]/u -> /[\",\\r\\n]/"
+  },
+  "sys7s5a1x2": {
+    "reason": "等価: clientEnvValuesは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
+    "where": "src/env-declaration.ts:117:21 true -> false"
   },
   "tzirt5rnpq": {
     "reason": "等価: applyQueuedSetCookiesはcookiesが空のときmutateがappendを一度も呼ばないため、withMutatedHeadersを通っても同一のresponseがそのまま返り、早期returnの有無は結果を変えない",

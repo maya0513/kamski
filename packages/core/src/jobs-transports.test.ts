@@ -346,6 +346,7 @@ describe("job queue transitions", () => {
         scheduledAt: null,
       },
     });
+    expect(jobFailureTransition({ ...job, attempt: 4 }, outcome).kind).toBe("dead");
     expect(job.attempt).toBe(1);
   });
 
@@ -378,5 +379,6 @@ describe("job queue transitions", () => {
     expect(nextRunnableJobIndex(pending, 500)).toBe(-1);
     expect(jobQueueAccepts(0, 1)).toBe(true);
     expect(jobQueueAccepts(1, 1)).toBe(false);
+    expect(jobQueueAccepts(2, 1)).toBe(false);
   });
 });
