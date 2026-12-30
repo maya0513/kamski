@@ -13,7 +13,7 @@
   },
   "1z3pamyr5po": {
     "reason": "等価: PLACEHOLDER は ASCII の文字種だけからなるため、u フラグの有無で formatValidationMessage の照合結果は変わらない",
-    "where": "src/messages.ts:40:21 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
+    "where": "src/messages.ts:44:21 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
   },
   "273re22mj51": {
     "reason": "等価: validDomain では labels が2つ以上あることが保証され、finalLabel は各反復でラベルに置き換えられるため、初期文字列は観測できない",
@@ -25,7 +25,7 @@
   },
   "9cmvxor5lg": {
     "reason": "等価: appendIssues で base.length が MAX_ISSUES と等しいとき next.slice(0, MAX_ISSUES - base.length) は空配列になるため、早期 return を通らなくても返す列は変わらない",
-    "where": "src/schema.ts:101:7 base.length >= MAX_ISSUES -> base.length > MAX_ISSUES"
+    "where": "src/schema.ts:112:7 base.length >= MAX_ISSUES -> base.length > MAX_ISSUES"
   },
   "hvbutq8bsf": {
     "reason": "等価: LOCAL_PART の否定文字クラスは \\s と ASCII の区切り文字だけを除くため、u フラグの有無で isEmailAddress の照合結果は変わらない",
