@@ -15,7 +15,10 @@ export async function makeThumbnail(
       transformer,
       width,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("requires the optional dependency sharp")) {
+      throw error;
+    }
     return null;
   }
 }

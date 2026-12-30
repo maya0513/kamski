@@ -23,12 +23,13 @@ export function imageContentType(format: ImageFormat): string {
   return `image/${format}`;
 }
 
-const sharpCache: { promise?: Promise<SharpFactory> } = {};
+const sharpCache: { promise?: Promise<SharpFactory> | undefined } = {};
 
 async function loadSharp(): Promise<SharpFactory> {
   sharpCache.promise ??= import("sharp")
     .then((module) => module.default)
     .catch(() => {
+      sharpCache.promise = undefined;
       throw new Error(
         "kamski images: the default image transformer requires the optional dependency sharp: install it, or configure images.transformer with your own transformer",
       );

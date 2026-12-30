@@ -246,6 +246,8 @@ describe("thumbnail endpoint", () => {
     const bytes = new Uint8Array(
       await readFile(join(import.meta.dirname, "..", "images", "harbor-dawn.png")),
     );
+    const probe = await transformImage(bytes, { from: "png", to: "jpeg" });
+    expect(Array.from(probe.slice(0, 3))).toEqual([0xff, 0xd8, 0xff]);
     await call(app, "POST", "/api/posts/batch", {
       cookie,
       csrf,

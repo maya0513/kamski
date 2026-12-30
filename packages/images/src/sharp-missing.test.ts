@@ -16,5 +16,8 @@ describe("defaultImageTransformer without sharp", () => {
     ).rejects.toThrow(
       "the default image transformer requires the optional dependency sharp: install it, or configure images.transformer with your own transformer",
     );
+    await expect(defaultImageTransformer.decode(new Uint8Array([1]), "png")).rejects.toThrow(
+      "requires the optional dependency sharp",
+    );
   });
 });
