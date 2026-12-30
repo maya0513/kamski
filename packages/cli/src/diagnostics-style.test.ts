@@ -7,7 +7,8 @@ const MESSAGE =
   /(?:new (?<kind>Error|TypeError|RangeError)\(|create(?:Serialize|Api|DeclaredApi|Validation|SseEventValidation)Error\(|(?:yamlError|frontmatterError)\(\s*[\w.]+,\s*[\w.]+,|parserError\(\s*state,|\bfail\(|\bmessage:)\s*(?<quote>["'`])(?<message>(?:(?!\k<quote>)[\s\S]){0,500}?)\k<quote>/gu;
 const PROBLEM_DETAIL =
   /(?:return|details\.push\()\s*(?<quote>["'`])(?<message>(?:(?!\k<quote>)[\s\S]){0,500}?)\k<quote>/gu;
-const CAPITALIZED_SUBJECTS = /^(?:CBOR|ES256|RS256|APP_SECRET|AsyncBoundary|ImageData|__Host-)/u;
+const CAPITALIZED_SUBJECTS =
+  /^(?:CBOR|ES256|MDX|RS256|APP_SECRET|AsyncBoundary|ImageData|__Host-)/u;
 const LEAKED_VALUE = /\$\{(?:String\(error\)\}|JSON\.stringify\((?:body|payload|secret|token))/u;
 const PAIR_LINE_WINDOW = 12;
 const PAIR_SIMILARITY_LIMIT = 0.93;
