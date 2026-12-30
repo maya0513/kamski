@@ -6,9 +6,19 @@ export type RouteSegment =
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 const CONTROL = /[\u0000-\u001F\u007F]/u;
 
+export function canonicalPathname(pathname: string): string {
+  const segments = pathname.split("/").filter((segment) => segment !== "");
+  return segments.length === 0 ? "/" : `/${segments.join("/")}`;
+}
+
 export function parsePattern(pattern: string): RouteSegment[] {
   if (typeof pattern !== "string" || !pattern.startsWith("/")) {
     throw new Error(`route pattern "${pattern}" must start with "/"`);
+  }
+  if (canonicalPathname(pattern) !== pattern) {
+    throw new Error(
+      `route pattern "${pattern}" is not canonical: write it without a trailing slash or consecutive slashes`,
+    );
   }
   const rawSegments = pattern.split("/").filter((segment) => segment !== "");
   const segments: RouteSegment[] = [],

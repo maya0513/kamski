@@ -5,7 +5,7 @@ import { localizePath } from "@kamski-js/i18n";
 import type { BackendInputs } from "./backend-inputs.ts";
 import { frameworkShimSource } from "./framework-shim.ts";
 import { markdownShimSource } from "./markdown-shim.ts";
-import { writeStaticHeadersFile } from "./headers-file.ts";
+import { writeStaticHeadersFile, writeStaticRedirectsFile } from "./headers-file.ts";
 import type { PageMessages } from "./i18n-messages.ts";
 import { writeOgImage } from "./og-output.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";
@@ -252,6 +252,7 @@ export async function writeOutDirExtras(args: {
   root: string;
   site: string | undefined;
   userHeadersSource?: string | null | undefined;
+  userRedirectsSource?: string | null | undefined;
   workDir: string;
   written: string[];
 }): Promise<{ feedPaths: string[] }> {
@@ -323,6 +324,20 @@ export async function writeOutDirExtras(args: {
     outDir: args.outDir,
     root: args.root,
     userSource: userHeaders,
+    written: args.written,
+  });
+  let userRedirects = args.userRedirectsSource ?? null;
+  if (userRedirects === null && args.publicFiles?.includes("_redirects") === true) {
+    userRedirects = await readFile(
+      join(args.root, args.config?.publicDir ?? "public", "_redirects"),
+      "utf8",
+    ).catch(() => null);
+  }
+  await writeStaticRedirectsFile({
+    outDir: args.outDir,
+    paths: [...args.pagePaths, ...feedPaths],
+    root: args.root,
+    userSource: userRedirects,
     written: args.written,
   });
   return { feedPaths };

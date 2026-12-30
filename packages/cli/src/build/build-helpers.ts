@@ -177,7 +177,7 @@ export async function copyPublicFiles(args: {
 }): Promise<void> {
   const outRelative = toPosix(relative(args.root, args.outDir));
   for (const file of args.files) {
-    if (file === "_headers") {
+    if (file === "_headers" || file === "_redirects") {
       continue;
     }
     const target = join(args.outDir, file);

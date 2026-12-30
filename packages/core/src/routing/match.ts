@@ -11,6 +11,11 @@ function decodeSegment(segment: string): string {
   }
 }
 
+export function canonicalPathname(pathname: string): string {
+  const segments = pathname.split("/").filter((segment) => segment !== "");
+  return segments.length === 0 ? "/" : `/${segments.join("/")}`;
+}
+
 export function splitPath(pathname: string): string[] {
   return pathname
     .split("/")

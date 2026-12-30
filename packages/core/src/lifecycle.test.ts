@@ -145,9 +145,11 @@ describe("defineHealth and runHealth", () => {
     expect(() => defineHealth({ readinessPath: "/readyz?x=1" })).toThrow("absolute path");
     expect(() => defineHealth({ readinessPath: "/readyz#x" })).toThrow("absolute path");
     expect(() => defineHealth({ readinessPath: "//readyz" })).toThrow("absolute path");
-    expect(() => defineHealth({ livenessPath: "/same", readinessPath: "/same/" })).toThrow(
+    expect(() => defineHealth({ livenessPath: "/same", readinessPath: "/same" })).toThrow(
       "must differ",
     );
+    expect(() => defineHealth({ livenessPath: "/live/" })).toThrow("trailing slash");
+    expect(() => defineHealth({ livenessPath: "/live//z" })).toThrow("consecutive slashes");
     expect(() => defineHealth({ timeoutMs: 0 })).toThrow("1 to 60000");
     expect(() => defineHealth({ timeoutMs: 60_001 })).toThrow("1 to 60000");
     expect(() => defineHealth({ checks: [] as never })).toThrow("checks must be an object");
@@ -155,7 +157,7 @@ describe("defineHealth and runHealth", () => {
     expect(() => defineHealth({ checks: { "": () => true } })).toThrow("must be a function");
     expect(() => defineHealth({ checks: { db: true as never } })).toThrow("must be a function");
     expect(() => defineHealth({ lifecycle: {} as never })).toThrow("defineLifecycle");
-    const health = defineHealth({ livenessPath: "/live/", readinessPath: "/ready" });
+    const health = defineHealth({ livenessPath: "/live", readinessPath: "/ready" });
     expect(health.livenessPath).toBe("/live");
   });
 
@@ -195,6 +197,13 @@ describe("healthResponse", () => {
     expect(ready?.status).toBe(200);
     expect(ready?.headers.get("cache-control")).toBe("no-store");
     await expect(ready?.text()).resolves.toBe("");
+    const variant = await healthResponse(
+      health,
+      new Request("http://localhost//healthz/?probe=1"),
+      ctx,
+    );
+    expect(variant?.status).toBe(308);
+    expect(variant?.headers.get("location")).toBe("/healthz?probe=1");
     const posted = await healthResponse(
       health,
       new Request("http://localhost/readyz", { method: "POST" }),

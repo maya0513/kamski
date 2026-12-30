@@ -83,8 +83,11 @@ describe("matchPattern", () => {
     expect(matchPattern("/files/[...path]", "/files/a/%1fb")).toBeNull();
     expect(matchPattern("/files/[...path]", "/files/a/b")).toEqual({ path: ["a", "b"] });
   });
-  it("ignores trailing slashes", () => {
+  it("matches a slash variant only to identify its canonical route", () => {
     expect(matchPattern("/about", "/about/")).toEqual({});
+    expect(() => parsePattern("/about/")).toThrow("not canonical");
+    expect(() => parsePattern("//about")).toThrow("not canonical");
+    expect(parsePattern("/")).toEqual([]);
   });
 });
 
@@ -247,13 +250,8 @@ describe("createRouter exact static routes", () => {
     expect(router.match("/A")?.value).toBe("param");
   });
 
-  it("keeps table priority for non-canonical static patterns", () => {
-    const router = createRouter([
-      { pattern: "/blog/", value: "trailing" },
-      { pattern: "/blog", value: "plain" },
-    ]);
-    expect(router.match("/blog/")?.value).toBe("plain");
-    expect(router.match("/blog")?.value).toBe("plain");
+  it("rejects non-canonical static patterns", () => {
+    expect(() => createRouter([{ pattern: "/blog/", value: "trailing" }])).toThrow("not canonical");
   });
 });
 

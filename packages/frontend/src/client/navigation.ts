@@ -18,6 +18,7 @@ import {
   isSpaRoute,
   matchClientRoute,
   sameSpaScope,
+  servedClientPathname,
   type ClientI18n,
   type ClientRouteMatch,
 } from "./route-table.ts";
@@ -72,10 +73,6 @@ function anchorFrom(event: Event): HTMLAnchorElement | null {
   }
   const anchor = target.closest("a");
   return anchor instanceof HTMLAnchorElement ? anchor : null;
-}
-
-function onScroll(): void {
-  saveScroll();
 }
 
 function matchRoute(state: NavigationState, pathname: string): ClientRouteMatch | null {
@@ -152,7 +149,8 @@ function handleRedirect(state: NavigationState, url: string, from: ClientRouteMa
     return;
   }
   const target = matchRoute(state, parsed.pathname),
-    path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    served = servedClientPathname(state.options.routes, target, parsed.pathname),
+    path = `${served}${parsed.search}${parsed.hash}`;
   if (target !== null && sameSpaScope(from, target)) {
     fireAndForget(showSpa({ mode: "replace", state, target, url: path }));
   } else {
@@ -238,15 +236,18 @@ function go(args: {
   url: string;
 }): void {
   const { mode, savedScroll, state, url } = args;
-  const parsed = new URL(url, document.baseURI),
-    path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  const parsed = new URL(url, document.baseURI);
   if (parsed.origin !== globalThis.location.origin) {
     fail(state, url);
     return;
   }
   const target = matchRoute(state, parsed.pathname),
+    path = `${servedClientPathname(state.options.routes, target, parsed.pathname)}${parsed.search}${parsed.hash}`,
     decision =
       state.options.routes === undefined ? "swap" : decideNavigation(state.tracked, target, true);
+  if (mode === "pop" && path !== `${parsed.pathname}${parsed.search}${parsed.hash}`) {
+    globalThis.history.replaceState(globalThis.history.state, "", path);
+  }
   if (decision === "spa" && target !== null) {
     state.tracked = target;
     fireAndForget(showSpa({ mode, savedScroll, state, target, url: path }));
@@ -280,14 +281,17 @@ function clickPath(state: NavigationState, event: MouseEvent): string | null {
   const url = new URL(anchor.href);
   if (
     url.origin !== globalThis.location.origin ||
-    (url.pathname === globalThis.location.pathname && url.search === globalThis.location.search)
+    (servedClientPathname(state.options.routes, matchRoute(state, url.pathname), url.pathname) ===
+      globalThis.location.pathname &&
+      url.search === globalThis.location.search)
   ) {
     return null;
   }
   const target = matchRoute(state, url.pathname),
     decision =
-      state.options.routes === undefined ? "swap" : decideNavigation(state.tracked, target, true);
-  return decision === "document" ? null : `${url.pathname}${url.search}${url.hash}`;
+      state.options.routes === undefined ? "swap" : decideNavigation(state.tracked, target, true),
+    served = servedClientPathname(state.options.routes, target, url.pathname);
+  return decision === "document" ? null : served + url.search + url.hash;
 }
 
 function onPrefetch(state: NavigationState, event: Event): void {
@@ -311,7 +315,12 @@ function onPrefetch(state: NavigationState, event: Event): void {
 }
 
 function bootSpa(state: NavigationState): void {
-  const boot = matchRoute(state, globalThis.location.pathname);
+  const boot = matchRoute(state, globalThis.location.pathname),
+    served = servedClientPathname(state.options.routes, boot, globalThis.location.pathname);
+  if (served !== globalThis.location.pathname) {
+    const { hash, search } = globalThis.location;
+    globalThis.history.replaceState(globalThis.history.state, "", `${served}${search}${hash}`);
+  }
   state.tracked = boot;
   if (isSpaRoute(boot) && boot !== null) {
     const pageRenderer = getRenderer(state);
@@ -373,7 +382,7 @@ export function installClientNavigation(options: ClientNavigationOptions = {}): 
   document.addEventListener("focusin", prefetch);
   if (options.routes !== undefined) {
     globalThis.history.scrollRestoration = "manual";
-    globalThis.addEventListener("scroll", onScroll, { passive: true });
+    globalThis.addEventListener("scroll", saveScroll, { passive: true });
     bootSpa(state);
   }
   return () => {
@@ -382,7 +391,7 @@ export function installClientNavigation(options: ClientNavigationOptions = {}): 
     globalThis.removeEventListener("kamski:navigate", onNavigate);
     document.removeEventListener("pointerover", prefetch);
     document.removeEventListener("focusin", prefetch);
-    globalThis.removeEventListener("scroll", onScroll);
+    globalThis.removeEventListener("scroll", saveScroll);
     state.renderer?.dispose();
   };
 }

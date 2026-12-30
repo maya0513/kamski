@@ -107,7 +107,7 @@ async function dispatchInternal<Ctx>(
   request: Request,
   base: { ctx: Ctx; hooks: DispatchHooks<Ctx> | undefined; maxBodyBytes: number },
 ): Promise<Response | null> {
-  const { matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
+  const { canonical, matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
   if (matched.length === 0) {
     return null;
   }
@@ -118,7 +118,10 @@ async function dispatchInternal<Ctx>(
   }
   let response: Response;
   try {
-    response = await routeResponse(matched, request, state);
+    response =
+      canonical === null
+        ? await routeResponse(matched, request, state)
+        : new Response(null, { headers: { location: canonical }, status: 308 });
   } catch (error) {
     notifyDispatchError(state, error);
     const match = matched.find((candidate) => candidate.entry.method === request.method);

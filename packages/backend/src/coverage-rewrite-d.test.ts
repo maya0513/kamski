@@ -115,8 +115,8 @@ describe("coverage rewrite declarations", () => {
         ok: true,
       })),
     ).toThrow("input.body outside a schema");
-    expect(defineEndpoint({ ...base, path: "/trail/" }, async () => ({ ok: true })).path).toBe(
-      "/trail/",
+    expect(() => defineEndpoint({ ...base, path: "/trail/" }, async () => ({ ok: true }))).toThrow(
+      "must not be empty",
     );
     expect(() => defineEndpointImpl(base as never, 42)).toThrow("handler function");
     expect(isEndpoint(null)).toBe(false);

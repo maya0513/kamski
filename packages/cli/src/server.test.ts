@@ -53,9 +53,9 @@ describe("runtime server", () => {
     const about = await fetch(`${base}/about`);
     expect(about.status).toBe(200);
     expect(await about.text()).toContain("about mini-static");
-    const trailed = await fetch(`${base}/live/`);
-    expect(trailed.status).toBe(200);
-    expect(await trailed.text()).toContain("live page /live/ via GET");
+    const trailed = await fetch(`${base}/live/`, { redirect: "manual" });
+    expect(trailed.status).toBe(308);
+    expect(trailed.headers.get("location")).toBe("/live");
   });
 
   it("answers 404 through the 404 page for missing routes", async () => {

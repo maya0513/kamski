@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   arrayFieldKeys,
+  canonicalPathname,
   matchSegments,
   queryRecord,
   requestUrlParts,
@@ -15,6 +16,17 @@ import {
   withReturnPath,
 } from "./routing/path.ts";
 import { v, makeSchema } from "@kamski-js/validation";
+
+describe("canonicalPathname", () => {
+  it("collapses trailing and consecutive slashes and keeps raw segments", () => {
+    expect(canonicalPathname("/")).toBe("/");
+    expect(canonicalPathname("//")).toBe("/");
+    expect(canonicalPathname("/about/")).toBe("/about");
+    expect(canonicalPathname("//about//team/")).toBe("/about/team");
+    expect(canonicalPathname("/files/a%2Fb/")).toBe("/files/a%2Fb");
+    expect(canonicalPathname("/about")).toBe("/about");
+  });
+});
 
 describe("parsePath", () => {
   it("parses static, param, and rest segments", () => {

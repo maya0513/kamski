@@ -50,7 +50,8 @@ function assertSitemap(pattern: string, sitemap: unknown): void {
     if (
       typeof path !== "string" ||
       !path.startsWith("/") ||
-      path.startsWith("//") ||
+      path.includes("//") ||
+      (path.length > 1 && path.endsWith("/")) ||
       path.includes("?") ||
       path.includes("#") ||
       path.includes("\\")

@@ -1,6 +1,7 @@
 import {
   applyQueuedSetCookies,
   applyRequestId,
+  canonicalPathname,
   healthResponse,
   notifyError,
   notifyRequest,
@@ -14,7 +15,7 @@ import type { KamskiConfig } from "../config.ts";
 import { firstPathSegment } from "../escape.ts";
 import type { OgImageRenderer } from "../render/og-png.ts";
 import { applyMiddleware, type Middleware } from "./middleware.ts";
-import { ogImageResponse } from "./og-route.ts";
+import { ogImageResponse, ogImageRouteMatch } from "./og-route.ts";
 import { errorResponse, notFoundResponse, outcomeToResponse } from "./page-response.ts";
 import { createRouter, type Router } from "./router.ts";
 import type { RuntimeResult } from "./runtime-result.ts";
@@ -123,10 +124,6 @@ export function createRuntimeApp(args: {
   };
 }
 
-function normalizePathname(pathname: string): string {
-  return pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
-}
-
 function splitLocale(
   config: KamskiConfig,
   pathname: string,
@@ -213,6 +210,31 @@ async function dispatchWithHooks(args: {
   }
 }
 
+async function canonicalRedirect(args: {
+  app: RuntimeApp;
+  pathname: string;
+  request: Request;
+  search: string;
+  staticResolver: StaticResolver;
+}): Promise<Response | null> {
+  const { app, pathname, request, search, staticResolver } = args;
+  const split = splitLocale(app.config, pathname);
+  const page = split !== null && app.pages.match(split.routePath) !== null;
+  const og = ogImageRouteMatch({ config: app.config, pages: app.pages, pathname }) !== null;
+  const feed = app.feedPaths?.has(pathname) === true;
+  let staticFile = false;
+  if (!page && !og && !feed) {
+    staticFile = (await staticResolver(pathname, request)) !== null;
+  }
+  if (!page && !og && !feed && !staticFile) {
+    return null;
+  }
+  return new Response(null, {
+    headers: { location: `${pathname}${search}` },
+    status: 308,
+  });
+}
+
 export function createRuntimeHandler(
   app: RuntimeApp,
   staticResolver: StaticResolver,
@@ -221,7 +243,7 @@ export function createRuntimeHandler(
     pageOptions = { config: app.config, loaderSrc, stylesheets: app.stylesheets };
   return async (request) => {
     const url = new URL(request.url),
-      pathname = normalizePathname(url.pathname),
+      pathname = canonicalPathname(url.pathname),
       { entry } = app,
       hooks = app.hooks ?? entry.hooks ?? null;
     const producePage = async (): Promise<Response> => {
@@ -311,6 +333,18 @@ export function createRuntimeHandler(
       const backend = await entry.executeBackend(request);
       if (backend !== null) {
         return { backend: true, response: backend };
+      }
+      if (pathname !== url.pathname) {
+        const redirect = await canonicalRedirect({
+          app,
+          pathname,
+          request,
+          search: url.search,
+          staticResolver,
+        });
+        if (redirect !== null) {
+          return { backend: false, response: redirect };
+        }
       }
       onPagePhase?.();
       const response =

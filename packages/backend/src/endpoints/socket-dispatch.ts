@@ -36,7 +36,7 @@ export async function dispatchSocket<Ctx>(
   request: Request,
   options: SocketDispatchOptions<Ctx>,
 ): Promise<SocketDispatchResult | null> {
-  const { matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
+  const { canonical, matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
   const match = matched.find(
     (candidate) =>
       candidate.entry.method === request.method &&
@@ -44,6 +44,11 @@ export async function dispatchSocket<Ctx>(
   );
   if (match === undefined) {
     return null;
+  }
+  if (canonical !== null) {
+    return {
+      response: new Response(null, { headers: { location: canonical }, status: 308 }),
+    };
   }
   return acceptSocket(match.entry, match.params, request, options);
 }
@@ -234,7 +239,7 @@ export async function dispatchSocketUpgrade<Ctx>(
     return json(426, { error: "upgrade_required" });
   }
   pair.server.accept();
-  const { matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
+  const { canonical, matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
   const match = matched.find(
     (candidate) =>
       candidate.entry.method === request.method &&
@@ -243,6 +248,10 @@ export async function dispatchSocketUpgrade<Ctx>(
   if (match === undefined) {
     pair.server.close(1008, "not found");
     return null;
+  }
+  if (canonical !== null) {
+    pair.server.close(1008, "not found");
+    return new Response(null, { headers: { location: canonical }, status: 308 });
   }
   return upgradeResponse(match.entry as RouteEntry<Ctx>, match.params, request, options, pair);
 }

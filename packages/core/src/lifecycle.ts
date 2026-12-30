@@ -1,3 +1,5 @@
+import { canonicalPathname } from "./routing/match.ts";
+
 const LIFECYCLE_BRAND = Symbol.for("kamski.lifecycle");
 const HEALTH_BRAND = Symbol.for("kamski.health");
 
@@ -135,18 +137,18 @@ function healthPath(value: string | undefined, fallback: string, name: string): 
   if (typeof path !== "string") {
     throw new TypeError(`health ${name} must be an absolute path such as "/healthz"`);
   }
-  const normalized = path.length > 1 ? path.replace(/\/+$/u, "") : path;
   if (
-    !normalized.startsWith("/") ||
-    normalized.startsWith("//") ||
-    normalized === "/" ||
-    normalized === "" ||
-    /[?#\\\s]/u.test(normalized) ||
-    hasControlChar(normalized)
+    !path.startsWith("/") ||
+    path === "/" ||
+    canonicalPathname(path) !== path ||
+    /[?#\\\s]/u.test(path) ||
+    hasControlChar(path)
   ) {
-    throw new Error(`health ${name} must be an absolute path such as "/healthz"`);
+    throw new Error(
+      `health ${name} must be an absolute path such as "/healthz", written without a trailing slash or consecutive slashes`,
+    );
   }
-  return normalized;
+  return path;
 }
 
 export function defineHealth<Ctx = unknown>(
@@ -322,10 +324,17 @@ export async function healthResponse<Ctx>(
   if (pathname === null) {
     return null;
   }
-  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/u, "") : pathname;
-  const kind = healthKind(health, normalized);
+  const canonical = canonicalPathname(pathname);
+  const kind = healthKind(health, canonical);
   if (kind === undefined) {
     return null;
+  }
+  if (canonical !== pathname) {
+    const { search } = new URL(request.url);
+    return new Response(null, {
+      headers: { "cache-control": "no-store", location: `${canonical}${search}` },
+      status: 308,
+    });
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
     return Response.json(

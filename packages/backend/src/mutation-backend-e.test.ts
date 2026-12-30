@@ -44,8 +44,12 @@ describe("endpoint declaration", () => {
     expect(() =>
       assertDeclaration({ auth: "public", input: "no", method: "GET", path: "/x" }),
     ).toThrow("endpoint GET /x declares input outside an object");
-    const head = assertDeclaration({ auth: "public", method: "GET", path: "/things/" });
-    expect(head.segments).toEqual([{ kind: "static", value: "things" }]);
+    expect(() => assertDeclaration({ auth: "public", method: "GET", path: "/things/" })).toThrow(
+      "must not be empty",
+    );
+    expect(() => assertDeclaration({ auth: "public", method: "GET", path: "//things" })).toThrow(
+      "must not be empty",
+    );
     expect(() =>
       defineEndpoint(
         {

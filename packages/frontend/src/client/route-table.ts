@@ -1,5 +1,6 @@
 import type { ClientRoute } from "../routing/navigation.ts";
 import {
+  canonicalPathname,
   matchSegments,
   parsePattern,
   splitPathname,
@@ -91,4 +92,12 @@ export function sameSpaScope(a: ClientRouteMatch, b: ClientRouteMatch): boolean 
   return (
     isSpaRoute(a) && isSpaRoute(b) && a.locale === b.locale && a.route.layout === b.route.layout
   );
+}
+
+export function servedClientPathname(
+  routes: readonly ClientRoute[] | undefined,
+  target: ClientRouteMatch | null,
+  pathname: string,
+): string {
+  return target === null && routes !== undefined ? pathname : canonicalPathname(pathname);
 }

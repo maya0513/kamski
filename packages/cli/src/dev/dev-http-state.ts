@@ -1,3 +1,4 @@
+import { canonicalPathname } from "@kamski-js/core/internal";
 import { createRuntimeApp, createRuntimeHandler, textResponse } from "@kamski-js/frontend/internal";
 import { loadOgImageRenderer } from "@kamski-js/frontend/internal/build";
 import type { DevContext, DevState } from "./dev-context.ts";
@@ -45,6 +46,45 @@ export function recordedEntry(state: DevState, recorded: Recorded): typeof state
   };
 }
 
+export async function canonicalDevRedirect(
+  ctx: DevContext,
+  state: DevState,
+  request: Request,
+  pathname: string,
+): Promise<Response | null> {
+  const canonical = canonicalPathname(pathname);
+  if (canonical === pathname) {
+    return null;
+  }
+  const candidates = [canonical];
+  const { i18n } = state.config;
+  if (i18n !== undefined) {
+    const first = canonical.split("/")[1] as string;
+    if (i18n.locales.includes(first)) {
+      candidates.push(canonical.slice(first.length + 1) || "/");
+    }
+  }
+  const page = candidates.some(
+    (candidate) =>
+      state.pages?.match(candidate) !== null && state.pages?.match(candidate) !== undefined,
+  );
+  let generated = false;
+  if (!page && (request.method === "GET" || request.method === "HEAD")) {
+    const probe = canonical.startsWith("/assets/")
+      ? await devAssetsResponse(ctx, canonical, request.method)
+      : await devGeneratedAndPublicResponse(ctx, canonical);
+    generated = probe !== null && probe.status !== 404;
+  }
+  if (!page && !generated) {
+    return null;
+  }
+  const search = new URL(request.url).search;
+  return new Response(null, {
+    headers: { location: `${canonical}${search}` },
+    status: 308,
+  });
+}
+
 export async function produceResponse(
   ctx: DevContext,
   state: DevState,
@@ -52,6 +92,10 @@ export async function produceResponse(
   pathname: string,
   recorded: Recorded,
 ): Promise<Response> {
+  const redirect = await canonicalDevRedirect(ctx, state, request, pathname);
+  if (redirect !== null) {
+    return redirect;
+  }
   if (pathname.startsWith("/assets/")) {
     return (
       (await devAssetsResponse(ctx, pathname, request.method)) ?? textResponse(404, "not found")

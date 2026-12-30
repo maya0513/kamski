@@ -6,7 +6,7 @@ import { h } from "preact";
 import { closeServer, fakeModule, rawRequest, startFakeServer } from "./dev.test-helpers.ts";
 
 describe("createRequestHandler path handling", () => {
-  it("serves a page for a trailing-slash URL", async () => {
+  it("redirects a trailing-slash URL to the canonical page URL", async () => {
     const module = fakeModule({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
@@ -19,9 +19,11 @@ describe("createRequestHandler path handling", () => {
     });
     const { server, port } = await startFakeServer(module);
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/live/`);
-      expect(res.status).toBe(200);
-      expect(await res.text()).toContain("live-body");
+      const res = await fetch(`http://127.0.0.1:${port}/live/?x=1`, { redirect: "manual" });
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe("/live?x=1");
+      const unknown = await fetch(`http://127.0.0.1:${port}/nope/`, { redirect: "manual" });
+      expect(unknown.status).toBe(404);
     } finally {
       await closeServer(server);
     }

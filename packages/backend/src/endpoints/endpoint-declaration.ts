@@ -116,8 +116,7 @@ export function assertDeclaration(options: unknown): DeclarationHead {
 }
 
 function parseEndpointPath(path: string): Segment[] {
-  const normalized = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-  return parsePath(normalized);
+  return parsePath(path);
 }
 
 function assertAccess(options: RawEndpointOptions, context: string): EndpointAccess {

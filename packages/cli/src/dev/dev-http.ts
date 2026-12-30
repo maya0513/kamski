@@ -187,7 +187,7 @@ async function handleBroken(
   );
 }
 
-import { produceResponse, type Recorded } from "./dev-http-state.ts";
+import { canonicalDevRedirect, produceResponse, type Recorded } from "./dev-http-state.ts";
 async function handleState(
   ctx: DevContext,
   req: IncomingMessage,
@@ -234,6 +234,11 @@ async function handleState(
   }
   if (backend !== null) {
     await send(injectDevScripts(applyQueuedSetCookies(request, backend)));
+    return;
+  }
+  const redirect = await canonicalDevRedirect(ctx, state, request, pathname);
+  if (redirect !== null) {
+    await send(applyQueuedSetCookies(request, redirect));
     return;
   }
   hooks?.onRequest?.(requestSnapshot(request), ctxValue);

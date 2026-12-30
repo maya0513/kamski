@@ -105,9 +105,9 @@ describe("createRuntimeHandler", () => {
     expect(html).toContain('<meta name="description" content="live desc">');
   });
 
-  it("renders pages without meta and normalizes a trailing slash", async () => {
+  it("renders pages without meta", async () => {
     const handler = createRuntimeHandler(fakeApp(fakeEntry()), noStatic);
-    const res = await handler(new Request("http://localhost/plain/"));
+    const res = await handler(new Request("http://localhost/plain"));
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("plain-body");
@@ -303,18 +303,13 @@ describe("createRuntimeHandler backend dispatch", () => {
 });
 
 describe("createRuntimeHandler paths and documents", () => {
-  it("normalizes a trailing slash before resolving and routing", async () => {
-    const seen: string[] = [];
-    const resolver = async (pathname: string): Promise<Response | null> => {
-      await Promise.resolve();
-      seen.push(pathname);
-      return null;
-    };
-    const handler = createRuntimeHandler(fakeApp(fakeEntry()), resolver);
-    const res = await handler(new Request("http://localhost/live/"));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toContain("live-body");
-    expect(seen).toEqual(["/live"]);
+  it("redirects a trailing slash variant to the canonical page URL", async () => {
+    const handler = createRuntimeHandler(fakeApp(fakeEntry()), noStatic);
+    const res = await handler(new Request("http://localhost//live/?x=1"));
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe("/live?x=1");
+    const unknown = await handler(new Request("http://localhost/nope/"));
+    expect(unknown.status).toBe(404);
   });
 
   it("passes the root pathname to the static resolver unchanged", async () => {

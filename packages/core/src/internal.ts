@@ -59,6 +59,7 @@ export { requestRegistry } from "./request-registry.ts";
 export { normalizeRelativePath } from "./relative-path.ts";
 export {
   arrayFieldKeys,
+  canonicalPathname,
   matchSegments,
   queryRecord,
   requestUrlParts,

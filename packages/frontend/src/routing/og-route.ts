@@ -18,18 +18,11 @@ function renderedMeta(
   return null;
 }
 
-export async function ogImageResponse(args: {
+export function ogImageRouteMatch(args: {
   config: KamskiConfig;
   pages: Router<string>;
   pathname: string;
-  renderPage(
-    match: RouterMatch<string>,
-    pagePath: string,
-    request: Request,
-  ): Promise<RuntimeResult>;
-  renderer: OgImageRenderer | undefined;
-  request: Request;
-}): Promise<Response | null> {
+}): { match: RouterMatch<string>; routePath: string } | null {
   const pagePath = ogImagePagePath(args.pathname);
   if (pagePath === null) {
     return null;
@@ -45,10 +38,27 @@ export async function ogImageResponse(args: {
     }
   }
   const match = args.pages.match(routePath);
-  if (match === null) {
+  return match === null ? null : { match, routePath };
+}
+
+export async function ogImageResponse(args: {
+  config: KamskiConfig;
+  pages: Router<string>;
+  pathname: string;
+  renderPage(
+    match: RouterMatch<string>,
+    pagePath: string,
+    request: Request,
+  ): Promise<RuntimeResult>;
+  renderer: OgImageRenderer | undefined;
+  request: Request;
+}): Promise<Response | null> {
+  const pagePath = ogImagePagePath(args.pathname);
+  const found = ogImageRouteMatch(args);
+  if (pagePath === null || found === null) {
     return null;
   }
-  const outcome = await args.renderPage(match, routePath, args.request);
+  const outcome = await args.renderPage(found.match, found.routePath, args.request);
   const rendered = renderedMeta(outcome);
   if (rendered === null) {
     return null;

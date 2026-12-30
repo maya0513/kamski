@@ -53,7 +53,7 @@ function validateDeclaration(declaration: FeedDeclaration): void {
   if (path.includes("..") || path.includes("\\")) {
     throw new Error(`feed path must not contain ".." or backslashes: ${path}`);
   }
-  if (!path.startsWith("/") || !path.endsWith(".xml")) {
+  if (!path.startsWith("/") || !path.endsWith(".xml") || path.includes("//")) {
     throw new Error(`feed path must be an absolute path ending in .xml: ${path}`);
   }
   if (typeof title !== "string" || title === "") {

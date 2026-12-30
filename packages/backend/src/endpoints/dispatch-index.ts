@@ -1,4 +1,9 @@
-import { matchSegments, requestUrlParts, splitPath } from "@kamski-js/core/internal";
+import {
+  canonicalPathname,
+  matchSegments,
+  requestUrlParts,
+  splitPath,
+} from "@kamski-js/core/internal";
 import type { RouteEntry } from "./route-entry.ts";
 
 export interface MatchedEntry {
@@ -7,7 +12,7 @@ export interface MatchedEntry {
 }
 
 export interface DispatchIndex {
-  match(request: Request): { matched: MatchedEntry[]; url: URL };
+  match(request: Request): { canonical: string | null; matched: MatchedEntry[]; url: URL };
 }
 
 const indexes = new WeakMap<readonly RouteEntry[], DispatchIndex>();
@@ -29,7 +34,15 @@ export function dispatchIndexFor(routes: readonly RouteEntry[]): DispatchIndex {
           matched.push({ entry, params });
         }
       }
-      return { matched, url };
+      const canonical = canonicalPathname(parts.pathname);
+      return {
+        canonical:
+          canonical === parts.pathname || matched.length === 0
+            ? null
+            : `${canonical}${parts.search}`,
+        matched,
+        url,
+      };
     },
   };
   indexes.set(routes, index);
