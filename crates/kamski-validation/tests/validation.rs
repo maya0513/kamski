@@ -328,6 +328,10 @@ fn literal_equality_compares_numbers_arrays_and_objects() {
         codes(validate(&literal(json!({})), &json!({ "a": 1 }))),
         ["not_a_literal"]
     );
+    assert_eq!(
+        codes(validate(&literal(json!({ "a": 1 })), &json!({}))),
+        ["not_a_literal"]
+    );
 }
 
 #[test]
