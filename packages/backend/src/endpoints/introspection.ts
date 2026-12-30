@@ -152,6 +152,13 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
   } else {
     bodyDeclaration = { description: descriptionOf(body), kind: "json" };
   }
+  const { formResponse } = endpoint;
+  const formResponseDeclaration =
+    formResponse === undefined
+      ? null
+      : "redirect" in formResponse
+        ? { redirect: formResponse.redirect }
+        : { page: formResponse.page };
   return {
     auth:
       endpoint.access?.kind === "required"
@@ -173,12 +180,7 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
             maxAge: endpoint.cors.maxAge ?? null,
             origins: [...endpoint.cors.origins],
           },
-    formResponse:
-      endpoint.formResponse === undefined
-        ? null
-        : "redirect" in endpoint.formResponse
-          ? { redirect: endpoint.formResponse.redirect }
-          : { page: endpoint.formResponse.page },
+    formResponse: formResponseDeclaration,
     errors: Object.entries(endpoint.errors ?? {})
       .map(([status, declared]) => ({
         description:
