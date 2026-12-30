@@ -117,7 +117,12 @@ describe("typedSseResponse invalid events", () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]?.event).toBe("error");
     expect(errors[0]?.issues).toEqual([
-      { code: "stream_error", message: "source broke", path: [] },
+      {
+        code: "stream_error",
+        message: "the event stream failed: source broke",
+        params: { cause: "source broke" },
+        path: [],
+      },
     ]);
   });
 });

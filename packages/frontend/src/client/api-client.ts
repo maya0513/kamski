@@ -40,18 +40,22 @@ import {
 
 export {
   createApiError,
+  createApiEventParseError,
   createDeclaredApiError,
   createValidationError,
   isApiError,
+  isApiEventParseError,
   isDeclaredApiError,
   isUnauthorized,
   isValidationError,
   isValidationFailure,
   type ApiError,
+  type ApiEventParseError,
   type DeclaredApiError,
   type ValidationError,
   type ValidationFailure,
   type ValidationIssue,
+  type ValidationIssueParams,
 } from "./api-error.ts";
 export type { ApiRouteData } from "./api-routes.ts";
 export type { ApiEventSource, ApiSubscription } from "./api-subscribe.ts";

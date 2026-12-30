@@ -138,7 +138,12 @@ export function validationErrorSchema(): JsonSchema {
             message: { type: "string" },
             params: {
               additionalProperties: {
-                anyOf: [{ type: "string" }, { type: "number" }],
+                anyOf: [
+                  { type: "string" },
+                  { type: "number" },
+                  { type: "boolean" },
+                  { items: { type: "string" }, type: "array" },
+                ],
               },
               type: "object",
             },

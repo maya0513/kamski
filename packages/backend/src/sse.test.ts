@@ -196,7 +196,7 @@ describe("typedSseResponse", () => {
     expect(isSseEventValidationError(error)).toBe(true);
     expect(error?.name).toBe("SseEventValidationError");
     expect(error?.event).toBe("discovery");
-    expect(error?.issues[0]?.path).toEqual(["find"]);
+    expect(error?.issues[0]?.path).toEqual(["data", "find"]);
     expect(error?.message).toContain('sse event "discovery" failed validation and was dropped');
   });
 
@@ -310,6 +310,14 @@ describe("typedSseResponse invalid error schema", () => {
       onInvalidEvent: (error) => errors.push(error),
     });
     await expect(readAll(response)).resolves.toBe("event: tick\ndata: 1\n\n");
-    expect(errors.map((error) => error.event)).toEqual(["error", "error"]);
+    expect(errors.map((error) => error.event)).toEqual(["error"]);
+    expect(errors[0]?.issues[0]).toEqual({
+      code: "stream_error",
+      message: "the event stream failed: source broke",
+      params: { cause: "source broke" },
+      path: [],
+    });
+    expect(errors[0]?.issues[1]?.path).toEqual(["data", "code"]);
+    expect(errors[0]?.cause).toBeInstanceOf(Error);
   });
 });

@@ -366,7 +366,7 @@ describe("typedSseResponse stream errors", () => {
       },
     });
     expect(await response.text()).toBe("event: tick\ndata: 1\n\n");
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(1);
   });
 
   it("closes quietly when the schema rejects and no listener is declared", async () => {

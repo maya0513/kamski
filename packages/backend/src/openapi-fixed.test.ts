@@ -23,7 +23,14 @@ const validationErrorSchema = {
           code: { type: "string" },
           message: { type: "string" },
           params: {
-            additionalProperties: { anyOf: [{ type: "string" }, { type: "number" }] },
+            additionalProperties: {
+              anyOf: [
+                { type: "string" },
+                { type: "number" },
+                { type: "boolean" },
+                { items: { type: "string" }, type: "array" },
+              ],
+            },
             type: "object",
           },
           path: {

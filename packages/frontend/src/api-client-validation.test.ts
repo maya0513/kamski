@@ -104,7 +104,7 @@ describe("validation message localization", () => {
 
   it("rejects a validation failure whose params are not a flat record", async () => {
     await Promise.all(
-      [{ field: ["name"] }, null, ["name"], "name"].map(async (params) => {
+      [{ field: [1] }, { field: { nested: true } }, null, ["name"], "name"].map(async (params) => {
         const { fetch } = stubFetch(
             jsonResponse(400, {
               error: "validation_failed",
@@ -120,5 +120,50 @@ describe("validation message localization", () => {
         expect(isValidationError(error)).toBe(false);
       }),
     );
+  });
+});
+
+describe("validation issue params", () => {
+  it("accepts boolean and string-array params and renders them in templates", async () => {
+    const { fetch } = stubFetch(
+        jsonResponse(400, {
+          error: "validation_failed",
+          issues: [
+            {
+              code: "invalid_file_type",
+              message: "avatar must be a file of one of these types: image/png",
+              params: { field: "avatar", types: ["image/png", "image/jpeg"] },
+              path: ["body", "avatar"],
+            },
+            {
+              code: "custom_code",
+              message: "flag must be set",
+              params: { field: "flag", required: true },
+              path: ["body", "flag"],
+            },
+          ],
+        }),
+      ),
+      client = makeClient(routes, {
+        fetch,
+        validationMessages: {
+          defaultLocale: "en",
+          messages: {
+            en: {
+              custom_code: "{field} required={required}",
+              invalid_file_type: "{field} accepts {types}",
+            },
+          },
+        },
+      });
+    const error: unknown = await client.request("POST /api/echo", { body: {} }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(isValidationError(error)).toBe(true);
+    expect((error as ValidationError).issues.map((issue) => issue.message)).toEqual([
+      "avatar accepts image/png, image/jpeg",
+      "flag required=true",
+    ]);
   });
 });

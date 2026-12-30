@@ -6,7 +6,9 @@ describe("validation message catalog", () => {
     for (const [code, template] of Object.entries(validationMessageTemplates)) {
       expect(template, code).toMatch(/^\{field\}|^"\{event\}"|^the event/u);
       expect(template, code).not.toMatch(/\.$/u);
-      expect(template, code).toMatch(/\bmust\b|\bis required\b|\bis not\b|\bdoes not\b/u);
+      expect(template, code).toMatch(
+        /\bmust\b|\bis required\b|\bis not\b|\bdoes not\b|\bfailed\b/u,
+      );
     }
   });
 
@@ -37,6 +39,7 @@ describe("validation message catalog", () => {
       "not_null",
       "pattern_mismatch",
       "required",
+      "stream_error",
       "string_too_long",
       "string_too_short",
       "too_big",

@@ -1,4 +1,5 @@
 import type { Issue, Schema } from "@kamski-js/validation";
+import { issueFor } from "@kamski-js/validation/internal";
 
 export interface SseEvent {
   data: string;
@@ -14,6 +15,7 @@ export interface SseStream {
 }
 
 export interface SseEventValidationError extends Error {
+  readonly cause?: unknown;
   readonly event: string | null;
   readonly issues: Issue[];
   readonly kind: "sse-event-validation";
@@ -24,6 +26,7 @@ const ERROR_BRAND = Symbol.for("kamski.sseEventValidationError");
 export function createSseEventValidationError(
   event: string | null,
   issues: Issue[],
+  cause?: unknown,
 ): SseEventValidationError {
   const base =
     event === null
@@ -34,6 +37,7 @@ export function createSseEventValidationError(
   const error = new Error(message) as SseEventValidationError;
   Object.defineProperties(error, {
     [ERROR_BRAND]: { value: true },
+    ...(cause === undefined ? {} : { cause: { value: cause } }),
     event: { enumerable: true, value: event },
     issues: { enumerable: true, value: issues },
     kind: { enumerable: true, value: "sse-event-validation" },
@@ -145,15 +149,6 @@ export interface TypedSseOptions {
   onInvalidEvent?: ((error: SseEventValidationError) => void) | undefined;
 }
 
-function eventIssue(
-  code: string,
-  message: string,
-  params: Record<string, string | number | boolean | readonly string[]>,
-  path: (string | number)[] = ["event"],
-): Issue {
-  return { code, message, params, path };
-}
-
 export function typedSseResponse(
   events: Record<string, Schema<unknown>>,
   source: AsyncIterable<unknown>,
@@ -163,8 +158,8 @@ export function typedSseResponse(
     typeof optionsOrListener === "function"
       ? { onInvalidEvent: optionsOrListener }
       : (optionsOrListener ?? {});
-  const report = (event: string | null, issues: Issue[]): void => {
-    options.onInvalidEvent?.(createSseEventValidationError(event, issues));
+  const report = (event: string | null, issues: Issue[], cause?: unknown): void => {
+    options.onInvalidEvent?.(createSseEventValidationError(event, issues, cause));
   };
   async function* formatted(): AsyncGenerator<SseEvent> {
     try {
@@ -176,22 +171,22 @@ export function typedSseResponse(
       }
     } catch (error) {
       const originalMessage = error instanceof Error ? error.message : String(error);
+      const streamIssue = issueFor([], "stream_error", { cause: originalMessage });
       const failure = {
         code: "stream_error",
         message: "the event stream failed",
       };
       const schema = options.errorSchema;
       if (schema === undefined) {
-        report("error", [{ code: "stream_error", message: originalMessage, path: [] }]);
+        report("error", [streamIssue], error);
         return;
       }
-      const result = schema.run(failure);
+      const result = schema.runAt(failure, ["data"]);
       if (!result.ok) {
-        report("error", result.issues);
-        report("error", [{ code: "stream_error", message: originalMessage, path: [] }]);
+        report("error", [streamIssue, ...result.issues], error);
         return;
       }
-      report("error", [{ code: "stream_error", message: originalMessage, path: [] }]);
+      report("error", [streamIssue], error);
       yield { data: JSON.stringify(result.value ?? null), event: "error" };
     }
   }
@@ -204,51 +199,32 @@ function validateEvent(
   report: (event: string | null, issues: Issue[]) => void,
 ): SseEvent | null {
   if (typeof item !== "object" || item === null) {
-    report(null, [
-      eventIssue("not_an_event", "an sse event must be an object", { field: "event" }, []),
-    ]);
+    report(null, [issueFor([], "not_an_event", { field: "event" })]);
     return null;
   }
   const record = item as Record<string, unknown>;
   if (typeof record.event !== "string") {
-    report(null, [
-      eventIssue("invalid_event_name", "an sse event name must be a string", { field: "event" }),
-    ]);
+    report(null, [issueFor(["event"], "invalid_event_name", { field: "event" })]);
     return null;
   }
   const name = record.event;
   if (!Object.hasOwn(events, name)) {
-    report(name, [
-      eventIssue("undeclared_event", `"${name}" is not a declared event`, {
-        event: name,
-      }),
-    ]);
+    report(name, [issueFor(["event"], "undeclared_event", { event: name })]);
     return null;
   }
   if (record.id !== undefined && (typeof record.id !== "string" || /[\r\n\0]/u.test(record.id))) {
-    report(name, [
-      eventIssue("invalid_id", "an sse event id must not contain CR, LF, or NUL", { field: "id" }, [
-        "id",
-      ]),
-    ]);
+    report(name, [issueFor(["id"], "invalid_id", { field: "id" })]);
     return null;
   }
   if (
     record.retry !== undefined &&
     (typeof record.retry !== "number" || !Number.isInteger(record.retry) || record.retry < 0)
   ) {
-    report(name, [
-      eventIssue(
-        "invalid_retry",
-        "an sse event retry must be a non-negative integer",
-        { field: "retry" },
-        ["retry"],
-      ),
-    ]);
+    report(name, [issueFor(["retry"], "invalid_retry", { field: "retry" })]);
     return null;
   }
   const schema = events[name] as Schema<unknown>;
-  const result = schema.run(record.data);
+  const result = schema.runAt(record.data, ["data"]);
   if (!result.ok) {
     report(name, result.issues);
     return null;

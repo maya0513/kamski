@@ -1,4 +1,5 @@
 import { defineIsland } from "@kamski-js/frontend";
+import { isApiEventParseError } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ChannelName } from "../server/data.ts";
 import { apiClient } from "../lib/api.ts";
@@ -48,9 +49,13 @@ export function ChannelFeed() {
           setConnection("live");
           setMessages((current) => [...current, data].slice(-6));
         },
-        onError: () => {
+        onError: (error) => {
           if (active) {
-            setConnection("connection lost; the browser will retry from the last event");
+            setConnection(
+              isApiEventParseError(error)
+                ? `dropped a malformed ${error.event} event; the stream is still open`
+                : "connection lost; the browser will retry from the last event",
+            );
           }
         },
         onStreamError: (data) => {

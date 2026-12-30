@@ -1,10 +1,20 @@
 import { isRecord } from "../config-helpers.ts";
 
+export type ValidationIssueParams = Record<string, string | number | boolean | readonly string[]>;
+
 export interface ValidationIssue {
   code: string;
   message: string;
-  params?: Record<string, string | number> | undefined;
+  params?: ValidationIssueParams | undefined;
   path: (string | number)[];
+}
+
+export interface ApiEventParseError extends Error {
+  cause: unknown;
+  data: string;
+  event: string;
+  kind: "event-parse";
+  name: "ApiEventParseError";
 }
 
 export interface ValidationFailure {
@@ -91,6 +101,28 @@ export function createValidationError(
   );
 }
 
+export function createApiEventParseError(
+  event: string,
+  data: string,
+  cause: unknown,
+): ApiEventParseError {
+  return makeError("ApiEventParseError", `api event "${event}" did not carry valid JSON data`, {
+    cause,
+    data,
+    event,
+    kind: "event-parse" as const,
+  });
+}
+
+export function isApiEventParseError(value: unknown): value is ApiEventParseError {
+  return (
+    value instanceof Error &&
+    errorKind(value) === "event-parse" &&
+    typeof (value as ApiEventParseError).event === "string" &&
+    typeof (value as ApiEventParseError).data === "string"
+  );
+}
+
 function isIssue(value: unknown): value is ValidationIssue {
   if (!isRecord(value)) {
     return false;
@@ -109,7 +141,11 @@ function isIssue(value: unknown): value is ValidationIssue {
     }
     if (
       !Object.values(value.params).every(
-        (param) => typeof param === "string" || typeof param === "number",
+        (param) =>
+          typeof param === "string" ||
+          typeof param === "number" ||
+          typeof param === "boolean" ||
+          (Array.isArray(param) && param.every((entry) => typeof entry === "string")),
       )
     ) {
       return false;

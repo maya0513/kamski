@@ -28,6 +28,7 @@ export const validationMessageTemplates = {
   not_null: "{field} must be null",
   pattern_mismatch: "{field} does not match the required format",
   required: "{field} is required",
+  stream_error: "the event stream failed: {cause}",
   string_too_long: "{field} must be at most {maxLength} characters long",
   string_too_short: "{field} must be at least {minLength} characters long",
   too_big: "{field} must be at most {max}",

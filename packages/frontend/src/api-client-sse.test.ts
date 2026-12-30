@@ -4,6 +4,7 @@ import { sse } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import {
   createApiClient,
+  isApiEventParseError,
   type ApiCallEvents,
   type ApiCallStreamError,
   type ApiCallOutput,
@@ -129,7 +130,11 @@ describe("createApiClient subscribe", () => {
     source?.emit("discovery", "not json");
     source?.emit("discovery", JSON.stringify({ find: "a claw" }));
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toBeInstanceOf(SyntaxError);
+    expect(isApiEventParseError(errors[0])).toBe(true);
+    const parseError = errors[0] as { cause: unknown; data: string; event: string };
+    expect(parseError.event).toBe("discovery");
+    expect(parseError.data).toBe("not json");
+    expect(parseError.cause).toBeInstanceOf(SyntaxError);
     expect(received).toEqual([{ find: "a claw" }]);
   });
 
@@ -314,6 +319,32 @@ describe("createApiClient subscribe stream errors", () => {
     const source = lastSource();
     source.emit("error", "not json");
     expect(errors).toHaveLength(1);
+    expect(isApiEventParseError(errors[0])).toBe(true);
+    expect((errors[0] as { event: string }).event).toBe("error");
+  });
+
+  it("passes a handler failure to onError as itself, apart from parse failures", () => {
+    const client = makeClient();
+    const errors: unknown[] = [];
+    const boom = new Error("handler boom");
+    client.subscribe("GET /api/events", {
+      discovery: () => {
+        throw boom;
+      },
+      onError: (error: unknown) => {
+        errors.push(error);
+      },
+      onStreamError: () => {
+        throw boom;
+      },
+    });
+    const source = lastSource();
+    source.emit("discovery", JSON.stringify({ find: "a tooth" }));
+    source.emit("error", JSON.stringify({ code: "stream_error", message: "dropped" }));
+    expect(errors).toEqual([boom, boom]);
+    expect(errors.every((error) => !isApiEventParseError(error))).toBe(true);
+    expect(isApiEventParseError(new Error("plain"))).toBe(false);
+    expect(isApiEventParseError("event-parse")).toBe(false);
   });
 
   it("refuses declared headers on subscribe", () => {

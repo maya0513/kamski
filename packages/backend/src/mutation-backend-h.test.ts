@@ -176,7 +176,7 @@ describe("sse", () => {
       [
         {
           code: "invalid_event_name",
-          message: "an sse event name must be a string",
+          message: "event must be a valid event name",
           params: { field: "event" },
           path: ["event"],
         },
@@ -184,7 +184,7 @@ describe("sse", () => {
       [
         {
           code: "invalid_id",
-          message: "an sse event id must not contain CR, LF, or NUL",
+          message: "id must be a valid event id",
           params: { field: "id" },
           path: ["id"],
         },
@@ -192,7 +192,7 @@ describe("sse", () => {
       [
         {
           code: "invalid_retry",
-          message: "an sse event retry must be a non-negative integer",
+          message: "retry must be a non-negative integer",
           params: { field: "retry" },
           path: ["retry"],
         },
@@ -207,7 +207,14 @@ describe("sse", () => {
     }).text();
     expect(bare.map((error) => error.event)).toEqual(["error"]);
     expect(bare.map((error) => error.issues)).toEqual([
-      [{ code: "stream_error", message: "stream broke", path: [] }],
+      [
+        {
+          code: "stream_error",
+          message: "the event stream failed: stream broke",
+          params: { cause: "stream broke" },
+          path: [],
+        },
+      ],
     ]);
     const described: { issues: unknown[] }[] = [];
     const text = await typedSseResponse({ tick: receive }, failing(), {
@@ -218,18 +225,29 @@ describe("sse", () => {
       onInvalidEvent: (error) => described.push(error),
     }).text();
     expect(described.map((error) => error.issues)).toEqual([
-      [{ code: "stream_error", message: "stream broke", path: [] }],
+      [
+        {
+          code: "stream_error",
+          message: "the event stream failed: stream broke",
+          params: { cause: "stream broke" },
+          path: [],
+        },
+      ],
     ]);
     expect(text).toContain("event: error");
-    const invalid: { issues: unknown[] }[] = [];
+    const invalid: { issues: { path: unknown[] }[] }[] = [];
     await typedSseResponse({ tick: receive }, failing(), {
       errorSchema: v.object({ code: v.literal("other"), message: v.string() }),
       onInvalidEvent: (error) => invalid.push(error),
     }).text();
-    expect(invalid).toHaveLength(2);
-    expect(invalid[1]?.issues).toEqual([
-      { code: "stream_error", message: "stream broke", path: [] },
-    ]);
+    expect(invalid).toHaveLength(1);
+    expect(invalid[0]?.issues[0]).toEqual({
+      code: "stream_error",
+      message: "the event stream failed: stream broke",
+      params: { cause: "stream broke" },
+      path: [],
+    });
+    expect(invalid[0]?.issues[1]?.path).toEqual(["data", "code"]);
   });
 });
 

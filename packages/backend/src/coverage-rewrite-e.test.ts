@@ -18,7 +18,7 @@ describe("coverage rewrite misc", () => {
       throw new Error("boom");
     }
     const response = typedSseResponse({ tick: schema }, failing(), {
-      errorSchema: { run: () => ({ ok: true, value: undefined }) } as never,
+      errorSchema: { runAt: () => ({ ok: true, value: undefined }) } as never,
     });
     expect(await response.text()).toContain("event: error");
     const endpoint = defineEndpoint(

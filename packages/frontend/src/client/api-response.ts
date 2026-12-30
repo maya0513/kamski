@@ -5,13 +5,24 @@ import {
   isValidationFailure,
   type ValidationFailure,
   type ValidationIssue,
+  type ValidationIssueParams,
 } from "./api-error.ts";
 import type { ApiRouteData } from "./api-routes.ts";
 
 export interface ValidationMessages {
   defaultLocale: string;
-  format?(locale: string, template: string, params: Record<string, string | number>): string;
+  format?(locale: string, template: string, params: ValidationIssueParams): string;
   messages: Record<string, Record<string, string>>;
+}
+
+function renderParam(value: string | number | boolean | readonly string[] | undefined): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.join(", ");
+  }
+  return JSON.stringify(value);
 }
 
 function localizeIssues(
@@ -38,7 +49,7 @@ function localizeIssues(
       message =
         validationMessages.format === undefined
           ? template.replaceAll(/\{(?<name>[A-Za-z0-9_]+)\}/gu, (whole, name: string) =>
-              Object.hasOwn(params, name) ? String(params[name]) : whole,
+              Object.hasOwn(params, name) ? renderParam(params[name]) : whole,
             )
           : validationMessages.format(
               pageLocale ?? validationMessages.defaultLocale,
