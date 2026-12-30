@@ -208,10 +208,14 @@ async test "auth state put replaces and delete removes only its key" {
     states.put("a", @json.Json::string("first"), 60000L, 0L) is Ok(_),
   )
   assert_true(
-    states.put("a", @json.Json::string("second"), 60000L, 0L) is Ok(_),
+    states.put("b", @json.Json::string("other"), 60000L, 0L) is Ok(_),
   )
   assert_true(
-    states.put("b", @json.Json::string("other"), 60000L, 0L) is Ok(_),
+    states.put("a", @json.Json::string("second"), 60000L, 0L) is Ok(_),
+  )
+  assert_eq(
+    states.take("b", 1000L).unwrap(),
+    Some(@json.Json::string("other")),
   )
   assert_true(states.delete("b") is Ok(_))
   assert_eq(
