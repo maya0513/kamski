@@ -197,17 +197,18 @@ pub fn parse_cron(
 }
 
 ///|
-fn civil_from_days(days : Int64) -> (Int64, Int64, Int64) {
+fn month_day_from_days(days : Int64) -> (Int64, Int64) {
+  // The civil-from-days conversion, reduced to month and day:
+  // cron matching never needs the year.
   let z = days + 719468L
   let era = (if z >= 0L { z } else { z - 146096L }) / 146097L
   let doe = z - era * 146097L
   let yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
-  let year = yoe + era * 400L
   let doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
   let mp = (5L * doy + 2L) / 153L
   let day = doy - (153L * mp + 2L) / 5L + 1L
   let month = if mp < 10L { mp + 3L } else { mp - 9L }
-  (if month <= 2L { year + 1L } else { year }, month, day)
+  (month, day)
 }
 
 ///|
@@ -222,7 +223,7 @@ fn floor_div(a : Int64, b : Int64) -> Int64 {
 
 ///|
 fn CronExpr::day_matches(self : CronExpr, days : Int64) -> Bool {
-  let (_, month, day) = civil_from_days(days)
+  let (month, day) = month_day_from_days(days)
   if !self.months.contains(month.to_int()) {
     return false
   }
