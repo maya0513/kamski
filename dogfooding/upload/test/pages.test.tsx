@@ -10,7 +10,7 @@ function renderPage(node: Parameters<typeof renderToString>[0]): string {
   );
 }
 import { describe, expect, it } from "vitest";
-import { createCtx } from "../kamski.server.ts";
+import { makeCtx } from "./test-helpers.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
@@ -21,7 +21,7 @@ import SubmitPage from "../routes/submit.tsx";
 
 describe("photo list page", () => {
   it("loads the posts for SSR and renders the seed samples", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.posts).toHaveLength(2);
     const html = renderPage(

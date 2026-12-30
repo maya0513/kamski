@@ -2,7 +2,7 @@
 import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { createCtx } from "../kamski.server.ts";
+import { makeCtx } from "./test-helpers.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
@@ -25,7 +25,7 @@ import { cookieRequest, makeApp, saveDisplayName } from "./test-helpers.ts";
 
 describe("board page", () => {
   it("loads anonymous props and renders the shell with fallbacks", async () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(await boardLoad(loadContext(ctx)));
     expect(props).toEqual({ displayName: "", openTasks: 14, zoneCount: 4 });
     const html = renderToString(<BoardPage {...props} />);

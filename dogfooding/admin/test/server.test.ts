@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { healthResponse, requestSnapshot } from "@kamski-js/backend";
 import { records as seedRecords, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
-import serverDeclaration3, { createCtx } from "../kamski.server.ts";
-import { makeApp } from "./test-helpers.ts";
+import serverDeclaration3 from "../kamski.server.ts";
+import { testPlatform as makeCtxPlatform } from "../server/env.ts";
+import { makeApp, makeCtx } from "./test-helpers.ts";
+import { bindingSummary } from "@kamski-js/frontend";
 
 const hooks = serverDeclaration3.hooks as NonNullable<typeof serverDeclaration3.hooks>;
 const pageCacheStore = serverDeclaration3.pageCacheStore as NonNullable<
@@ -17,14 +19,16 @@ describe("app config", () => {
     expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Admin Console API");
     expect(config.openapi?.version).toBe("0.1.0");
-    expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
-    expect(config.cloudflare?.kvBindings).toEqual(["AUTH_STATE"]);
+    expect(bindingSummary(serverDeclaration3.bindings)).toEqual([
+      { kind: "kv", name: "AUTH_STATE" },
+      { kind: "d1", name: "DB" },
+    ]);
   });
 });
 
 describe("createCtx", () => {
   it("deep-copies the seed data so apps cannot mutate the seeds", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     expect(ctx.records).toHaveLength(240);
     expect(ctx.users).toHaveLength(3);
     expect(ctx.counters.statusViews).toBe(0);
@@ -40,14 +44,14 @@ describe("createCtx", () => {
     }
     user.name = "Mutated";
     expect(seedUsers[0]?.name).toBe("Alex Morgan");
-    expect(createCtx().records[0]?.title).toBe("Access review");
+    expect(makeCtx().records[0]?.title).toBe("Access review");
   });
 
   it("provides a page cache store declaration", () => {
     if (typeof pageCacheStore !== "function") {
       throw new Error("expected a page cache store factory");
     }
-    const store = pageCacheStore(undefined);
+    const store = pageCacheStore(makeCtxPlatform());
     expect(store).toBeDefined();
   });
 });
@@ -58,26 +62,22 @@ describe("ADMIN_EMAIL override", () => {
   });
 
   it("replaces the admin email when ADMIN_EMAIL is set", () => {
-    vi.stubEnv("ADMIN_EMAIL", "  maya@example.com ");
-    const ctx = createCtx();
+    const ctx = makeCtx({ ADMIN_EMAIL: "  maya@example.com " });
     expect(ctx.users.find((user) => user.role === "admin")?.email).toBe("maya@example.com");
     expect(ctx.users.find((user) => user.role === "member")?.email).toBe("member@console.example");
     expect(seedUsers[0]?.email).toBe("admin@console.example");
   });
 
   it("keeps the seed admin email when ADMIN_EMAIL is empty", () => {
-    vi.stubEnv("ADMIN_EMAIL", "");
-    expect(createCtx().users[0]?.email).toBe("admin@console.example");
+    expect(makeCtx({ ADMIN_EMAIL: "" }).users[0]?.email).toBe("admin@console.example");
   });
 
   it("rejects a value that is not an email address", () => {
-    vi.stubEnv("ADMIN_EMAIL", "not-an-email");
-    expect(() => createCtx()).toThrow("ADMIN_EMAIL must be an email address");
+    expect(() => makeCtx({ ADMIN_EMAIL: "not-an-email" })).toThrow("ADMIN_EMAIL must be an email address");
   });
 
   it("rejects an email that belongs to another console user", () => {
-    vi.stubEnv("ADMIN_EMAIL", "Member@console.example");
-    expect(() => createCtx()).toThrow(
+    expect(() => makeCtx({ ADMIN_EMAIL: "Member@console.example" })).toThrow(
       "ADMIN_EMAIL must differ from the other console users' email addresses",
     );
   });
@@ -85,7 +85,7 @@ describe("ADMIN_EMAIL override", () => {
 
 describe("environment declaration", () => {
   it("resolves typed values with development defaults", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     expect(ctx.env.ADMIN_EMAIL).toBeUndefined();
     expect(ctx.env.APP_ENV).toBe("development");
     expect(ctx.env.LOG_LEVEL).toBe("info");
@@ -99,7 +99,7 @@ describe("health declaration", () => {
     if (declaration === undefined) {
       throw new Error("expected a health declaration");
     }
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const live = await healthResponse(
       declaration,
       new Request("http://localhost/healthz"),

@@ -5,8 +5,8 @@ const deferred = defineDeferredObjectStore((env) => createR2ObjectStore(r2Bindin
   scope: "shared",
 });
 
-export function bindPhotoEnv(env: unknown): void {
-  deferred.bind(env);
+export function bindPhotoEnv(env: unknown, options?: { production?: boolean }): void {
+  deferred.bind(env, options);
 }
 
 export function createPhotoStore(): ObjectStore {

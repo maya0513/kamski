@@ -1,13 +1,18 @@
 import { lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionSecretSpec } from "../server/secrets.ts";
-import { createCtx } from "../kamski.server.ts";
 import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
+import { makeCtx } from "./test-helpers.ts";
 
 describe("bound worker env at createCtx", () => {
   it("requires SESSION_SECRET, then binds it", () => {
-    expect(() => createCtx({})).toThrow("SESSION_SECRET must be set in production");
-    const ctx = createCtx({ SESSION_SECRET: "bound-worker-secret-that-is-long-enough" });
+    expect(() => makeCtx({}, { production: true })).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+    const ctx = makeCtx(
+      { SESSION_SECRET: "bound-worker-secret-that-is-long-enough" },
+      { production: true },
+    );
     expect(ctx.zones).toHaveLength(4);
   });
 });
@@ -48,9 +53,11 @@ describe("lookupEnv and resolveSecret", () => {
     expect(() => resolveSecret(testSessionSecretSpec, "env")).toThrow("SESSION_SECRET must be set in production");
   });
 
-  it("reads a value from the process env on Node", () => {
+  it("does not fall back to the process env", () => {
     vi.stubEnv("SESSION_SECRET", "process-secret-value-that-is-long-enough");
-    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe("process-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+      testSessionSecretSpec.developmentDefault,
+    );
   });
 
   it("uses the development default on Node outside production", () => {
@@ -63,12 +70,10 @@ describe("lookupEnv and resolveSecret", () => {
     });
   });
 
-  it("requires the secret on Node in production", () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("NODE_ENV", "production");
-    expect(() => resolveSecret(testSessionSecretSpec, undefined)).toThrow(
-      "SESSION_SECRET must be set in production",
-    );
+  it("requires the secret when production is declared", () => {
+    expect(() =>
+      resolveSecret(testSessionSecretSpec, undefined, { production: true }),
+    ).toThrow("SESSION_SECRET must be set in production");
   });
 
   it("uses the development default when the process global is absent", () => {
@@ -135,26 +140,26 @@ describe("defineDeferredSessionManager", () => {
     expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
   });
 
-  it("rejects a bind after the manager was created lazily", async () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("NODE_ENV", "development");
+  it("rebinds after the manager was created lazily", async () => {
     const deferred = makeDeferred();
-    const { setCookie } = await deferred.sessions.createSession({ name: "Rin" });
-    expect(() => {
-      deferred.bind({ SESSION_SECRET: "late-worker-secret-that-is-long-enough" });
-    }).toThrow("bind(env) arrived after get()");
+    await deferred.sessions.createSession({ name: "Rin" });
+    deferred.bind({ SESSION_SECRET: "bound-secret-value-that-is-long-enough" });
+    const { setCookie } = await deferred.sessions.createSession({ name: "Kenji" });
     const cookie = setCookie.split(";")[0] as string;
-    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe(
+      "Kenji",
+    );
   });
 
-  it("fails loudly on first use in production without a secret, then recovers", async () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("NODE_ENV", "production");
+  it("fails loudly when bound in production without a secret, then recovers", async () => {
     const deferred = makeDeferred();
-    await expect(deferred.sessions.createSession({ name: "Rin" })).rejects.toThrow(
+    expect(() => deferred.bind({}, { production: true })).toThrow(
       "SESSION_SECRET must be set in production",
     );
-    vi.stubEnv("SESSION_SECRET", "recovered-secret-value-that-is-long-enough");
+    deferred.bind(
+      { SESSION_SECRET: "recovered-secret-value-that-is-long-enough" },
+      { production: true },
+    );
     const { session } = await deferred.sessions.createSession({ name: "Rin" });
     expect(session.data.name).toBe("Rin");
   });

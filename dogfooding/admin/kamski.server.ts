@@ -1,4 +1,4 @@
-import { defineServer, mutable, type DispatchHooks, type ServerContext } from "@kamski-js/frontend";
+import { defineServer, mutable, type DispatchHooks, type ServerPlatform } from "@kamski-js/frontend";
 import {
   composeHooks,
   createMemoryLogger,
@@ -7,7 +7,6 @@ import {
   defineHealth,
   defineLifecycle,
   defineObservability,
-  lookupEnv,
   type MemoryLogger,
   type MemoryMetrics,
   type MemoryTracer,
@@ -19,7 +18,7 @@ import { type RateLimitStore } from "@kamski-js/stores";
 
 import type { AuditEntry } from "./server/audit.ts";
 import { records, usersWithAdminEmail, type ConsoleRecord, type User } from "./server/data.ts";
-import { appEnv, bindAppEnv, type AppEnv } from "./server/env.ts";
+import { appBindings, appEnv, platformSource, testPlatform, type AppBindings, type AppEnv } from "./server/env.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import {
   bindSessionEnv,
@@ -43,6 +42,7 @@ export interface HookStats {
 
 export interface BaseCtx {
   auditLog: AuditEntry[];
+  bindings: AppBindings;
   counters: { auditSeq: number; statusViews: number };
   env: AppEnv;
   rateLimitStore: RateLimitStore;
@@ -61,18 +61,18 @@ export interface BaseCtx {
 
 export type AppCtx = RequestCtx<JobQueueCtx<BaseCtx, AdminJobPayloads>>;
 
-export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
-  bindSessionEnv(env);
-  bindAppEnv(env);
-  bindAuthStateEnv(env);
-  bindRateLimitEnv(env);
-  const ctxUsers = usersWithAdminEmail(lookupEnv("ADMIN_EMAIL", env).value);
-  const ctx: BaseCtx = {
+export function createCtx(
+  platform: ServerPlatform<AppEnv, AppBindings> = testPlatform(),
+): Omit<BaseCtx, "bindings" | "env"> {
+  const source = platformSource(platform);
+  const options = { production: platform.production };
+  bindSessionEnv(source, options);
+  bindAuthStateEnv(source, options);
+  bindRateLimitEnv(source, options);
+  const ctxUsers = usersWithAdminEmail(platform.env.ADMIN_EMAIL);
+  const ctx: Omit<BaseCtx, "bindings" | "env"> = {
     auditLog: mutable<AuditEntry[]>([]),
     counters: mutable({ auditSeq: 0, statusViews: 0 }),
-    get env(): AppEnv {
-      return appEnv();
-    },
     hookStats: mutable({ errors: 0, requests: 0, responses: 0 }),
     mockOAuth: createMockOAuthState(),
     passkeys: new Map(),
@@ -82,13 +82,14 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
       metrics: createMemoryMetrics(),
       tracer: createMemoryTracer(),
     },
-    rateLimitStore: createRateLimitStore(),
+    rateLimitStore: createRateLimitStore(source),
     records: mutable(records.map((record) => ({ ...record }))),
     responseLog: mutable<string[]>([]),
     sessions,
-    site: server?.site,
+    site: platform.site,
     users: mutable(ctxUsers),
-    verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
+    verifyPassword: (user, password) =>
+      verifyCredentialPassword(user, password, source, platform.production),
   };
   return ctx;
 }
@@ -132,4 +133,13 @@ const health = defineHealth<AppCtx>({
   lifecycle,
 });
 
-export default defineServer<AppCtx>({ createCtx, health, hooks, jobs, lifecycle, pageCacheStore });
+export default defineServer<AppCtx, typeof appEnv.shape, typeof appBindings.shape>({
+  bindings: appBindings,
+  createCtx,
+  env: appEnv,
+  health,
+  hooks,
+  jobs,
+  lifecycle,
+  pageCacheStore,
+});

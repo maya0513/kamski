@@ -11,6 +11,6 @@ export function createRateLimitStore(): RateLimitStore {
   return deferred.store;
 }
 
-export function bindRateLimitEnv(env: unknown): void {
-  deferred.bind(env);
+export function bindRateLimitEnv(env: unknown, options?: { production?: boolean }): void {
+  deferred.bind(env, options);
 }

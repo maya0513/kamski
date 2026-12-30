@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { todayIso } from "../server/circulation.ts";
 import { books as seedBooks, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
-import serverDeclaration34, { createCtx } from "../kamski.server.ts";
+import serverDeclaration34 from "../kamski.server.ts";
+import { bindingSummary } from "@kamski-js/frontend";
+import { testPlatform } from "../server/env.ts";
+import { makeCtx } from "./test-helpers.ts";
 
 const pageCacheStore = serverDeclaration34.pageCacheStore as NonNullable<
   typeof serverDeclaration34.pageCacheStore
@@ -14,16 +17,17 @@ describe("app config", () => {
     expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Maple Street Library API");
     expect(config.openapi?.version).toBe("0.1.0");
-    expect(config.cloudflare?.kvBindings).toEqual(["PAGE_CACHE"]);
-    expect(config.cloudflare?.queueBindings).toBeUndefined();
-    expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
+    expect(bindingSummary(serverDeclaration34.bindings)).toEqual([
+      { kind: "d1", name: "DB" },
+      { kind: "kv", name: "PAGE_CACHE" },
+    ]);
     expect(config.csp).toEqual({ directives: { "frame-ancestors": ["'none'"] } });
   });
 });
 
 describe("createCtx", () => {
   it("deep-copies seed data and seeds circulation relative to the fixed today", () => {
-    const ctx = createCtx(undefined, undefined, "2026-12-13");
+    const ctx = makeCtx({}, { today: "2026-12-13" });
     expect(ctx.books).toHaveLength(18);
     expect(ctx.users).toHaveLength(3);
     expect(ctx.today()).toBe("2026-12-13");
@@ -40,21 +44,21 @@ describe("createCtx", () => {
     }
     user.name = "Mutated";
     expect(seedUsers[0]?.name).toBe("June Park");
-    expect(createCtx(undefined, undefined, "2026-12-13").books[0]?.title).toBe("The Last Ferry");
+    expect(makeCtx({}, { today: "2026-12-13" }).books[0]?.title).toBe("The Last Ferry");
   });
 
   it("uses the real today when none is fixed", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx({}, { site: undefined, today: null });
     expect(ctx.today()).toBe(todayIso());
     expect(ctx.site).toBeUndefined();
-    expect(createCtx(undefined, { site: config.site }).site).toBe(config.site);
+    expect(makeCtx({}, { site: config.site }).site).toBe(config.site);
   });
 
   it("provides a page cache store declaration", () => {
     if (typeof pageCacheStore !== "function") {
       throw new Error("expected a page cache store factory");
     }
-    const store = pageCacheStore(undefined);
+    const store = pageCacheStore(testPlatform());
     expect(store).toBeDefined();
   });
 });

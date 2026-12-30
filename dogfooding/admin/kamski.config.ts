@@ -4,7 +4,6 @@ export default defineConfig({
   requiredAssets: ["style.css"],
   swapNavigation: true,
   trustedClientIpHeader: "cf-connecting-ip",
-  cloudflare: { d1Bindings: ["DB"], kvBindings: ["AUTH_STATE"] },
   lang: "en",
   openapi: { title: "Admin Console API", version: "0.1.0" },
   site: "https://admin-console.example",

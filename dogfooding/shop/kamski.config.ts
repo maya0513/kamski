@@ -8,8 +8,4 @@ export default defineConfig({
   swapNavigation: true,
   trustedClientIpHeader: "cf-connecting-ip",
   openapi: { title: "Corner Shop API", version: "0.1.0" },
-  cloudflare: {
-    d1Bindings: ["DB"],
-    kvBindings: ["PAGE_CACHE"],
-  },
 });

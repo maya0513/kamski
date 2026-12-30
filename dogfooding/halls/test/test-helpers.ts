@@ -13,6 +13,7 @@ import halls from "../endpoints/halls.ts";
 import login from "../endpoints/login.ts";
 import logout from "../endpoints/logout.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
+import { testPlatform } from "../server/env.ts";
 
 const declarations = [halls, hall, bookings, booking, createBooking, cancelBooking, login, logout];
 
@@ -25,8 +26,16 @@ async function invalidateCache(tags: readonly string[]): Promise<void> {
   await currentPageCacheStore().invalidateTags(tags);
 }
 
+export function makeCtx(
+  env: Record<string, string | undefined> = {},
+  options: { production?: boolean } = {},
+): AppCtx {
+  const platform = testPlatform(env, options);
+  return { ...createCtx(platform), env: platform.env };
+}
+
 export function makeApp(): TestApp {
-  const ctx = createCtx();
+  const ctx = makeCtx();
   const client = createTestClient(declarations, { ctx, invalidateCache });
   return { client, ctx };
 }

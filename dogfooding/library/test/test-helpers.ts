@@ -25,9 +25,10 @@ import overdueNotices from "../endpoints/overdue-notices.ts";
 import reservationCancel from "../endpoints/reservation-cancel.ts";
 import reserve from "../endpoints/reserve.ts";
 import config from "../kamski.config.ts";
-import { createCtx, type AppCtx } from "../kamski.server.ts";
+import { createCtx, type AppCtx, type BaseCtx } from "../kamski.server.ts";
 import { books as catalogBooks } from "../server/data.ts";
 import { jobs } from "../server/jobs.ts";
+import { testPlatform } from "../server/env.ts";
 
 const declarations = [
   health,
@@ -68,9 +69,30 @@ export interface TestApp {
   jobs: ReturnType<typeof makeJobsHarness>;
 }
 
-function makeJobsHarness(today: string) {
+export function makeCtx(
+  env: Record<string, string | undefined> = {},
+  options: {
+    bindings?: Record<string, unknown>;
+    production?: boolean;
+    site?: string | undefined;
+    today?: string | null;
+  } = {},
+): BaseCtx {
+  const platform = testPlatform(env, {
+    bindings: options.bindings,
+    production: options.production,
+    site: options.site === undefined && !("site" in options) ? config.site : options.site,
+  });
+  return {
+    ...createCtx(platform, options.today === null ? undefined : (options.today ?? FIXED_TODAY)),
+    bindings: platform.bindings,
+    env: platform.env,
+  };
+}
+
+function makeJobsHarness(today: string | undefined, env: Record<string, string | undefined> = {}) {
   return createJobsHarness({
-    createCtx: () => createCtx(undefined, { site: config.site }, today),
+    createCtx: () => makeCtx(env, { today }),
     jobs,
     queue: "declared",
   });
@@ -80,8 +102,11 @@ async function invalidateCache(tags: readonly string[]): Promise<void> {
   await currentPageCacheStore().invalidateTags(tags);
 }
 
-export function makeApp(today: string = FIXED_TODAY): TestApp {
-  const harness = makeJobsHarness(today),
+export function makeApp(
+  today: string | undefined = FIXED_TODAY,
+  env: Record<string, string | undefined> = {},
+): TestApp {
+  const harness = makeJobsHarness(today, env),
     ctx = harness.ctx;
   const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx, invalidateCache });
   return { client, ctx, dispatch: client.dispatch, jobs: harness };

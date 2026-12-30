@@ -1,4 +1,4 @@
-import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
+import { defineServer, mutable, type ServerPlatform } from "@kamski-js/frontend";
 import { type MailOutboxStore, type MailSender, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
 import { type JobQueueCtx } from "@kamski-js/backend";
@@ -14,10 +14,13 @@ import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-stor
 import { bindDedupeEnv } from "./server/job-dedupe.ts";
 import { bindMailOutboxEnv, createMailOutbox } from "./server/mail-outbox.ts";
 import { jobs, type LibraryJobPayloads } from "./server/jobs.ts";
+import { appBindings, appEnv, platformSource, testPlatform, type AppBindings, type AppEnv } from "./server/env.ts";
 
 export interface BaseCtx {
+  bindings: AppBindings;
   books: Book[];
   circulation: CirculationState;
+  env: AppEnv;
   notices: OverdueNoticeRecord[];
   outbox: MailOutboxStore;
   rateLimitStore: RateLimitStore;
@@ -32,18 +35,23 @@ export interface BaseCtx {
 
 export type AppCtx = JobQueueCtx<BaseCtx, LibraryJobPayloads>;
 
-export function createCtx(env?: unknown, server?: ServerContext, fixedToday?: string): BaseCtx {
-  bindSessionEnv(env);
-  bindDedupeEnv(env);
-  bindMailOutboxEnv(env);
-  bindRateLimitEnv(env);
+export function createCtx(
+  platform: ServerPlatform<AppEnv, AppBindings> = testPlatform(),
+  fixedToday?: string,
+): Omit<BaseCtx, "bindings" | "env"> {
+  const source = platformSource(platform);
+  const options = { production: platform.production };
+  bindSessionEnv(source, options);
+  bindDedupeEnv(source, options);
+  bindMailOutboxEnv(source, options);
+  bindRateLimitEnv(source, options);
   const sentMessages = mutable<NoticeMessage[]>([]);
-  const ctx: BaseCtx = {
+  const ctx: Omit<BaseCtx, "bindings" | "env"> = {
     books: books.map((book) => ({ ...book })),
     circulation: mutable(seedCirculation(fixedToday ?? todayIso())),
     notices: mutable<OverdueNoticeRecord[]>([]),
-    outbox: createMailOutbox(),
-    rateLimitStore: createRateLimitStore(),
+    outbox: createMailOutbox(source),
+    rateLimitStore: createRateLimitStore(source),
     sendNotice: async (message) => {
       sentMessages.push({
         body: message.body,
@@ -53,12 +61,19 @@ export function createCtx(env?: unknown, server?: ServerContext, fixedToday?: st
     },
     sentMessages,
     sessions,
-    site: server?.site,
+    site: platform.site,
     today: () => fixedToday ?? todayIso(),
     users: users.map((user) => ({ ...user })),
-    verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
+    verifyPassword: (user, password) =>
+      verifyCredentialPassword(user, password, source, platform.production),
   };
   return ctx;
 }
 
-export default defineServer<AppCtx>({ createCtx, jobs, pageCacheStore });
+export default defineServer<AppCtx, typeof appEnv.shape, typeof appBindings.shape>({
+  bindings: appBindings,
+  createCtx,
+  env: appEnv,
+  jobs,
+  pageCacheStore,
+});

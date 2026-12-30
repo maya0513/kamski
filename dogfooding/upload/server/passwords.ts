@@ -17,11 +17,12 @@ export async function verifyCredentialPassword(
   credential: PasswordCredential | undefined,
   password: string,
   env: unknown,
+  production = false,
 ): Promise<boolean> {
   if (credential === undefined) {
     return passwordHasher.verifyDummy(password);
   }
-  const { production, value: override } = lookupEnv(credential.passwordEnv, env);
+  const { value: override } = lookupEnv(credential.passwordEnv, env, { production });
   if (override === undefined && production) {
     throw new Error(`${credential.passwordEnv} must be set in production`);
   }

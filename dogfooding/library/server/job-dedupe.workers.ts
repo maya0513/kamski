@@ -8,6 +8,6 @@ const deferred = defineDeferredJobDedupeStore(
 
 export const dedupeStore: JobDedupeStore = deferred.store;
 
-export function bindDedupeEnv(env: unknown): void {
-  deferred.bind(env);
+export function bindDedupeEnv(env: unknown, options?: { production?: boolean }): void {
+  deferred.bind(env, options);
 }

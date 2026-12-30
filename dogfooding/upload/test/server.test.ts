@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { seedPosts } from "../server/data.ts";
 import config from "../kamski.config.ts";
-import { createCtx } from "../kamski.server.ts";
+import serverDeclaration, { createCtx } from "../kamski.server.ts";
+import { bindingSummary } from "@kamski-js/frontend";
 
 describe("app config", () => {
   it("declares the site, swap navigation, and the sessions D1 binding only", () => {
     expect(config.title).toBe("Photo Desk");
     expect(config.site).toBe("https://photodesk.example");
     expect(config.swapNavigation).toBe(true);
-    expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
-    expect(config.cloudflare?.kvBindings).toBeUndefined();
+    expect(bindingSummary(serverDeclaration.bindings)).toEqual([
+      { kind: "d1", name: "DB" },
+      { kind: "r2", name: "PHOTOS" },
+    ]);
   });
 });
 

@@ -14,6 +14,6 @@ export function createIdempotencyStore(): EndpointIdempotencyStore {
   return deferred.store;
 }
 
-export function bindIdempotencyEnv(env: unknown): void {
-  deferred.bind(env);
+export function bindIdempotencyEnv(env: unknown, options?: { production?: boolean }): void {
+  deferred.bind(env, options);
 }

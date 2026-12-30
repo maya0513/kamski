@@ -32,8 +32,9 @@ import recordUpdate from "../endpoints/record-update.ts";
 import userRole from "../endpoints/user-role.ts";
 import { resolveSite } from "@kamski-js/backend";
 import config from "../kamski.config.ts";
-import serverDeclaration2, { createCtx, type AppCtx } from "../kamski.server.ts";
+import serverDeclaration2, { createCtx, type AppCtx, type BaseCtx } from "../kamski.server.ts";
 import { jobs } from "../server/jobs.ts";
+import { testPlatform } from "../server/env.ts";
 const hooks = serverDeclaration2.hooks as NonNullable<typeof serverDeclaration2.hooks>;
 
 const declarations = [
@@ -71,20 +72,35 @@ export interface TestApp {
   jobs: ReturnType<typeof makeJobsHarness>;
 }
 
-function makeJobsHarness() {
-  return createJobsHarness({
-    createCtx: () =>
-      createCtx(undefined, { site: resolveSite(config, { ORIGIN: "http://localhost:5173" }) }),
-    jobs,
+export function makeCtx(
+  env: Record<string, string | undefined> = {},
+  options: {
+    bindings?: Record<string, unknown>;
+    production?: boolean;
+    site?: string | undefined;
+  } = {},
+): BaseCtx {
+  const platform = testPlatform(env, {
+    bindings: options.bindings,
+    production: options.production,
+    site:
+      options.site === undefined && !("site" in options)
+        ? resolveSite(config, { ORIGIN: "http://localhost:5173" })
+        : options.site,
   });
+  return { ...createCtx(platform), bindings: platform.bindings, env: platform.env };
+}
+
+function makeJobsHarness(env: Record<string, string | undefined> = {}) {
+  return createJobsHarness({ createCtx: () => makeCtx(env), jobs });
 }
 
 async function invalidateCache(tags: readonly string[]): Promise<void> {
   await currentPageCacheStore().invalidateTags(tags);
 }
 
-export function makeApp(): TestApp {
-  const harness = makeJobsHarness(),
+export function makeApp(env: Record<string, string | undefined> = {}): TestApp {
+  const harness = makeJobsHarness(env),
     ctx = harness.ctx;
   const client = createTestClient(declarations, {
     clientIp: "203.0.113.10",

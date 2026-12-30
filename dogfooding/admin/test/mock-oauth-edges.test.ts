@@ -6,6 +6,10 @@ import { createMockOAuthState, mockOAuthFetch } from "../server/mock-oauth-provi
 function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
   return {
     ADMIN_EMAIL: undefined,
+    DEMO_ADMIN_PASSWORD: undefined,
+    DEMO_MEMBER_PASSWORD: undefined,
+    DEMO_VIEWER_PASSWORD: undefined,
+    NODE_ENV: undefined,
     APP_ENV: "development",
     LOG_LEVEL: "info",
     OAUTH_AUTHORIZATION_URL: undefined,
@@ -15,7 +19,9 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     OAUTH_USERINFO_URL: undefined,
     PASSKEY_RP_ID: undefined,
     SESSION_SECRET: "test-session-secret-0123456789abcdef",
+    SESSION_SECRET_PREVIOUS: undefined,
     STORE_ENCRYPTION_SECRET: "test-store-secret-0123456789abcdef",
+    STORE_ENCRYPTION_SECRET_PREVIOUS: undefined,
     ...overrides,
   };
 }

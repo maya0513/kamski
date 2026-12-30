@@ -14,6 +14,10 @@ import { call, makeApp, type TestApp } from "./test-helpers.ts";
 function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
   return {
     ADMIN_EMAIL: undefined,
+    DEMO_ADMIN_PASSWORD: undefined,
+    DEMO_MEMBER_PASSWORD: undefined,
+    DEMO_VIEWER_PASSWORD: undefined,
+    NODE_ENV: undefined,
     APP_ENV: "development",
     LOG_LEVEL: "info",
     OAUTH_AUTHORIZATION_URL: undefined,
@@ -23,7 +27,9 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     OAUTH_USERINFO_URL: undefined,
     PASSKEY_RP_ID: undefined,
     SESSION_SECRET: "test-session-secret",
+    SESSION_SECRET_PREVIOUS: undefined,
     STORE_ENCRYPTION_SECRET: "test-store-secret",
+    STORE_ENCRYPTION_SECRET_PREVIOUS: undefined,
     ...overrides,
   };
 }
@@ -181,11 +187,13 @@ describe("mock oauth flow", () => {
   });
 
   it("signs in through a configured provider with a stubbed fetch", async () => {
-    vi.stubEnv("OAUTH_AUTHORIZATION_URL", "https://idp.example/authorize");
-    vi.stubEnv("OAUTH_CLIENT_ID", "console-client");
-    vi.stubEnv("OAUTH_CLIENT_SECRET", "console-secret");
-    vi.stubEnv("OAUTH_TOKEN_URL", "https://idp.example/token");
-    vi.stubEnv("OAUTH_USERINFO_URL", "https://idp.example/userinfo");
+    const env = {
+      OAUTH_AUTHORIZATION_URL: "https://idp.example/authorize",
+      OAUTH_CLIENT_ID: "console-client",
+      OAUTH_CLIENT_SECRET: "console-secret",
+      OAUTH_TOKEN_URL: "https://idp.example/token",
+      OAUTH_USERINFO_URL: "https://idp.example/userinfo",
+    };
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
       calls.push(url);
@@ -195,7 +203,7 @@ describe("mock oauth flow", () => {
     });
     vi.resetModules();
     const fresh = await import("./test-helpers.ts");
-    const app = fresh.makeApp();
+    const app = fresh.makeApp(env);
     const authorizeUrl = await startOAuth(app, "/account");
     expect(authorizeUrl.origin).toBe("https://idp.example");
     const callback = await call(
@@ -213,10 +221,9 @@ describe("mock oauth flow", () => {
   });
 
   it("hides the mock authorize endpoint in production", async () => {
-    vi.stubEnv("APP_ENV", "production");
     vi.resetModules();
     const fresh = await import("./test-helpers.ts");
-    const app = fresh.makeApp();
+    const app = fresh.makeApp({ APP_ENV: "production" });
     const response = await call(app, "GET", "/api/auth/mock/authorize");
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not_found" });

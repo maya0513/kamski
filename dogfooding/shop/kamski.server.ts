@@ -1,4 +1,4 @@
-import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
+import { defineServer, mutable, type ServerPlatform } from "@kamski-js/frontend";
 import {
   type MailOutboxStore,
   type MailSender,
@@ -7,7 +7,7 @@ import {
   type RateLimitStore,
 } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
-import { resolveSecret, type EndpointIdempotencyStore, type JobQueueCtx } from "@kamski-js/backend";
+import type { EndpointIdempotencyStore, JobQueueCtx } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./server/data.ts";
 import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender } from "./server/account-policy.ts";
@@ -15,15 +15,17 @@ import { passwordHasher, verifyCredentialPassword } from "./server/passwords.ts"
 import type { SessionVersionCtx } from "./server/session-version.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 import { createShopDb, type ShopDb } from "./server/shop-db.ts";
-import { paymentWebhookSecretSpec } from "./server/secrets.ts";
+import { appBindings, appEnv, platformSource, testPlatform, type AppBindings, type AppEnv } from "./server/env.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindRateLimitEnv, createRateLimitStore } from "./server/rate-limit-store.ts";
 import { bindIdempotencyEnv, createIdempotencyStore } from "./server/idempotency-store.ts";
 
 export interface BaseCtx {
+  bindings: AppBindings;
   counters: { noticeVisitors: number };
   db: ShopDb;
+  env: AppEnv;
   mailOutbox: MailOutboxStore;
   paymentWebhookSecret: string;
   passwordChange: PasswordChangeStore;
@@ -40,24 +42,28 @@ export interface BaseCtx {
 
 export type AppCtx = JobQueueCtx<BaseCtx, ShopJobPayloads>;
 
-export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
-  bindSessionEnv(env);
-  bindRateLimitEnv(env);
-  bindIdempotencyEnv(env);
-  const { db, mailOutbox, passwordChange, passwordReset } = createShopDb(env);
-  const ctx: BaseCtx = {
+export function createCtx(
+  platform: ServerPlatform<AppEnv, AppBindings> = testPlatform(),
+): Omit<BaseCtx, "bindings" | "env"> {
+  const source = platformSource(platform);
+  const options = { production: platform.production };
+  bindSessionEnv(source, options);
+  bindRateLimitEnv(source, options);
+  bindIdempotencyEnv(source, options);
+  const { db, mailOutbox, passwordChange, passwordReset } = createShopDb(source);
+  const ctx: Omit<BaseCtx, "bindings" | "env"> = {
     counters: mutable({ noticeVisitors: 0 }),
     db,
     mailOutbox,
-    paymentWebhookSecret: resolveSecret(paymentWebhookSecretSpec, env),
+    paymentWebhookSecret: platform.env.PAYMENT_WEBHOOK_SECRET,
     passwordChange,
     passwordReset,
-    idempotencyStore: createIdempotencyStore(),
-    rateLimitStore: createRateLimitStore(),
+    idempotencyStore: createIdempotencyStore(source),
+    rateLimitStore: createRateLimitStore(source),
     products: mutable(products.map((product) => ({ ...product }))),
     sendMail: unconfiguredMailSender,
     sessions,
-    site: server?.site,
+    site: platform.site,
     users: users.map((user) => ({ ...user })),
     verifyPassword: async (user, password) => {
       if (user !== undefined) {
@@ -74,10 +80,16 @@ export function createCtx(env?: unknown, server?: ServerContext): BaseCtx {
           return verified;
         }
       }
-      return verifyCredentialPassword(user, password, env);
+      return verifyCredentialPassword(user, password, source, platform.production);
     },
   };
   return ctx;
 }
 
-export default defineServer<AppCtx>({ createCtx, jobs, pageCacheStore });
+export default defineServer<AppCtx, typeof appEnv.shape, typeof appBindings.shape>({
+  bindings: appBindings,
+  createCtx,
+  env: appEnv,
+  jobs,
+  pageCacheStore,
+});

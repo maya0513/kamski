@@ -1,32 +1,41 @@
 import { lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { users } from "../server/data.ts";
-import { createCtx } from "../kamski.server.ts";
 import { passwordHasher, verifyCredentialPassword } from "../server/passwords.ts";
 import { sessionSecretSpec, storeEncryptionSecretSpec } from "../server/secrets.ts";
-import { call, makeApp } from "./test-helpers.ts";
+import { call, makeApp, makeCtx } from "./test-helpers.ts";
 import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
 
 describe("bound worker env at createCtx", () => {
   it("requires SESSION_SECRET, then binds it and the demo password overrides", async () => {
-    expect(() => createCtx({})).toThrow("SESSION_SECRET must be set in production");
+    expect(() => makeCtx({}, { production: true })).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
     const kvEntries = new Map<string, string>();
-    const ctx = createCtx({
-      ADMIN_EMAIL: "bound-admin@example.com",
-      AUTH_STATE: {
-        delete: async (key: string): Promise<void> => {
-          kvEntries.delete(key);
-        },
-        get: async (key: string): Promise<string | null> => kvEntries.get(key) ?? null,
-        put: async (key: string, value: string): Promise<void> => {
-          kvEntries.set(key, value);
-        },
+    const ctx = makeCtx(
+      {
+        ADMIN_EMAIL: "bound-admin@example.com",
+        DEMO_ADMIN_PASSWORD: "bound-override-password",
+        SESSION_SECRET: "bound-worker-secret-that-is-long-enough",
+        STORE_ENCRYPTION_SECRET: "bound-store-secret-that-is-long-enough",
       },
-      DEMO_ADMIN_PASSWORD: "bound-override-password",
-      ORIGIN: "https://admin-console.example",
-      SESSION_SECRET: "bound-worker-secret-that-is-long-enough",
-      STORE_ENCRYPTION_SECRET: "bound-worker-store-encryption-secret-long",
-    });
+      {
+        bindings: {
+          AUTH_STATE: {
+            delete: async (key: string): Promise<void> => {
+              kvEntries.delete(key);
+            },
+            get: async (key: string): Promise<string | null> => kvEntries.get(key) ?? null,
+            put: async (key: string, value: string): Promise<void> => {
+              kvEntries.set(key, value);
+            },
+          },
+          DB: { batch: async () => [], prepare: () => ({}) },
+        },
+        production: true,
+        site: undefined,
+      },
+    );
     expect(ctx.site).toBeUndefined();
     const user = ctx.users.find((entry) => entry.email === "bound-admin@example.com");
     expect(user?.role).toBe("admin");
@@ -92,11 +101,15 @@ describe("lookupEnv and resolveSecret", () => {
     );
   });
 
-  it("reads a value from the process env on Node", () => {
+  it("does not fall back to the process env", () => {
     vi.stubEnv("SESSION_SECRET", "process-secret-value-that-is-long-enough");
     expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
-      "process-secret-value-that-is-long-enough",
+      testSessionSecretSpec.developmentDefault,
     );
+    expect(lookupEnv("SESSION_SECRET", undefined)).toEqual({
+      production: false,
+      value: undefined,
+    });
   });
 
   it("uses the development default on Node outside production", () => {
@@ -111,12 +124,10 @@ describe("lookupEnv and resolveSecret", () => {
     });
   });
 
-  it("requires the secret on Node in production", () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("NODE_ENV", "production");
-    expect(() => resolveSecret(testSessionSecretSpec, undefined)).toThrow(
-      "SESSION_SECRET must be set in production",
-    );
+  it("requires the secret when production is declared", () => {
+    expect(() =>
+      resolveSecret(testSessionSecretSpec, undefined, { production: true }),
+    ).toThrow("SESSION_SECRET must be set in production");
   });
 
   it("uses the development default when the process global is absent", () => {
@@ -185,26 +196,26 @@ describe("defineDeferredSessionManager", () => {
     expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
   });
 
-  it("rejects a bind after the manager was created lazily", async () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("NODE_ENV", "development");
+  it("rebinds after the manager was created lazily", async () => {
     const deferred = makeDeferred();
-    const { setCookie } = await deferred.sessions.createSession({ name: "Rin" });
-    expect(() => {
-      deferred.bind({ SESSION_SECRET: "late-worker-secret-that-is-long-enough" });
-    }).toThrow("bind(env) arrived after get()");
+    await deferred.sessions.createSession({ name: "Rin" });
+    deferred.bind({ SESSION_SECRET: "bound-secret-value-that-is-long-enough" });
+    const { setCookie } = await deferred.sessions.createSession({ name: "Kenji" });
     const cookie = setCookie.split(";")[0] as string;
-    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe(
+      "Kenji",
+    );
   });
 
-  it("fails loudly on first use in production without a secret, then recovers", async () => {
-    vi.stubEnv("SESSION_SECRET", "");
-    vi.stubEnv("NODE_ENV", "production");
+  it("fails loudly when bound in production without a secret, then recovers", async () => {
     const deferred = makeDeferred();
-    await expect(deferred.sessions.createSession({ name: "Rin" })).rejects.toThrow(
+    expect(() => deferred.bind({}, { production: true })).toThrow(
       "SESSION_SECRET must be set in production",
     );
-    vi.stubEnv("SESSION_SECRET", "recovered-secret-value-that-is-long-enough");
+    deferred.bind(
+      { SESSION_SECRET: "recovered-secret-value-that-is-long-enough" },
+      { production: true },
+    );
     const { session } = await deferred.sessions.createSession({ name: "Rin" });
     expect(session.data.name).toBe("Rin");
   });
@@ -303,8 +314,11 @@ describe("verifyCredentialPassword", () => {
     const env = { DEMO_ADMIN_PASSWORD: "override" };
     expect(await verifyCredentialPassword(credential, "override", env)).toBe(true);
     expect(await verifyCredentialPassword(credential, "stored", env)).toBe(false);
-    vi.stubEnv("DEMO_ADMIN_PASSWORD", "process-override");
-    expect(await verifyCredentialPassword(credential, "process-override", undefined)).toBe(true);
+    expect(
+      await verifyCredentialPassword(credential, "process-override", {
+        DEMO_ADMIN_PASSWORD: "process-override",
+      }),
+    ).toBe(true);
   });
 
   it("requires the password env var in production", async () => {
@@ -312,14 +326,9 @@ describe("verifyCredentialPassword", () => {
       passwordEnv: "DEMO_ADMIN_PASSWORD",
       passwordHash: await passwordHasher.hash("stored"),
     };
-    await expect(verifyCredentialPassword(credential, "stored", {})).rejects.toThrow(
-      "DEMO_ADMIN_PASSWORD must be set in production",
-    );
-    vi.stubEnv("DEMO_ADMIN_PASSWORD", "");
-    vi.stubEnv("NODE_ENV", "production");
-    await expect(verifyCredentialPassword(credential, "stored", undefined)).rejects.toThrow(
-      "DEMO_ADMIN_PASSWORD must be set in production",
-    );
+    await expect(
+      verifyCredentialPassword(credential, "stored", {}, true),
+    ).rejects.toThrow("DEMO_ADMIN_PASSWORD must be set in production");
   });
 });
 
@@ -360,9 +369,8 @@ describe("login rate limiting", () => {
     }
   });
 
-  it("logs in with the password from the process env when one is set", async () => {
-    vi.stubEnv("DEMO_ADMIN_PASSWORD", "process-override-password");
-    const app = makeApp();
+  it("logs in with the password from the declared env when one is set", async () => {
+    const app = makeApp({ DEMO_ADMIN_PASSWORD: "process-override-password" });
     const demo = await call(app, "POST", "/api/login", {
       body: { email: "admin@console.example", password: "harbor-light" },
     });

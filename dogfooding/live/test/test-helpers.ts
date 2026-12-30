@@ -8,6 +8,7 @@ import boardSnapshot from "../endpoints/board-snapshot.ts";
 import channelEvents from "../endpoints/channel-events.ts";
 import displayName from "../endpoints/display-name.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
+import { testPlatform } from "../server/env.ts";
 
 const declarations = [boardEvents, boardSnapshot, channelEvents, displayName];
 
@@ -17,8 +18,16 @@ export interface TestApp {
   dispatch(request: Request): Promise<Response>;
 }
 
+export function makeCtx(
+  env: Record<string, string | undefined> = {},
+  options: { production?: boolean } = {},
+): AppCtx {
+  const platform = testPlatform(env, options);
+  return { ...createCtx(platform), env: platform.env };
+}
+
 export function makeApp(): TestApp {
-  const ctx = createCtx();
+  const ctx = makeCtx();
   const client = createTestClient(declarations, { ctx });
   return { client, ctx, dispatch: client.dispatch };
 }

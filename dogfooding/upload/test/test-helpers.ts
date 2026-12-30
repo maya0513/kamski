@@ -5,6 +5,7 @@ import {
 } from "@kamski-js/backend/testing";
 import config from "../kamski.config.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
+import { testPlatform } from "../server/env.ts";
 import login from "../endpoints/login.ts";
 import logout from "../endpoints/logout.ts";
 import me from "../endpoints/me.ts";
@@ -20,8 +21,16 @@ export interface TestApp {
   dispatch(request: Request): Promise<Response>;
 }
 
-export function makeApp(): TestApp {
-  const ctx = createCtx();
+export function makeCtx(
+  env: Record<string, string | undefined> = {},
+  options: { production?: boolean } = {},
+): AppCtx {
+  const platform = testPlatform(env, options);
+  return { ...createCtx(platform), bindings: platform.bindings, env: platform.env };
+}
+
+export function makeApp(env: Record<string, string | undefined> = {}): TestApp {
+  const ctx = makeCtx(env);
   const client = createTestClient(declarations, {
     clientIp: "203.0.113.10",
     ctx,

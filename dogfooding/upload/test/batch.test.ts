@@ -2,7 +2,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { transformImage } from "@kamski-js/images";
+import { bindingSummary } from "@kamski-js/frontend";
 import config from "../kamski.config.ts";
+import serverDeclaration from "../kamski.server.ts";
 import { imageInfo, thumbnailSvg } from "../server/image-info.ts";
 import { call, logIn, makeApp, type TestApp } from "./test-helpers.ts";
 import { jpegBytes, pngBytes } from "./image-fixtures.ts";
@@ -34,7 +36,10 @@ describe("app config", () => {
       transformer: "lib/image-transformer.ts",
       widths: [320, 640, 960],
     });
-    expect(config.cloudflare).toEqual({ d1Bindings: ["DB"], r2Bindings: ["PHOTOS"] });
+    expect(bindingSummary(serverDeclaration.bindings)).toEqual([
+      { kind: "d1", name: "DB" },
+      { kind: "r2", name: "PHOTOS" },
+    ]);
   });
 });
 

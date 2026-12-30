@@ -3,14 +3,9 @@ import { bindRateLimitEnv, createRateLimitStore } from "../server/rate-limit-sto
 
 describe("rate limit store", () => {
   it("is process scope in tests and host scope outside them", () => {
-    expect(createRateLimitStore().scope).toBe("process");
-    const previous = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
-    try {
-      expect(createRateLimitStore().scope).toBe("host");
-    } finally {
-      process.env.NODE_ENV = previous;
-    }
+    expect(createRateLimitStore({ NODE_ENV: "test" }).scope).toBe("process");
+    expect(createRateLimitStore({ NODE_ENV: "production" }).scope).toBe("host");
+    expect(createRateLimitStore().scope).toBe("host");
     expect(() => bindRateLimitEnv(undefined)).not.toThrow();
   });
 });

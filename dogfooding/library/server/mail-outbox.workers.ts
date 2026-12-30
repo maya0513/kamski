@@ -11,6 +11,6 @@ export function createMailOutbox(): MailOutboxStore {
   return deferred.store;
 }
 
-export function bindMailOutboxEnv(env: unknown): void {
-  deferred.bind(env);
+export function bindMailOutboxEnv(env: unknown, options?: { production?: boolean }): void {
+  deferred.bind(env, options);
 }

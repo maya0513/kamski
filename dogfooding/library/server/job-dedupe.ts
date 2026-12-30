@@ -1,9 +1,17 @@
-import type { JobDedupeStore } from "@kamski-js/backend";
+import { defineDeferredJobDedupeStore, type JobDedupeStore } from "@kamski-js/backend";
 import { createSqliteJobDedupeStore } from "@kamski-js/stores/sqlite";
 import { resolveDatabasePath } from "./database.ts";
 
-export const dedupeStore: JobDedupeStore = createSqliteJobDedupeStore({
-  path: resolveDatabasePath(process.env),
-});
+const deferred = defineDeferredJobDedupeStore(
+  (env) =>
+    createSqliteJobDedupeStore({
+      path: resolveDatabasePath(env as Record<string, string | undefined>),
+    }),
+  { scope: "host" },
+);
 
-export function bindDedupeEnv(_env: unknown): void {}
+export const dedupeStore: JobDedupeStore = deferred.store;
+
+export function bindDedupeEnv(env: unknown, options?: { production?: boolean }): void {
+  deferred.bind(env, options);
+}

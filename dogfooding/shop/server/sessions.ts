@@ -28,6 +28,6 @@ const deferredSessions = defineDeferredSessionManager<SessionData, SessionVersio
 
 export const sessions = deferredSessions.sessions;
 
-export function bindSessionEnv(env: unknown): void {
-  deferredSessions.bind(env);
+export function bindSessionEnv(env: unknown, options?: { production?: boolean }): void {
+  deferredSessions.bind(env, options);
 }

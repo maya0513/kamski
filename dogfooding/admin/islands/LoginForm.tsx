@@ -1,11 +1,13 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useSignInForm } from "@kamski-js/frontend/client";
 import { csrfCookieName } from "#kamski/client";
+import { useClientEnv } from "#kamski/env";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");
 
 export function LoginForm(props: { next?: string | undefined }) {
+  const appEnv = useClientEnv().APP_ENV;
   const { attrs, fields, formRef, message, signedIn, signingOut, signOut } = useSignInForm(
     formControls,
     (values) => apiClient().request("POST /api/login", { body: values }),
@@ -19,7 +21,7 @@ export function LoginForm(props: { next?: string | undefined }) {
     },
   );
   return (
-    <section>
+    <section data-app-env={appEnv}>
       <form {...attrs} ref={formRef}>
         <p>
           <label>

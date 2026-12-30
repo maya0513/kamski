@@ -24,6 +24,6 @@ export const oauthStateStore: AuthStateStore<OAuthState> = deferredOAuthState.st
 export const passkeyChallengeStore: AuthStateStore<PasskeyChallenge> =
   deferredPasskeyChallenge.store;
 
-export function bindAuthStateEnv(env: unknown): void {
-  bindDeferred(env, [deferredOAuthState, deferredPasskeyChallenge]);
+export function bindAuthStateEnv(env: unknown, options?: { production?: boolean }): void {
+  bindDeferred(env, [deferredOAuthState, deferredPasskeyChallenge], options);
 }

@@ -18,8 +18,8 @@ import { nodeSqliteExecutor, resolveDatabasePath } from "./shop-db-node.ts";
 
 export type { ShopDatabase, ShopDb } from "./shop-db-core.ts";
 
-export function createShopDb(_env?: unknown): ShopDatabase {
-  const path = resolveDatabasePath(process.env);
+export function createShopDb(env: unknown = {}): ShopDatabase {
+  const path = resolveDatabasePath(env as Record<string, string | undefined>);
   if (path !== ":memory:") {
     mkdirSync(dirname(path), { recursive: true });
   }

@@ -7,7 +7,7 @@ import { imageManifest } from "#kamski/images";
 import enMessages from "../messages/en.ts";
 import jaMessages from "../messages/ja.ts";
 import { halls } from "../server/data.ts";
-import { createCtx } from "../kamski.server.ts";
+import { makeCtx } from "./test-helpers.ts";
 import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
 import ErrorPage, { page as errorPage } from "../routes/_500.tsx";
 import AppLayout, { layout as appLayout } from "../routes/app/_layout.tsx";
@@ -72,7 +72,7 @@ describe("static and server pages", () => {
   });
 
   it("renders the status page from ctx", async () => {
-    const props = await statusPage.load?.({ ctx: createCtx(), locale: "en" } as never);
+    const props = await statusPage.load?.({ ctx: makeCtx(), locale: "en" } as never);
     const html = renderToString(h(Status, props as never));
     expect(html).toContain("Confirmed bookings");
     expect(html).toContain("2");

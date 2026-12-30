@@ -18,16 +18,14 @@ describe("resolvePreviousSecrets", () => {
     expect(resolvePreviousSecrets(rotating, undefined)).toEqual([]);
   });
 
-  it("reads the previous secret from a bound env and from the process env", () => {
+  it("reads the previous secret from a bound env only", () => {
     expect(
       resolvePreviousSecrets(rotating, {
         SESSION_SECRET_PREVIOUS: "previous-secret-value-that-is-long-enough",
       }),
     ).toEqual(["previous-secret-value-that-is-long-enough"]);
     vi.stubEnv("SESSION_SECRET_PREVIOUS", "process-previous-secret-that-is-long-enough");
-    expect(resolvePreviousSecrets(rotating, undefined)).toEqual([
-      "process-previous-secret-that-is-long-enough",
-    ]);
+    expect(resolvePreviousSecrets(rotating, undefined)).toEqual([]);
   });
 
   it("rejects a previous secret shorter than 32 bytes", () => {

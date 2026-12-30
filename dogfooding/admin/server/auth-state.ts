@@ -6,4 +6,4 @@ export const oauthStateStore: AuthStateStore<OAuthState> = createMemoryAuthState
 export const passkeyChallengeStore: AuthStateStore<PasskeyChallenge> =
   createMemoryAuthStateStore<PasskeyChallenge>();
 
-export function bindAuthStateEnv(_env: unknown): void {}
+export function bindAuthStateEnv(_env: unknown, _options?: { production?: boolean }): void {}

@@ -7,7 +7,7 @@ import {
 import { currentPageCacheStore } from "#kamski/page-cache";
 import type { ServerContext } from "@kamski-js/frontend";
 import config from "../kamski.config.ts";
-import { createCtx, type AppCtx } from "../kamski.server.ts";
+import { createCtx, type AppCtx, type BaseCtx } from "../kamski.server.ts";
 import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import cartQuote from "../endpoints/cart-quote.ts";
 import checkout from "../endpoints/checkout.ts";
@@ -25,6 +25,7 @@ import passwordChange from "../endpoints/password-change.ts";
 import passwordResetRequest from "../endpoints/password-reset-request.ts";
 import { INITIAL_AUTH_VERSION, sessionDataFor } from "../server/session-version.ts";
 import { jobs } from "../server/jobs.ts";
+import { testPlatform } from "../server/env.ts";
 
 const declarations = [
   health,
@@ -51,8 +52,23 @@ export interface TestApp {
   jobs: ReturnType<typeof makeJobsHarness>;
 }
 
+export function makeCtx(
+  env: Record<string, string | undefined> = {},
+  options: {
+    bindings?: Record<string, unknown>;
+    production?: boolean;
+    site?: string | undefined;
+  } = {},
+): BaseCtx {
+  const platform = testPlatform(env, options);
+  return { ...createCtx(platform), bindings: platform.bindings, env: platform.env };
+}
+
 function makeJobsHarness(env: unknown, server: ServerContext) {
-  return createJobsHarness({ createCtx: () => createCtx(env, server), jobs });
+  return createJobsHarness({
+    createCtx: () => makeCtx((env ?? {}) as Record<string, string | undefined>, { site: server.site }),
+    jobs,
+  });
 }
 
 async function invalidateCache(tags: readonly string[]): Promise<void> {

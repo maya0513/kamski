@@ -2,8 +2,8 @@ import { type RateLimitStore } from "@kamski-js/stores";
 import { createSqliteRateLimitStore } from "@kamski-js/stores/sqlite";
 import { resolveDatabasePath } from "./database.ts";
 
-export function createRateLimitStore(): RateLimitStore {
-  return createSqliteRateLimitStore({ path: resolveDatabasePath(process.env) });
+export function createRateLimitStore(env: unknown = {}): RateLimitStore {
+  return createSqliteRateLimitStore({ path: resolveDatabasePath(env as Record<string, string | undefined>) });
 }
 
-export function bindRateLimitEnv(_env: unknown): void {}
+export function bindRateLimitEnv(_env: unknown, _options?: { production?: boolean }): void {}

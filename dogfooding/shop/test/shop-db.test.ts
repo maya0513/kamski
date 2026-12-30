@@ -55,10 +55,10 @@ describe("createShopDb", () => {
   it("creates the database file and its parent directory when a path is configured", async () => {
     const dir = mkdtempSync(join(tmpdir(), "corner-shop-"));
     try {
-      vi.stubEnv("SHOP_DATABASE_PATH", join(dir, "nested", "shop.db"));
-      const { db } = createShopDb();
+      const env = { SHOP_DATABASE_PATH: join(dir, "nested", "shop.db") };
+      const { db } = createShopDb(env);
       expect((await db.stockLevels())["canvas-tote"]).toBe(14);
-      const reopened = createShopDb();
+      const reopened = createShopDb(env);
       expect((await reopened.db.stockLevels())["canvas-tote"]).toBe(14);
     } finally {
       rmSync(dir, { force: true, recursive: true });
@@ -87,9 +87,9 @@ describe("createShopDb", () => {
   it("lets only one of two connections redeem the same reset token", async () => {
     const dir = mkdtempSync(join(tmpdir(), "corner-shop-"));
     try {
-      vi.stubEnv("SHOP_DATABASE_PATH", join(dir, "shop.db"));
-      const first = createShopDb(),
-        second = createShopDb();
+      const env = { SHOP_DATABASE_PATH: join(dir, "shop.db") };
+      const first = createShopDb(env),
+        second = createShopDb(env);
       await first.passwordReset.issueReplacingPreviousAndEnqueueingMailAtomically({
         expiresAt: 9000,
         mail: {

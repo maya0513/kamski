@@ -84,9 +84,8 @@ describe("login rate limiting", () => {
     }
   });
 
-  it("logs in with the password from the process env when one is set", async () => {
-    vi.stubEnv("DEMO_LIBRARIAN_PASSWORD", "process-override-password");
-    const app = makeApp();
+  it("logs in with the password from the declared env when one is set", async () => {
+    const app = makeApp(undefined, { DEMO_LIBRARIAN_PASSWORD: "process-override-password" });
     const demo = await call(app, "POST", "/api/login", {
       body: { email: "librarian@library.example", password: "quiet-stacks" },
     });

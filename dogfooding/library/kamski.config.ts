@@ -4,10 +4,6 @@ export default defineConfig({
   requiredAssets: ["style.css"],
   swapNavigation: true,
   trustedClientIpHeader: "cf-connecting-ip",
-  cloudflare: {
-    d1Bindings: ["DB"],
-    kvBindings: ["PAGE_CACHE"],
-  },
   csp: {
     directives: {
       "frame-ancestors": ["'none'"],
