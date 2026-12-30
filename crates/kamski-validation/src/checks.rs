@@ -233,7 +233,7 @@ pub(crate) fn values_equal(a: &Value, b: &Value) -> bool {
 /// JavaScript has one number type and JSON.stringify(2.0) is "2", so an
 /// integral value is emitted as an integer rather than 2.0.
 pub(crate) fn normalize_number(n: f64) -> Value {
-    if n.fract() == 0.0 && n >= i64::MIN as f64 && n <= i64::MAX as f64 {
+    if n.fract() == 0.0 && n >= i64::MIN as f64 && n < 9223372036854775808.0 {
         Value::Number((n as i64).into())
     } else {
         serde_json::Number::from_f64(n).map_or(Value::Null, Value::Number)

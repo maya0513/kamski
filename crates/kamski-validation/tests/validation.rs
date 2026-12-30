@@ -339,3 +339,15 @@ fn issue_cap_holds_when_one_item_adds_two_issues() {
     assert_eq!(issues.len(), 100);
 }
 
+
+#[test]
+fn integral_numbers_normalize_at_the_i64_edges() {
+    assert_eq!(
+        validate(&number(), &json!(-9223372036854775808.0)).unwrap(),
+        json!(-9223372036854775808i64)
+    );
+    assert_eq!(
+        validate(&number(), &json!(9223372036854775808.0)).unwrap(),
+        json!(9223372036854775808.0)
+    );
+}
