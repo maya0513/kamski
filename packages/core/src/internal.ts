@@ -1,5 +1,11 @@
 export { assertKnownKeys, assertPositiveInteger } from "./assert.ts";
 export {
+  cacheTagTemplateOf,
+  isCacheTag,
+  isCacheTagTarget,
+  resolveCacheTagTargets,
+} from "./cache-tag.ts";
+export {
   clientIpFromHeaderValue,
   clientIpRateLimitKey,
   normalizeClientIp,

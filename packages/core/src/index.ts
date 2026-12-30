@@ -1,3 +1,12 @@
+export {
+  defineCacheTag,
+  type CacheInvalidationTarget,
+  type CacheTag,
+  type CacheTagPlaceholderNames,
+  type CacheTagTarget,
+  type CacheTagValue,
+  type CacheTagValues,
+} from "./cache-tag.ts";
 export type { BodyFieldShape } from "./body-field-shape.ts";
 export type { OpenApiOptions } from "./openapi-options.ts";
 export {
