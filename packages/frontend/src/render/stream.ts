@@ -13,6 +13,7 @@ import {
   type IslandInstance,
 } from "./island.ts";
 import type { RenderedPage } from "./render.ts";
+import { ClientEnvContext, type ClientEnvValues } from "../client/client-env.ts";
 
 export type AsyncBoundaryTask = () => Promise<ComponentChildren>;
 
@@ -32,6 +33,7 @@ interface Boundary {
 }
 
 interface StreamContext {
+  clientEnv: ClientEnvValues | null;
   collector: BoundaryCollector;
   fallbackOf: number | null;
   generation: number;
@@ -77,7 +79,8 @@ const MAX_GENERATION = 100;
 function renderNode(node: ComponentChildren, context: StreamContext): string {
   const asyncTree = h(AsyncContext.Provider, { value: context }, node),
     imageTree = h(ImageContext.Provider, { value: context.imageManifest }, asyncTree),
-    tree = h(IslandCollectorContext.Provider, { value: context.islands }, imageTree);
+    islandTree = h(IslandCollectorContext.Provider, { value: context.islands }, imageTree),
+    tree = h(ClientEnvContext.Provider, { value: context.clientEnv }, islandTree);
   return renderToString(tree);
 }
 
@@ -152,6 +155,7 @@ export function asyncSwap(id: number): void {
 export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${asyncSwap.toString()}</script>`;
 
 export interface StreamRenderOptions {
+  clientEnv?: ClientEnvValues | undefined;
   imageManifest?: ImageManifest | undefined;
   islandInfo?: Map<object, IslandInfo> | undefined;
   scriptNonce?: string | undefined;
@@ -159,6 +163,7 @@ export interface StreamRenderOptions {
 
 function createContextFor(options: StreamRenderOptions): StreamContext {
   return {
+    clientEnv: options.clientEnv ?? null,
     collector: createBoundaryCollector(),
     fallbackOf: null,
     generation: 0,

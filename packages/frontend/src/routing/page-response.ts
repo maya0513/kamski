@@ -65,6 +65,7 @@ function documentOptions(args: {
   );
   return {
     alternates,
+    clientEnv: result.clientEnv,
     clientPage: result.clientPage === true,
     defaultAlternateHref,
     lang: result.locale ?? options.config.lang,

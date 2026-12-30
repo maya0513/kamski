@@ -1,4 +1,11 @@
 export {
+  ClientEnvContext,
+  readClientEnvValues,
+  resetClientEnvCache,
+  useClientEnvValues,
+  type ClientEnvValues,
+} from "./client-env.ts";
+export {
   createApiError,
   createApiEventParseError,
   createDeclaredApiError,

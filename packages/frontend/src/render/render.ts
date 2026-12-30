@@ -12,6 +12,7 @@ import {
   type IslandInstance,
 } from "./island.ts";
 import { metaHead } from "./meta-head.ts";
+import { ClientEnvContext, type ClientEnvValues } from "../client/client-env.ts";
 
 export { escapeAttr, escapeText } from "../escape.ts";
 export type { IslandInstance } from "./island.ts";
@@ -22,6 +23,7 @@ export interface RenderedPage {
 }
 
 export interface RenderPageOptions {
+  clientEnv?: ClientEnvValues | undefined;
   imageManifest?: ImageManifest | undefined;
   islandInfo?: Map<object, IslandInfo> | undefined;
 }
@@ -31,9 +33,13 @@ export function renderPage(node: ComponentChildren, options: RenderPageOptions =
       options.islandInfo?.get(definition),
     ),
     tree = h(
-      IslandCollectorContext.Provider,
-      { value: collector },
-      h(ImageContext.Provider, { value: options.imageManifest ?? null }, node),
+      ClientEnvContext.Provider,
+      { value: options.clientEnv ?? null },
+      h(
+        IslandCollectorContext.Provider,
+        { value: collector },
+        h(ImageContext.Provider, { value: options.imageManifest ?? null }, node),
+      ),
     );
   return { bodyHtml: renderToString(tree), islands: collector.instances };
 }
@@ -45,6 +51,7 @@ export interface DocumentAlternate {
 
 export interface DocumentOptions {
   alternates?: readonly DocumentAlternate[] | undefined;
+  clientEnv?: ClientEnvValues | undefined;
   clientPage?: boolean | undefined;
   defaultAlternateHref?: string | undefined;
   lang?: string | undefined;
@@ -103,6 +110,12 @@ function nonceAttr(options: DocumentOptions): string {
 
 export function documentTail(options: DocumentOptions): string {
   const lines: string[] = [];
+  if (options.clientEnv !== undefined && Object.keys(options.clientEnv).length > 0) {
+    const payload = JSON.stringify(options.clientEnv).replaceAll("<", String.raw`\u003c`);
+    lines.push(
+      `<script type="application/json" data-kamski-env${nonceAttr(options)}>${payload}</script>`,
+    );
+  }
   if (options.page.islands.length > 0) {
     if (options.loaderSrc === undefined) {
       throw new Error("loaderSrc is required when the page has islands");

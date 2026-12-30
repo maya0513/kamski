@@ -4,9 +4,11 @@ import type { RenderedPage } from "../render/render.ts";
 import type { Issue } from "@kamski-js/validation";
 import type { NavigationMode } from "./page-declaration.ts";
 import type { PageMeta } from "./page-meta.ts";
+import type { ClientEnvValues } from "../client/client-env.ts";
 
 export interface RenderedResult {
   alternates?: LocaleAlternate[] | undefined;
+  clientEnv?: ClientEnvValues | undefined;
   clientPage?: true | undefined;
   locale?: string | undefined;
   meta: PageMeta | undefined;
@@ -22,6 +24,7 @@ export interface StreamBody extends AsyncIterable<string> {
 
 export interface RuntimeStreamResult {
   alternates?: LocaleAlternate[] | undefined;
+  clientEnv?: ClientEnvValues | undefined;
   body: StreamBody;
   locale?: string | undefined;
   meta: PageMeta | undefined;
@@ -49,6 +52,7 @@ export interface RouteRenderer {
 
 export interface RenderedRoute {
   alternates?: LocaleAlternate[] | undefined;
+  clientEnv?: ClientEnvValues | undefined;
   locale?: string | undefined;
   meta: PageMeta | undefined;
   navigation?: NavigationMode | undefined;

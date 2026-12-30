@@ -157,7 +157,7 @@ export function createWorker(app: WorkerApp): Worker {
   return {
     async fetch(request, env, execution): Promise<Response> {
       currentEnv = env;
-      app.entry.bindEnv?.(env);
+      app.entry.bindEnv?.(env, { production: true, runtime: "workers" });
       const header = app.config.trustedClientIpHeader;
       if (header !== undefined) {
         const ip = clientIpFromHeaderValue(request.headers.get(header));
@@ -169,7 +169,7 @@ export function createWorker(app: WorkerApp): Worker {
       return response;
     },
     async queue(batch, env, execution): Promise<void> {
-      app.entry.bindEnv?.(env);
+      app.entry.bindEnv?.(env, { production: true, runtime: "workers" });
       const jobs = jobsOrThrow(),
         ctx = ctxOrThrow(),
         promise = handleQueueBatch({
@@ -192,7 +192,7 @@ export function createWorker(app: WorkerApp): Worker {
       await promise;
     },
     async scheduled(event, env, execution): Promise<void> {
-      app.entry.bindEnv?.(env);
+      app.entry.bindEnv?.(env, { production: true, runtime: "workers" });
       const jobs = jobsOrThrow(),
         ctx = ctxOrThrow(),
         promise = handleScheduled({

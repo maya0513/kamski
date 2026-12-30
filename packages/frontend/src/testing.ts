@@ -106,3 +106,12 @@ export function mirrorCsrfCookie(
     return response;
   };
 }
+export {
+  createTestApp,
+  type TestApp,
+  type TestAppDeclaration,
+  type TestAppOptions,
+  type TestEntry,
+  type TestInstanceOptions,
+  type TestInstanceState,
+} from "./testing-app.ts";

@@ -105,8 +105,8 @@ function applyCsrfHeader(
   isCrossOrigin: boolean,
 ): void {
   if (!isCrossOrigin && headers["x-csrf-token"] === undefined) {
-    const token = readCsrfToken(options.csrfCookieName);
-    if (token !== null) {
+    const token = options.csrfToken?.() ?? readCsrfToken(options.csrfCookieName);
+    if (token !== null && token !== "") {
       headers["x-csrf-token"] = token;
     }
   }

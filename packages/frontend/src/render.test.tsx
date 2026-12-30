@@ -375,3 +375,20 @@ describe("renderDocument", () => {
     expect(escapeAttr('a"b')).toBe("a&quot;b");
   });
 });
+
+describe("client env document embedding", () => {
+  it("embeds only the public env values given to the document", () => {
+    const page = renderPage(<main>hello</main>);
+    const html = renderDocument({
+      clientEnv: { APP_NAME: "a<b" },
+      page,
+      scriptNonce: "nonce-value",
+      title: "T",
+    });
+    expect(html).toContain(
+      String.raw`<script type="application/json" data-kamski-env nonce="nonce-value">{"APP_NAME":"a\u003cb"}</script>`,
+    );
+    const bare = renderDocument({ clientEnv: {}, page, title: "T" });
+    expect(bare).not.toContain("data-kamski-env");
+  });
+});

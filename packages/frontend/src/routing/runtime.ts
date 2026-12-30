@@ -38,7 +38,14 @@ export type SocketUpgradeResult =
   | { response: Response };
 
 export interface RuntimeEntry {
-  bindEnv?(env: unknown): void;
+  bindEnv?(
+    env: unknown,
+    options?: { bindings?: unknown; production?: boolean; runtime?: string },
+  ): void;
+  declaredPlatform?:
+    | { bindings: { kind: string; name: string }[]; clientEnvKeys: string[]; envKeys: string[] }
+    | undefined;
+  getClientEnv?: (() => Record<string, unknown>) | undefined;
   drainJobs?: (() => Promise<void>) | undefined;
   endpointList?: readonly {
     file?: string | undefined;

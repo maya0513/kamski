@@ -36,6 +36,7 @@ export async function streamDocumentResponse(
     async start(controller): Promise<void> {
       const headParts = documentParts({
         alternates: options.alternates,
+        clientEnv: stream.clientEnv,
         defaultAlternateHref: options.defaultAlternateHref,
         lang: options.lang,
         loaderSrc: options.loaderSrc,
@@ -76,6 +77,7 @@ export async function streamDocumentResponse(
       }
       const tailParts = documentParts({
           alternates: options.alternates,
+          clientEnv: stream.clientEnv,
           defaultAlternateHref: options.defaultAlternateHref,
           lang: options.lang,
           loaderSrc: options.loaderSrc,

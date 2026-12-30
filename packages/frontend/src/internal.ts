@@ -54,6 +54,20 @@ export { buildRuntimeApp, type WorkerApp } from "./server/built-app.ts";
 export { loadBuiltApp } from "./server/load-built-app.ts";
 export { assertServerEntryModule, type ServerEntryModule } from "./server/server-entry-module.ts";
 export { createStaticResolver } from "./server/static-files.ts";
+export {
+  assertServerDeclaration,
+  type CtxOfDeclaration,
+  type ServerDeclaration,
+  type ServerPlatform,
+  type ServerRuntime,
+} from "./server-declaration.ts";
+export {
+  injectPlatformCtx,
+  platformSummary,
+  resolveServerPlatform,
+  type PlatformSource,
+  type PlatformSummary,
+} from "./server-platform.ts";
 export type { Middleware } from "./routing/middleware.ts";
 export type { ImageManifest, ImageManifestEntry } from "./render/image.ts";
 export {
@@ -81,7 +95,9 @@ export {
 } from "@kamski-js/core/internal";
 export {
   assertPageCacheStoreDeclaration,
+  createMemoryPageCacheStore,
   createPrefixedPageCacheStore,
   resolvePageCacheStore,
 } from "@kamski-js/stores/internal";
 export type { PageCacheStore } from "@kamski-js/stores";
+export { createTestPageCacheStore } from "./testing-app.ts";

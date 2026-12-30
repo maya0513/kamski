@@ -202,8 +202,12 @@ export async function startServer(
   root: string,
   options: StartServerOptions = {},
 ): Promise<RuntimeServer> {
-  const app = await buildRuntimeApp(root),
-    runtimeApp = createRuntimeApp({
+  const app = await buildRuntimeApp(root);
+  app.entry.bindEnv?.(process.env, {
+    production: process.env.NODE_ENV === "production",
+    runtime: "node",
+  });
+  const runtimeApp = createRuntimeApp({
       config: app.config,
       entry: app.entry,
       feedPaths: app.feedPaths,

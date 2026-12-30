@@ -83,6 +83,7 @@ export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
 export interface ApiClientOptions {
   baseUrl?: string | undefined;
   csrfCookieName?: string | undefined;
+  csrfToken?: (() => string | null | undefined) | undefined;
   eventSource?: ApiEventSourceFactory | undefined;
   fetch?: ApiFetch | undefined;
   headers?: Record<string, string> | undefined;

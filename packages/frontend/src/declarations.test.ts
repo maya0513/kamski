@@ -31,6 +31,25 @@ describe("defineServer and assertServerDeclaration", () => {
     );
   });
 
+  it("rejects malformed env and bindings declarations", () => {
+    expect(() => assertServerDeclaration({ createCtx, env: 42 })).toThrow(
+      "kamski server declaration env must be a declaration with a non-empty shape",
+    );
+    expect(() => assertServerDeclaration({ createCtx, env: { shape: {} } })).toThrow(
+      "kamski server declaration env must be a declaration with a non-empty shape",
+    );
+    expect(() => assertServerDeclaration({ createCtx, bindings: { shape: "x" } })).toThrow(
+      "kamski server declaration bindings must be a declaration with a non-empty shape",
+    );
+    expect(
+      assertServerDeclaration({
+        bindings: { shape: { DB: {} } },
+        createCtx,
+        env: { shape: { APP_NAME: {} } },
+      }),
+    ).toBeDefined();
+  });
+
   it("rejects malformed hooks and page cache stores", () => {
     expect(() => assertServerDeclaration({ createCtx, hooks: "x" })).toThrow(
       "kamski server declaration hooks must be an object",
