@@ -51,24 +51,43 @@ function normalize(text: string): string {
   return text.replaceAll(/\s+/gu, " ").trim();
 }
 
-function locateSnippet(
-  lines: readonly string[],
-  recordedLine: number,
-  snippet: string,
-): number | null {
-  const wanted = normalize(snippet.replace(/…$/u, ""));
-  if (wanted === "") {
-    return recordedLine;
+interface SnippetCandidate {
+  col: number | null;
+  line: number;
+}
+
+type SnippetLocation =
+  | { candidates: number[]; kind: "ambiguous" }
+  | { kind: "located"; line: number }
+  | { kind: "missing" };
+
+function snippetCandidates(lines: readonly string[], snippet: string): SnippetCandidate[] {
+  const exact = snippet.replace(/…$/u, "");
+  const raw: SnippetCandidate[] = [];
+  if (exact !== "") {
+    for (const [index, text] of lines.entries()) {
+      let at = text.indexOf(exact);
+      while (at !== -1) {
+        raw.push({ col: at + 1, line: index + 1 });
+        at = text.indexOf(exact, at + 1);
+      }
+    }
   }
-  const probe = wanted.length > 40 ? wanted.slice(0, 40) : wanted;
-  const found: number[] = [];
+  if (raw.length > 0) {
+    return raw;
+  }
+  const wanted = normalize(exact);
+  if (wanted === "") {
+    return [];
+  }
+  const found: SnippetCandidate[] = [];
   let joined = "";
   const lineStarts: number[] = [];
   for (const text of lines) {
     lineStarts.push(joined.length);
     joined += `${normalize(text)} `;
   }
-  let at = joined.indexOf(probe);
+  let at = joined.indexOf(wanted);
   while (at !== -1) {
     let low = 0;
     let high = lineStarts.length;
@@ -80,15 +99,52 @@ function locateSnippet(
         high = mid;
       }
     }
-    found.push(low + 1);
-    at = joined.indexOf(probe, at + 1);
+    found.push({ col: null, line: low + 1 });
+    at = joined.indexOf(wanted, at + 1);
   }
-  if (found.length === 0) {
-    return null;
+  return found;
+}
+
+// Snippets are often generic (`false`, `""`, a repeated condition), so the
+// nearest match is not evidence: it silently rewrites the record to a
+// different occurrence when the code moves. Only a unique match, or a match
+// singled out by the recorded column, may move a record; anything else is
+// reported for a human to resolve instead of being written.
+function locateSnippet(
+  lines: readonly string[],
+  recordedLine: number,
+  recordedCol: number,
+  snippet: string,
+): SnippetLocation {
+  if (normalize(snippet.replace(/…$/u, "")) === "") {
+    return { kind: "located", line: recordedLine };
   }
-  return (
-    found.toSorted((a, b) => Math.abs(a - recordedLine) - Math.abs(b - recordedLine))[0] ?? null
-  );
+  const candidates = snippetCandidates(lines, snippet);
+  if (candidates.length === 0) {
+    return { kind: "missing" };
+  }
+  if (candidates.some((candidate) => candidate.line === recordedLine)) {
+    return { kind: "located", line: recordedLine };
+  }
+  const candidateLines = [...new Set(candidates.map((candidate) => candidate.line))];
+  const nearest = Math.min(...candidateLines.map((line) => Math.abs(line - recordedLine)));
+  if (nearest <= 2) {
+    return { kind: "located", line: recordedLine };
+  }
+  const sameColumn = [
+    ...new Set(
+      candidates
+        .filter((candidate) => candidate.col === recordedCol)
+        .map((candidate) => candidate.line),
+    ),
+  ];
+  if (candidateLines.length === 1) {
+    return { kind: "located", line: candidateLines[0] as number };
+  }
+  if (sameColumn.length === 1) {
+    return { kind: "located", line: sameColumn[0] as number };
+  }
+  return { candidates: candidateLines, kind: "ambiguous" };
 }
 
 function changedFilesSince(ref: string): Set<string> {
@@ -260,8 +316,8 @@ function main(): number {
         lines = readFileSync(sourcePath, "utf8").split("\n");
         sourceLinesCache.set(file, lines);
       }
-      const located = locateSnippet(lines, line, snippet);
-      if (located === null) {
+      const located = locateSnippet(lines, line, Number(parsed.groups.col), snippet);
+      if (located.kind === "missing") {
         if (pruneMissing) {
           delete records[id];
           pruned += 1;
@@ -269,13 +325,19 @@ function main(): number {
         } else {
           problems.push(`${label}: snippet not found in ${file}: ${snippet}`);
         }
-      } else if (Math.abs(located - line) > 2) {
+      } else if (located.kind === "ambiguous") {
+        problems.push(
+          `${label}: snippet matches several lines in ${file} (${located.candidates.join(", ")}); ` +
+            `none is singled out by the recorded column, so --fix-lines will not guess: ` +
+            `point the record at the right line by hand and re-review the reason`,
+        );
+      } else if (Math.abs(located.line - line) > 2) {
         if (fixLines) {
-          record.where = record.where.replace(`${file}:${line}:`, `${file}:${located}:`);
+          record.where = record.where.replace(`${file}:${line}:`, `${file}:${located.line}:`);
           moved += 1;
         } else {
           problems.push(
-            `${label}: snippet moved from ${file}:${line} to line ${located}; run with --fix-lines and re-review the reason`,
+            `${label}: snippet moved from ${file}:${line} to line ${located.line}; run with --fix-lines and re-review the reason`,
           );
         }
       }

@@ -237,7 +237,7 @@
   },
   "b62lj7jssv": {
     "reason": "等価: frameworkPathReasonのパターンはASCII文字と文字クラスだけからなり、uフラグの有無は照合結果を変えない",
-    "where": "src/build/client-boundary.ts:102:5 /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/u -> /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/"
+    "where": "src/build/client-boundary.ts:105:5 /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/u -> /\\/node_modules\\/(@kamski-js\\/[a-z-]+)\\/(.+)$/"
   },
   "e8y3plnwtj": {
     "reason": "等価: visitでobjectとpropertyを持つノードはMemberExpressionだけであり、envLabelForMemberとmemberPartsの入口判定を緩めても結果は変わらない",
