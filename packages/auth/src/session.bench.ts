@@ -31,6 +31,7 @@ const update = defineEndpoint(
   {
     auth: { requires: [sessionReq, manager.csrfRequirement(sessionReq)] },
     input: { body: v.object({ name: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ name: v.string() }),
     path: "/profile",

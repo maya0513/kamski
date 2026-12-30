@@ -9,6 +9,7 @@ const echoText = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ data: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ length: v.number() }),
     path: "/echo-text",
@@ -25,6 +26,7 @@ const upload = defineEndpoint(
     input: {
       body: uploadBody,
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ size: v.number(), title: v.string() }),
     path: "/upload",

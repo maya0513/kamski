@@ -34,6 +34,7 @@ describe("rateLimits declaration", () => {
           auth: "public",
           errors: { 409: v.object({ error: v.literal("conflict") }) },
           input: { body: v.object({ email: v.string() }) },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/submit",
@@ -165,6 +166,7 @@ describe("rateLimits key and store resolution", () => {
         {
           auth: "public",
           input: { body: v.object({ email: v.string() }) },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/composite",
@@ -260,6 +262,7 @@ function failureEndpoint(options: { resetOnSuccess?: boolean }) {
       auth: "public",
       errors: { 401: v.object({ error: v.literal("invalid_credentials") }) },
       input: { body: v.object({ email: v.string(), ok: v.boolean() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ ok: v.boolean() }),
       path: "/attempt",
@@ -339,6 +342,7 @@ describe("rateLimits settle counting", () => {
       {
         auth: "public",
         errors: { 409: v.object({ error: v.literal("conflict") }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/settle",

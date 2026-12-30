@@ -76,7 +76,6 @@ describe("generateOpenApi framework error responses", () => {
       "500",
     ]);
   });
-
   it("describes each error body in the shape the dispatcher returns", () => {
     const { routes } = makeApp(),
       doc = documentOf(routes),
@@ -105,7 +104,6 @@ describe("generateOpenApi framework error responses", () => {
     expect(profile.responses["415"]?.description).toBe("Unsupported media type");
     expect(profile.responses["500"]?.description).toBe("Internal server error");
   });
-
   it("names the precondition statuses an optimistic concurrency endpoint declares", () => {
     const ifMatch = v.optional(v.string()),
       guarded = defineEndpoint(
@@ -116,6 +114,7 @@ describe("generateOpenApi framework error responses", () => {
             428: v.object({ error: v.literal("if_match_required") }),
           },
           input: { headers: v.object({ "if-match": ifMatch }) },
+          invalidates: [],
           method: "PUT",
           output: v.object({ ok: v.boolean() }),
           path: "/guarded",
@@ -126,11 +125,11 @@ describe("generateOpenApi framework error responses", () => {
     expect(operation.responses["412"]?.description).toBe("Precondition failed");
     expect(operation.responses["428"]?.description).toBe("Precondition required");
   });
-
   it("lists the declared rate limit response with Retry-After and the policy extension", () => {
     const limited = defineEndpoint(
         {
           auth: "public",
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/limited",

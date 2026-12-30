@@ -98,6 +98,7 @@ export default defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ message: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ message: v.string() }),
     path: "/api/echo",

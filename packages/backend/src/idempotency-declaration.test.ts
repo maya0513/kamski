@@ -32,6 +32,7 @@ function declare(extra: Record<string, unknown>): Endpoint {
     {
       auth: "public",
       input: { body: v.object({ item: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ id: v.string() }),
       path: "/orders",
@@ -51,6 +52,7 @@ describe("idempotency declaration", () => {
         },
         idempotency: declaration,
         input: { body: v.object({ item: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ id: v.string() }),
         path: "/orders",
@@ -246,6 +248,7 @@ describe("endpoint idempotency key placement", () => {
         {
           auth: "public",
           input: { body: v.object({ item: v.string(), qty: v.number() }) },
+          invalidates: [],
           method: "POST",
           output: v.object({ id: v.string() }),
           path: "/plain",
@@ -271,6 +274,7 @@ describe("endpoint idempotency key placement", () => {
           body: v.object({ item: v.string(), qty: v.number() }),
           headers: v.object({ "idempotency-key": v.string() }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ key: v.string() }),
         path: "/manual",

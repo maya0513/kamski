@@ -13,6 +13,7 @@ describe("declaredCsrfCookieName", () => {
     const ep = defineEndpoint(
       {
         auth: { requires: [sessionReq, csrfReq] },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/act",
@@ -53,6 +54,7 @@ describe("declaredCsrfCookieName", () => {
     const ep = defineEndpoint(
       {
         auth: { requires: [sessionReq, csrfReq, roleReq] },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/role-act",

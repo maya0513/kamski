@@ -189,6 +189,7 @@ const upload = defineEndpoint(
     input: {
       body: uploadBody,
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ saved: v.boolean() }),
     path: "/upload",
@@ -200,6 +201,7 @@ const echoJson = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ echoed: v.string() }),
     path: "/echo",
@@ -341,6 +343,7 @@ describe("generateOpenApi operations", () => {
           body: v.object({ name: v.string() }),
           params: v.object({ id: v.string() }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ name: v.string() }),
         path: "/users/[id]",

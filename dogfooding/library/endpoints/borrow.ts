@@ -20,6 +20,7 @@ export default defineEndpoint(
       }),
     },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: loanOutput,
     path: "/api/books/[slug]/borrow",

@@ -65,7 +65,6 @@ describe("input.headers", () => {
     expect(headerFieldNames(v.string())).toEqual([]);
     expect(headerFieldNames(headerSchema)).toEqual(["x-count", "X-Token"]);
   });
-
   const ep = defineEndpoint(
     {
       auth: "public",
@@ -85,7 +84,6 @@ describe("input.headers", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ count: 3, token: "abc" });
   });
-
   it("omits absent optional headers", async () => {
     const response = await call("/headers", { headers: { "x-token": "abc" } });
     expect(await response.json()).toEqual({ count: null, token: "abc" });
@@ -127,6 +125,7 @@ describe("input.headers", () => {
       {
         auth: { requires: [sessionReq, sessions.csrfRequirement(sessionReq)] },
         input: { headers: csrfHeaderSchema },
+        invalidates: [],
         method: "POST",
         output: okOutput,
         path: "/guarded",

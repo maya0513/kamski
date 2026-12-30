@@ -39,7 +39,7 @@ describe("endpoint declaration", () => {
     expect(() =>
       assertDeclaration({ auth: "public", extra: 1, method: "GET", path: "/x" }),
     ).toThrow(
-      'endpoint GET /x declares an unknown field "extra": known fields are auth, cors, errors, formResponse, idempotency, input, method, output, path, rateLimits, responseHeaders, status, transport, webhook',
+      'endpoint GET /x declares an unknown field "extra": known fields are auth, cors, errors, formResponse, idempotency, input, invalidates, method, output, path, rateLimits, responseHeaders, status, transport, webhook',
     );
     expect(() =>
       assertDeclaration({ auth: "public", input: "no", method: "GET", path: "/x" }),
@@ -100,6 +100,7 @@ describe("endpoint declaration", () => {
     const result = assertOutputAndResponses(
       {
         auth: { requires: [session, csrf] },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/x",
@@ -116,6 +117,7 @@ describe("endpoint declaration", () => {
     const second = assertOutputAndResponses(
       {
         auth: { requires: [other, session] },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/second",

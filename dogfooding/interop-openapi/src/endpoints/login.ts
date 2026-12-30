@@ -14,6 +14,7 @@ export default defineEndpoint(
         password: v.string({ minLength: 1 }),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ name: v.string() }),
     path: "/api/login",

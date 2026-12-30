@@ -123,6 +123,7 @@ describe("body validation", () => {
     {
       auth: "public",
       input: { body: echoBody },
+      invalidates: [],
       method: "POST",
       output: v.object({ name: v.string() }),
       path: "/echo",
@@ -218,6 +219,7 @@ describe("body validation", () => {
     const submitEp = defineEndpoint(
       {
         auth: "public",
+        invalidates: [],
         method: "POST",
         output: v.object({ done: v.literal(true) }),
         path: "/submit",
@@ -343,6 +345,7 @@ describe("handler results", () => {
     const createdEp = defineEndpoint(
       {
         auth: "public",
+        invalidates: [],
         method: "POST",
         output: v.object({ id: v.string() }),
         path: "/things",

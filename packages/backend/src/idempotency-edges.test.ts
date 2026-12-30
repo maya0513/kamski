@@ -38,6 +38,7 @@ function endpointWith(
         ...declaration,
       },
       input: { body: v.object({ item: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ id: v.string() }),
       path: "/orders",

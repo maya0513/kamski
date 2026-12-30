@@ -26,6 +26,7 @@ import { endpointDeclaration, type EndpointDeclarationData } from "./introspecti
 import { json } from "./json.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
 import { stampResponse, validatedInput } from "./dispatch-input.ts";
+import { assertCacheInvalidationBound, invalidateAfterSuccess } from "./cache-invalidation.ts";
 import {
   formDocumentResponse,
   htmlErrorResponse,
@@ -40,6 +41,7 @@ export const DEFAULT_MAX_BODY_BYTES = 1_000_000;
 
 export interface DispatchOptions<Ctx = unknown> {
   hooks?: DispatchHooks<Ctx> | undefined;
+  invalidateCache?: ((tags: readonly string[]) => Promise<void>) | undefined;
   maxBodyBytes?: number | undefined;
 }
 
@@ -52,6 +54,7 @@ export interface Dispatcher<Ctx = unknown> {
 interface DispatchState<Ctx> {
   ctx: Ctx;
   hooks: DispatchHooks<Ctx> | undefined;
+  invalidateCache: ((tags: readonly string[]) => Promise<void>) | undefined;
   maxBodyBytes: number;
   snapshot: RequestSnapshot | null;
 }
@@ -73,15 +76,25 @@ export function createDispatcher<Ctx>(
   options: DispatchOptions<Ctx> = {},
 ): Dispatcher<Ctx> {
   const maxBodyBytes = assertMaxBodyBytes(options.maxBodyBytes);
+  if (options.invalidateCache === undefined) {
+    assertCacheInvalidationBound(routes.map((entry) => entry.endpoint));
+  }
   const dispatch = (async (request: Request): Promise<Response> => {
     const response = await dispatchInternal(routes, request, {
       ctx,
       hooks: options.hooks,
+      invalidateCache: options.invalidateCache,
       maxBodyBytes,
     });
     return (
       response ??
-      notFoundResponse(request, { ctx, hooks: options.hooks, maxBodyBytes, snapshot: null })
+      notFoundResponse(request, {
+        ctx,
+        hooks: options.hooks,
+        invalidateCache: options.invalidateCache,
+        maxBodyBytes,
+        snapshot: null,
+      })
     );
   }) as Dispatcher<Ctx>;
   dispatch.declarations = routes.map((entry) => endpointDeclaration(entry.endpoint));
@@ -97,6 +110,7 @@ export async function dispatchRequest<Ctx>(
   return dispatchInternal(routes, request, {
     ctx: options.ctx,
     hooks: options.hooks,
+    invalidateCache: options.invalidateCache,
     maxBodyBytes: assertMaxBodyBytes(options.maxBodyBytes),
   });
 }
@@ -105,7 +119,12 @@ async function dispatchInternal<Ctx>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   routes: readonly RouteEntry<any>[],
   request: Request,
-  base: { ctx: Ctx; hooks: DispatchHooks<Ctx> | undefined; maxBodyBytes: number },
+  base: {
+    ctx: Ctx;
+    hooks: DispatchHooks<Ctx> | undefined;
+    invalidateCache: ((tags: readonly string[]) => Promise<void>) | undefined;
+    maxBodyBytes: number;
+  },
 ): Promise<Response | null> {
   const { canonical, matched } = dispatchIndexFor(routes as readonly RouteEntry[]).match(request);
   if (matched.length === 0) {
@@ -338,11 +357,18 @@ async function handlerResponse<Ctx>(
   }
   let response: Response;
   try {
-    const result = await endpoint.handler(input, state.ctx, resolved);
+    const result: unknown = await endpoint.handler(input, state.ctx, resolved);
     response = await handlerResultResponse(endpoint, result, {
       notifyInvalidEvent: (error) => {
         notifyDispatchError(state, error);
       },
+    });
+    await invalidateAfterSuccess({
+      endpoint,
+      input,
+      invalidateCache: state.invalidateCache,
+      response,
+      result,
     });
     await settleRateLimits({
       now: Date.now(),

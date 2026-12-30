@@ -27,6 +27,7 @@ export default defineEndpoint(
       headers: ifMatchHeaders,
       params: v.object({ id: v.string({ minLength: 1 }) }),
     },
+    invalidates: [],
     method: "PUT",
     output: recordOutput,
     path: "/api/records/[id]",

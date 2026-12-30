@@ -8,6 +8,7 @@ function declare(extra: Record<string, unknown>) {
   return defineEndpoint(
     {
       auth: "public",
+      invalidates: [],
       method: "DELETE",
       output: noContent(),
       path: "/things/[id]",

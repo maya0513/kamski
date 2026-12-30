@@ -100,6 +100,7 @@ export function definePasswordResetRequestEndpoint<Ctx, User>(
     {
       auth: "public",
       input,
+      invalidates: [],
       method: "POST",
       output: okOutput,
       path: options.path ?? "/api/password-reset/request",
@@ -176,6 +177,7 @@ export function definePasswordResetConfirmEndpoint<Ctx>(
         400: v.object({ error: v.literal("invalid_token") }),
       },
       input,
+      invalidates: [],
       method: "POST",
       output: okOutput,
       path: options.path ?? "/api/password-reset/confirm",

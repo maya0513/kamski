@@ -97,6 +97,7 @@ describe("generateOpenApi auth declarations", () => {
       declared = defineEndpoint(
         {
           auth: { requires: [sessionReq, extraSession, csrfReq, extraCsrf] },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/repeated",
@@ -152,6 +153,7 @@ describe("generateOpenApi requirement declarations", () => {
       declared = defineEndpoint(
         {
           auth: { requires: [sessionReq, bareCsrf] },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/bare-csrf",

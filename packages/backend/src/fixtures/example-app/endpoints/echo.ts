@@ -11,7 +11,7 @@ const output = v.object({
 });
 
 export default defineEndpoint(
-  { auth: "public", input: { body }, method: "POST", output, path: "/echo" },
+  { auth: "public", input: { body }, method: "POST", invalidates: [], output, path: "/echo" },
   async (input): Promise<{ length: number; message: string }> => {
     const message = input.body.message.repeat(input.body.repeat ?? 1);
     return { length: message.length, message };

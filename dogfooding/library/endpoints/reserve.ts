@@ -21,6 +21,7 @@ export default defineEndpoint(
       }),
     },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: reservationOutput,
     path: "/api/books/[slug]/reserve",

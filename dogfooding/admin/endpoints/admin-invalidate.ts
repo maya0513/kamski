@@ -11,6 +11,7 @@ export default defineEndpoint(
       requires: [sessionRequirement, csrfRequirement, adminRequirement],
     },
     input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ ok: v.literal(true), tag: v.string() }),
     path: "/api/admin/cache/invalidate",

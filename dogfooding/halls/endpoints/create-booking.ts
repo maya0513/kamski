@@ -21,6 +21,7 @@ export default defineEndpoint(
         slot: v.union([v.literal("morning"), v.literal("afternoon"), v.literal("evening")]),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: bookingOutput,
     path: "/api/bookings",

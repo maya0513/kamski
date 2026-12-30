@@ -131,11 +131,15 @@ export {
 } from "./pagination.ts";
 export type { Endpoint, EndpointAccess, EndpointTypes } from "./endpoints/endpoint.ts";
 export type {
+  CacheInvalidationArgs,
+  CacheInvalidationDeclaration,
   DeclaredResponseSpec,
   EndpointCallInput,
   EndpointCallOutput,
+  EmptyInvalidatesDeclaration,
   EndpointHandler,
   EmptyDeclaration,
+  InvalidatesDeclaration,
   EndpointOptions,
   EndpointTransport,
   ErrorsDeclaration,
@@ -156,6 +160,7 @@ export type {
   ResolvedInput,
   ResponseHeadersDeclaration,
   SocketHandle,
+  StateChangingMethod,
   WebhookDeclaration,
   WebhookVerifyArgs,
   CorsDeclaration,

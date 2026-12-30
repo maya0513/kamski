@@ -23,6 +23,7 @@ function declare(extra: Record<string, unknown>): Endpoint {
   return defineEndpoint(
     {
       auth: "public",
+      invalidates: [],
       method: "POST",
       output: v.object({ ok: v.boolean() }),
       path: "/submit",
@@ -49,7 +50,6 @@ describe("transport declaration", () => {
       declare({ formResponse: { page: "<p>done</p>" }, transport: ["form"] }).transport,
     ).toEqual(["form"]);
   });
-
   it("requires a form response for form acceptance", () => {
     expect(() => declare({ transport: ["fetch", "form"] })).toThrow(
       'declares the "form" transport without a formResponse',
@@ -62,7 +62,6 @@ describe("transport declaration", () => {
       'without the "form" transport',
     );
   });
-
   it("rejects a malformed transport list", () => {
     expect(() => declare({ method: "GET", transport: ["fetch"] })).toThrow(
       "declares transport on a safe method",
@@ -76,7 +75,6 @@ describe("transport declaration", () => {
       'declares transport "fetch" more than once',
     );
   });
-
   it("rejects a malformed form response", () => {
     expect(() => withResponse("/done")).toThrow("formResponse outside an object");
     expect(() => withResponse({ redirect: "/done", status: 303 })).toThrow(
@@ -106,6 +104,7 @@ describe("transport declaration", () => {
         auth: "public",
         formResponse: { redirect: "/items/[id]/done?from=[id]" },
         input: { params: v.object({ id: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/items/[id]",
@@ -191,6 +190,7 @@ function rawForm(): Endpoint {
       },
       formResponse: { redirect: "/done" },
       input: { body: v.object({ mode: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: raw("application/json"),
       path: "/raw-form",
@@ -270,6 +270,7 @@ describe("form document response conversion", () => {
         auth: "public",
         formResponse: { redirect: "/done/[path]" },
         input: { params: pathParams },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/files/[...path]",
@@ -303,6 +304,7 @@ describe("form-only inventory and limits", () => {
         cors: { origins: ["https://partner.example"] },
         formResponse: { page: "<!doctype html><p>done</p>" },
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/form-only",
@@ -336,6 +338,7 @@ describe("form-only inventory and limits", () => {
         auth: "public",
         formResponse: { redirect: "/done" },
         input: { body },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/photo",
@@ -361,6 +364,7 @@ describe("form-only inventory and limits", () => {
         auth: "public",
         formResponse: { redirect: "/done" },
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/submit",

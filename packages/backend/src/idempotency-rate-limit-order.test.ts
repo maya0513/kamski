@@ -65,6 +65,7 @@ function harness(options: { limit: number; onConsume?(count: number): Promise<vo
         store: idempotencyStore,
       },
       input: { body: v.object({ item: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ id: v.string() }),
       path: "/orders",

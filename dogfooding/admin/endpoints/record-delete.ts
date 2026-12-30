@@ -19,6 +19,7 @@ export default defineEndpoint(
       headers: ifMatchHeaders,
       params: v.object({ id: v.string({ minLength: 1 }) }),
     },
+    invalidates: [],
     method: "DELETE",
     output: noContent(),
     path: "/api/records/[id]",

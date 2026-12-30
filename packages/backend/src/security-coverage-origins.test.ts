@@ -138,6 +138,7 @@ describe("dispatch issue cap", () => {
       {
         auth: "public",
         input: { body: v.object(shape), query: v.object(queryShape) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/many",

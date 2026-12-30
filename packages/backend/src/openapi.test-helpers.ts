@@ -88,6 +88,7 @@ export function makeApp(): App {
     {
       auth: { requires: [sessionReq, csrfReq] },
       input: { body: v.object({ name: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ name: v.string() }),
       path: "/profile",
@@ -98,6 +99,7 @@ export function makeApp(): App {
     {
       auth: "public",
       input: { body: v.object({ text: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ echoed: v.string() }),
       path: "/echo",

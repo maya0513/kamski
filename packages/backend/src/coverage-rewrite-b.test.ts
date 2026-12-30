@@ -95,6 +95,7 @@ describe("coverage rewrite handler and idempotency", () => {
           retainPendingMs: 1000,
           store: store as never,
         },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/idem",

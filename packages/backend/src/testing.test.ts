@@ -34,6 +34,7 @@ const echo = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ text: v.string() }),
     path: "/api/echo",
@@ -51,6 +52,7 @@ const upload = defineEndpoint(
     input: {
       body: uploadBody,
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ note: v.string(), size: v.number() }),
     path: "/api/upload",
@@ -82,6 +84,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
     {
       auth: "public",
       input: { body: v.object({ userId: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ userId: v.string() }),
       path: "/api/login",
@@ -105,6 +108,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
   const logout = defineEndpoint(
     {
       auth: { requires: [sessionReq, csrfReq] },
+      invalidates: [],
       method: "POST",
       output: v.object({ ok: v.literal(true) }),
       path: "/api/logout",
@@ -118,6 +122,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
     {
       auth: { requires: [sessionReq, csrfReq] },
       input: { body: v.object({ name: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ name: v.string() }),
       path: "/api/profile",

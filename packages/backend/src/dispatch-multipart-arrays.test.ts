@@ -28,6 +28,7 @@ const batch = defineEndpoint(
   {
     auth: "public",
     input: { body: batchBody },
+    invalidates: [],
     method: "POST",
     output: batchOutput,
     path: "/batch",

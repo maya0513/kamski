@@ -13,6 +13,7 @@ export default defineEndpoint(
         name: v.string({ minLength: 1 }),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: hikeOutput,
     status: 201,

@@ -32,6 +32,7 @@ describe("fetch-only state-changing endpoints", () => {
       {
         auth: "public",
         input: { body: v.object({ text: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ text: v.string() }),
         path: "/echo",
@@ -60,7 +61,6 @@ describe("fetch-only state-changing endpoints", () => {
     expect(endpointDeclaration(endpoint).transport).toEqual(["fetch"]);
     expect(endpointDeclaration(endpoint).formResponse).toBeNull();
   });
-
   it("distinguishes an API client multipart fetch from a native multipart form", async () => {
     let calls = 0;
     const body = multipart(v.object({ title: v.string() }));
@@ -68,6 +68,7 @@ describe("fetch-only state-changing endpoints", () => {
       {
         auth: "public",
         input: { body },
+        invalidates: [],
         method: "POST",
         output: v.object({ title: v.string() }),
         path: "/upload",
@@ -109,12 +110,17 @@ describe("fetch-only state-changing endpoints", () => {
     expect(externalResponse.status).toBe(200);
     expect(calls).toBe(2);
   });
-
   it("rejects navigation on every state-changing method and serves document GET", async () => {
     const refusals = await Promise.all(
       (["DELETE", "PATCH", "PUT"] as const).map(async (method) => {
         const endpoint = defineEndpoint(
-          { auth: "public", method, output: v.object({ ok: v.boolean() }), path: "/thing" },
+          {
+            auth: "public",
+            invalidates: [],
+            method,
+            output: v.object({ ok: v.boolean() }),
+            path: "/thing",
+          },
           () => ({ ok: true }),
         );
         const dispatch = createDispatcher([entryOf(endpoint)], {});
@@ -133,12 +139,12 @@ describe("fetch-only state-changing endpoints", () => {
     const served = await dispatch(new Request("http://localhost/thing", { headers: NAVIGATION }));
     expect(served.status).toBe(200);
   });
-
   it("classifies an older browser form by content type and accept", async () => {
     const endpoint = defineEndpoint(
       {
         auth: "public",
         input: { body: v.object({ text: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/legacy",
@@ -166,7 +172,6 @@ describe("fetch-only state-changing endpoints", () => {
     expect(fetched.status).toBe(415);
   });
 });
-
 function guestbook(calls: { count: number }) {
   const tag = v.array(v.string());
   const body = v.object({ count: v.coerce.number(), name: v.string(), tag });
@@ -176,6 +181,7 @@ function guestbook(calls: { count: number }) {
       auth: "public",
       formResponse: { redirect: "/guestbook/[id]/thanks" },
       input: { body, params },
+      invalidates: [],
       method: "POST",
       output: v.object({ name: v.string() }),
       path: "/guestbook/[id]",
@@ -212,13 +218,13 @@ describe("form transport endpoints", () => {
     expect(fetched.status).toBe(200);
     expect(await fetched.json()).toEqual({ name: "maya" });
   });
-
   it("answers a declared page and turns validation failure into an HTML error", async () => {
     const endpoint = defineEndpoint(
       {
         auth: "public",
         formResponse: { page: "<!doctype html><title>Done</title><p>Done</p>" },
         input: { body: v.object({ name: v.string({ minLength: 1 }) }) },
+        invalidates: [],
         method: "POST",
         output: noContent(),
         path: "/join",
@@ -236,7 +242,6 @@ describe("form transport endpoints", () => {
     expect(invalid.headers.get("content-type")).toContain("text/html");
     expect(await invalid.text()).toContain("not accepted");
   });
-
   it("rejects fetch on a form-only endpoint with a JSON issue before the handler", async () => {
     let calls = 0;
     const endpoint = defineEndpoint(
@@ -244,6 +249,7 @@ describe("form transport endpoints", () => {
         auth: "public",
         formResponse: { redirect: "/done" },
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/only-form",
@@ -271,7 +277,6 @@ describe("form transport endpoints", () => {
     expect(body.issues[0]?.message).toContain("native form");
     expect(calls).toBe(0);
   });
-
   it("accepts multipart and urlencoded native forms for a multipart body", async () => {
     const body = multipart(v.object({ title: v.string() }));
     const endpoint = defineEndpoint(
@@ -279,6 +284,7 @@ describe("form transport endpoints", () => {
         auth: "public",
         formResponse: { redirect: "/done" },
         input: { body },
+        invalidates: [],
         method: "POST",
         output: v.object({ title: v.string() }),
         path: "/photo",
@@ -299,12 +305,15 @@ describe("form transport endpoints", () => {
     const urlencoded = await dispatch(post("/photo", { body: "title=sea", headers: NAVIGATION }));
     expect(urlencoded.status).toBe(303);
   });
+});
 
+describe("form transport handler answers", () => {
   it("keeps a handler document response and reports handler failure as HTML", async () => {
     const rawEndpoint = defineEndpoint(
       {
         auth: "public",
         formResponse: { redirect: "/done" },
+        invalidates: [],
         method: "POST",
         output: raw("text/html"),
         path: "/raw-form",
@@ -323,6 +332,7 @@ describe("form transport endpoints", () => {
       {
         auth: "public",
         formResponse: { redirect: "/done" },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/failing",

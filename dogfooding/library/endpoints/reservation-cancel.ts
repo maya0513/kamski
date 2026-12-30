@@ -15,6 +15,7 @@ export default defineEndpoint(
       409: v.object({ error: v.literal("reservation_not_open") }),
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: reservationOutput,
     path: "/api/reservations/[id]/cancel",

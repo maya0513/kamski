@@ -75,6 +75,7 @@ describe("dispatch boundaries", () => {
       {
         auth: "public",
         input: { body },
+        invalidates: [],
         method: "POST",
         output: v.object({ title: v.string() }),
         path: "/form",

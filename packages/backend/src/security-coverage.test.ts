@@ -79,6 +79,7 @@ describe("security hardening coverage", () => {
       defineEndpoint(
         {
           auth: { requires: [sessions.sessionRequirement()] },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/logout",
@@ -94,6 +95,7 @@ describe("security hardening coverage", () => {
       {
         auth: "public",
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ name: v.string() }),
         path: "/echo",

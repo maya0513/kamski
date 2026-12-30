@@ -152,6 +152,7 @@ describe("the session manager on the sqlite store", () => {
       ep = defineEndpoint(
         {
           auth: { requires: [sessionReq, csrfReq] },
+          invalidates: [],
           method: "POST",
           output: v.object({ userId: v.string() }),
           path: "/chain",

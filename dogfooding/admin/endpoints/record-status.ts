@@ -16,6 +16,7 @@ export default defineEndpoint(
       body: v.object({ status: recordStatusSchema }),
       params: v.object({ id: v.string({ minLength: 1 }) }),
     },
+    invalidates: [],
     method: "POST",
     output: recordOutput,
     path: "/api/records/[id]/status",

@@ -19,6 +19,7 @@ export function defineEndpointImpl(options: RawEndpointOptions, handler: unknown
     handler,
     ...(declared.idempotency === undefined ? {} : { idempotency: declared.idempotency }),
     input: head.input,
+    invalidates: declared.invalidates,
     method: head.method,
     output: head.options.output,
     path: head.path,

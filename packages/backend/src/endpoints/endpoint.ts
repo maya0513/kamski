@@ -24,6 +24,7 @@ import {
 } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import type {
+  CacheInvalidationDeclaration,
   EndpointTransport,
   FormResponseDeclaration,
   IdempotencyDeclaration,
@@ -124,6 +125,7 @@ export interface Endpoint<Ctx = unknown, Types extends EndpointTypes = EndpointT
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly idempotency?: IdempotencyDeclaration<any, any, any> | undefined;
   readonly input: InputSpec;
+  readonly invalidates: CacheInvalidationDeclaration;
   readonly method: Method;
   readonly output: OutputDeclaration;
   readonly path: string;

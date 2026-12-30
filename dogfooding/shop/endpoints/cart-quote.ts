@@ -42,6 +42,7 @@ export default defineEndpoint(
         items: v.array(cartItemSchema),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({
       couponCode: v.union([v.string(), v.null()]),

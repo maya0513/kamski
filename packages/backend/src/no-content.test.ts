@@ -26,6 +26,7 @@ function declare(extra: Record<string, unknown>, handler: () => unknown = async 
   return defineEndpoint(
     {
       auth: "public",
+      invalidates: [],
       method: "DELETE",
       output: noContent(),
       path: "/things/[id]",
@@ -39,7 +40,7 @@ function declare(extra: Record<string, unknown>, handler: () => unknown = async 
 describe("noContent declaration", () => {
   it("defaults to 204, and to 200 on HEAD, with the method captured in the type", () => {
     const deleted = defineEndpoint(
-      { auth: "public", method: "DELETE", output: noContent(), path: "/things" },
+      { auth: "public", method: "DELETE", invalidates: [], output: noContent(), path: "/things" },
       async () => undefined,
     );
     expect(deleted.status).toBe(204);
@@ -104,6 +105,7 @@ describe("noContent declaration", () => {
       defineEndpoint(
         {
           auth: "public",
+          invalidates: [],
           method: "DELETE",
           output: v.object({ ok: v.boolean() }),
           path: "/x",
@@ -163,6 +165,7 @@ describe("noContent declaration types and combinations", () => {
       "DELETE"
     > = {
       auth: "public",
+      invalidates: [],
       method: "DELETE",
       output: noContent(),
       path: "/y",
@@ -200,6 +203,7 @@ describe("noContent declaration types and combinations", () => {
           retainPendingMs: 60_000,
           store: createMemoryEndpointIdempotencyStore(),
         },
+        invalidates: [],
         method: "DELETE",
         output: noContent(),
         path: "/things",
@@ -221,6 +225,7 @@ describe("noContent declaration types and combinations", () => {
       {
         auth: "public",
         input: { body: v.object({ event: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: noContent(),
         path: "/webhooks/things",

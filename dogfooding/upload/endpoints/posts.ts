@@ -26,6 +26,7 @@ export default defineEndpoint(
         }),
       ),
     },
+    invalidates: [],
     method: "POST",
     output: postReceiptSchema,
     path: "/api/posts",

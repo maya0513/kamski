@@ -14,6 +14,7 @@ export interface TestClientOptions<Ctx> {
   clientIp?: string;
   ctx: Ctx;
   hooks?: DispatchHooks<Ctx>;
+  invalidateCache?: (tags: readonly string[]) => Promise<void>;
   maxBodyBytes?: number;
 }
 
@@ -51,6 +52,7 @@ export function createTestClient<Ctx>(
 ): TestClient {
   const dispatch = createDispatcher(routeEntries(endpoints), options.ctx, {
     hooks: options.hooks,
+    invalidateCache: options.invalidateCache,
     maxBodyBytes: options.maxBodyBytes,
   });
   const baseUrl = options.baseUrl ?? "http://localhost";

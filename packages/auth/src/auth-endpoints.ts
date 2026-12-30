@@ -83,6 +83,7 @@ export function defineLoginEndpoint<Ctx, Principal, Data, Output>(
       auth: { requires: [requestRequirement] },
       errors: loginErrors,
       input: loginInput,
+      invalidates: [],
       method: "POST",
       output: options.output,
       path: options.path ?? "/api/login",
@@ -136,6 +137,7 @@ export function defineLogoutEndpoint<Ctx, Data>(
   return defineAuthEndpoint(
     {
       auth: { requires: [options.sessionRequirement, options.csrfRequirement] },
+      invalidates: [],
       method: "POST",
       output: v.object({ ok: v.boolean() }),
       path: options.path ?? "/api/logout",

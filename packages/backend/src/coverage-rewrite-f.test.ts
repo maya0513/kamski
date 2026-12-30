@@ -116,6 +116,7 @@ describe("coverage rewrite last branches", () => {
       {
         auth: "public",
         input: { body: multipart(v.object({ file: v.optional(v.file()) })) },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/upload",

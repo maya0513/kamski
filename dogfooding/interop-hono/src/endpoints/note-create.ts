@@ -15,6 +15,7 @@ export default defineEndpoint(
         title: v.string({ minLength: 1 }),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: noteOutput,
     status: 201,

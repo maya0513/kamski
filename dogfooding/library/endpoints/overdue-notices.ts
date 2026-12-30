@@ -6,6 +6,7 @@ import type { AppCtx } from "../kamski.server.ts";
 export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement, librarianRequirement] },
+    invalidates: [],
     method: "POST",
     output: v.object({ id: v.string(), job: v.literal("queueOverdueNotices") }),
     path: "/api/desk/overdue-notices",

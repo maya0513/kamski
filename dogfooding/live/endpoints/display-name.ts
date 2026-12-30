@@ -6,6 +6,7 @@ export default defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ displayName: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ displayName: v.string() }),
     path: "/api/display-name",

@@ -99,6 +99,7 @@ function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
   const registerOptions = defineAuthEndpoint(
     {
       auth: registerAuth,
+      invalidates: [],
       method: "POST",
       output: registerOptionsOutput,
       path: "/api/auth/passkey/register/options",
@@ -141,6 +142,7 @@ function buildRegisterEndpoints<Ctx, Principal, Data, Output, Auth>(
       auth: registerAuth,
       errors: passkeyFailed,
       input: registerVerifyInput,
+      invalidates: [],
       method: "POST",
       output: registerVerifyOutput,
       path: "/api/auth/passkey/register/verify",
@@ -195,6 +197,7 @@ function buildAuthenticateEndpoints<Ctx, Principal, Data, Output, Auth>(
     {
       auth: "public",
       input: authenticateOptionsInput,
+      invalidates: [],
       method: "POST",
       output: authenticateOptionsOutput,
       path: "/api/auth/passkey/authenticate/options",
@@ -225,6 +228,7 @@ function buildAuthenticateEndpoints<Ctx, Principal, Data, Output, Auth>(
       auth: "public",
       errors: passkeyFailed,
       input: authenticateVerifyInput,
+      invalidates: [],
       method: "POST",
       output: options.output,
       path: "/api/auth/passkey/authenticate/verify",

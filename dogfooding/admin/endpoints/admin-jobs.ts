@@ -12,6 +12,7 @@ export default defineEndpoint(
       400: v.object({ error: v.literal("unknown_job") }),
     },
     input: { body: v.object({ job: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ id: v.string(), job: v.string() }),
     path: "/api/admin/jobs",

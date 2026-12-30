@@ -39,6 +39,7 @@ export default defineEndpoint(
         }),
       ),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({
       batchId: v.string(),
@@ -71,20 +72,20 @@ export default defineEndpoint(
     const posts = await Promise.all(
       photos.map((photo, index) =>
         recordPost(
-        ctx,
-        {
-          batchId,
-          caption: "",
-          contact: input.body.contact,
-          editionSize: null,
-          featured: false,
-          photographer: input.body.photographer,
-          title: `${input.body.title} ${index + 1} of ${photos.length}`,
-        },
-        photo,
-        (read[index] as { info: ImageInfo }).info,
-        (read[index] as { bytes: Uint8Array }).bytes,
-        session.data.name,
+          ctx,
+          {
+            batchId,
+            caption: "",
+            contact: input.body.contact,
+            editionSize: null,
+            featured: false,
+            photographer: input.body.photographer,
+            title: `${input.body.title} ${index + 1} of ${photos.length}`,
+          },
+          photo,
+          (read[index] as { info: ImageInfo }).info,
+          (read[index] as { bytes: Uint8Array }).bytes,
+          session.data.name,
         ),
       ),
     );

@@ -159,6 +159,7 @@ describe("mutation security exact branches", () => {
       defineEndpoint(
         {
           auth: { requires: [sessions.sessionRequirement(), other] },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/mixed",

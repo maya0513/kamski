@@ -22,7 +22,14 @@ describe("coverage rewrite misc", () => {
     });
     expect(await response.text()).toContain("event: error");
     const endpoint = defineEndpoint(
-      { auth: "public", input: { body: schema }, method: "POST", output: schema, path: "/t" },
+      {
+        auth: "public",
+        input: { body: schema },
+        invalidates: [],
+        method: "POST",
+        output: schema,
+        path: "/t",
+      },
       async () => ({ ok: true }),
     );
     const client = createTestClient([endpoint], { ctx: null });
@@ -56,6 +63,7 @@ describe("coverage rewrite misc", () => {
       {
         auth: "public",
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/hook",
@@ -77,7 +85,7 @@ describe("coverage rewrite misc", () => {
     );
     expect(hooked.status).toBe(200);
     const noContentEp = defineEndpoint(
-      { auth: "public", method: "DELETE", output: noContent(), path: "/gone" },
+      { auth: "public", method: "DELETE", invalidates: [], output: noContent(), path: "/gone" },
       async () => undefined,
     );
     const gone = await createDispatcher(

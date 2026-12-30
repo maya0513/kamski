@@ -44,7 +44,7 @@ describe("endpoint declaration", () => {
         value: { name: "n" },
       })),
       ep = defineEndpoint(
-        { auth: { requires: [req] }, method: "DELETE", output, path: "/things" },
+        { auth: { requires: [req] }, method: "DELETE", invalidates: [], output, path: "/things" },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       );
     expect(ep.input).toEqual({});
@@ -66,7 +66,7 @@ describe("endpoint declaration", () => {
     const ctx = { tag: "ctx" },
       seen: unknown[] = [],
       ep = defineEndpoint(
-        { auth: "public", method: "POST", output, path: "/x" },
+        { auth: "public", method: "POST", invalidates: [], output, path: "/x" },
         async (input, innerCtx, resolved): Promise<{ ok: boolean }> => {
           seen.push(input, innerCtx, resolved);
           return { ok: true };
@@ -129,9 +129,10 @@ describe("endpoint declaration errors", () => {
 
   it("accepts every supported method and rejects the empty method", () => {
     for (const method of ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"] as const) {
-      expect(defineEndpoint({ auth: "public", method, output, path: "/x" }, okHandler).method).toBe(
-        method,
-      );
+      expect(
+        defineEndpoint({ auth: "public", invalidates: [], method, output, path: "/x" }, okHandler)
+          .method,
+      ).toBe(method);
     }
     expect(
       defineEndpoint(
@@ -258,6 +259,7 @@ describe("call types for generated clients", () => {
           body: v.object({ text: v.string() }),
           query: v.object({ n: v.coerce.number() }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ echo: v.string() }),
         path: "/echo",

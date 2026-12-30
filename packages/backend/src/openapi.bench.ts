@@ -39,6 +39,7 @@ const createUser = defineEndpoint(
         tags: tagList,
       }),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ age: v.number(), id: v.string(), name: v.string() }),
     path: "/users",
@@ -50,6 +51,7 @@ const upload = defineEndpoint(
   {
     auth: "public",
     input: { body: uploadBody },
+    invalidates: [],
     method: "POST",
     output: v.object({ size: v.number() }),
     path: "/upload",

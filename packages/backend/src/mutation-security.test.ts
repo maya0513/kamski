@@ -20,6 +20,7 @@ describe("mutation security body and dispatch", () => {
       {
         auth: "public",
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ name: v.string() }),
         path: "/echo",
@@ -223,6 +224,7 @@ describe("mutation security response validation", () => {
       defineEndpoint(
         {
           auth: { requires: [sessions.sessionRequirement()] },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/post",

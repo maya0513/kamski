@@ -68,6 +68,7 @@ describe("declaration introspection", () => {
             params: v.object({ id: v.string() }),
             query: v.object({ n: v.coerce.number() }),
           },
+          invalidates: [],
           method: "POST",
           output,
           path: "/things/[id]",
@@ -186,6 +187,7 @@ describe("dispatch order", () => {
         {
           auth: { requires: [deny] },
           input: { body: v.object({ name: v.string() }) },
+          invalidates: [],
           method: "POST",
           output,
           path: "/guarded",

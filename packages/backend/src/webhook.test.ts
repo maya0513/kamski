@@ -27,6 +27,7 @@ function jsonEndpoint(
         body: v.object({ amount: v.number(), event: v.string() }),
         query: querySchema,
       },
+      invalidates: [],
       method: "POST",
       output: v.object({ amount: v.number(), event: v.string() }),
       path: "/webhooks/payment",
@@ -197,6 +198,7 @@ describe("webhook body formats", () => {
             type: v.string(),
           }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ amount: v.number(), tag: tagSchema, type: v.string() }),
         path: "/webhooks/form",
@@ -240,6 +242,7 @@ describe("webhook body formats", () => {
       {
         auth: "public",
         input: { body: v.string({ minLength: 1 }) },
+        invalidates: [],
         method: "POST",
         output: raw("text/plain"),
         path: "/webhooks/text",
@@ -275,6 +278,7 @@ describe("webhook body formats", () => {
       {
         auth: "public",
         input: { body: v.object({ event: v.string() }) },
+        invalidates: [],
         method: "PUT",
         output: v.object({ ok: v.boolean() }),
         path: "/webhooks/plus",

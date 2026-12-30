@@ -14,8 +14,10 @@ import type {
   CsvEndpointOptions,
   EmptyDeclaration,
   EndpointHandler,
+  EmptyInvalidatesDeclaration,
   EndpointOptions,
   HandlerResult,
+  InvalidatesDeclaration,
   IdempotencyDeclaration,
   InputSpec,
   Method,
@@ -120,8 +122,13 @@ export function defineEndpoint<
 >(
   options: Omit<
     SocketEndpointOptions<Spec, Receive, Send, Requires, Errors, Headers, Ctx, MethodType>,
-    "idempotency" | "rateLimits"
-  > & { idempotency?: Idem; rateLimits?: RateLimits },
+    "idempotency" | "invalidates" | "rateLimits"
+  > &
+    EmptyInvalidatesDeclaration<MethodType> & {
+      idempotency?: Idem;
+      method: MethodType;
+      rateLimits?: RateLimits;
+    },
   handler: (
     input: ResolvedInput<Spec>,
     ctx: Readonly<Ctx>,
@@ -157,12 +164,14 @@ export function defineEndpoint<
 >(
   options: Omit<
     SseEndpointOptions<Spec, Events, ErrorSchema, Requires, Errors, Headers, Ctx, MethodType>,
-    "idempotency" | "output" | "rateLimits"
-  > & {
-    idempotency?: Idem;
-    output: SseOutput<Events, ErrorSchema>;
-    rateLimits?: RateLimits;
-  },
+    "idempotency" | "invalidates" | "output" | "rateLimits"
+  > &
+    EmptyInvalidatesDeclaration<MethodType> & {
+      idempotency?: Idem;
+      method: MethodType;
+      output: SseOutput<Events, ErrorSchema>;
+      rateLimits?: RateLimits;
+    },
   handler: EndpointHandler<
     Spec,
     AsyncIterable<
@@ -198,8 +207,13 @@ export function defineEndpoint<
 >(
   options: Omit<
     CsvEndpointOptions<Spec, Row, Requires, Errors, Headers, Ctx, MethodType>,
-    "idempotency" | "rateLimits"
-  > & { idempotency?: Idem; rateLimits?: RateLimits },
+    "idempotency" | "invalidates" | "rateLimits"
+  > &
+    EmptyInvalidatesDeclaration<MethodType> & {
+      idempotency?: Idem;
+      method: MethodType;
+      rateLimits?: RateLimits;
+    },
   handler: EndpointHandler<
     Spec,
     AsyncIterable<Row> | Iterable<Row>,
@@ -230,8 +244,13 @@ export function defineEndpoint<
 >(
   options: Omit<
     NoContentEndpointOptions<Spec, Requires, Errors, Headers, Ctx, MethodType>,
-    "idempotency" | "rateLimits"
-  > & { idempotency?: Idem; rateLimits?: RateLimits },
+    "idempotency" | "invalidates" | "rateLimits"
+  > &
+    InvalidatesDeclaration<MethodType, Spec, undefined> & {
+      idempotency?: Idem;
+      method: MethodType;
+      rateLimits?: RateLimits;
+    },
   handler: EndpointHandler<Spec, undefined, Ctx, Requires, NoInfer<HeaderNamesOf<Headers>>>,
 ): DeclaredEndpoint<
   Spec,
@@ -256,8 +275,14 @@ export function defineEndpoint<
 >(
   options: Omit<
     EndpointOptions<Spec, unknown, Requires, Errors, Headers, Ctx, MethodType>,
-    "idempotency" | "rateLimits"
-  > & { idempotency?: Idem; output: RawOutput; rateLimits?: RateLimits },
+    "idempotency" | "invalidates" | "rateLimits"
+  > &
+    InvalidatesDeclaration<MethodType, Spec, Response> & {
+      idempotency?: Idem;
+      method: MethodType;
+      output: RawOutput;
+      rateLimits?: RateLimits;
+    },
   handler: (
     input: ResolvedInput<Spec>,
     ctx: Readonly<Ctx>,
@@ -289,8 +314,13 @@ export function defineEndpoint<
 >(
   options: Omit<
     EndpointOptions<Spec, OutputValue, Requires, Errors, Headers, Ctx, MethodType>,
-    "idempotency" | "rateLimits"
-  > & { idempotency?: Idem; rateLimits?: RateLimits },
+    "idempotency" | "invalidates" | "rateLimits"
+  > &
+    InvalidatesDeclaration<MethodType, Spec, OutputValue> & {
+      idempotency?: Idem;
+      method: MethodType;
+      rateLimits?: RateLimits;
+    },
   handler: EndpointHandler<Spec, OutputValue, Ctx, Requires, NoInfer<HeaderNamesOf<Headers>>>,
 ): DeclaredEndpoint<
   Spec,

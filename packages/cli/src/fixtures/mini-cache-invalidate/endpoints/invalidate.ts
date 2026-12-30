@@ -6,6 +6,7 @@ export default defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ ok: v.literal(true) }),
     path: "/api/invalidate",

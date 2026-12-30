@@ -76,6 +76,7 @@ export function definePasswordChangeEndpoint<Ctx, Data>(
         400: v.object({ error: v.literal("invalid_current_password") }),
       },
       input,
+      invalidates: [],
       method: "POST",
       output: v.object({ ok: v.boolean() }),
       path: options.path ?? "/api/password-change",

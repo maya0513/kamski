@@ -9,6 +9,7 @@ import type { SchemaDescription } from "@kamski-js/validation";
 import type { Endpoint } from "./endpoint.ts";
 import { outputKindOf } from "./declaration-state.ts";
 import { transportOf } from "./transport-declaration.ts";
+import { cacheTagTemplateOf } from "@kamski-js/core/internal";
 import type { RouteEntry } from "./route-entry.ts";
 
 export type StoreDeclarationData = { kind: "ctx" } | { kind: "store"; scope: string };
@@ -41,6 +42,7 @@ export interface EndpointDeclarationData {
     params: unknown;
     query: unknown;
   };
+  invalidates: { kind: "dynamic" | "none" | "static"; templates: string[] };
   method: string;
   output: Record<string, unknown> & { kind: string };
   path: string;
@@ -142,6 +144,24 @@ function outputData(endpoint: Endpoint): EndpointDeclarationData["output"] {
   }
 }
 
+function invalidatesData(endpoint: Endpoint): EndpointDeclarationData["invalidates"] {
+  const { invalidates } = endpoint;
+  if (typeof invalidates === "function") {
+    return { kind: "dynamic", templates: [] };
+  }
+  if (!Array.isArray(invalidates) || invalidates.length === 0) {
+    return { kind: "none", templates: [] };
+  }
+  const templates: string[] = [];
+  for (const target of invalidates) {
+    const template = cacheTagTemplateOf(target);
+    if (!templates.includes(template)) {
+      templates.push(template);
+    }
+  }
+  return { kind: "static", templates };
+}
+
 export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData {
   const body = endpoint.input?.body;
   let bodyDeclaration: EndpointDeclarationData["body"];
@@ -207,6 +227,7 @@ export function endpointDeclaration(endpoint: Endpoint): EndpointDeclarationData
       params: descriptionOf(endpoint.input?.params),
       query: descriptionOf(endpoint.input?.query),
     },
+    invalidates: invalidatesData(endpoint),
     method: endpoint.method,
     output: outputData(endpoint),
     path: endpoint.path,

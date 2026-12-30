@@ -210,7 +210,7 @@ describe("coverage rewrite declarations", () => {
       ).status,
     ).toBe(500);
     const post = defineEndpoint(
-      { auth: "public", method: "POST", output: schema, path: "/d" },
+      { auth: "public", method: "POST", invalidates: [], output: schema, path: "/d" },
       async () => ({ ok: true }),
     );
     const entries = routeEntries([post, endpoint]);

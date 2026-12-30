@@ -159,7 +159,7 @@ describe("routeEntries helper", () => {
       async () => ({ ok: true }),
     );
     const statik = defineEndpoint(
-      { auth: "public", method: "POST", output: okOutput, path: "/things/new" },
+      { auth: "public", method: "POST", invalidates: [], output: okOutput, path: "/things/new" },
       async () => ({ ok: true }),
     );
     const entries = routeEntries([param, statik]);
@@ -198,6 +198,7 @@ describe("v.array count constraints", () => {
       {
         auth: "public",
         input: { body: tagsBody },
+        invalidates: [],
         method: "POST",
         output: okOutput,
         path: "/tags",

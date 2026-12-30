@@ -69,6 +69,7 @@ describe("cors preflight", () => {
           body: v.object({ name: v.string() }),
           headers: v.object({ "x-api-key": v.string() }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/api/products",
@@ -165,6 +166,7 @@ describe("cors preflight", () => {
     const plain = defineEndpoint(
       {
         auth: "public",
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/api/plain",
@@ -312,6 +314,7 @@ describe("cors coverage edges", () => {
           store: () => store,
         },
         input: { body: v.object({ name: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/api/orders",
@@ -365,6 +368,7 @@ describe("cors derived header edges", () => {
           body: v.object({ name: v.string() }),
           headers: v.object({ "content-type": v.string() }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/api/dedupe",

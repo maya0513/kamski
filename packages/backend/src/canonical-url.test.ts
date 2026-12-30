@@ -12,6 +12,7 @@ describe("canonical endpoint URLs", () => {
       {
         auth: "public",
         input: { body: v.object({ text: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ text: v.string() }),
         path: "/api/echo",

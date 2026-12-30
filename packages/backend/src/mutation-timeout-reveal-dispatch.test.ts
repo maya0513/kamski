@@ -71,6 +71,7 @@ describe("unsupported media type revealed by the timeout fix", () => {
       {
         auth: "public",
         input: { body: v.object({ text: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/body",
@@ -78,7 +79,7 @@ describe("unsupported media type revealed by the timeout fix", () => {
       async () => ({ ok: true }),
     );
     const withoutBody = defineEndpoint(
-      { auth: "public", method: "POST", output: schema, path: "/nobody" },
+      { auth: "public", method: "POST", invalidates: [], output: schema, path: "/nobody" },
       async () => ({ ok: true }),
     );
     const dispatch = createDispatcher([entryOf(withBody), entryOf(withoutBody)], null);
@@ -118,6 +119,7 @@ function idempotentEndpoint(
         store: () => store,
       },
       input: { body: v.object({ item: v.string() }) },
+      invalidates: [],
       method: "POST",
       output: v.object({ id: v.string() }),
       path: "/orders",
@@ -153,6 +155,7 @@ describe("awaited settling revealed by the timeout fix", () => {
       {
         auth: "public",
         errors: { 401: v.object({ error: v.literal("invalid_credentials") }) },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/attempt",

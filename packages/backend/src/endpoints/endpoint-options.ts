@@ -10,6 +10,15 @@ import type {
   WithResponse,
 } from "@kamski-js/core";
 import type { RateLimitStore } from "@kamski-js/stores";
+import type { CacheInvalidationDeclaration } from "./cache-invalidation.ts";
+
+export type {
+  CacheInvalidationArgs,
+  CacheInvalidationDeclaration,
+  EmptyInvalidatesDeclaration,
+  InvalidatesDeclaration,
+  StateChangingMethod,
+} from "./cache-invalidation.ts";
 import type { Infer, InputOf, Schema } from "@kamski-js/validation";
 
 export type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT";
@@ -305,6 +314,7 @@ export interface BaseEndpointOptions<
   formResponse?: FormResponseDeclaration | undefined;
   idempotency?: IdempotencyDeclaration<Spec, Ctx, Requires> | undefined;
   input?: Spec | undefined;
+  invalidates?: CacheInvalidationDeclaration<Spec> | undefined;
   method: MethodType;
   path: string;
   rateLimits?: readonly RateLimitDeclaration<Spec, Ctx>[] | undefined;

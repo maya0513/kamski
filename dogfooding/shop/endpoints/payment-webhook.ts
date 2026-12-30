@@ -39,6 +39,7 @@ export default defineEndpoint(
         type: v.literal("payment.succeeded"),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({
       duplicate: v.boolean(),

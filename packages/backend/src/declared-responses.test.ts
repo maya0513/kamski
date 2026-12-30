@@ -24,7 +24,7 @@ describe("declared status and error responses", () => {
 
   it("answers a no-content endpoint with 204 and a null body", async () => {
     const ep = defineEndpoint(
-      { auth: "public", method: "DELETE", output: noContent(), path: "/x" },
+      { auth: "public", method: "DELETE", invalidates: [], output: noContent(), path: "/x" },
       async () => undefined,
     );
     const res = await caller([entryOf(ep)], null)("/x", { method: "DELETE" });

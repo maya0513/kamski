@@ -227,6 +227,7 @@ describe("cors origin overlap", () => {
         {
           auth: "public",
           cors: { origins: ["https://partner.example"] },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/b",

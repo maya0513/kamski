@@ -12,6 +12,7 @@ describe("wrapped values and raw outputs", () => {
     const loginEp = defineEndpoint(
       {
         auth: "public",
+        invalidates: [],
         method: "POST",
         output: v.object({ name: v.string() }),
         path: "/login",
@@ -86,6 +87,7 @@ describe("combined input validation", () => {
           params: v.object({ id: v.string({ minLength: 2 }) }),
           query: v.object({ page: v.coerce.number() }),
         },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/shops/[id]",

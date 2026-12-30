@@ -17,6 +17,7 @@ const endpoint = defineEndpoint(
       store: createMemoryEndpointIdempotencyStore(),
     },
     input: { body: v.object({ item: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ id: v.string() }),
     path: "/orders",
@@ -96,6 +97,7 @@ describe("openapi idempotency", () => {
     const plain = defineEndpoint(
         {
           auth: "public",
+          invalidates: [],
           method: "POST",
           output: v.object({ id: v.string() }),
           path: "/plain",

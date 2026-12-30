@@ -59,6 +59,7 @@ const createUser = defineEndpoint(
         name: v.string({ minLength: 1 }),
       }),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ age: v.number(), id: v.string(), name: v.string() }),
     path: "/users",
@@ -120,6 +121,7 @@ const heavyOrder = defineEndpoint(
   {
     auth: "public",
     input: { body: heavyBodySchema, params: heavyParams, query: heavyQuery },
+    invalidates: [],
     method: "POST",
     output: v.object({ count: v.number({ int: true }), total: v.number() }),
     path: "/shops/[shopId]/orders",

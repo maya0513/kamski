@@ -16,6 +16,7 @@ describe("declared header info", () => {
           },
           404: v.object({ error: v.string() }),
         },
+        invalidates: [],
         method: "DELETE",
         output: noContent(),
         path: "/records",

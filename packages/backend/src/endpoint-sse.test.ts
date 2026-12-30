@@ -46,7 +46,7 @@ describe("sse output", () => {
   it("rejects sse outputs on non-GET endpoints", () => {
     expect(() =>
       defineEndpoint(
-        { auth: "public", method: "POST", output: sse(events), path: "/events" },
+        { auth: "public", method: "POST", invalidates: [], output: sse(events), path: "/events" },
         noEvents,
       ),
     ).toThrow("must use GET");

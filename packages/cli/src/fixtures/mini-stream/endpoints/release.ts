@@ -5,6 +5,7 @@ import { release } from "../server/gate.ts";
 export default defineEndpoint(
   {
     auth: "public",
+    invalidates: [],
     method: "POST",
     output: v.object({ ok: v.boolean() }),
     path: "/api/release",

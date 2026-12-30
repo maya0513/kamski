@@ -105,6 +105,7 @@ describe("backend proof vectors", () => {
             {
               auth: entry.access === "public" ? "public" : { requires: [requirement] },
               input: { body: schema },
+              invalidates: [],
               method: "POST",
               output: schema,
               path: "/vector",

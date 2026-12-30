@@ -132,6 +132,7 @@ describe("openapi body media types", () => {
       {
         auth: "public",
         input: { body: uploadBody },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/upload",
@@ -149,6 +150,7 @@ describe("openapi body media types", () => {
       {
         auth: "public",
         input: { body: v.object({ title: v.string() }) },
+        invalidates: [],
         method: "POST",
         output: v.object({ ok: v.boolean() }),
         path: "/json",

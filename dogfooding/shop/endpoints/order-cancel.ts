@@ -14,6 +14,7 @@ export default defineEndpoint(
       }),
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: orderOutput,
     path: "/api/orders/[id]/cancel",

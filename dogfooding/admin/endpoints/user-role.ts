@@ -20,6 +20,7 @@ export default defineEndpoint(
       body: v.object({ role: roleSchema }),
       params: v.object({ id: v.string({ minLength: 1 }) }),
     },
+    invalidates: [],
     method: "POST",
     output: v.object({ id: v.string(), role: roleSchema }),
     path: "/api/admin/users/[id]/role",

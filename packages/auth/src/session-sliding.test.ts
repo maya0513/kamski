@@ -288,6 +288,7 @@ describe("sliding expiration response attachment", () => {
         ep = defineEndpoint(
           {
             auth: { requires: [sessionReq, csrfReq] },
+            invalidates: [],
             method: "POST",
             output: v.object({ ok: v.boolean() }),
             path: "/me",

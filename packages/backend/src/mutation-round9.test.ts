@@ -141,6 +141,7 @@ describe("webhook verify failure", () => {
         {
           auth: "public",
           input: { body: v.object({ event: v.string() }) },
+          invalidates: [],
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/webhooks/payment",

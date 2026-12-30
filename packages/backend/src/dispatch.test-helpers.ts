@@ -47,6 +47,7 @@ export const echoEndpoint = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
+    invalidates: [],
     method: "POST",
     output: v.object({ text: v.string() }),
     path: "/echo",
@@ -65,6 +66,7 @@ export const uploadEndpoint = defineEndpoint(
   {
     auth: "public",
     input: { body: uploadBody },
+    invalidates: [],
     method: "POST",
     output: v.object({
       content: v.string(),
@@ -85,7 +87,13 @@ export const uploadEndpoint = defineEndpoint(
 );
 
 export const noBodyEndpoint = defineEndpoint(
-  { auth: "public", method: "POST", output: v.object({ ok: v.boolean() }), path: "/nobody" },
+  {
+    auth: "public",
+    invalidates: [],
+    method: "POST",
+    output: v.object({ ok: v.boolean() }),
+    path: "/nobody",
+  },
   () => ({ ok: true }),
 );
 

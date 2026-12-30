@@ -11,6 +11,7 @@ import {
 import { v } from "@kamski-js/validation";
 import { isSchema, type EndpointAccess } from "./endpoint.ts";
 import type {
+  CacheInvalidationDeclaration,
   EndpointOptions,
   EndpointTransport,
   FormResponseDeclaration,
@@ -50,6 +51,7 @@ import {
   declaredCorsOf,
 } from "./endpoint-placement.ts";
 import { assertTransportDeclaration } from "./transport-declaration.ts";
+import { assertCacheInvalidationDeclaration } from "./cache-invalidation.ts";
 
 export type RawEndpointOptions = Omit<EndpointOptions, "errors" | "status"> & {
   errors?: Record<number, unknown> | undefined;
@@ -64,6 +66,7 @@ const OPTION_FIELDS = [
   "formResponse",
   "idempotency",
   "input",
+  "invalidates",
   "method",
   "output",
   "path",
@@ -235,6 +238,7 @@ export interface OutputDeclarationResult {
   errors: Record<number, NormalizedDeclaredResponse>;
   formResponse: FormResponseDeclaration | undefined;
   idempotency: IdempotencyDeclaration | undefined;
+  invalidates: CacheInvalidationDeclaration;
   rateLimits: RuntimeRateLimit[] | undefined;
   responseHeaders: NormalizedResponseHeaders;
   status: number;
@@ -290,6 +294,12 @@ export function assertOutputAndResponses(
     declaredWebhook: webhook,
     options,
   });
+  const invalidates = assertCacheInvalidationDeclaration({
+    context,
+    declared: options.invalidates,
+    method: options.method,
+    output,
+  });
   const { formResponse, transport } = assertTransportDeclaration({
     context,
     declaredIdempotency: idempotency,
@@ -302,6 +312,7 @@ export function assertOutputAndResponses(
     errors,
     formResponse,
     idempotency,
+    invalidates,
     rateLimits,
     responseHeaders,
     status,

@@ -93,6 +93,7 @@ describe("the csrf requirement", () => {
       ep = defineEndpoint(
         {
           auth: { requires: [sessionReq, csrfReq] },
+          invalidates: [],
           method: "POST",
           output: v.object({ userId: v.string() }),
           path: "/chain",

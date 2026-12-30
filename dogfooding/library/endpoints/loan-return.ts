@@ -15,6 +15,7 @@ export default defineEndpoint(
       409: v.object({ error: v.literal("loan_not_active") }),
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
+    invalidates: [],
     method: "POST",
     output: loanOutput,
     path: "/api/loans/[id]/return",

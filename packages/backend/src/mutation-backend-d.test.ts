@@ -161,13 +161,14 @@ describe("cors declarations and preflight", () => {
       okHandler,
     );
     const plain = defineEndpoint(
-      { auth: "public", method: "POST", output: schema, path: "/x" },
+      { auth: "public", method: "POST", invalidates: [], output: schema, path: "/x" },
       okHandler,
     );
     const other = defineEndpoint(
       {
         auth: "public",
         cors: { origins: ["https://other.example"] },
+        invalidates: [],
         method: "DELETE",
         output: schema,
         path: "/x",
@@ -191,6 +192,7 @@ describe("cors declarations and preflight", () => {
         auth: "public",
         cors: { origins: ["https://partner.example"] },
         input: { body: schema },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/submit",
@@ -352,6 +354,7 @@ describe("declaration state", () => {
       {
         auth: "public",
         input: { body: tagsSchema },
+        invalidates: [],
         method: "POST",
         output: schema,
         path: "/plain",
