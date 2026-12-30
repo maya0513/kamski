@@ -12,12 +12,13 @@ import type {
   PageCacheDeclaration,
 } from "./load.ts";
 import type { PageMeta } from "./page-meta.ts";
+import type { PrefetchDeclaration } from "./prefetch.ts";
 import type { RouteParams } from "./route-pattern.ts";
 
 export type RenderMode = "client" | "server" | "static";
 export type RenderKind = RenderMode;
 export type NavigationMode = "document" | "spa" | "swap";
-export type PrefetchMode = "none";
+export type { PrefetchDeclaration } from "./prefetch.ts";
 export type NavigationKind = NavigationMode;
 export type SitemapDeclaration = boolean | readonly string[];
 export type PageTitle<Props> = string | ((props: Props) => string);
@@ -169,7 +170,7 @@ export interface StaticPageDeclaration<
   loading?: never;
   navigation?: "document" | "swap" | undefined;
   notFound?: never;
-  prefetch?: never;
+  prefetch?: PrefetchDeclaration | undefined;
   render?: "static" | undefined;
   searchParams?: never;
   streaming?: never;
@@ -194,7 +195,7 @@ export interface ServerPageDeclaration<
   loading?: never;
   navigation?: "document" | "swap" | undefined;
   notFound?: never;
-  prefetch?: never;
+  prefetch?: PrefetchDeclaration | undefined;
   render: "server";
   streaming?: boolean | undefined;
 }
@@ -219,7 +220,7 @@ export interface ClientPageDeclaration<
   loading?: ComponentType<LoadingProps<Locale>> | undefined;
   navigation?: "document" | "spa" | undefined;
   notFound?: ComponentType<NotFoundProps<Locale>> | undefined;
-  prefetch?: PrefetchMode | undefined;
+  prefetch?: PrefetchDeclaration | undefined;
   render: "client";
   streaming?: never;
 }

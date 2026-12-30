@@ -3,17 +3,20 @@ import type { ImageManifest } from "../render/image.ts";
 import type { ClientRoute } from "../routing/navigation.ts";
 import type { ImportModule } from "./import-module.ts";
 import {
+  applySwappedDocument,
   decideNavigation,
   fetchNavigationHtml,
   focusHashTarget,
   focusSwappedDocument,
-  sanitizeDocument,
+  remountIslands,
   saveScroll,
   scrollFor,
   scrollFromState,
   syncAlternateLinks,
 } from "./navigation-dom.ts";
 import type { PageMessages } from "./page-messages.ts";
+import { intentPrefetch } from "./navigation-prefetch.ts";
+import { freshPrefetch, type PrefetchEntry } from "./prefetch.ts";
 import {
   isSpaRoute,
   matchClientRoute,
@@ -56,6 +59,8 @@ interface NavigationState {
   fetchHtml(url: string): Promise<string>;
   lang: string;
   options: ClientNavigationOptions;
+  prefetchedSwap: Map<string, PrefetchEntry<string>>;
+  prefetchingSwap: Set<string>;
   renderer: ClientPageRenderer | null;
   spaGeneration: number;
   swapGeneration: number;
@@ -158,32 +163,6 @@ function handleRedirect(state: NavigationState, url: string, from: ClientRouteMa
   }
 }
 
-function applySwappedDocument(state: NavigationState, html: string): void {
-  const parsed = new DOMParser().parseFromString(html, "text/html");
-  sanitizeDocument(parsed);
-  document.title = parsed.title;
-  if (parsed.documentElement.lang !== "") {
-    document.documentElement.lang = parsed.documentElement.lang;
-  }
-  for (const link of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
-    link.remove();
-  }
-  for (const link of parsed.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
-    document.head.append(document.importNode(link, true));
-  }
-  document.body.innerHTML = parsed.body.innerHTML;
-  state.renderer = null;
-}
-
-async function remountIslands(state: NavigationState, url: string): Promise<void> {
-  if (state.options.remount !== undefined) {
-    await state.options.remount(url);
-    return;
-  }
-  const { mountIslands } = await import("./islands.ts");
-  await mountIslands({ imageManifest: state.options.imageManifest });
-}
-
 async function swap(args: {
   mode: "pop" | "push";
   savedScroll?: number | undefined;
@@ -195,11 +174,15 @@ async function swap(args: {
   const gen = state.swapGeneration;
   document.body.setAttribute("aria-busy", "true");
   try {
-    const html = await state.fetchHtml(url);
+    const parsed = new URL(url, document.baseURI);
+    const html =
+      freshPrefetch(state.prefetchedSwap, `${parsed.pathname}${parsed.search}`) ??
+      (await state.fetchHtml(url));
     if (gen !== state.swapGeneration) {
       return;
     }
-    applySwappedDocument(state, html);
+    applySwappedDocument(html);
+    state.renderer = null;
     if (mode === "push") {
       if (state.options.routes !== undefined) {
         saveScroll();
@@ -210,7 +193,7 @@ async function swap(args: {
         url,
       );
     }
-    await remountIslands(state, url);
+    await remountIslands(state.options, url);
     if (gen !== state.swapGeneration) {
       return;
     }
@@ -304,14 +287,17 @@ function onPrefetch(state: NavigationState, event: Event): void {
     return;
   }
   const target = matchRoute(state, url.pathname);
-  if (
-    target !== null &&
-    target.route.prefetch !== "none" &&
-    state.tracked !== null &&
-    sameSpaScope(state.tracked, target)
-  ) {
-    getRenderer(state)?.prefetch(target);
+  if (target?.route.prefetch === undefined) {
+    return;
   }
+  intentPrefetch({
+    canFetchSwap: state.options.fetchHtml === undefined,
+    decision: decideNavigation(state.tracked, target, true),
+    path: `${servedClientPathname(state.options.routes, target, url.pathname)}${url.search}`,
+    renderer: getRenderer(state),
+    store: state,
+    target,
+  });
 }
 
 function bootSpa(state: NavigationState): void {
@@ -352,6 +338,8 @@ export function installClientNavigation(options: ClientNavigationOptions = {}): 
     fetchHtml: options.fetchHtml ?? fetchNavigationHtml,
     lang: options.lang ?? (document.documentElement.lang || "en"),
     options,
+    prefetchedSwap: new Map(),
+    prefetchingSwap: new Set(),
     renderer: null,
     spaGeneration: 0,
     swapGeneration: 0,
@@ -378,8 +366,10 @@ export function installClientNavigation(options: ClientNavigationOptions = {}): 
   document.addEventListener("click", onClick);
   globalThis.addEventListener("popstate", onPopState);
   globalThis.addEventListener("kamski:navigate", onNavigate);
-  document.addEventListener("pointerover", prefetch);
-  document.addEventListener("focusin", prefetch);
+  for (const type of ["pointerover", "focusin"]) {
+    document.addEventListener(type, prefetch);
+  }
+  document.addEventListener("touchstart", prefetch, { passive: true });
   if (options.routes !== undefined) {
     globalThis.history.scrollRestoration = "manual";
     globalThis.addEventListener("scroll", saveScroll, { passive: true });
@@ -389,8 +379,9 @@ export function installClientNavigation(options: ClientNavigationOptions = {}): 
     document.removeEventListener("click", onClick);
     globalThis.removeEventListener("popstate", onPopState);
     globalThis.removeEventListener("kamski:navigate", onNavigate);
-    document.removeEventListener("pointerover", prefetch);
-    document.removeEventListener("focusin", prefetch);
+    for (const type of ["pointerover", "focusin", "touchstart"]) {
+      document.removeEventListener(type, prefetch);
+    }
     globalThis.removeEventListener("scroll", saveScroll);
     state.renderer?.dispose();
   };

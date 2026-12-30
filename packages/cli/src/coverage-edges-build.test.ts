@@ -91,11 +91,11 @@ describe("build edge branches 2", () => {
     expect(
       clientLoaderPlan({
         config,
-        declarations: { "/app": { prefetch: "none", render: "client" } },
+        declarations: { "/app": { prefetch: { freshFor: "30s", on: "intent" }, render: "client" } },
         layouts: [],
         pages: [{ file: "app.tsx", pattern: "/app" }],
       }).loader.routes[0]?.prefetch,
-    ).toBe("none");
+    ).toEqual({ freshFor: "30s", on: "intent" });
   });
 
   it("checks framework paths for unknown packages and bare node_modules specifiers", () => {

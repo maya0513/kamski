@@ -90,6 +90,36 @@ describe("markdownRoute frontmatter declarations", () => {
     );
   });
 
+  it("honors prefetch frontmatter beside swap and rejects it alone", () => {
+    const declared =
+      "---\ntrust: author\nnavigation: swap\nprefetch:\n  on: intent\n  freshFor: 30s\n---\n# Body\n";
+    expect(markdownRoute(declared).prefetch).toEqual({ freshFor: "30s", on: "intent" });
+    expect(() =>
+      markdownRoute("---\ntrust: author\nprefetch:\n  on: intent\n  freshFor: 30s\n---\n# B\n"),
+    ).toThrow("prefetch on a markdown page requires navigation: swap");
+    const localized = localizedMarkdownRoute(
+      [
+        { file: "a.en.md", locale: "en", source: declared },
+        { file: "a.ja.md", locale: "ja", source: declared },
+      ],
+      { defaultLocale: "en", missingContent: "notFound" },
+    );
+    expect(localized.prefetch).toEqual({ freshFor: "30s", on: "intent" });
+    expect(() =>
+      localizedMarkdownRoute(
+        [
+          { file: "a.en.md", locale: "en", source: declared },
+          {
+            file: "a.ja.md",
+            locale: "ja",
+            source: "---\ntrust: author\nnavigation: swap\n---\n# A\n",
+          },
+        ],
+        { defaultLocale: "en", missingContent: "notFound" },
+      ),
+    ).toThrow("different prefetch values per locale");
+  });
+
   it("keeps navigation when every locale declares it and rejects differences", () => {
     const mod = localizedMarkdownRoute(
       [

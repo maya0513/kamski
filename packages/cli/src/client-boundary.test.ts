@@ -8,8 +8,8 @@ import {
 } from "./build/client-boundary.ts";
 import { boundaryOptions, checkBoundaryImport } from "./boundary.test-helpers.ts";
 
-const options = boundaryOptions;
-const check = checkBoundaryImport;
+const options = boundaryOptions,
+  check = checkBoundaryImport;
 describe("assertClientImport", () => {
   it("rejects Node.js builtins with and without the node: prefix", () => {
     expect(() => {
@@ -22,7 +22,6 @@ describe("assertClientImport", () => {
       check("path");
     }).toThrow("must not import");
   });
-
   it("assertClientImport rejects server-only framework entry points", () => {
     for (const source of [
       "@kamski-js/auth",
@@ -40,7 +39,6 @@ describe("assertClientImport", () => {
       }).toThrow("server-only entry point");
     }
   });
-
   it("allows browser entry points and ordinary packages", () => {
     for (const source of ["@kamski-js/frontend", "@kamski-js/i18n", "@kamski-js/core", "preact"]) {
       expect(() => {
@@ -51,7 +49,6 @@ describe("assertClientImport", () => {
       check("./helper.ts");
     }).not.toThrow();
   });
-
   it("rejects imports that resolve into the endpoints directory", () => {
     expect(() => {
       check("../endpoints/halls.ts");

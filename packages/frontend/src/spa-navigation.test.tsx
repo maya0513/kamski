@@ -120,9 +120,18 @@ describe("spa boot and transitions", () => {
     uninstall();
   });
 
-  it("prefetches same-scope chunks on hover and focus only", async () => {
+  it("prefetches a declared same-scope page on hover and focus only", async () => {
+    const declaredRoutes: typeof spaRoutes = [];
+    for (const route of spaRoutes) {
+      declaredRoutes.push(
+        route.pattern === "/app/items/[id]"
+          ? { ...route, prefetch: { freshFor: "30s", on: "intent" } as const }
+          : route,
+      );
+    }
     const { imported, uninstall } = setup({
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a><a href="/guide">guide</a>',
+      routes: declaredRoutes,
       url: "/app/items",
     });
     await flush(6);
@@ -139,16 +148,9 @@ describe("spa boot and transitions", () => {
     uninstall();
   });
 
-  it("does not prefetch a page that declares prefetch none, and still navigates to it", async () => {
-    const quietRoutes: typeof spaRoutes = [];
-    for (const route of spaRoutes) {
-      quietRoutes.push(
-        route.pattern === "/app/items/[id]" ? { ...route, prefetch: "none" } : route,
-      );
-    }
+  it("does not prefetch by default, and still navigates", async () => {
     const { imported, uninstall } = setup({
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a>',
-      routes: quietRoutes,
       url: "/app/items",
     });
     await flush(6);
@@ -156,6 +158,7 @@ describe("spa boot and transitions", () => {
     const anchor = document.querySelector('a[href="/app/items/7"]');
     anchor?.dispatchEvent(new Event("pointerover", { bubbles: true }));
     anchor?.dispatchEvent(new Event("focusin", { bubbles: true }));
+    anchor?.dispatchEvent(new Event("touchstart", { bubbles: true }));
     await flush(6);
     expect(imported).toEqual([]);
     expect(clickLink("/app/items/7").defaultPrevented).toBe(true);
@@ -343,6 +346,7 @@ describe("spa prefetch and boot edges", () => {
     const anchor = document.querySelector("a");
     anchor?.dispatchEvent(new Event("pointerover", { bubbles: true }));
     anchor?.dispatchEvent(new Event("focusin", { bubbles: true }));
+    anchor?.dispatchEvent(new Event("touchstart", { bubbles: true }));
     await flush(6);
     expect(imported).toEqual([]);
     expect(clickLink("/app/items/7").defaultPrevented).toBe(false);

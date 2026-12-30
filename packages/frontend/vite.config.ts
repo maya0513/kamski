@@ -40,6 +40,7 @@ export default defineConfig({
         "src/client/navigation.ts",
         "src/client/navigation-dom.ts",
         "src/client/spa.ts",
+        "src/client/spa-prefetch.ts",
       ],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
@@ -165,7 +166,11 @@ export default defineConfig({
     },
     {
       // ブラウザの Cookie の振る舞いを再現するため、テストでは document.cookie を直接読み書きする。
-      files: ["src/api-client-dom.test.ts", "src/testing-dom.test.ts"],
+      files: [
+        "src/api-client-dom.test.ts",
+        "src/prefetch-behavior.test.tsx",
+        "src/testing-dom.test.ts",
+      ],
       rules: {
         "unicorn/no-document-cookie": "off",
       },

@@ -102,12 +102,12 @@ describe("createClientPageRenderer outcomes", () => {
       },
       root,
     });
-    renderer.prefetch(itemMatch());
-    renderer.prefetch(itemMatch());
+    renderer.prefetch(itemMatch(), "/app/items/7", 30_000);
+    renderer.prefetch(itemMatch(), "/app/items/7", 30_000);
     await flush();
-    renderer.prefetch(itemMatch());
+    renderer.prefetch(itemMatch(), "/app/items/7", 30_000);
     await flush();
-    renderer.prefetch(itemMatch());
+    renderer.prefetch(itemMatch(), "/app/items/7", 30_000);
     expect(sources).toEqual(["/assets/pages/item.js", "/assets/pages/item.js"]);
   });
 });

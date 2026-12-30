@@ -73,7 +73,7 @@ describe("clientRouteTable", () => {
       declarations: {
         "/": { render: "static" },
         "/app": { navigation: "document", render: "client" },
-        "/quiet": { prefetch: "none", render: "client" },
+        "/quiet": { prefetch: { freshFor: "30s", on: "intent" }, render: "client" },
         "/live": { render: "server" },
       },
       pages: [
@@ -97,7 +97,7 @@ describe("clientRouteTable", () => {
         layout: "/app",
         navigation: "spa",
         pattern: "/quiet",
-        prefetch: "none",
+        prefetch: { freshFor: "30s", on: "intent" },
         render: "client",
         src: clientPageSrc("/quiet"),
       },

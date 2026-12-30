@@ -1,5 +1,5 @@
 import { firstCodePoint } from "../escape.ts";
-import type { NavigationMode, PrefetchMode, RenderMode } from "./page-declaration.ts";
+import type { NavigationMode, PrefetchDeclaration, RenderMode } from "./page-declaration.ts";
 
 export type NavigationKind = NavigationMode;
 
@@ -7,7 +7,7 @@ export interface PageDeclarationSummary {
   cache?: boolean | undefined;
   hasLoad?: boolean | undefined;
   navigation?: NavigationMode | undefined;
-  prefetch?: PrefetchMode | undefined;
+  prefetch?: PrefetchDeclaration | undefined;
   render: RenderMode;
   sitemap?: boolean | readonly string[] | undefined;
   streaming?: boolean | undefined;
@@ -18,7 +18,7 @@ export interface ClientRoute {
   layout: string;
   navigation: NavigationMode;
   pattern: string;
-  prefetch?: PrefetchMode | undefined;
+  prefetch?: PrefetchDeclaration | undefined;
   render: RenderMode;
   src?: string | undefined;
 }

@@ -3,6 +3,7 @@ import { isRecord } from "../config-helpers.ts";
 import { ImageContext, type ImageManifest } from "../render/image.ts";
 import type { ImportModule } from "./import-module.ts";
 import { pageMessageText, type PageMessages } from "./page-messages.ts";
+import type { PrefetchEntry } from "./prefetch.ts";
 import type { ClientRouteMatch } from "./route-table.ts";
 
 export interface ClientPageRendererOptions {
@@ -22,7 +23,7 @@ export interface ShowOptions {
 
 export interface ClientPageRenderer {
   dispose(): void;
-  prefetch(match: ClientRouteMatch): void;
+  prefetch(match: ClientRouteMatch, url: string, freshMs: number): void;
   show(match: ClientRouteMatch, options: ShowOptions): Promise<void>;
 }
 
@@ -44,6 +45,8 @@ export interface RendererState {
   importModule: ImportModule;
   options: ClientPageRendererOptions;
   pending: Map<string, Promise<PageModule>>;
+  prefetched: Map<string, PrefetchEntry<Record<string, unknown>>>;
+  prefetching: Set<string>;
   resolved: Map<string, PageModule>;
   retries: Map<string, number>;
 }

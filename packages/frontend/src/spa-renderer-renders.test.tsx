@@ -36,7 +36,7 @@ describe("createClientPageRenderer render count", () => {
       },
       root,
     });
-    renderer.prefetch(itemMatch());
+    renderer.prefetch(itemMatch(), "/app/items/7", 30_000);
     await flush();
     const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).not.toContain("Loading");
@@ -127,7 +127,7 @@ describe("createClientPageRenderer render count", () => {
       },
       root,
     });
-    renderer.prefetch(itemMatch());
+    renderer.prefetch(itemMatch(), "/app/items/7", 30_000);
     await flush();
     await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(sources).toEqual(["/assets/pages/item.js", "/assets/pages/item.js"]);

@@ -278,7 +278,7 @@ describe("coverage rewrite b spa", () => {
     expect(document.title).toBe("App");
     const noSrc = itemMatch();
     delete noSrc.route.src;
-    renderer.prefetch(noSrc);
+    renderer.prefetch(noSrc, "/app/items/7", 30_000);
     await flush(2);
   });
 

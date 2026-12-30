@@ -15,7 +15,7 @@ export interface LoaderRoute {
   layout: string;
   navigation: string;
   pattern: string;
-  prefetch?: string | undefined;
+  prefetch?: { freshFor: string; on: "intent" } | undefined;
   render: string;
   src?: string | undefined;
 }

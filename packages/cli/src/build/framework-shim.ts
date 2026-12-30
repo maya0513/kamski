@@ -37,18 +37,14 @@ export async function renderPageResolved(node: ComponentChildren, options: { cli
   }
   return { bodyHtml: html, islands };
 }
-export function resolveSite(declaration: { site?: string; siteOverrideEnv?: string }, env: unknown): string | undefined {
-  return resolveSiteImpl(declaration, env as Record<string, string | undefined> | undefined);
-}
-export function normalizePageCache(pattern: string, declaration: unknown): NormalizedPageCache {
-  return normalizePageCacheImpl(pattern, declaration as never) as NormalizedPageCache;
-}
+export function resolveSite(declaration: { site?: string; siteOverrideEnv?: string }, env: unknown): string | undefined { return resolveSiteImpl(declaration, env as Record<string, string | undefined> | undefined); }
+export function normalizePageCache(pattern: string, declaration: unknown): NormalizedPageCache { return normalizePageCacheImpl(pattern, declaration as never) as NormalizedPageCache; }
 export type { DispatchHooks, FeedOutput, HealthDeclaration, Lifecycle, Middleware, PageCacheStore };
 export interface NormalizedPageCache { tags: string[]; ttlMs: number; varyHeaders: string[]; varyQuery: string[] }
-export interface PageDeclarationSummary { cache?: boolean | undefined; hasLoad?: boolean; navigation?: string | undefined; prefetch?: string | undefined; render: string; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: string }
+export interface PageDeclarationSummary { cache?: boolean | undefined; hasLoad?: boolean; navigation?: string | undefined; prefetch?: { freshFor: string; on: "intent" } | undefined; render: string; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: string }
 export interface ExpandedPath { params: Record<string, string | string[]> | undefined; path: string }
 export type LoadFunction<Ctx, Locale, Params> = (context: { ctx: Ctx; locale: Locale; params: Params; pathname: string; request: Request; searchParams: Record<string, unknown> }) => unknown;
-export interface RouteModule<Ctx = unknown> { [key: string]: unknown; cache?: unknown | undefined; data?: unknown | undefined; default: ComponentType<never>; getStaticPaths: (context: { ctx: Ctx; locale: string }) => Promise<never> | never; load?: unknown | undefined; meta?: unknown | undefined; navigation?: string | undefined; params?: unknown | undefined; prefetch?: string | undefined; render?: string | undefined; searchParams?: unknown | undefined; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: unknown }
+export interface RouteModule<Ctx = unknown> { [key: string]: unknown; cache?: unknown | undefined; data?: unknown | undefined; default: ComponentType<never>; getStaticPaths: (context: { ctx: Ctx; locale: string }) => Promise<never> | never; load?: unknown | undefined; meta?: unknown | undefined; navigation?: string | undefined; params?: unknown | undefined; prefetch?: { freshFor: string; on: "intent" } | undefined; render?: string | undefined; searchParams?: unknown | undefined; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: unknown }
 export type RuntimeResult = Record<string, unknown>;
 export type RenderAllItem = Record<string, unknown>;
 export interface PageMessages { defaultLocale: string; messages: Record<string, Record<string, string>> }
@@ -132,8 +128,10 @@ function frameworkShimChunk1(): string {
   const navigation = record.navigation;
   if (navigation === "client") throw new Error(\`page \${pattern} declares navigation "client", which is no longer supported: declare navigation "swap" instead\`);
   if (navigation !== undefined && navigation !== "document" && navigation !== "swap" && navigation !== "spa") throw new TypeError(\`page \${pattern} must declare navigation as "document", "swap", or "spa"\`);
-  if (record.prefetch !== undefined && record.prefetch !== "none") throw new TypeError(\`page \${pattern} must declare prefetch as "none"\`);
-  if (record.prefetch !== undefined && navigation !== "spa" && !(render === "client" && navigation === undefined)) throw new Error(\`page \${pattern} declares prefetch "none" but does not navigate as an spa: prefetch belongs to spa pages\`);
+  const prefetch = record.prefetch as Record<string, unknown> | null | undefined;
+  if (prefetch !== undefined && (typeof prefetch !== "object" || prefetch === null || prefetch.on !== "intent" || typeof prefetch.freshFor !== "string" || !/^\\d+(?:ms|s|m)$/.test(prefetch.freshFor))) throw new TypeError(\`page \${pattern} must declare prefetch as { on: "intent", freshFor: "30s" }\`);
+  if (prefetch !== undefined && Object.keys(prefetch).some((key) => key !== "on" && key !== "freshFor")) throw new Error(\`page \${pattern} prefetch has an unknown field: known fields are on, freshFor\`);
+  if (prefetch !== undefined && navigation !== "spa" && navigation !== "swap" && !(render === "client" && navigation === undefined)) throw new Error(\`page \${pattern} declares prefetch but does not navigate as spa or swap: name the transport with navigation "spa" or "swap" beside the prefetch declaration\`);
   if (record.load !== undefined) {
     if (typeof record.load !== "function") throw new TypeError(\`page \${pattern} must export load as a function\`);
     if (render === undefined) throw new Error(\`page \${pattern} has a load function but no render declaration: declare render "static", "server", or "client"\`);

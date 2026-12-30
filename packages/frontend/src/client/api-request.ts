@@ -3,6 +3,7 @@ import { apiResponse } from "./api-response.ts";
 import type { ApiRouteData } from "./api-routes.ts";
 import { buildUrl, type ApiCallInputData } from "./api-url.ts";
 import { readCsrfToken } from "./csrf-cookie.ts";
+import { invalidatePrefetches, notePrefetchResponse } from "./prefetch.ts";
 import type { ApiClientOptions } from "./api-client.ts";
 
 export function crossOrigin(baseUrl: string | undefined): boolean {
@@ -205,6 +206,15 @@ export async function requestEndpoint(
         const fetched = await fetch(target, requestInit);
         return fetched;
       }),
-    response = await fetchImpl(url, init);
+    response = await fetchImpl(url, init).catch((error: unknown) => {
+      if (!["GET", "HEAD", "OPTIONS"].includes(route.method)) {
+        invalidatePrefetches();
+      }
+      throw error;
+    });
+  notePrefetchResponse(response.headers);
+  if (!["GET", "HEAD", "OPTIONS"].includes(route.method)) {
+    invalidatePrefetches();
+  }
   return apiResponse(route, response, state.options);
 }

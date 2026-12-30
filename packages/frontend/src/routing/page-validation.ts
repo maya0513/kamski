@@ -4,6 +4,7 @@ import { assertPageInputDeclaration } from "./page-input.ts";
 import type { RouteModule } from "./page-declaration.ts";
 export { type LayoutDeclaration } from "./page-declaration.ts";
 import { assertPageMeta } from "./page-meta.ts";
+import { assertPrefetchValue } from "./prefetch.ts";
 import { matchPattern } from "./route-pattern.ts";
 
 const RENDER_MODES = new Set(["static", "server", "client"]);
@@ -118,12 +119,11 @@ function assertPrefetchDeclaration(pattern: string, record: Record<string, unkno
   if (prefetch === undefined) {
     return;
   }
-  if (prefetch !== "none") {
-    throw new TypeError(`page ${pattern} must declare prefetch as "none"`);
-  }
-  if (navigation !== "spa" && !(render === "client" && navigation === undefined)) {
+  assertPrefetchValue(pattern, prefetch);
+  const spa = navigation === "spa" || (render === "client" && navigation === undefined);
+  if (!spa && navigation !== "swap") {
     throw new Error(
-      `page ${pattern} declares prefetch "none" but does not navigate as an spa: prefetch belongs to spa pages`,
+      `page ${pattern} declares prefetch but does not navigate as spa or swap: name the transport with navigation "spa" or "swap" beside the prefetch declaration`,
     );
   }
 }

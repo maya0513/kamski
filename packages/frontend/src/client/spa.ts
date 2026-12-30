@@ -4,6 +4,8 @@ import { resolveClientLoadOutcome } from "../routing/load.ts";
 import { validatePageInput } from "../routing/page-input.ts";
 import { assertPageMeta, type PageMeta } from "../routing/page-meta.ts";
 import { resolvePageMeta, resolvePageTitle } from "../routing/page-head.ts";
+import { freshPrefetch } from "./prefetch.ts";
+import { callLoad, prefetchPage, type ValidatedInput } from "./spa-prefetch.ts";
 import type { ClientRouteMatch } from "./route-table.ts";
 import { syncHead } from "./spa-head.ts";
 import {
@@ -172,11 +174,6 @@ function drawNotFound(ctx: ShowContext, mod: PageModule): void {
   }
 }
 
-interface ValidatedInput {
-  params: Record<string, unknown>;
-  searchParams: Record<string, unknown>;
-}
-
 async function loadProps(
   ctx: ShowContext,
   mod: PageModule,
@@ -186,13 +183,12 @@ async function loadProps(
   if (typeof load !== "function") {
     return {};
   }
-  const result: unknown = await (load as (context: Record<string, unknown>) => Promise<unknown>)({
-    locale: ctx.match.locale,
-    params: input.params,
-    pathname: ctx.match.pathname,
-    searchParams: input.searchParams,
-    signal: ctx.signal,
-  });
+  const { search } = new URL(ctx.options.url, globalThis.location.href);
+  const retained = freshPrefetch(ctx.state.prefetched, `${ctx.match.pathname}${search}`);
+  if (retained !== undefined) {
+    return retained;
+  }
+  const result: unknown = await callLoad({ input, match: ctx.match, mod, signal: ctx.signal });
   if (ctx.gen !== ctx.state.generation) {
     return null;
   }
@@ -343,18 +339,21 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       }),
     options,
     pending: new Map(),
+    prefetched: new Map(),
+    prefetching: new Set(),
     resolved: new Map(),
     retries: new Map(),
   };
   return {
     dispose(): void {
+      state.prefetched.clear();
       state.generation += 1;
       state.controller?.abort();
       render(null, options.root);
       options.root.removeAttribute("aria-busy");
     },
-    prefetch(match: ClientRouteMatch): void {
-      fireAndForget(loadModule(state, match.route.src ?? ""));
+    prefetch(match: ClientRouteMatch, url: string, freshMs: number): void {
+      fireAndForget(prefetchPage({ freshMs, match, state, url }));
     },
     async show(match: ClientRouteMatch, showOptions: ShowOptions): Promise<void> {
       await showPage(state, match, showOptions);

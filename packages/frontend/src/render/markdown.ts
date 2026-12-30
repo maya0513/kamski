@@ -4,6 +4,7 @@ import { isRecord } from "../config-helpers.ts";
 import { notFound } from "../routing/load.ts";
 import { assertPageMeta, type PageMeta } from "../routing/page-meta.ts";
 import type { NavigationMode, RenderMode } from "../routing/page-declaration.ts";
+import { assertPrefetchValue, type PrefetchDeclaration } from "../routing/prefetch.ts";
 import { renderDirectives, type DirectiveRegistry } from "./directives.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 
@@ -100,6 +101,7 @@ export interface MarkdownRouteModule {
   load?: ((context: { locale: string }) => Promise<unknown>) | undefined;
   meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
   navigation?: NavigationMode | undefined;
+  prefetch?: PrefetchDeclaration | undefined;
   render?: RenderMode | undefined;
   title?: string | ((props: Record<string, unknown>) => string) | undefined;
 }
@@ -145,6 +147,23 @@ function markdownNavigation(
     routeError('navigation must be "document" or "swap" for a markdown page', file, true);
   }
   return data.navigation;
+}
+
+function markdownPrefetch(
+  data: Record<string, unknown>,
+  navigation: NavigationMode | undefined,
+  file: string | undefined,
+): PrefetchDeclaration | undefined {
+  if (data.prefetch === undefined) {
+    return undefined;
+  }
+  if (navigation !== "swap") {
+    routeError(
+      "prefetch on a markdown page requires navigation: swap beside the prefetch declaration",
+      file,
+    );
+  }
+  return assertPrefetchValue(file ?? "frontmatter", data.prefetch);
 }
 
 function markdownTitle(
@@ -198,6 +217,7 @@ export function markdownRoute(
     navigation = markdownNavigation(data, file),
     title = markdownTitle(data, file),
     meta = markdownMeta(data, file),
+    prefetch = markdownPrefetch(data, navigation, file),
     html = renderMarkdown(body, { directives, source: file });
   function MarkdownPage(): ComponentChildren {
     return h("div", { dangerouslySetInnerHTML: { __html: html } });
@@ -207,6 +227,7 @@ export function markdownRoute(
     default: MarkdownPage,
     ...(meta === undefined ? {} : { meta }),
     ...(navigation === undefined ? {} : { navigation }),
+    ...(prefetch === undefined ? {} : { prefetch }),
     ...(render === undefined ? {} : { render }),
     ...(title === undefined ? {} : { title }),
   };
@@ -233,7 +254,12 @@ export function localizedMarkdownRoute(
     })),
     files = sources.map((entry) => entry.file).join(", "),
     renders = new Set(modules.map((entry) => entry.mod.render ?? "static")),
-    navigations = new Set(modules.map((entry) => entry.mod.navigation));
+    navigations = new Set(modules.map((entry) => entry.mod.navigation)),
+    prefetches = new Set(
+      modules.map((entry) =>
+        entry.mod.prefetch === undefined ? "" : JSON.stringify(entry.mod.prefetch),
+      ),
+    );
   if (renders.size > 1) {
     throw new Error(
       `localized markdown page ${files} declares different render values per locale: declare the same render in every locale file`,
@@ -242,6 +268,11 @@ export function localizedMarkdownRoute(
   if (navigations.size > 1) {
     throw new Error(
       `localized markdown page ${files} declares different navigation values per locale: declare the same navigation in every locale file`,
+    );
+  }
+  if (prefetches.size > 1) {
+    throw new Error(
+      `localized markdown page ${files} declares different prefetch values per locale: declare the same prefetch in every locale file`,
     );
   }
   const fallback = modules.find((entry) => entry.locale === options.defaultLocale) ?? modules[0],
@@ -254,7 +285,8 @@ export function localizedMarkdownRoute(
     },
     anyTitle = modules.some((entry) => entry.mod.title !== undefined),
     anyMeta = modules.some((entry) => entry.mod.meta !== undefined),
-    navigation = modules[0]?.mod.navigation;
+    navigation = modules[0]?.mod.navigation,
+    prefetch = modules[0]?.mod.prefetch;
   function LocalizedPage(props: Record<string, unknown>): ComponentChildren {
     const mod = pick(props.locale);
     return h(mod.default, props);
@@ -273,6 +305,7 @@ export function localizedMarkdownRoute(
         }
       : {}),
     ...(navigation === undefined ? {} : { navigation }),
+    ...(prefetch === undefined ? {} : { prefetch }),
     render: [...renders][0],
     ...(anyTitle
       ? {

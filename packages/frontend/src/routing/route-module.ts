@@ -6,7 +6,7 @@ import type { PageMeta } from "./page-meta.ts";
 import type {
   ErrorComponentProps,
   NavigationMode,
-  PrefetchMode,
+  PrefetchDeclaration,
   RenderMode,
   StaticPath,
 } from "./page-declaration.ts";
@@ -45,7 +45,7 @@ export interface RouteModule {
   notFound?: ComponentType<Record<string, unknown>> | undefined;
   params?: Schema<unknown> | undefined;
   searchParams?: Schema<unknown> | undefined;
-  prefetch?: PrefetchMode | undefined;
+  prefetch?: PrefetchDeclaration | undefined;
   render?: RenderMode | undefined;
   sitemap?: boolean | readonly string[] | undefined;
   streaming?: boolean | undefined;

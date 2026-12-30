@@ -200,7 +200,7 @@ export {
   type LoadingProps,
   type NavigationKind,
   type NavigationMode,
-  type PrefetchMode,
+  type PrefetchDeclaration,
   type NotFoundProps,
   type PageBaseProps,
   type PageDeclaration,

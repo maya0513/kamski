@@ -4,6 +4,8 @@ import {
   type ClientI18n,
   type ClientRouteMatch,
 } from "./route-table.ts";
+import type { ImageManifest } from "../render/image.ts";
+import { responseCacheable } from "./prefetch.ts";
 
 export type NavigationDecision = "document" | "spa" | "swap";
 
@@ -208,7 +210,12 @@ export function scrollFor(url: string, saved?: number): void {
   globalThis.scrollTo(0, saved ?? 0);
 }
 
-export async function fetchNavigationHtml(url: string): Promise<string> {
+export interface NavigationPage {
+  cacheable: boolean;
+  html: string;
+}
+
+export async function fetchNavigationPage(url: string): Promise<NavigationPage> {
   const response = await fetch(url, { headers: { "x-kamski-navigation": "1" } });
   if (!response.ok) {
     throw new Error(`navigation fetch answered status ${response.status}`);
@@ -220,5 +227,41 @@ export async function fetchNavigationHtml(url: string): Promise<string> {
   if (response.url !== "" && new URL(response.url).origin !== globalThis.location.origin) {
     throw new Error("navigation fetch redirected to another origin");
   }
-  return response.text();
+  return { cacheable: responseCacheable(response.headers), html: await response.text() };
+}
+
+export async function fetchNavigationHtml(url: string): Promise<string> {
+  const page = await fetchNavigationPage(url);
+  return page.html;
+}
+
+export function applySwappedDocument(html: string): void {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  sanitizeDocument(parsed);
+  document.title = parsed.title;
+  if (parsed.documentElement.lang !== "") {
+    document.documentElement.lang = parsed.documentElement.lang;
+  }
+  for (const link of document.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
+    link.remove();
+  }
+  for (const link of parsed.head.querySelectorAll('link[rel="alternate"][hreflang]')) {
+    document.head.append(document.importNode(link, true));
+  }
+  document.body.innerHTML = parsed.body.innerHTML;
+}
+
+export async function remountIslands(
+  options: {
+    imageManifest?: ImageManifest | undefined;
+    remount?(url: string): unknown;
+  },
+  url: string,
+): Promise<void> {
+  if (options.remount !== undefined) {
+    await options.remount(url);
+    return;
+  }
+  const { mountIslands } = await import("./islands.ts");
+  await mountIslands({ imageManifest: options.imageManifest });
 }

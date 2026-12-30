@@ -52,7 +52,7 @@ export function clientIslandFiles(
 
 export interface PageDeclarationLike {
   navigation?: string | undefined;
-  prefetch?: string | undefined;
+  prefetch?: { freshFor: string; on: "intent" } | undefined;
   render: string;
 }
 
