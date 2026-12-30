@@ -268,7 +268,12 @@ fn number_format_sign_grouping_and_rounding_edges() {
 #[test]
 fn ordinal_categories_at_the_hundreds_boundary() {
     let ordinal = "{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}";
-    for (n, expected) in [(111, "111th"), (112, "112th"), (113, "113th"), (121, "121st")] {
+    for (n, expected) in [
+        (111, "111th"),
+        (112, "112th"),
+        (113, "113th"),
+        (121, "121st"),
+    ] {
         assert_eq!(format(ordinal, "en", args! { n: n }), expected);
     }
     assert_eq!(format(ordinal, "en", args! { n: 1.5 }), "1.5th");

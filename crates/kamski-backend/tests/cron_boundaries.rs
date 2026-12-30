@@ -45,7 +45,13 @@ fn occurrences_between_respects_cap_and_end() {
 
 #[test]
 fn out_of_range_field_values_are_declaration_errors() {
-    for source in ["60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "* * * * 8"] {
+    for source in [
+        "60 * * * *",
+        "* 24 * * *",
+        "* * 0 * *",
+        "* * * 13 *",
+        "* * * * 8",
+    ] {
         assert!(CronExpr::parse(source).is_err(), "{source}");
     }
 }

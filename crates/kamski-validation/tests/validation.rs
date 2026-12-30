@@ -343,7 +343,6 @@ fn issue_cap_holds_when_one_item_adds_two_issues() {
     assert_eq!(issues.len(), 100);
 }
 
-
 #[test]
 fn integral_numbers_normalize_at_the_i64_edges() {
     assert_eq!(
