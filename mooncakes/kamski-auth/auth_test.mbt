@@ -300,6 +300,41 @@ async test "AV-06 sliding renewal, expiry, absolute cap" {
 }
 
 ///|
+async test "absolute cap ends a session whose record expiry is later" {
+  // The cap lives in the auth wrapper, outside the store contract:
+  // a record written by another writer can carry an expiry past
+  // the cap, and the read pipeline still ends it at the cap.
+  let store = must(@stores.MemoryStore::new())
+  let manager = make_manager(
+    store,
+    ttl_ms=Some(10000L),
+    absolute_cap_ms=Some(10000L),
+  )
+  let grant = manager.create(obj([]), 0L).unwrap()
+  let seeded = @stores.SessionStore::update_if_present(
+    store,
+    grant.session.id,
+    obj([
+      ("data", obj([])),
+      ("created_at_ms", @json.Json::number(0.0)),
+      ("cap_expires_at_ms", @json.Json::number(10000.0)),
+    ]),
+    99999L,
+    0L,
+  )
+  assert_true(seeded.unwrap())
+  let before = manager
+    .read(request_with_cookies(grant.set_cookies), 9999L)
+    .unwrap()
+  assert_true(before.session is Some(_))
+  let capped = manager
+    .read(request_with_cookies(grant.set_cookies), 10000L)
+    .unwrap()
+  assert_true(capped.session is None)
+  assert_eq(@stores.SessionStore::read(store, grant.session.id, 10000L).unwrap(), None)
+}
+
+///|
 async test "AV-07 rotation keeps cap origin, secret rotation reissues" {
   let store = must(@stores.MemoryStore::new())
   let manager = make_manager(
