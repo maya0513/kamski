@@ -88,6 +88,14 @@ describe("build edge branches 2", () => {
         pages: [{ file: "index.tsx", pattern: "/" }],
       }).needsLoader,
     ).toBe(false);
+    expect(
+      clientLoaderPlan({
+        config,
+        declarations: { "/app": { prefetch: "none", render: "client" } },
+        layouts: [],
+        pages: [{ file: "app.tsx", pattern: "/app" }],
+      }).loader.routes[0]?.prefetch,
+    ).toBe("none");
   });
 
   it("checks framework paths for unknown packages and bare node_modules specifiers", () => {

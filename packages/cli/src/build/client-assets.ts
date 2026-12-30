@@ -51,6 +51,7 @@ export function clientIslandFiles(
 
 export interface PageDeclarationLike {
   navigation?: string | undefined;
+  prefetch?: string | undefined;
   render: string;
 }
 
@@ -102,6 +103,7 @@ export function clientLoaderPlan(args: {
       layout,
       navigation,
       pattern: page.pattern,
+      ...(declaration.prefetch === undefined ? {} : { prefetch: declaration.prefetch }),
       render: declaration.render,
       ...(declaration.render === "client"
         ? { src: `/assets/pages/${clientPageSlug(page.pattern)}.js` }

@@ -17,6 +17,7 @@ function pageModule(label: string): unknown {
 function setup(options: {
   body: string;
   importModule?(src: string): Promise<unknown>;
+  routes?: typeof spaRoutes;
   url: string;
 }) {
   document.head.innerHTML = "<title>Shell</title>";
@@ -40,7 +41,7 @@ function setup(options: {
       return pageModule(src);
     },
     lang: "en",
-    routes,
+    routes: options.routes ?? routes,
   });
   return { fallback, fetchHtml, imported, uninstall };
 }
@@ -133,6 +134,32 @@ describe("spa boot and transitions", () => {
       ?.dispatchEvent(new Event("focusin", { bubbles: true }));
     document.body.dispatchEvent(new Event("pointerover", { bubbles: true }));
     await flush(6);
+    expect(imported).toEqual(["/assets/pages/item.js"]);
+    uninstall();
+  });
+
+  it("does not prefetch a page that declares prefetch none, and still navigates to it", async () => {
+    const quietRoutes: typeof spaRoutes = [];
+    for (const route of spaRoutes) {
+      quietRoutes.push(
+        route.pattern === "/app/items/[id]" ? { ...route, prefetch: "none" } : route,
+      );
+    }
+    const { imported, uninstall } = setup({
+      body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a>',
+      routes: quietRoutes,
+      url: "/app/items",
+    });
+    await flush(6);
+    imported.length = 0;
+    const anchor = document.querySelector('a[href="/app/items/7"]');
+    anchor?.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    anchor?.dispatchEvent(new Event("focusin", { bubbles: true }));
+    await flush(6);
+    expect(imported).toEqual([]);
+    expect(clickLink("/app/items/7").defaultPrevented).toBe(true);
+    await flush(6);
+    expect(globalThis.location.pathname).toBe("/app/items/7");
     expect(imported).toEqual(["/assets/pages/item.js"]);
     uninstall();
   });

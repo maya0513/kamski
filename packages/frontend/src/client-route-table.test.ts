@@ -73,12 +73,14 @@ describe("clientRouteTable", () => {
       declarations: {
         "/": { render: "static" },
         "/app": { navigation: "document", render: "client" },
+        "/quiet": { prefetch: "none", render: "client" },
         "/live": { render: "server" },
       },
       pages: [
         { layout: "/", pattern: "/" },
         { layout: "/app", pattern: "/app" },
         { layout: "/", pattern: "/live" },
+        { layout: "/app", pattern: "/quiet" },
       ],
     });
     expect(table).toEqual([
@@ -91,6 +93,14 @@ describe("clientRouteTable", () => {
         src: clientPageSrc("/app"),
       },
       { layout: "/", navigation: "swap", pattern: "/live", render: "server" },
+      {
+        layout: "/app",
+        navigation: "spa",
+        pattern: "/quiet",
+        prefetch: "none",
+        render: "client",
+        src: clientPageSrc("/quiet"),
+      },
     ]);
   });
 

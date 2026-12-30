@@ -45,10 +45,10 @@ export function normalizePageCache(pattern: string, declaration: unknown): Norma
 }
 export type { DispatchHooks, FeedOutput, HealthDeclaration, Lifecycle, Middleware, PageCacheStore };
 export interface NormalizedPageCache { tags: string[]; ttlMs: number; varyHeaders: string[]; varyQuery: string[] }
-export interface PageDeclarationSummary { cache?: boolean | undefined; hasLoad?: boolean; navigation?: string | undefined; render: string; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: string }
+export interface PageDeclarationSummary { cache?: boolean | undefined; hasLoad?: boolean; navigation?: string | undefined; prefetch?: string | undefined; render: string; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: string }
 export interface ExpandedPath { params: Record<string, string | string[]> | undefined; path: string }
 export type LoadFunction<Ctx, Locale, Params> = (context: { ctx: Ctx; locale: Locale; params: Params; pathname: string; request: Request; searchParams: URLSearchParams }) => unknown;
-export interface RouteModule<Ctx = unknown> { [key: string]: unknown; cache?: unknown | undefined; data?: unknown | undefined; default: ComponentType<never>; getStaticPaths: (context: { ctx: Ctx; locale: string }) => Promise<never> | never; load?: unknown | undefined; meta?: unknown | undefined; navigation?: string | undefined; render?: string | undefined; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: unknown }
+export interface RouteModule<Ctx = unknown> { [key: string]: unknown; cache?: unknown | undefined; data?: unknown | undefined; default: ComponentType<never>; getStaticPaths: (context: { ctx: Ctx; locale: string }) => Promise<never> | never; load?: unknown | undefined; meta?: unknown | undefined; navigation?: string | undefined; prefetch?: string | undefined; render?: string | undefined; sitemap?: boolean | readonly string[] | undefined; streaming?: boolean | undefined; title?: unknown }
 export type RuntimeResult = Record<string, unknown>;
 export type RenderAllItem = Record<string, unknown>;
 export interface PageMessages { defaultLocale: string; messages: Record<string, Record<string, string>> }
@@ -57,7 +57,7 @@ export function pageMessageText(messages: PageMessages | undefined, locale: stri
   return messages?.messages[locale]?.[key] ?? (messages === undefined ? undefined : messages.messages[messages.defaultLocale]?.[key]) ?? standard[key] ?? key;
 }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
-const PAGE_FIELDS = ["render", "navigation", "load", "getStaticPaths", "cache", "streaming", "loading", "error", "notFound", "title", "meta", "data", "sitemap"];
+const PAGE_FIELDS = ["render", "navigation", "prefetch", "load", "getStaticPaths", "cache", "streaming", "loading", "error", "notFound", "title", "meta", "data", "sitemap"];
 export function routeModule<Ctx = unknown>(input: { default: ComponentType<never>; page?: object }): RouteModule<Ctx> {
   const record: unknown = input;
   if (!isRecord(record)) throw new TypeError("page declaration must be an object");
@@ -129,6 +129,8 @@ function frameworkShimChunk1(): string {
   const navigation = record.navigation;
   if (navigation === "client") throw new Error(\`page \${pattern} declares navigation "client", which is no longer supported: declare navigation "swap" instead\`);
   if (navigation !== undefined && navigation !== "document" && navigation !== "swap" && navigation !== "spa") throw new TypeError(\`page \${pattern} must declare navigation as "document", "swap", or "spa"\`);
+  if (record.prefetch !== undefined && record.prefetch !== "none") throw new TypeError(\`page \${pattern} must declare prefetch as "none"\`);
+  if (record.prefetch !== undefined && navigation !== "spa" && !(render === "client" && navigation === undefined)) throw new Error(\`page \${pattern} declares prefetch "none" but does not navigate as an spa: prefetch belongs to spa pages\`);
   if (record.load !== undefined) {
     if (typeof record.load !== "function") throw new TypeError(\`page \${pattern} must export load as a function\`);
     if (render === undefined) throw new Error(\`page \${pattern} has a load function but no render declaration: declare render "static", "server", or "client"\`);

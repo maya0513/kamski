@@ -97,7 +97,7 @@ export function moduleInitLines(): string[] {
     "  if (mod.load !== undefined) {",
     "    hasLoad = true;",
     "  }",
-    '  pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }), ...(mod.sitemap === undefined ? {} : { sitemap: mod.sitemap }) };',
+    '  pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }), ...(mod.prefetch === undefined ? {} : { prefetch: mod.prefetch }), ...(mod.sitemap === undefined ? {} : { sitemap: mod.sitemap }) };',
     "  if (mod.cache !== undefined) {",
     String.raw`    pageCacheDecls.set(pattern, { declaration: normalizePageCache(pattern, mod.cache), keyPrefix: pageCacheGeneration + "\n" + pattern + "\n" });`,
     "  }",

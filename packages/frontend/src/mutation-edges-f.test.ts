@@ -260,7 +260,7 @@ describe("page meta and declaration edges", () => {
       'layout /p declaration has an unknown field "bogus": known fields are loading, error, notFound',
     );
     expect(() => routeModule({ default: component, page: { bogus: true } } as never)).toThrow(
-      'page declaration has an unknown field "bogus": known fields are render, navigation, load, getStaticPaths, cache, streaming, loading, error, notFound, title, meta, data, sitemap',
+      'page declaration has an unknown field "bogus": known fields are render, navigation, prefetch, load, getStaticPaths, cache, streaming, loading, error, notFound, title, meta, data, sitemap',
     );
   });
 });

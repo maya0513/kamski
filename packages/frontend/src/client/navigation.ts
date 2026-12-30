@@ -300,7 +300,12 @@ function onPrefetch(state: NavigationState, event: Event): void {
     return;
   }
   const target = matchRoute(state, url.pathname);
-  if (target !== null && state.tracked !== null && sameSpaScope(state.tracked, target)) {
+  if (
+    target !== null &&
+    target.route.prefetch !== "none" &&
+    state.tracked !== null &&
+    sameSpaScope(state.tracked, target)
+  ) {
     getRenderer(state)?.prefetch(target);
   }
 }

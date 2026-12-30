@@ -14,6 +14,7 @@ import type { RouteParams } from "./route-pattern.ts";
 export type RenderMode = "client" | "server" | "static";
 export type RenderKind = RenderMode;
 export type NavigationMode = "document" | "spa" | "swap";
+export type PrefetchMode = "none";
 export type NavigationKind = NavigationMode;
 export type SitemapDeclaration = boolean | readonly string[];
 export type PageTitle<Props> = string | ((props: Props) => string);
@@ -129,6 +130,7 @@ export interface StaticPageDeclaration<
   loading?: never;
   navigation?: "document" | "swap" | undefined;
   notFound?: never;
+  prefetch?: never;
   render?: "static" | undefined;
   streaming?: never;
 }
@@ -150,6 +152,7 @@ export interface ServerPageDeclaration<
   loading?: never;
   navigation?: "document" | "swap" | undefined;
   notFound?: never;
+  prefetch?: never;
   render: "server";
   streaming?: boolean | undefined;
 }
@@ -170,6 +173,7 @@ export interface ClientPageDeclaration<
   loading?: ComponentType<LoadingProps<Locale, Params>> | undefined;
   navigation?: "document" | "spa" | undefined;
   notFound?: ComponentType<NotFoundProps<Locale, Params>> | undefined;
+  prefetch?: PrefetchMode | undefined;
   render: "client";
   streaming?: never;
 }
@@ -235,6 +239,7 @@ export function defineLayout<
 export const PAGE_DECLARATION_FIELDS = [
   "render",
   "navigation",
+  "prefetch",
   "load",
   "getStaticPaths",
   "cache",
@@ -261,6 +266,7 @@ export interface RouteModule {
   meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
   navigation?: NavigationMode | undefined;
   notFound?: ComponentType<Record<string, unknown>> | undefined;
+  prefetch?: PrefetchMode | undefined;
   render?: RenderMode | undefined;
   sitemap?: boolean | readonly string[] | undefined;
   streaming?: boolean | undefined;

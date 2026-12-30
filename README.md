@@ -39,6 +39,8 @@ export default function Home(props: PageProps<typeof page>) {
 
 A route segment in brackets binds one path segment, as in `routes/articles/[slug].tsx`. A rest segment binds the remaining segments as an array, as in `routes/browse/[...path].tsx`: `load` receives `params.path` as a `string[]` (empty when no segment remains), each element one decoded segment, so an encoded slash stays one element (`["a/b"]` is distinct from `["a", "b"]`). A static page enumerates each level in `getStaticPaths` as the same array of single safe segments, so it cannot declare an element containing `/`. In a page cache tag template, `{path}` expands to the segments joined with `/`.
 
+A client-rendered page navigates as an SPA by default. Hovering or focusing a link to another page in the same SPA scope prefetches that page over the module transport: the browser imports the page chunk, and nothing else travels — no `load` runs and no endpoint is called until the link is followed. A page that must not be fetched ahead of the click declares `prefetch: "none"` in its page declaration; only SPA pages may declare it, and navigation to the page itself is unchanged.
+
 Interactive parts of a page are islands. Each island declares when it hydrates.
 
 ```tsx

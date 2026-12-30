@@ -111,6 +111,21 @@ function assertNavigationCombination(pattern: string, record: Record<string, unk
   }
 }
 
+function assertPrefetchDeclaration(pattern: string, record: Record<string, unknown>): void {
+  const { navigation, prefetch, render } = record;
+  if (prefetch === undefined) {
+    return;
+  }
+  if (prefetch !== "none") {
+    throw new TypeError(`page ${pattern} must declare prefetch as "none"`);
+  }
+  if (navigation !== "spa" && !(render === "client" && navigation === undefined)) {
+    throw new Error(
+      `page ${pattern} declares prefetch "none" but does not navigate as an spa: prefetch belongs to spa pages`,
+    );
+  }
+}
+
 function assertLoadDeclaration(pattern: string, record: Record<string, unknown>): void {
   const { render } = record;
   if (record.load !== undefined) {
@@ -216,6 +231,7 @@ export function assertRouteModuleDeclarations(pattern: string, mod: RouteModule)
   }
   assertRenderDeclaration(pattern, value);
   assertNavigationDeclaration(pattern, value);
+  assertPrefetchDeclaration(pattern, value);
   assertLoadDeclaration(pattern, value);
   assertCacheDeclaration(pattern, value);
   assertStateComponents(pattern, value);

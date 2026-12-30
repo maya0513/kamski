@@ -15,6 +15,7 @@ export interface LoaderRoute {
   layout: string;
   navigation: string;
   pattern: string;
+  prefetch?: string | undefined;
   render: string;
   src?: string | undefined;
 }

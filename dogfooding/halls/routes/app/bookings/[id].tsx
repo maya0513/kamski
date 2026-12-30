@@ -42,6 +42,7 @@ export const page = definePage({
       throw error;
     }
   },
+  prefetch: "none",
   render: "client",
   title: (props) => props.booking.purpose,
 });
