@@ -168,10 +168,12 @@ export function clientModuleSource(args: {
       `  ${JSON.stringify(`${endpoint.declaration.method} ${endpoint.declaration.path}`)}: typeof endpoint${index};`,
     );
   }
-  lines.push("}", "");
-  if (csrfCookieName !== undefined) {
-    lines.push(`export const csrfCookieName = ${JSON.stringify(csrfCookieName)};`, "");
-  }
+  lines.push(
+    "}",
+    "",
+    `export const csrfCookieName = ${csrfCookieName === undefined ? "undefined" : JSON.stringify(csrfCookieName)};`,
+    "",
+  );
   for (const [name, helper] of [
     ["Inputs", "ApiCallInput"],
     ["Outputs", "ApiCallOutput"],

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { clientModuleSource } from "./build/client-module.ts";
 import { islandEntrySource } from "./build/entry-sources.ts";
 import { serverEntrySource } from "./build/server-entry.ts";
+import { testingModuleSource } from "./build/testing-module.ts";
 import { serverEntryArgs, serverEntryWith } from "./server-entry.test-helpers.ts";
 import type { EndpointDeclarationData } from "@kamski-js/backend";
 
@@ -258,6 +259,8 @@ describe("clientModuleSource route data", () => {
         '  "GET /api/health": typeof endpoint0;',
         "}",
         "",
+        "export const csrfCookieName = undefined;",
+        "",
         "export type Inputs = { [K in keyof EndpointMap]: ApiCallInput<EndpointMap[K]> };",
         "",
         "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
@@ -302,6 +305,22 @@ describe("clientModuleSource declarations reaching the client", () => {
     expect(source).toContain('export const csrfCookieName = "__Host-kamski_csrf";');
     expect(source).toContain('    csrfCookieName: "__Host-kamski_csrf",');
     expect(source).toContain("    ...options,");
+  });
+
+  it("exports an undefined CSRF cookie name when no endpoint declares one", () => {
+    const source = clientModuleSource({
+      endpoints: [
+        {
+          absPath: "/app/endpoints/health.ts",
+          csrfCookieName: null,
+          declaration: declaration({ path: "/api/health" }),
+        },
+      ],
+    });
+    expect(source).toContain("export const csrfCookieName = undefined;");
+    expect(testingModuleSource({ hasClient: true, root: "/app" })).toContain(
+      'import { createClient, csrfCookieName, type EndpointMap } from "./client.ts";',
+    );
   });
 
   it("rejects endpoints naming different CSRF cookies", () => {
