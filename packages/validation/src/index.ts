@@ -4,6 +4,7 @@ export {
   type ObjectOptions,
   type FileOptions,
   type NumberOptions,
+  type ObjectDescription,
   type ObjectInput,
   type ObjectOutput,
   type StringOptions,

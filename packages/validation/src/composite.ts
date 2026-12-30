@@ -260,7 +260,7 @@ function objectDescription(
   return { kind: "object", shape, ...(strict ? { strict: true as const } : {}) };
 }
 
-interface ObjectDescription<Shape> {
+export interface ObjectDescription<Shape> {
   kind: "object";
   shape: { [Key in keyof Shape]: DescriptionOf<Shape[Key]> };
   strict?: true;

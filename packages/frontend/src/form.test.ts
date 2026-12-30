@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
-import type { FileValue } from "@kamski-js/validation";
+import { defineLoginEndpoint } from "@kamski-js/auth";
+import { v, type FileValue } from "@kamski-js/validation";
 import { createValidationError } from "./client/api-client.ts";
-import { createFormControls, type FormValuesOf } from "./client/form.ts";
+import { createFormControls, type FormFieldTypesOf, type FormValuesOf } from "./client/form.ts";
 import { flush } from "../../../scripts/test-helpers/async-helpers.ts";
 import { submitForm } from "./client.test-helpers.tsx";
 
@@ -51,6 +52,20 @@ describe("form binding", () => {
       type: "email",
     });
     expect(form.fields.name.type).toBe("text");
+  });
+
+  it("types the login email field as an email input", () => {
+    const login = defineLoginEndpoint({
+      authenticate: async () => null,
+      output: v.object({ ok: v.boolean() }),
+      present: (_principal) => ({ ok: true }),
+      session: (_principal) => ({}),
+      sessions: undefined as never,
+    });
+    expectTypeOf<FormFieldTypesOf<typeof login>>().toEqualTypeOf<{
+      readonly email: "email";
+      readonly password: "text";
+    }>();
   });
 
   it("collects values (first wins) and reports success", async () => {
