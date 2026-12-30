@@ -66,6 +66,11 @@ describe("BoardFeed island", () => {
     source.emit("error", "");
     await flush();
     expect(container.textContent).toContain("connection lost; the browser will retry");
+    source.emit("status", "{broken");
+    await flush();
+    expect(container.textContent).toContain(
+      "dropped a malformed status event; the stream is still open",
+    );
     source.emit("status", JSON.stringify({ openTasks: 14, seq: 1, when: "2026-12-11T00:00:00Z" }));
     source.emit("status", JSON.stringify({ openTasks: 99, seq: 1, when: "2026-12-11T00:00:00Z" }));
     for (let i = 2; i <= 7; i += 1) {
@@ -200,6 +205,11 @@ describe("ChannelFeed island", () => {
     gate.emit("error", "");
     await flush();
     expect(container.textContent).toContain("browser will retry from the last event");
+    gate.emit("message", "{broken");
+    await flush();
+    expect(container.textContent).toContain(
+      "dropped a malformed message event; the stream is still open",
+    );
     gate.emit(
       "error",
       JSON.stringify({ code: "stream_error", message: "the gate channel dropped" }),
