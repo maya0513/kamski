@@ -15,6 +15,8 @@ import { assertGeneratedImportsDeclared } from "../build/generated-imports.ts";
 import { generateI18nModule } from "../build/i18n-messages.ts";
 import { generateImages } from "../build/image-generation.ts";
 import { pageCacheModuleSource } from "../build/page-cache-source.ts";
+import { writeEnvModule } from "../build/env-module.ts";
+import { writeTestingModule } from "../build/testing-module.ts";
 import { loadAppConfig } from "../build/prepare-build.ts";
 import { runPreparePlugins } from "../build/prepare-plugins.ts";
 import { bundleWithVite, extractServerCss, makeBuildBundle } from "../build/server-bundle.ts";
@@ -37,9 +39,15 @@ export async function prepareDev(ctx: DevContext, changedFiles: string[] | null)
   const { workDir } = ctx;
   await mkdir(workDir, { recursive: true });
   await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource());
+  await writeEnvModule({ root: ctx.root, serverFile: config.serverFile, workDir });
   assertGeneratedImportsDeclared(ctx.root);
   const entries = frameworkEntries();
   const backendInputs = await collectBackendInputs(ctx.root, config);
+  await writeTestingModule({
+    hasClient: backendInputs.endpointsFiles.length > 0,
+    root: ctx.root,
+    workDir,
+  });
   const alias = frameworkAlias(entries, backendInputs.backend);
   const vitePlugins = await loadVitePlugins({ alias, config, root: ctx.root, workDir });
   ctx.preparePlugins = await runPreparePlugins({

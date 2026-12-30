@@ -59,6 +59,7 @@ import {
   ensureCtxLines,
   serverEntryContext,
   serverEntryImportLines,
+  testInstanceLines,
 } from "./server-entry-parts.ts";
 export function serverEntrySource(args: ServerEntryArgs): string {
   const context = serverEntryContext(args);
@@ -70,7 +71,7 @@ export function serverEntrySource(args: ServerEntryArgs): string {
       '  throw new Error("kamski server file cspNonce is no longer used; the framework generates the CSP nonce and the policy is declared with csp in kamski.config.ts");',
       "}",
       "const serverDeclaration = assertServerDeclaration(appServer.default);",
-      "type AppCtx = Awaited<ReturnType<typeof serverDeclaration.createCtx>>;",
+      "type AppCtx = CtxOfDeclaration<typeof serverDeclaration>;",
     );
   } else {
     lines.push("type AppCtx = { site: string | undefined };");
@@ -78,16 +79,23 @@ export function serverEntrySource(args: ServerEntryArgs): string {
   lines.push(
     `const pageMessages: PageMessages | undefined = ${args.pageMessages === undefined ? "undefined" : JSON.stringify(args.pageMessages)};`,
     `const siteDeclaration = {${siteParts.length === 0 ? "" : ` ${siteParts.join(", ")} `}};`,
-    "let workerEnv: unknown = undefined;",
-    "let envBound = false;",
+    'interface PlatformSourceState { bindings?: unknown; env: unknown; production: boolean; runtime: "build" | "dev" | "node" | "test" | "workers" }',
+    "let platformSource: PlatformSourceState | null = null;",
+    "let sharedPlatform: ReturnType<typeof resolveServerPlatform> | undefined = undefined;",
     "let sharedCtx: AppCtx | undefined = undefined;",
     "let ctxPromise: Promise<AppCtx> | null = null;",
     "let jobQueueRuntime: { drain: (() => Promise<void>) | null } | null = null;",
-    "export function bindEnv(env: unknown): void {",
-    "  if (!envBound) {",
-    "    envBound = true;",
-    "  }",
-    "  workerEnv = env;",
+    "function defaultPlatformSource(): PlatformSourceState {",
+    "  const processEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;",
+    `  return { env: processEnv ?? {}, production: false, runtime: ${args.dev === true ? '"dev"' : '"build"'} };`,
+    "}",
+    'export function bindEnv(env: unknown, options?: { bindings?: unknown; production?: boolean; runtime?: "build" | "dev" | "node" | "test" | "workers" }): void {',
+    "  platformSource = {",
+    "    ...(options?.bindings === undefined ? {} : { bindings: options.bindings }),",
+    "    env,",
+    "    production: options?.production ?? true,",
+    '    runtime: options?.runtime ?? "workers",',
+    "  };",
     "}",
     ...ensureCtxLines(hasServer, args.dev === true),
     "export async function getCtx(): Promise<AppCtx> {",
@@ -142,7 +150,13 @@ export function serverEntrySource(args: ServerEntryArgs): string {
       "export const jobs: unknown = null;",
     );
   }
+  if (hasServer) {
+    lines.push("export const declaredPlatform = platformSummary(serverDeclaration as never);");
+  } else {
+    lines.push("export const declaredPlatform = { bindings: [], clientEnvKeys: [], envKeys: [] };");
+  }
   lines.push(
+    ...testInstanceLines(hasServer),
     ...backendSource({
       endpointsFiles: args.endpointsFiles,
       ...(args.maxBodyBytes === undefined ? {} : { maxBodyBytes: args.maxBodyBytes }),

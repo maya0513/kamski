@@ -37,7 +37,9 @@ export interface DevContext {
   assetsDir: string;
   bundleFile: string;
   changedFiles: string[];
+  clientEnvKeys: string[];
   clients: Set<ServerResponse>;
+  envKeys: string[];
   config: ResolvedKamskiConfig;
   contentDirs: string[];
   pageCacheGeneration: string;

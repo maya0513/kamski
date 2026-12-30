@@ -34,7 +34,7 @@ describe("pageCacheSource", () => {
     );
     expect(lines).toContain("    pageCacheStoreResolved = true;");
     expect(lines).toContain(
-      "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));",
+      "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, ensurePlatform()));",
     );
     expect(lines.join("\n")).not.toContain("devPageCachePrefix");
     expect(lines.join("\n")).not.toContain("createPrefixedPageCacheStore");
@@ -44,7 +44,7 @@ describe("pageCacheSource", () => {
     const lines = pageCacheSource({ dev: true, hasServerFile: true });
     expect(lines).toContain('const devPageCachePrefix = "dev:" + crypto.randomUUID() + ":";');
     expect(lines).toContain(
-      "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));",
+      "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, ensurePlatform()), devPageCachePrefix));",
     );
     expect(lines).toContain("  return currentPageCacheStore();");
   });

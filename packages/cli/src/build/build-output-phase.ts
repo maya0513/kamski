@@ -44,7 +44,14 @@ async function buildClientAssets(ctx: BuildContext) {
     workDir,
     written,
   } = ctx;
-  const boundary = clientBoundaryOptions(appClientBoundary(root, config, backendInputs), alias);
+  const boundary = clientBoundaryOptions(
+    {
+      ...appClientBoundary(root, config, backendInputs),
+      clientEnvKeys: ctx.entry.declaredPlatform.clientEnvKeys,
+      envKeys: ctx.entry.declaredPlatform.envKeys,
+    },
+    alias,
+  );
   let loaderSrc: string | undefined;
   const clientCssFiles: string[] = [];
   if (plan.needsLoader || clientIslands.length > 0 || plan.pageFiles.length > 0) {

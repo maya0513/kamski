@@ -3,7 +3,15 @@ import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { comparisonPath, isRecord } from "./shared.ts";
 
-export const GENERATED_MODULES = ["client", "content", "i18n", "images", "page-cache"] as const;
+export const GENERATED_MODULES = [
+  "client",
+  "content",
+  "env",
+  "i18n",
+  "images",
+  "page-cache",
+  "testing",
+] as const;
 
 const DECLARATION = '"#kamski/*": "./.kamski/*.ts"';
 

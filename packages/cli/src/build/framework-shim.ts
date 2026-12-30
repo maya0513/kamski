@@ -4,7 +4,7 @@ import { Component, Fragment, h, type ComponentChildren, type ComponentType } fr
 import { Slot } from "@kamski-js/frontend";
 import { assertHealthDeclaration, assertJobsDeclaration, assertLifecycle, assertPageCacheStoreDeclaration, assertPageInputDeclaration, attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, markdownParamsSchema, normalizePageCache as normalizePageCacheImpl, renderFeedXml, renderPageStream, resolvePageCacheStore, resolveSite as resolveSiteImpl, type DispatchHooks, type FeedOutput, type HealthDeclaration, type Lifecycle, type Middleware, type PageCacheStore } from "@kamski-js/frontend/internal";
 export { attachJobQueue, createPrefixedPageCacheStore, deepFreezePlain, resolvePageCacheStore };
-export async function renderPageResolved(node: ComponentChildren, options: { imageManifest?: unknown; islandInfo?: unknown } = {}): Promise<{ bodyHtml: string; islands: { id: number; name: string; props: string; src: string; trigger: string }[] }> {
+export async function renderPageResolved(node: ComponentChildren, options: { clientEnv?: unknown; imageManifest?: unknown; islandInfo?: unknown } = {}): Promise<{ bodyHtml: string; islands: { id: number; name: string; props: string; src: string; trigger: string }[] }> {
   const iterator = renderPageStream(node as never, options as never)[Symbol.asyncIterator]();
   let html = "";
   let islands: { id: number; name: string; props: string; src: string; trigger: string }[] = [];
@@ -118,8 +118,7 @@ function assertMeta(pattern: string, meta: unknown): void {
     };
     walk(meta.structuredData);
   }
-}
-`;
+} `;
 }
 function frameworkShimChunk1(): string {
   return `export function assertRouteModuleDeclarations(pattern: string, mod: RouteModule<never>): void {
@@ -301,13 +300,14 @@ export async function renderFeed(definition: FeedDefinition, context: { ctx: unk
   }
   return { path, xml: renderFeedXml(declaration, items as never) };
 }
-export interface ServerDeclaration { [key: string]: unknown; createCtx: (env: never, server?: { site: string | undefined }) => unknown }
-export function assertServerDeclaration(value: unknown): ServerDeclaration {
+export interface ServerDeclaration { [key: string]: unknown; createCtx: (platform: never) => unknown }
+export function assertServerDeclaration<Declaration>(value: Declaration): Declaration & ServerDeclaration {
   if (value === undefined) throw new Error("kamski server file must default-export the result of defineServer()");
   if (!isRecord(value)) throw new TypeError("kamski server file must default-export the result of defineServer()");
-  const known = ["createCtx", "hooks", "pageCacheStore", "health", "lifecycle", "jobs"];
+  const known = ["bindings", "createCtx", "env", "health", "hooks", "jobs", "lifecycle", "pageCacheStore"];
   for (const key of Object.keys(value)) if (!known.includes(key)) throw new Error(\`kamski server declaration has an unknown field "\${key}": known fields are \${known.join(", ")}\`);
   if (typeof value.createCtx !== "function") throw new TypeError("kamski server declaration must declare createCtx as a function");
+  for (const field of ["env", "bindings"]) { const declaration = value[field]; if (declaration !== undefined && (!isRecord(declaration) || !isRecord(declaration.shape) || Object.keys(declaration.shape).length === 0)) throw new TypeError(\`kamski server declaration \${field} must be a declaration with a non-empty shape\`); }
   if (value.hooks !== undefined) {
     if (!isRecord(value.hooks)) throw new TypeError("kamski server declaration hooks must be an object");
     for (const key of Object.keys(value.hooks)) {
@@ -320,7 +320,7 @@ export function assertServerDeclaration(value: unknown): ServerDeclaration {
   const lifecycle = value.lifecycle === undefined ? undefined : assertLifecycle(value.lifecycle);
   if (health !== undefined && lifecycle !== undefined && (health as { lifecycle?: unknown }).lifecycle !== lifecycle) throw new Error("kamski server declaration health and lifecycle must share one lifecycle: pass the same defineLifecycle() result to both");
   if (value.jobs !== undefined) assertJobsDeclaration(value.jobs, "kamski server declaration jobs");
-  return value as ServerDeclaration;
+  return value as Declaration & ServerDeclaration;
 }
 function patternsOverlap(a: string, b: string): boolean {
   const as = a.split("/").filter((s) => s !== ""), bs = b.split("/").filter((s) => s !== "");

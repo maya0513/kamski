@@ -22,7 +22,7 @@ function entryWith(
 }
 
 describe("serverEntrySource site wiring", () => {
-  it("passes the resolved site to createCtx as its second argument", () => {
+  it("passes the resolved site to createCtx through the platform", () => {
     const source = serverEntryWith({
       pages: [{ pattern: "/", file: "index.tsx" }],
       serverFile: "/app/kamski.server.ts",
@@ -33,7 +33,7 @@ describe("serverEntrySource site wiring", () => {
     expect(source).toContain(
       'const siteDeclaration = { site: "https://example.com", siteOverrideEnv: "SITE_URL" };',
     );
-    expect(source).toContain("{ site: resolveSite(siteDeclaration, workerEnv) },");
+    expect(source).toContain("site: resolveSite(siteDeclaration, source.env),");
   });
 
   it("declares an empty site declaration when no site is configured", () => {
@@ -47,5 +47,21 @@ describe("serverEntrySource site wiring", () => {
       site: "https://example.com",
     });
     expect(siteOnly).toContain('const siteDeclaration = { site: "https://example.com" };');
+  });
+});
+
+describe("serverEntrySource island triggers", () => {
+  it("exports each island trigger from its definition", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
+      islandFiles: ["Counter.tsx", "StaticNote.tsx"],
+    });
+    for (const expected of [
+      "  triggerToString,",
+      "export const islandTriggers: Record<string, string> = {",
+      '  "Counter": triggerToString(isl0.definition.trigger),',
+      '  "StaticNote": triggerToString(isl1.definition.trigger),',
+    ]) {
+      expect(source).toContain(expected);
+    }
   });
 });

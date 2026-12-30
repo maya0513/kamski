@@ -101,6 +101,7 @@ export async function writeServerEntry(args: {
 
 export interface RenderedRouteLike {
   alternates?: readonly { href?: string; locale: string; path?: string }[] | undefined;
+  clientEnv?: Record<string, unknown> | undefined;
   clientPage?: boolean | undefined;
   locale?: string | undefined;
   meta?: unknown;
@@ -171,6 +172,7 @@ export async function writeRenderedPages(args: {
     const html = renderDocument({
       alternates,
       ...(defaultAlternate === undefined ? {} : { defaultAlternateHref: defaultAlternate.href }),
+      clientEnv: route.clientEnv,
       clientPage: route.clientPage === true,
       lang: route.locale ?? args.config.lang,
       loaderSrc: args.loaderSrc,

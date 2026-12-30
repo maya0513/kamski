@@ -52,7 +52,9 @@ async function createDevContext(root: string, workDir: string): Promise<DevConte
     assetsDir: join(workDir, "internal", "dev-assets"),
     bundleFile: join(workDir, "internal", "server", "entry-server.js"),
     changedFiles: [],
+    clientEnvKeys: [],
     clients: new Set(),
+    envKeys: [],
     config: await loadAppConfig(root, "development").catch(() => resolveConfig({})),
     contentDirs: [],
     pageCacheGeneration: randomUUID(),
@@ -150,7 +152,11 @@ export async function startDevServer(
       () => [] as Plugin[],
     );
     const boundary = clientBoundaryOptions(
-      appClientBoundary(root, ctx.config, backendInputs),
+      {
+        ...appClientBoundary(root, ctx.config, backendInputs),
+        clientEnvKeys: ctx.clientEnvKeys,
+        envKeys: ctx.envKeys,
+      },
       alias,
     );
     ctx.vite = await createViteServer({

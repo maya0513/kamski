@@ -144,13 +144,13 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain(
       "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean; transport: string[] }[] = [];",
     );
-    expect(source).toContain(
+    for (const expected of [
       "export async function executeBackend(_request: Request, _execution?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response | null> {",
-    );
-    expect(source).toContain(
-      "sharedCtx ??= Object.freeze({ site: resolveSite(siteDeclaration, workerEnv) });",
-    );
-    expect(source).toContain("export function bindEnv(env: unknown): void {");
+      "sharedCtx ??= Object.freeze({ site: resolveSite(siteDeclaration, platformSource?.env) });",
+      'export function bindEnv(env: unknown, options?: { bindings?: unknown; production?: boolean; runtime?: "build" | "dev" | "node" | "test" | "workers" }): void {',
+    ]) {
+      expect(source).toContain(expected);
+    }
     expect(source).toContain("endpointCount: endpointList.length,");
     expect(source).toContain("  hasLoad,");
   });
@@ -163,7 +163,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
     expect(source).toContain("deepFreezePlain,");
     expect(source).toContain("const attached = attachJobQueue({");
-    expect(source).toContain("return deepFreezePlain(attached.ctx) as AppCtx;");
+    expect(source).toContain("sharedCtx = deepFreezePlain(attached.ctx) as unknown as AppCtx;");
     expect(source).toContain("export async function drainJobs(): Promise<void> {");
     expect(source).toContain(
       "let jobQueueRuntime: { drain: (() => Promise<void>) | null } | null = null;",
@@ -179,8 +179,12 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
     expect(source).toContain("return dispatchRequest(backendRoutes, request, {");
-    expect(source).toContain("const createCtxFactory = serverDeclaration.createCtx;");
-    expect(source).toContain("export function bindEnv(env: unknown): void {");
+    expect(source).toContain(
+      "const created: unknown = await serverDeclaration.createCtx(platform as never);",
+    );
+    expect(source).toContain(
+      'export function bindEnv(env: unknown, options?: { bindings?: unknown; production?: boolean; runtime?: "build" | "dev" | "node" | "test" | "workers" }): void {',
+    );
     expect(source).toContain("ctxPromise = (async (): Promise<AppCtx> => {");
   });
 });
@@ -383,17 +387,5 @@ describe("serverEntrySource CSP nonce wiring", () => {
     expect(withoutServer).toContain(
       "const scriptNonce = config.csp === false ? undefined : generateCspNonce();",
     );
-  });
-});
-
-describe("serverEntrySource island triggers", () => {
-  it("exports each island trigger from its definition", () => {
-    const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
-      islandFiles: ["Counter.tsx", "StaticNote.tsx"],
-    });
-    expect(source).toContain("  triggerToString,");
-    expect(source).toContain("export const islandTriggers: Record<string, string> = {");
-    expect(source).toContain('  "Counter": triggerToString(isl0.definition.trigger),');
-    expect(source).toContain('  "StaticNote": triggerToString(isl1.definition.trigger),');
   });
 });

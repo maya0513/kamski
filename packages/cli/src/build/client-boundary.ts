@@ -9,6 +9,8 @@ export { assertClientModule } from "./client-module-check.ts";
 
 export interface ClientBoundaryOptions {
   allowedPaths?: readonly string[] | undefined;
+  clientEnvKeys?: readonly string[] | undefined;
+  envKeys?: readonly string[] | undefined;
   contentFile: string;
   endpointsAbsDir: string;
   frameworkPaths?: readonly string[] | undefined;
@@ -87,7 +89,7 @@ function generatedReason(
   if (name === "content") {
     return "the generated content module embeds every collection entry: pass entries to islands through page props instead";
   }
-  if (name === "client" || name === "i18n" || name === "images") {
+  if (name === "client" || name === "env" || name === "i18n" || name === "images") {
     if (underOrEqual(comparisonPath(importer), generatedDir)) {
       return null;
     }
@@ -162,7 +164,7 @@ export function assertClientImport(args: {
   }
   if (clean.startsWith("#kamski/")) {
     const name = clean.slice("#kamski/".length);
-    if (name === "client" || name === "i18n" || name === "images") {
+    if (name === "client" || name === "env" || name === "i18n" || name === "images") {
       return;
     }
     if (name === "content") {
@@ -370,7 +372,13 @@ export function clientBoundaryPlugin(options: ClientBoundaryOptions): Plugin {
       return null;
     },
     async transform(code: string, id: string): Promise<null> {
-      await assertClientModule({ code, frameworkPaths: options.frameworkPaths, id });
+      await assertClientModule({
+        clientEnvKeys: options.clientEnvKeys,
+        code,
+        envKeys: options.envKeys,
+        frameworkPaths: options.frameworkPaths,
+        id,
+      });
       return null;
     },
   };

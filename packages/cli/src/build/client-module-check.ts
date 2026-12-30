@@ -1,58 +1,23 @@
-import { isNode, type AstNode } from "./ast-node.ts";
+import {
+  identifierName,
+  isNode,
+  literalString,
+  memberParts,
+  nodeOf,
+  propertyName,
+  unwrapChain,
+  type AstNode,
+} from "./ast-node.ts";
+import {
+  checkClientEnvKey,
+  collectEnvImports,
+  isClientEnvObject,
+  type ClientEnvCheckState,
+} from "./client-env-check.ts";
 import { parseModuleProgram } from "./parse-module.ts";
 import { comparisonPath } from "./shared.ts";
 
 const CODE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
-
-function nodeOf(value: unknown): AstNode | null {
-  return isNode(value) ? value : null;
-}
-
-function identifierName(node: AstNode | null): string | null {
-  return node?.type === "Identifier" ? (node.name as string) : null;
-}
-
-function literalString(node: AstNode | null): string | null {
-  if (node === null) {
-    return null;
-  }
-  if (node.type === "Literal" && typeof node.value === "string") {
-    return node.value;
-  }
-  if (node.type === "TemplateLiteral" && (node.expressions as unknown[]).length === 0) {
-    const quasi = (node.quasis as AstNode[])[0] as AstNode;
-    return (quasi.value as { cooked: string }).cooked;
-  }
-  return null;
-}
-
-function unwrapChain(node: AstNode | null): AstNode | null {
-  let current = node;
-  while (current?.type === "ChainExpression") {
-    current = nodeOf(current.expression);
-  }
-  return current;
-}
-
-function memberParts(node: AstNode): {
-  computed: boolean;
-  object: AstNode | null;
-  property: AstNode | null;
-} {
-  return {
-    computed: node.computed === true,
-    object: unwrapChain(nodeOf(node.object)),
-    property: nodeOf(node.property),
-  };
-}
-
-function propertyName(node: AstNode): string | null {
-  const { computed, property } = memberParts(node);
-  if (!computed) {
-    return identifierName(property) ?? "#private";
-  }
-  return literalString(property);
-}
 
 function isImportMeta(node: AstNode | null): boolean {
   return (
@@ -122,9 +87,7 @@ function patternEnvLabel(pattern: AstNode | null, init: AstNode | null): string 
   return null;
 }
 
-interface CheckState {
-  id: string;
-}
+type CheckState = ClientEnvCheckState;
 
 function failEnv(state: CheckState, label: string): never {
   throw new Error(
@@ -183,6 +146,9 @@ function visit(
     }
   }
   if (node.type === "MemberExpression") {
+    if (isClientEnvObject(state, memberParts(node).object)) {
+      checkClientEnvKey(state, propertyName(node));
+    }
     const label = envLabelForMember(node);
     if (label !== null) {
       failEnv(state, label);
@@ -194,6 +160,23 @@ function visit(
     }
   }
   if (node.type === "VariableDeclarator") {
+    const pattern = nodeOf(node.id);
+    if (pattern?.type === "ObjectPattern" && isClientEnvObject(state, nodeOf(node.init))) {
+      for (const entry of pattern.properties as unknown[]) {
+        const property = nodeOf(entry) as AstNode;
+        if (property.type === "RestElement") {
+          checkClientEnvKey(state, null);
+        } else {
+          const key = nodeOf(property.key);
+          checkClientEnvKey(
+            state,
+            property.computed === true
+              ? literalString(key)
+              : (identifierName(key) ?? literalString(key)),
+          );
+        }
+      }
+    }
     const label = patternEnvLabel(nodeOf(node.id), unwrapChain(nodeOf(node.init)));
     if (label !== null) {
       failEnv(state, label);
@@ -252,7 +235,9 @@ function visit(
 }
 
 export async function assertClientModule(args: {
+  clientEnvKeys?: readonly string[] | undefined;
   code: string;
+  envKeys?: readonly string[] | undefined;
   frameworkPaths?: readonly string[] | undefined;
   id: string;
 }): Promise<void> {
@@ -279,5 +264,18 @@ export async function assertClientModule(args: {
       { cause: error },
     );
   }
-  visit({ id }, program, null, null);
+  const imports = collectEnvImports(program);
+  visit(
+    {
+      accessorNames: imports.accessorNames,
+      clientEnvKeys: args.clientEnvKeys === undefined ? null : new Set(args.clientEnvKeys),
+      envKeys: new Set(args.envKeys),
+      hookNames: imports.hookNames,
+      id,
+      namespaceNames: imports.namespaceNames,
+    },
+    program,
+    null,
+    null,
+  );
 }

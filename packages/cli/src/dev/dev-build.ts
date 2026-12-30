@@ -142,7 +142,20 @@ async function buildDevState(ctx: DevContext, changedFiles: string[] | null): Pr
   ctx.assetsDir = join(workDir, "internal", "dev-assets");
   await rm(ctx.assetsDir, { force: true, recursive: true });
   await mkdir(ctx.assetsDir, { recursive: true });
-  const boundary = clientBoundaryOptions(appClientBoundary(ctx.root, config, backendInputs), alias);
+  const declaredPlatform = module.declaredPlatform as {
+    clientEnvKeys: string[];
+    envKeys: string[];
+  };
+  ctx.clientEnvKeys.splice(0, ctx.clientEnvKeys.length, ...declaredPlatform.clientEnvKeys);
+  ctx.envKeys.splice(0, ctx.envKeys.length, ...declaredPlatform.envKeys);
+  const boundary = clientBoundaryOptions(
+    {
+      ...appClientBoundary(ctx.root, config, backendInputs),
+      clientEnvKeys: ctx.clientEnvKeys,
+      envKeys: ctx.envKeys,
+    },
+    alias,
+  );
   const inputs: Record<string, string> = {};
   for (const file of clientIslands) {
     const entryPath = join(clientEntryDir, `island-${islandName(file)}.ts`);

@@ -111,7 +111,7 @@ describe("serverEntrySource generated text details", () => {
       pages: [{ pattern: "/", file: "index.tsx" }],
       serverFile: "/app/kamski.server.ts",
     });
-    expect(source).toContain("    envBound = true;");
+    expect(source).toContain("  platformSource = {");
   });
 
   it("does not import generateOpenApi when openapi is disabled", () => {

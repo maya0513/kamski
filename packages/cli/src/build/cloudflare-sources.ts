@@ -195,8 +195,14 @@ function cloudflareCron(expression: string): string {
   return fields.join(" ");
 }
 
+export interface DeclaredBinding {
+  kind: string;
+  name: string;
+}
+
 export function cloudflareWorkerDeclaration(args: {
   d1Bindings?: readonly string[] | undefined;
+  declaredBindings?: readonly DeclaredBinding[] | undefined;
   jobsQueue?: JobsQueueDeclaration | null | undefined;
   kvBindings?: readonly string[] | undefined;
   name: string;
@@ -205,6 +211,41 @@ export function cloudflareWorkerDeclaration(args: {
   schedules?: readonly string[] | undefined;
 }): CloudflareWorkerDeclaration {
   const jobsQueue = args.jobsQueue ?? null;
+  const configLists: Record<"d1" | "kv" | "queue" | "r2", readonly string[]> = {
+    d1: args.d1Bindings ?? [],
+    kv: args.kvBindings ?? [],
+    queue: args.queueBindings ?? [],
+    r2: args.r2Bindings ?? [],
+  };
+  const merged: Record<"d1" | "kv" | "queue" | "r2", string[]> = {
+    d1: [...(args.d1Bindings ?? [])],
+    kv: [...(args.kvBindings ?? [])],
+    queue: [...(args.queueBindings ?? [])],
+    r2: [...(args.r2Bindings ?? [])],
+  };
+  for (const declared of args.declaredBindings ?? []) {
+    const list =
+      declared.kind === "d1" ||
+      declared.kind === "kv" ||
+      declared.kind === "queue" ||
+      declared.kind === "r2"
+        ? merged[declared.kind]
+        : undefined;
+    if (list === undefined) {
+      throw new Error(
+        `kamski build: binding "${declared.name}" declares unknown kind "${declared.kind}" in defineServer bindings`,
+      );
+    }
+    const inConfig = Object.entries(configLists).find(([_kind, names]) =>
+      names.includes(declared.name),
+    );
+    if (inConfig !== undefined) {
+      throw new Error(
+        `kamski build: binding "${declared.name}" is declared in both defineServer bindings and kamski.config.ts cloudflare.${inConfig[0]}Bindings: declare it only in defineServer bindings`,
+      );
+    }
+    list.push(declared.name);
+  }
   if (jobsQueue !== null) {
     if (
       !Number.isInteger(jobsQueue.maxAttempts) ||
@@ -219,18 +260,13 @@ export function cloudflareWorkerDeclaration(args: {
         "kamski build: the dead letter queue is the jobs queue itself: declare a different dead letter queue",
       );
     }
-    if ((args.queueBindings ?? []).includes(jobsQueue.binding)) {
+    if (merged.queue.includes(jobsQueue.binding)) {
       throw new Error(
         `kamski build: queue binding "${jobsQueue.binding}" is declared twice: the jobs queue binding must not also be a producer-only queue binding`,
       );
     }
     if (jobsQueue.deadLetterBinding !== null) {
-      const colliding = [
-        ...(args.kvBindings ?? []),
-        ...(args.d1Bindings ?? []),
-        ...(args.r2Bindings ?? []),
-        ...(args.queueBindings ?? []),
-      ];
+      const colliding = [...merged.kv, ...merged.d1, ...merged.r2, ...merged.queue];
       if (colliding.includes(jobsQueue.deadLetterBinding)) {
         throw new Error(
           `kamski build: dead letter queue binding is declared twice: "${jobsQueue.deadLetterBinding}" is already bound`,
@@ -247,13 +283,13 @@ export function cloudflareWorkerDeclaration(args: {
     },
     compatibilityDate: "2025-01-01",
     crons: [...new Set((args.schedules ?? []).map((schedule) => cloudflareCron(schedule)))],
-    d1Bindings: [...(args.d1Bindings ?? [])],
+    d1Bindings: merged.d1,
     entrypoint: "worker.ts",
     jobsQueue,
-    kvBindings: [...(args.kvBindings ?? [])],
+    kvBindings: merged.kv,
     name: args.name,
-    queueBindings: [...(args.queueBindings ?? [])],
-    r2Bindings: [...(args.r2Bindings ?? [])],
+    queueBindings: merged.queue,
+    r2Bindings: merged.r2,
   };
 }
 

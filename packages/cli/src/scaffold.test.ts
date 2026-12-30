@@ -77,7 +77,9 @@ describe("scaffoldProject", () => {
     const endpoint = await readFile(join(parent, "my-app", "endpoints", "health.ts"), "utf8");
     expect(endpoint).toContain('path: "/api/health"');
     const server = await readFile(join(parent, "my-app", "kamski.server.ts"), "utf8");
-    expect(server).toContain("export function createCtx(_env: unknown, server?: ServerContext)");
+    expect(server).toContain(
+      "export function createCtx(platform: ServerPlatform<ResolvedEnv<typeof appEnv.shape>>)",
+    );
     const content = await readFile(join(parent, "my-app", "kamski.content.ts"), "utf8");
     expect(content).toContain("defineCollections({");
     expect(content).toContain('dir: "content/posts"');
@@ -251,8 +253,7 @@ describe("scaffoldProject template contents", () => {
       'import { defineEndpoint } from "@kamski-js/backend";\nimport { v } from "@kamski-js/validation";\n\nexport default defineEndpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
-      "/**\n * Runtime composition. The object createCtx returns is handed to endpoint\n * handlers and page load functions as the same ctx.\n *\n * createCtx also runs at build time, so keep it cheap and safe anywhere:\n * defer heavy work and secret access behind lazy values in the ctx.\n *\n * server.site is the base URL declared as site in kamski.config.ts, or the\n * value of the environment variable named by siteOverrideEnv when that is\n * declared and set. Pass it to absoluteSiteUrl for links that leave the app.\n */\n" +
-        'import { defineServer, type ServerContext } from "@kamski-js/frontend";\n\nexport interface AppCtx {\n  loadSecret: () => string;\n  site: string | undefined;\n}\n\nexport function createCtx(_env: unknown, server?: ServerContext): AppCtx {\n  return {\n    site: server?.site,\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters: set it in the environment");\n      }\n      return secret;\n    },\n  };\n}\n\nexport default defineServer<AppCtx>({ createCtx });\n',
+      'import { defineEnv, defineServer, envVar, type ResolvedEnv, type ServerPlatform } from "@kamski-js/frontend";\n\nconst appEnv = defineEnv({\n  APP_NAME: envVar.string({ default: "kamski", expose: "client" }),\n  APP_SECRET: envVar.secret({\n    developmentDefault: "development-secret-value-that-is-long-enough",\n    name: "APP_SECRET",\n  }),\n});\n\nexport interface AppCtx {\n  env: ResolvedEnv<typeof appEnv.shape>;\n  site: string | undefined;\n}\n\nexport function createCtx(platform: ServerPlatform<ResolvedEnv<typeof appEnv.shape>>): Omit<AppCtx, "env"> {\n  return { site: platform.site };\n}\n\nexport default defineServer<AppCtx, typeof appEnv.shape>({ createCtx, env: appEnv });\n',
     );
   });
 });

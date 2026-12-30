@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildRouteManifest, type ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
+import { buildRouteManifest } from "@kamski-js/frontend/internal";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import {
   assertIslandDefaultExports,
@@ -24,6 +24,8 @@ import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { generateI18nModule } from "./i18n-messages.ts";
 import { generateImages } from "./image-generation.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";
+import { writeEnvModule } from "./env-module.ts";
+import { writeTestingModule } from "./testing-module.ts";
 import { loadAppConfig } from "./prepare-build.ts";
 import { runPreparePlugins } from "./prepare-plugins.ts";
 import { bundleWithVite, buildServerBundles, makeBuildBundle } from "./server-bundle.ts";
@@ -32,23 +34,11 @@ import { loadVitePlugins } from "./vite-plugins.ts";
 import { prepareWorkersVariants } from "./workers-variants.ts";
 import { prepareWorkDir } from "../server/cloudflare-files.ts";
 import { buildOutputs } from "./build-output-phase.ts";
+import type { ServerEntryLike } from "./build-context.ts";
+
+export type { ServerEntryLike } from "./build-context.ts";
 
 export type { BuildResult } from "./build-helpers.ts";
-
-export interface ServerEntryLike {
-  endpointList: BuildResult["endpoints"];
-  health: { livenessPath: string; readinessPath: string } | null;
-  islandTriggers: Record<string, string>;
-  layoutDeclarations: Record<string, boolean>;
-  jobs: unknown;
-  openApiDocument: Record<string, unknown> | null;
-  pageDeclarations: Record<
-    string,
-    { navigation?: string; render: string; sitemap?: boolean | readonly string[] }
-  >;
-  renderAll(config: ResolvedKamskiConfig): Promise<Record<string, unknown>[]>;
-  renderFeeds(config: ResolvedKamskiConfig): Promise<{ path: string; xml: string }[]>;
-}
 
 const islandName = (file: string): string =>
   (file.split("/").at(-1) as string).replace(/\.(?:tsx|ts|jsx|js)$/u, "");
@@ -62,9 +52,15 @@ async function prepareBuild(root: string) {
   await mkdir(workDir, { recursive: true });
   const stash = await prepareWorkDir(workDir);
   await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource());
+  await writeEnvModule({ root, serverFile: config.serverFile, workDir });
   assertGeneratedImportsDeclared(root);
   const entries = frameworkEntries(frameworkDir());
   const backendInputs = await collectBackendInputs(root, config);
+  await writeTestingModule({
+    hasClient: backendInputs.endpointsFiles.length > 0,
+    root,
+    workDir,
+  });
   const alias = frameworkAlias(entries, backendInputs.backend);
   const vitePlugins = await loadVitePlugins({ alias, config, root, workDir });
   await runPreparePlugins({ alias, changedFiles: null, config, root, workDir });

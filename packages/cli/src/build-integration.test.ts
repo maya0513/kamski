@@ -151,7 +151,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     expect(clientModule).toContain("createApiClient<EndpointMap>");
   }, 60_000);
 
-  it("serves endpoints and runtime load pages through the worker adapter, with env passed to createCtx on the first bind only", async () => {
+  it("serves endpoints and runtime load pages through the worker adapter, with declared env resolved on the first bind only", async () => {
     const app = await copyFixture("mini-full");
     await buildApp(app);
     const config = await loadAppConfig(app);
@@ -308,7 +308,7 @@ describe("buildApp site declaration", () => {
     await writeFile(
       join(app, "kamski.server.ts"),
       [
-        'import { defineServer, type ServerContext } from "@kamski-js/frontend";',
+        'import { defineServer, type ServerPlatform } from "@kamski-js/frontend";',
         "",
         "export interface AppCtx {",
         "  greeting: string;",
@@ -316,9 +316,9 @@ describe("buildApp site declaration", () => {
         "  users: Map<string, { id: string; name: string }>;",
         "}",
         "",
-        "export function createCtx(_env: unknown, server?: ServerContext): AppCtx {",
+        "export function createCtx(platform: ServerPlatform): AppCtx {",
         "  return {",
-        '    greeting: server?.site ?? "no site",',
+        '    greeting: platform.site ?? "no site",',
         '    token: "mini-token",',
         '    users: new Map([["7", { id: "7", name: "Ada" }]]),',
         "  };",

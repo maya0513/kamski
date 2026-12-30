@@ -115,7 +115,12 @@ export async function restoreCloudflareState(workDir: string, stash: string | nu
 export interface CloudflareOutputArgs {
   assetsSourceDir?: string | undefined;
   config: ResolvedKamskiConfig;
-  entry?: { jobs?: unknown } | undefined;
+  entry?:
+    | {
+        declaredPlatform?: { bindings: { kind: string; name: string }[] } | undefined;
+        jobs?: unknown;
+      }
+    | undefined;
   entryImport?: string | undefined;
   feedPaths?: readonly string[] | undefined;
   hasError: boolean;
@@ -131,7 +136,9 @@ export interface CloudflareOutputArgs {
   workersDir?: string | undefined;
 }
 
-async function jobsFromWorkersBundle(workersDir: string): Promise<unknown> {
+async function jobsFromWorkersBundle(
+  workersDir: string,
+): Promise<{ declaredBindings: { kind: string; name: string }[]; jobs: unknown }> {
   const file = join(workersDir, "entry-server.workers.js");
   const fallback = join(workersDir, "entry-server.js");
   const target = existsSync(file) ? file : fallback;
@@ -139,9 +146,10 @@ async function jobsFromWorkersBundle(workersDir: string): Promise<unknown> {
     const mod = (await import(
       `${pathToFileURL(target).href}?t=${Date.now()}-${Math.random()}`
     )) as {
+      declaredPlatform?: { bindings: { kind: string; name: string }[] };
       jobs?: unknown;
     };
-    return mod.jobs ?? null;
+    return { declaredBindings: mod.declaredPlatform?.bindings ?? [], jobs: mod.jobs ?? null };
   } catch (error) {
     throw new Error(
       `cannot read the job schedules from the workers server bundle: ${errorMessage(error)}`,
@@ -155,10 +163,13 @@ export async function writeCloudflareOutput(
 ): Promise<{ notes: string[] }> {
   const dir = join(args.workDir, "internal", "cloudflare");
   await mkdir(dir, { recursive: true });
-  const jobs =
-    args.workersDir === undefined
-      ? (args.jobs ?? args.entry?.jobs ?? null)
-      : await jobsFromWorkersBundle(args.workersDir);
+  const fromBundle =
+    args.workersDir === undefined ? null : await jobsFromWorkersBundle(args.workersDir);
+  const jobs = fromBundle === null ? (args.jobs ?? args.entry?.jobs ?? null) : fromBundle.jobs;
+  const declaredBindings =
+    fromBundle === null
+      ? (args.entry?.declaredPlatform?.bindings ?? [])
+      : fromBundle.declaredBindings;
   const fonts = await readOgImageFonts(args.root, args.config);
   const worker = workerEntrySource({
     config: args.config,
@@ -191,6 +202,7 @@ export async function writeCloudflareOutput(
   const name = workerNameFor(args.root);
   const declaration = cloudflareWorkerDeclaration({
     d1Bindings: args.config.cloudflare?.d1Bindings,
+    declaredBindings,
     jobsQueue: jobsQueueDeclarationOf(jobs),
     kvBindings: args.config.cloudflare?.kvBindings,
     name,

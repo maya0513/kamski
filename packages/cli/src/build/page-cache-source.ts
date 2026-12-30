@@ -27,8 +27,8 @@ export function pageCacheSource(args: {
   }
   const bind =
     args.dev === true
-      ? "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));"
-      : "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));";
+      ? "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, ensurePlatform()), devPageCachePrefix));"
+      : "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, ensurePlatform()));";
   return [
     "const pageCacheStoreDeclaration: unknown = serverDeclaration.pageCacheStore;",
     ...(args.dev === true
