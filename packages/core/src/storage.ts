@@ -68,8 +68,8 @@ export function defineDeferredObjectStore<Env = unknown>(
     put: async (key, body, putOptions) => deferred.get().put(key, body, putOptions),
   };
   return {
-    bind(env: Env): void {
-      deferred.bind(env);
+    bind(env: Env, bindOptions?: { production?: boolean }): void {
+      deferred.bind(env, bindOptions);
     },
     store,
   };

@@ -95,19 +95,12 @@ describe("secrets and deferred values", () => {
     expect(unboundLazy.get()).toBeUndefined();
   });
 
-  it("rejects a bind that arrives after get initialized without an environment", () => {
+  it("rebinds after get initialized without an environment", () => {
     const deferred = defineDeferred((env) => env);
     expect(deferred.get()).toBeUndefined();
     deferred.bind(undefined);
-    expect(() => {
-      deferred.bind({ bound: true });
-    }).toThrow(
-      "bind(env) arrived after get() had already initialized the value without an environment",
-    );
-    expect(() => {
-      deferred.bind({ bound: true });
-    }).toThrow("call bind(env) before the first get()");
-    expect(deferred.get()).toBeUndefined();
+    deferred.bind({ bound: true });
+    expect(deferred.get()).toEqual({ bound: true });
   });
 
   it("accepts rebinding the same environment and rejects a different one", () => {
@@ -122,13 +115,14 @@ describe("secrets and deferred values", () => {
     expect(deferred.get()).toBe(env);
     deferred.bind(env);
     expect(calls).toBe(1);
+    deferred.bind({ bound: true });
     expect(() => {
-      deferred.bind({ bound: true });
+      deferred.bind({ bound: false });
     }).toThrow(
       "received a different environment object than the one the value was initialized with",
     );
     expect(() => {
-      deferred.bind({ bound: true });
+      deferred.bind({ bound: false });
     }).toThrow("pass the same env object to every bind call");
     expect(deferred.get()).toBe(env);
   });

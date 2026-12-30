@@ -212,8 +212,8 @@ export function defineDeferredJobDedupeStore<Env = unknown>(
     release: async (key, id) => deferred.get().release(key, id),
   };
   return {
-    bind(env: Env): void {
-      deferred.bind(env);
+    bind(env: Env, bindOptions?: { production?: boolean }): void {
+      deferred.bind(env, bindOptions);
     },
     store,
   };

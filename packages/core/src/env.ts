@@ -104,6 +104,24 @@ export function resolvePreviousSecrets(
   return [lookup.value];
 }
 
+function sameEnvValues(left: unknown, right: unknown): boolean {
+  if (left === right) {
+    return true;
+  }
+  if (typeof left !== "object" || left === null || typeof right !== "object" || right === null) {
+    return false;
+  }
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  return (
+    leftKeys.length === rightKeys.length &&
+    leftKeys.every(
+      (key) =>
+        Object.hasOwn(right, key) && Object.is(Reflect.get(left, key), Reflect.get(right, key)),
+    )
+  );
+}
+
 export interface BindableDeferred<Env = unknown> {
   bind(env: Env, options?: EnvResolveOptions): void;
 }
@@ -135,15 +153,16 @@ export function defineDeferred<Value, Env = unknown>(
         initialize(env, { production });
         return;
       }
-      if (state.boundEnv === undefined) {
-        throw new Error(
-          "bind(env) arrived after get() had already initialized the value without an environment: call bind(env) before the first get()",
-        );
-      }
-      if (state.boundEnv !== env || state.production !== production) {
+      if (state.production && production && !sameEnvValues(state.boundEnv, env)) {
         throw new Error(
           "bind(env) received a different environment object than the one the value was initialized with: pass the same env object to every bind call",
         );
+      }
+      if (state.production && !production) {
+        return;
+      }
+      if (state.production !== production || !sameEnvValues(state.boundEnv, env)) {
+        initialize(env, { production });
       }
     },
     get(): Value {

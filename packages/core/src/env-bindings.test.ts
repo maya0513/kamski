@@ -14,6 +14,7 @@ import {
   resolveEnv,
   type ClientEnv,
 } from "./env-declaration.ts";
+import { defineDeferred } from "./env.ts";
 
 const DEV_SECRET = "development-secret-value-that-is-long-enough";
 
@@ -95,6 +96,7 @@ describe("bindings declaration", () => {
   });
 
   it("summarizes the declared bindings in declaration order", () => {
+    expect(bindingSummary(undefined)).toEqual([]);
     expect(bindingSummary(declaration)).toEqual([
       { kind: "kv", name: "CACHE" },
       { kind: "d1", name: "DB" },
@@ -155,5 +157,38 @@ describe("bindings declaration", () => {
         DB: { kind: "sql", [Symbol.for("kamski.bindingSpec")]: true } as never,
       }),
     ).toThrow("binding DB must be declared with binding.*");
+  });
+});
+
+describe("deferred binding identity", () => {
+  it("accepts a second bind carrying the same declared values", () => {
+    const deferred = defineDeferred((env) => env);
+    deferred.bind({ SESSION_SECRET: "value" }, { production: false });
+    deferred.bind({ SESSION_SECRET: "value" }, { production: false });
+    deferred.bind({ SESSION_SECRET: "other" }, { production: false });
+    expect(deferred.get()).toEqual({ SESSION_SECRET: "other" });
+    deferred.bind({ SESSION_SECRET: "value" }, { production: true });
+    expect(deferred.get()).toEqual({ SESSION_SECRET: "value" });
+    deferred.bind({ SESSION_SECRET: "other" }, { production: false });
+    expect(deferred.get()).toEqual({ SESSION_SECRET: "value" });
+    expect(() => {
+      deferred.bind({ SESSION_SECRET: "other" }, { production: true });
+    }).toThrow("different environment object");
+  });
+
+  it("rejects a differently keyed production environment", () => {
+    const keyed = defineDeferred((env) => env);
+    keyed.bind({ A: "1" }, { production: true });
+    expect(() => {
+      keyed.bind({ B: "1" }, { production: true });
+    }).toThrow("different environment object");
+    expect(() => {
+      keyed.bind(null, { production: true });
+    }).toThrow("different environment object");
+    const scalar = defineDeferred((env) => env);
+    scalar.bind("bound", { production: true });
+    expect(() => {
+      scalar.bind("other", { production: true });
+    }).toThrow("different environment object");
   });
 });

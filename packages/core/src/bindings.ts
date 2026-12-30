@@ -224,8 +224,11 @@ export function defineBindings<Shape extends BindingShape>(
 }
 
 export function bindingSummary<Shape extends BindingShape>(
-  declaration: BindingsDeclaration<Shape>,
+  declaration: BindingsDeclaration<Shape> | undefined,
 ): BindingSummaryEntry[] {
+  if (declaration === undefined) {
+    return [];
+  }
   return Object.entries(declaration.shape).map(([name, spec]) => ({ kind: spec.kind, name }));
 }
 
