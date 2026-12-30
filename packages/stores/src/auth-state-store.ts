@@ -55,7 +55,7 @@ export function createMemoryAuthStateStore<T>(
 }
 
 export interface DeferredAuthStateStore<T> {
-  bind(env: unknown): void;
+  bind(env: unknown, options?: { production?: boolean }): void;
   store: AuthStateStore<T>;
 }
 
@@ -70,8 +70,8 @@ export function defineDeferredAuthStateStore<T>(
     return resolved;
   });
   return {
-    bind: (env): void => {
-      deferred.bind(env);
+    bind: (env, bindOptions): void => {
+      deferred.bind(env, bindOptions);
     },
     store: {
       put: async (id, value, ttlSeconds) => deferred.get().put(id, value, ttlSeconds),

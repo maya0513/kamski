@@ -24,7 +24,7 @@ import {
 import type { SessionVersionOptions } from "./session-version.ts";
 
 export interface DeferredSessionStore<Data, Env = unknown> {
-  bind(env: Env): void;
+  bind(env: Env, options?: { production?: boolean }): void;
   store: SessionStore<Data>;
 }
 
@@ -54,8 +54,8 @@ export function defineDeferredSessionStore<Data, Env = unknown>(
     },
   };
   return {
-    bind: (env: Env): void => {
-      deferred.bind(env);
+    bind: (env: Env, bindOptions?: { production?: boolean }): void => {
+      deferred.bind(env, bindOptions);
     },
     store,
   };
@@ -70,7 +70,7 @@ export type DeferredSessionManagerOptions<Data, Ctx = unknown, Env = unknown> = 
 };
 
 export interface DeferredSessionManager<Data, Ctx = unknown, Versioned extends boolean = false> {
-  bind(env: unknown): void;
+  bind(env: unknown, options?: { production?: boolean }): void;
   sessions: SessionManager<Data, Ctx, Versioned>;
 }
 
@@ -87,11 +87,11 @@ export function defineDeferredSessionManager<Data, Ctx = unknown, Env = unknown>
 ): DeferredSessionManager<Data, Ctx, boolean> {
   const names = resolveCookieNames(options),
     owner = Symbol("deferred session manager"),
-    deferred = defineDeferred<SessionManager<Data, Ctx, boolean>, Env>((env) =>
+    deferred = defineDeferred<SessionManager<Data, Ctx, boolean>, Env>((env, resolveOptions) =>
       createSessionManager<Data, Ctx>({
         ...options,
-        previousSecrets: resolvePreviousSecrets(options.secret, env),
-        secret: resolveSecret(options.secret, env),
+        previousSecrets: resolvePreviousSecrets(options.secret, env, resolveOptions),
+        secret: resolveSecret(options.secret, env, resolveOptions),
         store: typeof options.store === "function" ? options.store(env) : options.store,
       } as never),
     ),
@@ -148,8 +148,8 @@ export function defineDeferredSessionManager<Data, Ctx = unknown, Env = unknown>
     updateSession: async (id, data) => get().updateSession(id, data),
   };
   return {
-    bind: (env: unknown): void => {
-      deferred.bind(env as Env);
+    bind: (env: unknown, bindOptions?: { production?: boolean }): void => {
+      deferred.bind(env as Env, bindOptions);
     },
     sessions,
   };

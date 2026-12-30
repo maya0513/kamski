@@ -3,7 +3,7 @@ import { assertResolvedStoreScope, declaredStoreScope } from "@kamski-js/core/in
 import type { MailOutboxStore } from "./mail-outbox-store.ts";
 
 export interface DeferredMailOutboxStore {
-  bind(env: unknown): void;
+  bind(env: unknown, options?: { production?: boolean }): void;
   store: MailOutboxStore;
 }
 
@@ -32,8 +32,8 @@ export function defineDeferredMailOutboxStore(
     return resolved;
   });
   return {
-    bind: (env): void => {
-      deferred.bind(env);
+    bind: (env, bindOptions): void => {
+      deferred.bind(env, bindOptions);
     },
     store: {
       atomicity,

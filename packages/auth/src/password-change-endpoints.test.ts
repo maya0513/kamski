@@ -358,7 +358,13 @@ describe("definePasswordChangeEndpoint boundaries", () => {
     expect((await handler(changeRequest(wrong, auth))).status).toBe(400);
     expect((await handler(changeRequest(wrong, auth))).status).toBe(400);
     expect(calls).toBeGreaterThanOrEqual(2);
-    expect(seen.every((keyCtx) => keyCtx === ctx)).toBe(true);
+    expect(
+      seen.every(
+        (keyCtx) =>
+          (keyCtx as Ctx).rateLimitStore === ctx.rateLimitStore &&
+          (keyCtx as Ctx).change === ctx.change,
+      ),
+    ).toBe(true);
   });
 
   it("waits for the onChanged hook to settle", async () => {

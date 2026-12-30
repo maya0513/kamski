@@ -211,10 +211,10 @@ describe("r2 object store", () => {
   it("reads the bucket from a declared binding", () => {
     const bucket = fakeR2();
     expect(r2Binding({ PHOTOS: bucket }, "PHOTOS")).toBe(bucket);
-    expect(() => r2Binding({}, "PHOTOS")).toThrow("declare cloudflare.r2Bindings");
-    expect(() => r2Binding(null, "PHOTOS")).toThrow("declare cloudflare.r2Bindings");
+    expect(() => r2Binding({}, "PHOTOS")).toThrow("declare it in defineServer bindings");
+    expect(() => r2Binding(null, "PHOTOS")).toThrow("declare it in defineServer bindings");
     expect(() => r2Binding({ PHOTOS: { put: () => {} } }, "PHOTOS")).toThrow(
-      "declare cloudflare.r2Bindings",
+      "declare it in defineServer bindings",
     );
   });
 });

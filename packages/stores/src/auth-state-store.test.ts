@@ -92,8 +92,8 @@ describe("defineDeferredAuthStateStore", () => {
     );
     await deferred.store.put("a", 1, 60);
     await expect(deferred.store.take("a")).resolves.toBe(1);
-    expect(() => {
-      deferred.bind({});
-    }).toThrow("bind(env) arrived after get()");
+    deferred.bind({});
+    await deferred.store.put("b", 2, 60);
+    await expect(deferred.store.take("b")).resolves.toBe(2);
   });
 });

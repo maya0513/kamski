@@ -78,7 +78,7 @@ export function createMemoryRateLimitStore(options: { maxEntries?: number } = {}
 }
 
 export interface DeferredRateLimitStore {
-  bind(env: unknown): void;
+  bind(env: unknown, options?: { production?: boolean }): void;
   store: RateLimitStore;
 }
 
@@ -93,8 +93,8 @@ export function defineDeferredRateLimitStore(
     return resolved;
   });
   return {
-    bind: (env): void => {
-      deferred.bind(env);
+    bind: (env, bindOptions): void => {
+      deferred.bind(env, bindOptions);
     },
     store: {
       consume: async (key, consumeOptions) => deferred.get().consume(key, consumeOptions),

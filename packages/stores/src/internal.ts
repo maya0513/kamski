@@ -5,6 +5,7 @@ export {
   resolvePageCacheStore,
 } from "./page-cache-declaration.ts";
 export {
+  createMemoryPageCacheStore,
   createPageCache,
   decodeCachedPageRow,
   MAX_PAGE_CACHE_BYTES,
