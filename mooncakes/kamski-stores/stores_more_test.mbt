@@ -167,3 +167,68 @@ async test "job dedupe claim sees the winner record" {
   assert_true(dedupe.release("welcome:u1", "claim-1").unwrap())
   assert_eq(dedupe.get("welcome:u1", 1000L).unwrap(), None)
 }
+
+///|
+async test "rate limit decisions at the window boundary" {
+  let memory = must_store()
+  let limits : &RateLimitStore = memory
+  let window = 60000L
+  let unknown = limits.peek("unknown", 3, window, 0L).unwrap()
+  assert_true(unknown.allowed)
+  assert_eq(unknown.remaining, 3)
+  assert_eq(unknown.retry_after_ms, 0L)
+  let first = limits.consume("k", 3, window, 0L).unwrap()
+  assert_true(first.allowed)
+  assert_eq(first.remaining, 2)
+  assert_eq(first.retry_after_ms, 0L)
+  let peeked = limits.peek("k", 3, window, 1000L).unwrap()
+  assert_eq(peeked.remaining, 2)
+  assert_eq(peeked.retry_after_ms, 0L)
+  let single = limits.consume("single", 1, window, 0L).unwrap()
+  assert_eq(single.remaining, 0)
+  let denied = limits.consume("single", 1, window, 1000L).unwrap()
+  assert_false(denied.allowed)
+  assert_eq(denied.remaining, 0)
+  assert_eq(denied.retry_after_ms, 59000L)
+  let at_boundary = limits.consume("single", 1, window, 60000L).unwrap()
+  assert_true(at_boundary.allowed)
+  assert_true(limits.record("mixed", window, 0L) is Ok(_))
+  assert_true(limits.record("mixed", window, 50000L) is Ok(_))
+  assert_true(limits.record("mixed", window, 1000L) is Ok(_))
+  let mixed = limits.peek("mixed", 2, window, 61000L).unwrap()
+  assert_true(mixed.allowed)
+  assert_eq(mixed.remaining, 1)
+}
+
+///|
+async test "auth state put replaces and delete removes only its key" {
+  let memory = must_store()
+  let states : &AuthStateStore = memory
+  assert_true(
+    states.put("a", @json.Json::string("first"), 60000L, 0L) is Ok(_),
+  )
+  assert_true(
+    states.put("b", @json.Json::string("other"), 60000L, 0L) is Ok(_),
+  )
+  assert_true(
+    states.put("a", @json.Json::string("second"), 60000L, 0L) is Ok(_),
+  )
+  assert_eq(
+    states.take("b", 1000L).unwrap(),
+    Some(@json.Json::string("other")),
+  )
+  assert_true(states.delete("b") is Ok(_))
+  assert_eq(
+    states.take("a", 1000L).unwrap(),
+    Some(@json.Json::string("second")),
+  )
+  assert_eq(states.take("b", 1000L).unwrap(), None)
+  assert_true(
+    states.put("c", @json.Json::string("kept"), 60000L, 0L) is Ok(_),
+  )
+  assert_true(states.delete("missing") is Ok(_))
+  assert_eq(
+    states.take("c", 1000L).unwrap(),
+    Some(@json.Json::string("kept")),
+  )
+}

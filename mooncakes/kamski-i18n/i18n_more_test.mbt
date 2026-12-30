@@ -159,3 +159,110 @@ test "simple format is not read as ICU, accessors generate typed code" {
     None,
   )
 }
+
+///|
+test "builtin number, plural, date, and time boundaries" {
+  let messages = [
+    ("decimal", "{value, number, decimal}"),
+    ("rank", "{value, selectordinal, one {one} two {two} few {few} other {other}}"),
+    ("items", "{value, plural, one {one} other {other}}"),
+    ("day", "{value, date, short}"),
+    ("clock", "{value, time, short}"),
+    ("clock_seconds", "{value, time, medium}"),
+  ]
+  let built = must(
+    catalog(
+      default_locale="en",
+      dictionaries=[("en", messages), ("ja", messages)],
+    ),
+  )
+  let render = fn(locale, key, value) {
+    must(built.format_message(locale, key, args=[("value", num(value))]))
+  }
+  assert_eq(render("en", "decimal", 0.0), "0")
+  assert_eq(render("en", "decimal", 1.5), "1.5")
+  assert_eq(render("en", "decimal", -1234.5), "-1,234.5")
+  assert_eq(render("en", "decimal", 1234567.0), "1,234,567")
+  assert_eq(render("en", "items", 1.0), "one")
+  assert_eq(render("en", "items", 2.0), "other")
+  assert_eq(render("ja", "items", 1.0), "other")
+  for (value, expected) in [
+    (1.0, "one"),
+    (2.0, "two"),
+    (3.0, "few"),
+    (4.0, "other"),
+    (11.0, "other"),
+    (12.0, "other"),
+    (13.0, "other"),
+    (21.0, "one"),
+    (22.0, "two"),
+    (23.0, "few"),
+    (111.0, "other"),
+    (121.0, "one"),
+    (1.5, "other"),
+    (-1.0, "other"),
+  ] {
+    assert_eq(render("en", "rank", value), expected)
+  }
+  let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  let mut year = 2023
+  let mut month = 1
+  let mut day = 1
+  let base = 1672531200000.0
+  for offset in 0..<1100 {
+    let ms = base + offset.to_double() * 86400000.0
+    assert_eq(render("en", "day", ms), "\{month}/\{day}/\{year}")
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    let limit = if month == 2 && leap { 29 } else { month_days[month - 1] }
+    day += 1
+    if day > limit {
+      day = 1
+      month += 1
+      if month > 12 {
+        month = 1
+        year += 1
+      }
+    }
+  }
+  let october_tenth = base + 282.0 * 86400000.0
+  assert_eq(render("ja", "day", october_tenth), "2023/10/10")
+  assert_eq(render("en", "clock", base), "12:00 AM")
+  assert_eq(render("en", "clock", base + 11.0 * 3600000.0), "11:00 AM")
+  assert_eq(render("en", "clock", base + 12.0 * 3600000.0), "12:00 PM")
+  assert_eq(render("en", "clock", base + 13.0 * 3600000.0), "1:00 PM")
+  assert_eq(
+    render("ja", "clock_seconds", base + 10.0 * 3600000.0 + 610000.0),
+    "10:10:10",
+  )
+  let french = must(
+    formatter(
+      locales=["fr"],
+      number=fn(_, value, _) { Ok("\{value}") },
+      date=fn(_, _, _) { Ok("date") },
+      time=fn(_, _, _) { Ok("heure") },
+      plural_category=fn(_, _, _) { "other" },
+    ),
+  )
+  assert_true(
+    catalog(
+      default_locale="en",
+      dictionaries=[("en", [("a", "A")]), ("fr-CA", [("a", "Un")])],
+      formatters=[french],
+    ) is Ok(_),
+  )
+}
+
+///|
+test "accept-language q parsing and stable q order" {
+  assert_eq(parse_accept_language("ja;q=1").length(), 1)
+  assert_eq(parse_accept_language("ja;q=1")[0].quality, 1.0)
+  assert_eq(parse_accept_language("ja;q=0")[0].quality, 0.0)
+  assert_eq(parse_accept_language("ja;q=2").length(), 0)
+  assert_eq(parse_accept_language("ja;q=-0.5").length(), 0)
+  assert_eq(parse_accept_language("ja;q=abc").length(), 0)
+  assert_eq(parse_accept_language("ja;").length(), 0)
+  let built = sample_catalog()
+  assert_eq(built.negotiate(Some("en;q=0.8,ja;q=0.9")).to_string(), "ja")
+  assert_eq(built.negotiate(Some("ja;q=0.5,en;q=0.5")).to_string(), "ja")
+  assert_eq(built.negotiate(Some("en;q=0.5,ja;q=0.5")).to_string(), "en")
+}

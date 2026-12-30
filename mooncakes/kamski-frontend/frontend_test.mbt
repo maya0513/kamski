@@ -306,3 +306,91 @@ test "FV-07 head merge is later-wins with og:title synthesis" {
   let resolved = must(merge_heads([relative], site=Some(site)))
   assert_eq(resolved.canonical, Some("https://example.com/about"))
 }
+
+///|
+test "serializer bigint, date, tag, and depth boundaries" {
+  for text in ["0", "1", "-1", "12345678901234567890"] {
+    assert_eq(
+      must(decode_value(must(encode_value(Value::VBigInt(text))))),
+      Value::VBigInt(text),
+    )
+  }
+  for text in ["", "-", "01", "-01", "1a", "a1", "+1", "1.0"] {
+    assert_true(encode_value(Value::VBigInt(text)) is Err(_))
+  }
+  for text in [
+    "2026-12-28T10:30:00Z",
+    "2026-12-28T10:30:00+09:00",
+    "2026-12-28T10:30:00-05:00",
+  ] {
+    assert_eq(
+      must(decode_value(must(encode_value(Value::VDate(text))))),
+      Value::VDate(text),
+    )
+  }
+  for text in [
+    "2026-13-28T10:30:00Z",
+    "2026-12-28 10:30:00Z",
+    "2026-12-28T10:30:00",
+    "2026-12-28T10:30:0Z",
+    "2026-12-28T10:30:00*09:00",
+    "2026-12-28T10:30:00+0900",
+  ] {
+    assert_true(encode_value(Value::VDate(text)) is Err(_))
+  }
+  assert_eq(
+    must(decode_value("{\"$kamski\":\"date\",\"value\":\"2026-12-28\"}")),
+    Value::VDate("2026-12-28"),
+  )
+  assert_eq(
+    must(decode_value("{\"$kamski\":\"bigint\",\"value\":\"-42\"}")),
+    Value::VBigInt("-42"),
+  )
+  assert_true(
+    encode_value(Value::VArray([Value::VDate("2026-12-28")])) is Err(_),
+  )
+  assert_true(
+    encode_value(Value::VObject([("d", Value::VBigInt("42"))])) is Err(_),
+  )
+  assert_true(
+    decode_value("[{\"$kamski\":\"date\",\"value\":\"2026-12-28\"}]") is Err(_),
+  )
+  assert_true(
+    decode_value("{\"d\":{\"$kamski\":\"bigint\",\"value\":\"42\"}}") is Err(_),
+  )
+  assert_eq(
+    must(
+      decode_value(
+        "{\"$kamski\":\"date\",\"value\":\"2026-12-28\",\"extra\":1}",
+      ),
+    ),
+    Value::VObject([
+      ("$kamski", Value::VString("date")),
+      ("value", Value::VString("2026-12-28")),
+      ("extra", Value::VNumber(1)),
+    ]),
+  )
+  assert_eq(value_from_json(@json.Json::boolean(true)), Value::VBool(true))
+  assert_eq(value_from_json(@json.Json::boolean(false)), Value::VBool(false))
+  assert_eq(must(decode_value("true")), Value::VBool(true))
+  assert_eq(must(decode_value("false")), Value::VBool(false))
+  fn nest_object(depth : Int32) -> Value {
+    if depth == 0 {
+      Value::VNull
+    } else {
+      Value::VObject([("a", nest_object(depth - 1))])
+    }
+  }
+  assert_true(encode_value(nest_object(serializer_max_depth())) is Ok(_))
+  assert_true(encode_value(nest_object(serializer_max_depth() + 1)) is Err(_))
+  let mut array_text = "null"
+  let mut object_text = "null"
+  for _ in 0..<serializer_max_depth() {
+    array_text = "[" + array_text + "]"
+    object_text = "{\"a\":" + object_text + "}"
+  }
+  assert_true(decode_value(array_text) is Ok(_))
+  assert_true(decode_value("[" + array_text + "]") is Err(_))
+  assert_true(decode_value(object_text) is Ok(_))
+  assert_true(decode_value("{\"a\":" + object_text + "}") is Err(_))
+}

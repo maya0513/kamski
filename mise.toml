@@ -1,9 +1,9 @@
 [plugins]
-moonbit = "https://github.com/maya0513/vfox-moonbit#45ef865618690fc9327f985f686bb35f31dba6b0"
+moonbit = "https://github.com/maya0513/mise-plugin-moonbit#455303403dfac3d8c75c62857e79129f8221ead6"
 
 [tools]
 rust = { version = "1.101.0", profile = "minimal", components = ["clippy", "rustfmt"] }
-moonbit = "0.10.22+124d61d05"
+moonbit = "rc"
 node = "lts"
 pnpm = "latest"
 "github:leanprover/elan" = "latest"

@@ -259,3 +259,65 @@ test "B-34 site origin" {
   let declared = resolve_site_origin(Some(site), None).unwrap()
   assert_eq(declared.unwrap().to_string(), "https://example.com")
 }
+
+///|
+test "route param names, stray brackets, and specificity ranks" {
+  assert_true(RoutePattern::parse("/users/[_id]") is Ok(_))
+  assert_true(RoutePattern::parse("/users/[id_2]") is Ok(_))
+  assert_true(RoutePattern::parse("/users/[a]") is Ok(_))
+  assert_true(RoutePattern::parse("/users/[9id]") is Err(_))
+  assert_true(RoutePattern::parse("/users/[id-]") is Err(_))
+  assert_true(RoutePattern::parse("/users/[abc") is Err(_))
+  assert_true(RoutePattern::parse("/users/abc]") is Err(_))
+  let users = must_pattern("/users/[id]")
+  assert_eq(users.match_path("/users/a+b").unwrap().get("id"), Some("a+b"))
+  assert_eq(must_pattern("/a/b").match_path("/a"), None)
+  assert_eq(must_pattern("/a/[x]").match_path("/a"), None)
+  assert_eq(
+    RoutePattern::compare_specificity(
+      must_pattern("/a"),
+      must_pattern("/a/[...r]"),
+    ),
+    -1,
+  )
+  assert_eq(
+    RoutePattern::compare_specificity(
+      must_pattern("/a/[...r]"),
+      must_pattern("/a"),
+    ),
+    1,
+  )
+  assert_eq(
+    RoutePattern::compare_specificity(
+      must_pattern("/a/[x]"),
+      must_pattern("/a/[...r]"),
+    ),
+    -1,
+  )
+  assert_eq(
+    RoutePattern::compare_specificity(
+      must_pattern("/a/[...r]"),
+      must_pattern("/a/[x]"),
+    ),
+    1,
+  )
+  assert_eq(
+    RoutePattern::compare_specificity(must_pattern("/a"), must_pattern("/a/[x]")),
+    2,
+  )
+  assert_eq(
+    RoutePattern::compare_specificity(must_pattern("/a/[x]"), must_pattern("/a")),
+    -2,
+  )
+  assert_eq(
+    RoutePattern::compare_specificity(must_pattern("/a/b"), must_pattern("/a")),
+    -3,
+  )
+  assert_eq(users.match_path("/users/%4a").unwrap().get("id"), Some("J"))
+  assert_eq(users.match_path("/users/%4A").unwrap().get("id"), Some("J"))
+  assert_eq(users.match_path("/users/%4f").unwrap().get("id"), Some("O"))
+  assert_eq(users.match_path("/users/%4F").unwrap().get("id"), Some("O"))
+  assert_eq(users.match_path("/users/%c2%a9").unwrap().get("id"), Some("©"))
+  assert_eq(users.match_path("/users/%C2%BF").unwrap().get("id"), Some("¿"))
+  assert_eq(users.match_path("/users/x%4").unwrap().get("id"), Some("x%4"))
+}

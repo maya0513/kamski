@@ -260,3 +260,60 @@ async test "BV-48/BV-49 job idempotency dedupe and key rules" {
   ignore(queue.tick(0L))
   assert_eq(runs.val, 1)
 }
+
+///|
+test "cron fields, steps, and day conversion at their bounds" {
+  assert_true(parse_cron("*/1 * * * *", time_zone="UTC") is Ok(_))
+  assert_true(parse_cron("*/1000 * * * *", time_zone="UTC") is Ok(_))
+  assert_true(parse_cron("*/0 * * * *", time_zone="UTC") is Err(_))
+  assert_true(parse_cron("*/1001 * * * *", time_zone="UTC") is Err(_))
+  assert_true(parse_cron("0 0 0 * *", time_zone="UTC") is Err(_))
+  assert_true(parse_cron("0 0 * 0 *", time_zone="UTC") is Err(_))
+  let sunday = epoch_ms(2023, 1, 1, 0, 0)
+  assert_true(must_cron("0 0 * * 0").matches(sunday))
+  assert_true(must_cron("0 0 * * 7").matches(sunday))
+  assert_false(must_cron("0 0 * * 1").matches(sunday))
+  let ranged = must_cron("5-10 * * * *")
+  assert_true(ranged.matches(epoch_ms(2023, 1, 2, 3, 10)))
+  assert_false(ranged.matches(epoch_ms(2023, 1, 2, 3, 4)))
+  assert_false(ranged.matches(epoch_ms(2023, 1, 2, 3, 11)))
+  assert_false(must_cron("* * * * *").matches(sunday + 1L))
+  assert_eq(
+    must_cron("30 4 1,15 * 5").trigger_expressions(),
+    ["30 4 1,15 * *", "30 4 * * 5"],
+  )
+  assert_eq(must_cron("30 4 1,15 * *").trigger_expressions(), [
+    "30 4 1,15 * *",
+  ])
+  assert_eq(must_cron("30 4 * * 5").trigger_expressions(), ["30 4 * * 5"])
+  let before_epoch = must_cron("59 23 31 12 *")
+  assert_true(before_epoch.matches(-60000L))
+  assert_eq(before_epoch.next_after(-120000L), -60000L)
+  assert_eq(before_epoch.prev_at_or_before(-60000L), Some(-60000L))
+  assert_eq(
+    must_cron("0 0 * * *").prev_at_or_before(sunday),
+    Some(sunday),
+  )
+  let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  let mut year = 2023
+  let mut month = 1
+  let mut day = 1
+  for offset in 0..<1100 {
+    let epoch = sunday + offset.to_int64() * 86400000L
+    let expr = must_cron("0 0 \{day} \{month} *")
+    assert_true(expr.matches(epoch))
+    assert_eq(expr.next_after(epoch - 60000L), epoch)
+    assert_eq(expr.prev_at_or_before(epoch), Some(epoch))
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    let limit = if month == 2 && leap { 29 } else { month_days[month - 1] }
+    day += 1
+    if day > limit {
+      day = 1
+      month += 1
+      if month > 12 {
+        month = 1
+        year += 1
+      }
+    }
+  }
+}
