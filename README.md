@@ -37,7 +37,28 @@ export default function Home(props: PageProps<typeof page>) {
 }
 ```
 
-A route segment in brackets binds one path segment, as in `routes/articles/[slug].tsx`. A rest segment binds the remaining segments as an array, as in `routes/browse/[...path].tsx`: `load` receives `params.path` as a `string[]` (empty when no segment remains), each element one decoded segment, so an encoded slash stays one element (`["a/b"]` is distinct from `["a", "b"]`). A static page enumerates each level in `getStaticPaths` as the same array of single safe segments, so it cannot declare an element containing `/`. In a page cache tag template, `{path}` expands to the segments joined with `/`.
+A route segment in brackets binds one path segment, as in `routes/articles/[slug].tsx`. A rest segment binds the remaining segments as an array, as in `routes/browse/[...path].tsx`: each element is one decoded segment, so an encoded slash stays one element (`["a/b"]` is distinct from `["a", "b"]`). A static page enumerates each level in `getStaticPaths` as the same array of single safe segments, so it cannot declare an element containing `/`. In a page cache tag template, `{path}` expands to the segments joined with `/`.
+
+A dynamic page declares its path parameters with the same schema vocabulary as an endpoint, and a server or client page declares the search parameters it reads the same way:
+
+```tsx
+import { definePage } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
+
+export const page = definePage({
+  params: v.object({ id: v.coerce.number({ int: true, min: 1 }) }),
+  render: "server",
+  searchParams: v.object({
+    page: v.default(v.coerce.number({ int: true, min: 1 }), 1),
+    tag: v.optional(v.array(v.string())),
+  }),
+  load: ({ params, searchParams }) => ({ id: params.id, page: searchParams.page }),
+});
+```
+
+`load`, the page component, layouts, and `title`/`meta` receive the validated, converted values; raw segment strings and `URLSearchParams` are not handed over. A dynamic page without a `params` declaration is a build error, and a page without a `searchParams` declaration receives an empty object. The schema decides conversion, required and optional fields, defaults (`v.default`, only where written), and repeated keys: an array field collects every value, a scalar field takes the first. Undeclared search keys are ignored and not passed on; `v.object(shape, { strict: true })` rejects them instead. A path parameter that fails its schema answers `404` without falling through to another route, and a search parameter that fails answers `400` with the validation issues. The same declaration is checked on the server, in swap and SPA navigation, and at build time: enumerated static params that fail are a build error, a static page cannot declare `searchParams`, and `cache.varyQuery` may name only declared search fields. Markdown pages declare nothing; their params are the segment strings (a rest segment as `string[]`).
+
+`pageHref(page, pattern, input)` builds a link from the same declaration, so a misspelled parameter name or a value of the wrong type is a type error: `pageHref(page, "/items/[id]", { params: { id: "7" }, searchParams: { page: "2" } })` answers `"/items/7?page=2"`.
 
 The declared route spelling is the only canonical URL: a URL that differs only by a trailing slash or consecutive slashes answers `308` to the canonical URL with its query string kept, and a variant with no corresponding route answers `404`. Content is served only at the canonical URL, in the dev server, the built server, and swap and SPA navigation alike; encoded slashes (`%2F`) and wildcard captures are never rewritten. Declaring a route, endpoint, feed, or health path with a trailing slash or consecutive slashes is a build error (the root `/` is the one exception). Static output writes the trailing-slash redirects for rendered pages and feeds into `_redirects`, ahead of any `_redirects` of your own; a static host that ignores `_redirects`, and consecutive-slash variants that `_redirects` cannot express, are the host's behavior, not the framework's.
 

@@ -37,7 +37,28 @@ export default function Home(props: PageProps<typeof page>) {
 }
 ```
 
-角括弧のルートセグメントは、 `routes/articles/[slug].tsx` のようにパスセグメントを1つ束縛します。rest セグメントは残りのセグメントを配列として束縛します。`routes/browse/[...path].tsx` がその例です。`load` は `params.path` を `string[]` として受け取り（残りが無ければ空配列）、各要素はデコード済みのセグメント1つなので、エンコードされたスラッシュを含むセグメントは1要素のままです（`["a/b"]` は `["a", "b"]` と区別されます）。静的ページは `getStaticPaths` で各レベルを同じ配列として列挙します。列挙する要素は安全な単一セグメントなので、`/` を含む要素は宣言できません。ページキャッシュのタグテンプレートでは、`{path}` はセグメントを `/` で連結した文字列に展開されます。
+角括弧のルートセグメントは、 `routes/articles/[slug].tsx` のようにパスセグメントを1つ束縛します。rest セグメントは残りのセグメントを配列として束縛します。`routes/browse/[...path].tsx` がその例です。各要素はデコード済みのセグメント1つなので、エンコードされたスラッシュを含むセグメントは1要素のままです（`["a/b"]` は `["a", "b"]` と区別されます）。静的ページは `getStaticPaths` で各レベルを同じ配列として列挙します。列挙する要素は安全な単一セグメントなので、`/` を含む要素は宣言できません。ページキャッシュのタグテンプレートでは、`{path}` はセグメントを `/` で連結した文字列に展開されます。
+
+動的ページはパスパラメータを、サーバー描画・ブラウザ描画のページは読む検索パラメータを、エンドポイントと同じスキーマ語彙で宣言します。
+
+```tsx
+import { definePage } from "@kamski-js/frontend";
+import { v } from "@kamski-js/validation";
+
+export const page = definePage({
+  params: v.object({ id: v.coerce.number({ int: true, min: 1 }) }),
+  render: "server",
+  searchParams: v.object({
+    page: v.default(v.coerce.number({ int: true, min: 1 }), 1),
+    tag: v.optional(v.array(v.string())),
+  }),
+  load: ({ params, searchParams }) => ({ id: params.id, page: searchParams.page }),
+});
+```
+
+`load`、ページコンポーネント、レイアウト、`title`/`meta` は検証・変換済みの値を受け取ります。生のセグメント文字列や `URLSearchParams` は渡りません。`params` 宣言のない動的ページはビルドエラーで、`searchParams` 宣言のないページは空のオブジェクトを受け取ります。変換、必須と任意、既定値（書いた場所でのみ効く `v.default`）、繰り返しキーの扱いはスキーマが決めます。配列フィールドは全ての値を集め、スカラーフィールドは先頭の値を取ります。宣言のない検索キーは無視されて渡らず、`v.object(shape, { strict: true })` と書いた場合だけ拒否されます。スキーマに合わないパスパラメータは別のルートへ落ちずに `404` を返し、合わない検索パラメータは検証 issue 付きで `400` を返します。同じ宣言をサーバー、swap 遷移、SPA 遷移、ビルド時の全てで検証します。列挙した静的パラメータが合わなければビルドエラーになり、静的ページには `searchParams` を宣言できず、`cache.varyQuery` には宣言済みの検索フィールドしか書けません。Markdown ページは何も宣言せず、パラメータはセグメント文字列（rest セグメントは `string[]`）です。
+
+`pageHref(page, pattern, input)` は同じ宣言からリンクを作るので、パラメータ名の綴り違いや型の違う値は型エラーになります。`pageHref(page, "/items/[id]", { params: { id: "7" }, searchParams: { page: "2" } })` は `"/items/7?page=2"` を返します。
 
 ルート宣言の綴りが唯一の正規URLです。末尾スラッシュや連続スラッシュだけが異なるURLは、クエリ文字列を保ったまま正規URLへ `308` でリダイレクトし、対応するルートが無い変種は `404` を返します。配信は正規URLのみで、dev サーバー、ビルド済みサーバー、swap 遷移、SPA 遷移のいずれでも同じです。エンコードされたスラッシュ（`%2F`）やワイルドカードの捕捉値は書き換えません。ルート、エンドポイント、フィード、ヘルスチェックのパスを末尾スラッシュや連続スラッシュ付きで宣言するとビルドエラーになります（ルート `/` のみ例外）。静的出力では、描画したページとフィードの末尾スラッシュ変種へのリダイレクトを、自前の `_redirects` より前に `_redirects` へ書き出します。`_redirects` を無視する静的ホストや、`_redirects` で表現できない連続スラッシュ変種は、フレームワークではなくホストの挙動です。
 
