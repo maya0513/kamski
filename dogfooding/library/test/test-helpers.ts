@@ -75,7 +75,7 @@ export function makeCtx(
     bindings?: Record<string, unknown>;
     production?: boolean;
     site?: string | undefined;
-    today?: string | null;
+    today?: string | null | undefined;
   } = {},
 ): BaseCtx {
   const platform = testPlatform(env, {
