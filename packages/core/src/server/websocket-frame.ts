@@ -9,7 +9,7 @@ export interface ParsedFrame {
 
 export type FrameParseResult =
   | { frame: ParsedFrame; kind: "frame" }
-  | { kind: "error" }
+  | { closeCode: number; kind: "error" }
   | { kind: "incomplete" };
 
 export function parseFrame(buffer: Buffer): FrameParseResult {
@@ -25,10 +25,10 @@ export function parseFrame(buffer: Buffer): FrameParseResult {
   let length = second & 127;
   let offset = 2;
   if (rsv !== 0 || !masked) {
-    return { kind: "error" };
+    return { closeCode: 1002, kind: "error" };
   }
   if (![0, 1, 2, 8, 9, 10].includes(opcode)) {
-    return { kind: "error" };
+    return { closeCode: 1002, kind: "error" };
   }
   if (length === 126) {
     if (buffer.length < offset + 2) {
@@ -37,7 +37,7 @@ export function parseFrame(buffer: Buffer): FrameParseResult {
     length = buffer.readUInt16BE(offset);
     offset += 2;
     if (length < 126) {
-      return { kind: "error" };
+      return { closeCode: 1002, kind: "error" };
     }
   } else if (length === 127) {
     if (buffer.length < offset + 8) {
@@ -45,13 +45,16 @@ export function parseFrame(buffer: Buffer): FrameParseResult {
     }
     const declared = buffer.readBigUInt64BE(offset);
     offset += 8;
-    if (declared < 65_536n || declared > BigInt(MAX_MESSAGE_BYTES)) {
-      return { kind: "error" };
+    if (declared > BigInt(MAX_MESSAGE_BYTES)) {
+      return { closeCode: 1009, kind: "error" };
+    }
+    if (declared < 65_536n) {
+      return { closeCode: 1002, kind: "error" };
     }
     length = Number(declared);
   }
   if (opcode >= 8 && (!fin || length > 125)) {
-    return { kind: "error" };
+    return { closeCode: 1002, kind: "error" };
   }
   if (buffer.length < offset + 4 + length) {
     return { kind: "incomplete" };

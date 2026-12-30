@@ -12,6 +12,13 @@ function opened(): ReturnType<typeof fakeSocket> & { messages: string[] } {
   return { ...fake, messages };
 }
 
+function closeCodeOf(session: ReturnType<typeof opened>): number {
+  const frames = session.written.filter((entry): entry is Buffer => Buffer.isBuffer(entry));
+  const last = frames.at(-1) ?? Buffer.alloc(0);
+  expect(last.readUInt8(0)).toBe(136);
+  return last.readUInt16BE(2);
+}
+
 describe("websocket protocol validation", () => {
   it("closes on reserved bits, reserved opcodes, and non-minimal lengths", () => {
     const rsv = opened();
@@ -191,5 +198,85 @@ describe("websocket rejection edges", () => {
     const namedPending = prepareWebSocket(request("key"), named.socket, Buffer.alloc(0));
     await namedPending?.reject(new Response("no", { status: 403, statusText: "Forbidden" }));
     expect(String(named.written[0])).toContain("HTTP/1.1 403 Forbidden\r\n");
+  });
+});
+
+describe("websocket close codes", () => {
+  it("answers ping with pong carrying the same payload", () => {
+    const session = opened();
+    session.emit("data", clientFrame(9, Buffer.from("still here")));
+    const frames = session.written.filter((entry): entry is Buffer => Buffer.isBuffer(entry));
+    const pong = frames.at(-1) ?? Buffer.alloc(0);
+    expect(pong.readUInt8(0)).toBe(138);
+    expect(pong.subarray(2).toString()).toBe("still here");
+    expect(session.ended()).toBe(false);
+  });
+
+  it("closes unmasked and reserved frames with 1002", () => {
+    const unmasked = opened();
+    unmasked.emit("data", Buffer.from([129, 2, 104, 105]));
+    expect(closeCodeOf(unmasked)).toBe(1002);
+    const reserved = opened();
+    reserved.emit("data", clientFrame(3, Buffer.from("x")));
+    expect(closeCodeOf(reserved)).toBe(1002);
+    const badClose = opened();
+    const payload = Buffer.alloc(2);
+    payload.writeUInt16BE(1006, 0);
+    badClose.emit("data", clientFrame(8, payload));
+    expect(closeCodeOf(badClose)).toBe(1002);
+  });
+
+  it("closes binary messages with 1003 and invalid UTF-8 with 1007", () => {
+    const binary = opened();
+    binary.emit("data", clientFrame(2, Buffer.from([1, 2])));
+    expect(closeCodeOf(binary)).toBe(1003);
+    const invalid = opened();
+    invalid.emit("data", clientFrame(1, Buffer.from([255])));
+    expect(closeCodeOf(invalid)).toBe(1007);
+    const badReason = opened();
+    badReason.emit("data", clientFrame(8, Buffer.from([3, 232, 255])));
+    expect(closeCodeOf(badReason)).toBe(1007);
+  });
+
+  it("closes oversized messages with 1009", () => {
+    const announced = opened();
+    const header = Buffer.alloc(10);
+    header[0] = 129;
+    header[1] = 255;
+    header.writeBigUInt64BE(2_000_000n, 2);
+    announced.emit("data", header);
+    expect(closeCodeOf(announced)).toBe(1009);
+    const fragmented = opened();
+    fragmented.emit("data", clientFrame(1, Buffer.alloc(600_000, 97), false));
+    fragmented.emit("data", clientFrame(0, Buffer.alloc(600_000, 98), true));
+    expect(closeCodeOf(fragmented)).toBe(1009);
+    expect(fragmented.messages).toEqual([]);
+  });
+
+  it("accepts only registered and application close codes", () => {
+    for (const code of [1014, 3000, 4999]) {
+      const session = opened();
+      const payload = Buffer.alloc(2);
+      payload.writeUInt16BE(code, 0);
+      session.emit("data", clientFrame(8, payload));
+      expect(closeCodeOf(session)).toBe(code);
+    }
+    for (const code of [999, 1004, 1005, 1015, 2999, 5000]) {
+      const session = opened();
+      const payload = Buffer.alloc(2);
+      payload.writeUInt16BE(code, 0);
+      session.emit("data", clientFrame(8, payload));
+      expect(closeCodeOf(session)).toBe(1002);
+    }
+  });
+
+  it("echoes a valid close frame", () => {
+    const session = opened();
+    const payload = Buffer.alloc(2);
+    payload.writeUInt16BE(1000, 0);
+    const bye = Buffer.concat([payload, Buffer.from("bye")]);
+    session.emit("data", clientFrame(8, bye));
+    expect(closeCodeOf(session)).toBe(1000);
+    expect(session.ended()).toBe(true);
   });
 });

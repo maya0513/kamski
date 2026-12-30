@@ -30,11 +30,20 @@ export function writeFrame(ws: WsState, opcode: number, payload: Buffer): void {
   ws.socket.write(encodeFrame(opcode, payload));
 }
 
-function fail(ws: WsState): void {
+function fail(ws: WsState, closeCode = 1002): void {
   ws.state = "closed";
-  ws.socket.write(encodeFrame(8, Buffer.from([3, 234])));
+  const payload = Buffer.alloc(2);
+  payload.writeUInt16BE(closeCode, 0);
+  ws.socket.write(encodeFrame(8, payload));
   ws.socket.end();
   notifyClose(ws);
+}
+
+function validCloseCode(code: number): boolean {
+  return (
+    (code >= 1000 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006) ||
+    (code >= 3000 && code <= 4999)
+  );
 }
 
 function decodeText(payload: Buffer): string | null {
@@ -48,7 +57,7 @@ function decodeText(payload: Buffer): string | null {
 function deliver(ws: WsState, payload: Buffer): void {
   const text = decodeText(payload);
   if (text === null) {
-    fail(ws);
+    fail(ws, 1007);
     return;
   }
   for (const listener of ws.messageListeners) {
@@ -77,7 +86,7 @@ function handleContinuation(ws: WsState, fin: boolean, payload: Buffer): void {
   ws.fragments.push(payload);
   ws.fragmentBytes += payload.length;
   if (ws.fragmentBytes > MAX_MESSAGE_BYTES) {
-    fail(ws);
+    fail(ws, 1009);
     return;
   }
   if (fin) {
@@ -102,6 +111,14 @@ function handleFrame(ws: WsState, frame: { fin: boolean; opcode: number; payload
       fail(ws);
       return;
     }
+    if (payload.length >= 2 && !validCloseCode(payload.readUInt16BE(0))) {
+      fail(ws);
+      return;
+    }
+    if (payload.length > 2 && decodeText(payload.subarray(2)) === null) {
+      fail(ws, 1007);
+      return;
+    }
     writeFrame(ws, 8, payload);
     ws.state = "closed";
     ws.socket.end();
@@ -109,7 +126,7 @@ function handleFrame(ws: WsState, frame: { fin: boolean; opcode: number; payload
     return;
   }
   if (opcode === 2) {
-    fail(ws);
+    fail(ws, 1003);
     return;
   }
   if (opcode === 1) {
@@ -128,7 +145,7 @@ export function drainBuffer(ws: WsState): void {
     return;
   }
   if (parsed.kind === "error") {
-    fail(ws);
+    fail(ws, parsed.closeCode);
     return;
   }
   ws.buffer = Buffer.from(parsed.frame.rest);
