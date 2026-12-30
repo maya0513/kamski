@@ -242,7 +242,7 @@ On Cloudflare Workers each isolate would keep its own copy of a `"process"` stor
 
 ## The site base URL
 
-The `site` declaration in `kamski.config.ts` is the origin the app is served from, such as `https://example.com`. Serving under a path prefix is not supported, so a value with a path, such as `https://example.com/blog`, is rejected when it is declared; declare the origin only. The sitemap, canonical links, Open Graph URLs, and hreflang alternates are built from it, and the same value reaches server code: `createCtx` receives it as `server.site` in its second argument.
+The `site` declaration in `kamski.config.ts` is the origin the app is served from, such as `https://example.com`. Serving under a path prefix is not supported, so a value with a path, such as `https://example.com/blog`, is rejected when it is declared; declare the origin only. The sitemap, canonical links, Open Graph URLs, and hreflang alternates are built from it, and the same value reaches server code: `createCtx` receives it as `platform.site`.
 
 ```ts
 // kamski.config.ts
@@ -253,8 +253,8 @@ export default defineConfig({
 });
 
 // kamski.server.ts
-export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
-  return { site: server?.site };
+export function createCtx(platform: ServerPlatform<AppEnv>): Omit<AppCtx, "env"> {
+  return { site: platform.site };
 }
 ```
 
@@ -263,6 +263,70 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 `siteOverrideEnv` names one environment variable that overrides `site` for server code when it is set; its value is likewise an origin without a path prefix. This is how a preview or staging deployment points its reset links and OAuth redirects at itself. The sitemap and canonical links keep using the declared `site`, so a preview deployment does not claim to be the canonical origin.
 
 When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the origin, and `absoluteSiteUrl` joins paths onto it the same way.
+
+## Environment variables and bindings
+
+`defineServer` is the one declaration source for environment variables and platform bindings. Declare env vars with `defineEnv` and bindings with `defineBindings`, and pass both to `defineServer`:
+
+```ts
+// kamski.server.ts
+const appEnv = defineEnv({
+  APP_NAME: envVar.string({ default: "kamski", expose: "client" }),
+  APP_SECRET: envVar.secret({
+    developmentDefault: "development-secret-value-that-is-long-enough",
+    name: "APP_SECRET",
+  }),
+});
+const appBindings = defineBindings({ DB: binding.d1(), PAGE_CACHE: binding.kv() });
+
+export interface AppCtx {
+  bindings: ResolvedBindings<typeof appBindings.shape>;
+  env: ResolvedEnv<typeof appEnv.shape>;
+  site: string | undefined;
+}
+
+export function createCtx(
+  platform: ServerPlatform<AppEnv, AppBindings>,
+): Omit<AppCtx, "bindings" | "env"> {
+  return { site: platform.site };
+}
+
+export default defineServer<AppCtx, typeof appEnv.shape, typeof appBindings.shape>({
+  bindings: appBindings,
+  createCtx,
+  env: appEnv,
+});
+```
+
+The framework resolves the declaration before any handler runs and injects the result: `ctx.env` holds only the declared vars, validated and converted by their schemas, and `ctx.bindings` holds the declared bindings, typed by kind and checked for presence and shape at runtime. A missing or invalid value fails startup naming the key, never the value. `createCtx` receives the same resolved values as `platform.env` and `platform.bindings`, plus `platform.production`, `platform.runtime`, and `platform.site`; it must not return `env` or `bindings` itself. App code never reads `process.env` or `import.meta.env`, and the raw platform env is not exposed: the Node and Workers adapters bind the platform env into the declaration, and that is the only way in.
+
+Env vars are private by default. A var reaches browser code only when its declaration says `expose: "client"` (secrets cannot be exposed), and then only through the generated `#kamski/env` accessor: `useClientEnv()` inside components, so server rendering and hydration agree, and `clientEnv` in browser event handlers. Reading a non-public or undeclared key through the accessor is a build error, as is computed access the build cannot check.
+
+Bindings are declared apart from env vars because they are platform objects, not strings. The declaration generates the binding lists in `wrangler.jsonc`; declaring the same binding again under `cloudflare` in `kamski.config.ts` is a build error. Env values are not generated into wrangler `vars`: set them at deploy time (`wrangler secret put` for secrets, the dashboard or `wrangler deploy --var` for plain vars), so no value is committed. On Workers every declared binding must be present. On Node and in tests bindings are not provided unless the caller supplies them, and `ctx.bindings` entries are then `undefined` at runtime even though their types name the declared kind; code that needs a binding on Node declares a Node variant of the store instead.
+
+## Testing the whole app in-process
+
+`createTestApp` from the generated `#kamski/testing` module builds the app from the same declaration as the production entry, without opening a port:
+
+```ts
+import { createTestApp } from "#kamski/testing";
+
+const app = await createTestApp({
+  clientIp: "203.0.113.10",
+  env: { NODE_ENV: "test" },
+});
+const page = await app.request("/login");
+await app.client.request("POST /api/login", {
+  body: { email: "admin@console.example", password: "harbor-light" },
+});
+const me = await app.client.request("GET /api/me");
+```
+
+`app.request(...)` runs the production dispatch: pages, middleware, endpoints, static files from the public directory, and the page cache. `app.client` is the generated client connected to an in-memory transport, so serialization, headers, cookies, CSRF, server-sent events, and sockets go through the same shapes as over HTTP; a cookie jar carries the session between calls (`app.cookieValue(name)`, `app.setCookie(...)`, `app.clearCookies()`). `app.ctx` and `app.clientEnv` expose the resolved declaration, and `app.drainAfter()` / `app.drainJobs()` settle background work.
+
+Each instance resolves its own platform from `env` and `bindings` options, so dependency substitution happens by declaring a different composition root or passing different env and bindings, never through a test-only bypass. The page cache is isolated per instance behind its own key prefix, and `now` injects the clock that decides cache expiry. Instances share the app module state, so run them sequentially (the usual test-runner isolation) rather than concurrently in one process.
+
+This layer does not cover browser end-to-end behavior, real network or socket behavior, the Cloudflare or Node adapters themselves, host behavior such as `_redirects` interpretation, or built asset files beyond the public directory. Declared shared stores and supplied bindings keep their own state across instances.
 
 ## Pagination
 

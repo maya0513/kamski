@@ -244,7 +244,7 @@ Cloudflare Workers では isolate ごとに `"process"` ストアのコピーが
 
 ## サイトの基底URL
 
-`kamski.config.ts` の `site` 宣言は、アプリが配信されるオリジンです。たとえば `https://example.com` と書きます。パス接頭辞の下での配信は未対応のため、`https://example.com/blog` のようにパスを持つ値は宣言時にエラーになります。オリジンだけを宣言してください。サイトマップ、canonical リンク、Open Graph URL、hreflang の代替リンクはこの値から組み立てられ、同じ値がサーバー側のコードにも届きます。`createCtx` は第2引数の `server.site` として受け取るので、アプリはそれを ctx に持てます。
+`kamski.config.ts` の `site` 宣言は、アプリが配信されるオリジンです。たとえば `https://example.com` と書きます。パス接頭辞の下での配信は未対応のため、`https://example.com/blog` のようにパスを持つ値は宣言時にエラーになります。オリジンだけを宣言してください。サイトマップ、canonical リンク、Open Graph URL、hreflang の代替リンクはこの値から組み立てられ、同じ値がサーバー側のコードにも届きます。`createCtx` は `platform.site` として受け取るので、アプリはそれを ctx に持てます。
 
 ```ts
 // kamski.config.ts
@@ -255,8 +255,8 @@ export default defineConfig({
 });
 
 // kamski.server.ts
-export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
-  return { site: server?.site };
+export function createCtx(platform: ServerPlatform<AppEnv>): Omit<AppCtx, "env"> {
+  return { site: platform.site };
 }
 ```
 
@@ -265,6 +265,70 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 `siteOverrideEnv` は、設定されているときにサーバー側コード向けに `site` を上書きする環境変数を1つ名指しします。その値もパス接頭辞のないオリジンです。プレビューやステージングのデプロイが、再設定リンクや OAuth のリダイレクト先を自分自身に向けるための仕組みです。サイトマップと canonical リンクは宣言された `site` を使い続けます。
 
 バックエンドを単独で使う場合は、同じ宣言を ctx を組み立てる場所で解決します。`@kamski-js/backend` の `resolveSite({ site, siteOverrideEnv }, env)` がオリジンを返し、`absoluteSiteUrl` が同じ規則でパスを結合します。
+
+## 環境変数とバインディング
+
+環境変数とプラットフォームのバインディングの宣言源は `defineServer` ひとつです。環境変数は `defineEnv`、バインディングは `defineBindings` で宣言し、両方を `defineServer` に渡します。
+
+```ts
+// kamski.server.ts
+const appEnv = defineEnv({
+  APP_NAME: envVar.string({ default: "kamski", expose: "client" }),
+  APP_SECRET: envVar.secret({
+    developmentDefault: "development-secret-value-that-is-long-enough",
+    name: "APP_SECRET",
+  }),
+});
+const appBindings = defineBindings({ DB: binding.d1(), PAGE_CACHE: binding.kv() });
+
+export interface AppCtx {
+  bindings: ResolvedBindings<typeof appBindings.shape>;
+  env: ResolvedEnv<typeof appEnv.shape>;
+  site: string | undefined;
+}
+
+export function createCtx(
+  platform: ServerPlatform<AppEnv, AppBindings>,
+): Omit<AppCtx, "bindings" | "env"> {
+  return { site: platform.site };
+}
+
+export default defineServer<AppCtx, typeof appEnv.shape, typeof appBindings.shape>({
+  bindings: appBindings,
+  createCtx,
+  env: appEnv,
+});
+```
+
+フレームワークはハンドラの実行前に宣言を解決して注入します。`ctx.env` には宣言した変数だけがスキーマで検証・変換済みの値として入り、`ctx.bindings` には宣言したバインディングが種別から生成された型で入り、実行時に存在と形も確認されます。欠落や不正は、値そのものではなくキー名だけを示して起動時に失敗します。`createCtx` は同じ解決済みの値を `platform.env` と `platform.bindings` で受け取り、あわせて `platform.production`、`platform.runtime`、`platform.site` も受け取ります。`env` や `bindings` を自分で返してはいけません。アプリのコードが `process.env` や `import.meta.env` を読むことはなく、生のプラットフォーム env も露出されません。Node と Workers のアダプタがプラットフォーム env を宣言へ bind するのが唯一の入口です。
+
+環境変数は既定で非公開です。ブラウザ側のコードへ届くのは、宣言に `expose: "client"` と明示した場合だけで（secret は公開できません）、読み口は生成された `#kamski/env` アクセサだけです。コンポーネント内ではサーバー描画と hydration が一致する `useClientEnv()` を、ブラウザのイベントハンドラでは `clientEnv` を使います。非公開キーや未宣言キーをアクセサから読むことと、ビルドで検査できない computed アクセスはビルドエラーです。
+
+バインディングは文字列ではなくプラットフォームのオブジェクトなので、環境変数とは分けて宣言します。宣言から `wrangler.jsonc` のバインディング一覧が生成され、同じバインディングを `kamski.config.ts` の `cloudflare` にも書くとビルドエラーです。環境変数の値を wrangler の `vars` へ生成することはありません。値はデプロイ時に入れます（secret は `wrangler secret put`、通常の変数はダッシュボードか `wrangler deploy --var`）。値がリポジトリに入ることはありません。Workers では宣言したバインディングがすべて存在しなければなりません。Node とテストでは、呼び出し側が渡さない限りバインディングは提供されず、型は宣言した種別のままでも `ctx.bindings` の各項目は実行時に `undefined` です。Node でバインディングが必要なコードは、ストアの Node variant を宣言してください。
+
+## アプリ全体をプロセス内でテストする
+
+生成モジュール `#kamski/testing` の `createTestApp` は、本番エントリと同じアプリ宣言から、ポートを開かずにアプリを構築します。
+
+```ts
+import { createTestApp } from "#kamski/testing";
+
+const app = await createTestApp({
+  clientIp: "203.0.113.10",
+  env: { NODE_ENV: "test" },
+});
+const page = await app.request("/login");
+await app.client.request("POST /api/login", {
+  body: { email: "admin@console.example", password: "harbor-light" },
+});
+const me = await app.client.request("GET /api/me");
+```
+
+`app.request(...)` は本番と同じ dispatch を通ります。ページ、ミドルウェア、エンドポイント、public ディレクトリの静的ファイル、page cache が対象です。`app.client` は生成クライアントを in-memory transport に接続したもので、直列化、ヘッダ、cookie、CSRF、Server-Sent Events、socket は HTTP と同じ形を通ります。cookie jar が呼び出し間のセッションを引き継ぎます（`app.cookieValue(name)`、`app.setCookie(...)`、`app.clearCookies()`）。`app.ctx` と `app.clientEnv` は解決済みの宣言を表し、`app.drainAfter()` と `app.drainJobs()` は背景作業を待ちます。
+
+インスタンスごとに `env` と `bindings` のオプションから platform を解決するので、依存の差し替えは別の合成ルートの宣言か、env とバインディングの差し替えで行います。テスト専用のバイパスはありません。page cache はインスタンスごとのキープレフィックスで隔離され、`now` でキャッシュ期限を決める時刻を注入できます。インスタンスはアプリモジュールの状態を共有するので、同一プロセスで並行実行せず、通常のテストランナーの隔離で順次実行してください。
+
+この層は、ブラウザ E2E、実ネットワークや実ソケットの挙動、Cloudflare や Node の adapter 自体、`_redirects` の解釈のようなホスト側の挙動、public ディレクトリ以外のビルド済み asset ファイルを通しません。宣言された共有ストアと渡したバインディングは、インスタンスをまたいで状態を保持します。
 
 ## ページネーション
 
