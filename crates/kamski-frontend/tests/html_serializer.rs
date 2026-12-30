@@ -157,3 +157,13 @@ fn serializer_depth_limit_boundary() {
     let text = serde_json::to_string(&too_deep).unwrap();
     assert!(decode_props(&text).is_err());
 }
+
+#[test]
+fn xml_escape_keeps_spaces_and_tag_and_attr_name_edges() {
+    assert_eq!(escape_xml("a b"), "a b");
+    assert!(Element::new("div-").build().is_err());
+    assert!(Element::new("my-widget").build().is_ok());
+    assert!(Element::new("div").attr("_data", "x").build().is_ok());
+    assert!(Element::new("div").attr("on", "x").build().is_ok());
+    assert!(Element::new("div").attr("onx", "x").build().is_err());
+}
