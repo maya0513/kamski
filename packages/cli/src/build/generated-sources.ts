@@ -61,7 +61,11 @@ export function moduleImportLines(args: {
   return lines;
 }
 
-export function modulesRecordLines(modules: readonly PageModuleDescriptor[]): string[] {
+export function modulesRecordLines(
+  modules: readonly PageModuleDescriptor[],
+  hasDirectives = false,
+): string[] {
+  const directivesArg = hasDirectives ? ", directives" : "";
   const lines = ["const modules: Record<string, RouteModule<AppCtx>> = {"];
   for (const [index, mod] of modules.entries()) {
     if (mod.markdown === true) {
@@ -73,11 +77,11 @@ export function modulesRecordLines(modules: readonly PageModuleDescriptor[]): st
           )
           .join(", ");
         lines.push(
-          `  ${JSON.stringify(mod.key)}: withMarkdownParams(${JSON.stringify(mod.key)}, localizedMarkdownRoute([${sources}], ${JSON.stringify(mod.markdownI18n)})),`,
+          `  ${JSON.stringify(mod.key)}: withMarkdownParams(${JSON.stringify(mod.key)}, localizedMarkdownRoute([${sources}], ${JSON.stringify(mod.markdownI18n)}${directivesArg})),`,
         );
       } else {
         lines.push(
-          `  ${JSON.stringify(mod.key)}: withMarkdownParams(${JSON.stringify(mod.key)}, markdownRoute(mdSrc${index}, ${JSON.stringify(mod.file)})),`,
+          `  ${JSON.stringify(mod.key)}: withMarkdownParams(${JSON.stringify(mod.key)}, markdownRoute(mdSrc${index}, ${JSON.stringify(mod.file)}${directivesArg})),`,
         );
       }
     } else {

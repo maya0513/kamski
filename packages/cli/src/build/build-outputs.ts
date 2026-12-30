@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { renderDocument, type ResolvedKamskiConfig } from "@kamski-js/frontend/internal";
@@ -80,6 +81,9 @@ export async function writeServerEntry(args: {
     islandFiles: args.islandFiles,
     islandsAbsDir: args.islandsAbs,
     layouts: args.manifest.layouts,
+    markdownFile: existsSync(join(args.root, args.config.markdownFile))
+      ? join(args.root, args.config.markdownFile)
+      : null,
     maxBodyBytes: args.config.maxBodyBytes,
     middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
     notfoundFile: args.manifest.notfoundFile,

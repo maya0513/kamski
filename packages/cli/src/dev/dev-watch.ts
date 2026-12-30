@@ -31,7 +31,13 @@ function watchedRel(ctx: DevContext, rel: string): boolean {
   if (prepareInput(ctx, rel)) {
     return true;
   }
-  if (rel === "kamski.config.ts" || rel === "kamski.server.ts" || rel === ctx.config.contentFile) {
+  if (
+    rel === "kamski.config.ts" ||
+    rel === "kamski.server.ts" ||
+    rel === ctx.config.contentFile ||
+    rel === ctx.config.markdownFile ||
+    rel === ctx.config.markdownFile
+  ) {
     return true;
   }
   const segments = rel.split("/");
@@ -143,6 +149,7 @@ export function watchChangeKind(
     rel === "kamski.config.ts" ||
     rel === "kamski.server.ts" ||
     rel === ctx.config.contentFile ||
+    rel === ctx.config.markdownFile ||
     rel.startsWith(`${ctx.config.endpointsDir}/`) ||
     rel.startsWith(`${ctx.config.feedsDir}/`) ||
     rel.startsWith(`${ctx.config.imagesDir}/`) ||

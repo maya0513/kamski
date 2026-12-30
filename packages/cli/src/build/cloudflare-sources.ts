@@ -34,6 +34,7 @@ export function workerEntrySource(args: {
     "routesDir",
     "serverDir",
     "contentFile",
+    "markdownFile",
     "serverFile",
     "title",
   ]) {

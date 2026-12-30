@@ -46,6 +46,7 @@ export interface KamskiConfigInput {
   imagesDir?: string | undefined;
   islandsDir?: string | undefined;
   lang?: string | undefined;
+  markdownFile?: string | undefined;
   maxBodyBytes?: number | undefined;
   ogImage?: OgImageConfig | undefined;
   openapi?: OpenApiConfig | undefined;
@@ -75,6 +76,7 @@ export interface KamskiConfig {
   imagesDir: string;
   islandsDir: string;
   lang: string;
+  markdownFile: string;
   maxBodyBytes?: number | undefined;
   ogImage?: OgImageConfig | undefined;
   openapi?: OpenApiConfig | undefined;
@@ -104,6 +106,7 @@ const KNOWN_KEYS = [
   "serverDir",
   "serverFile",
   "contentFile",
+  "markdownFile",
   "title",
   "lang",
   "site",
@@ -306,6 +309,10 @@ export function resolveConfig(input: unknown = {}): KamskiConfig {
           ? "kamski.content.ts"
           : normalizeRelativePath("contentFile", value.contentFile),
       lang,
+      markdownFile:
+        value.markdownFile === undefined
+          ? "kamski.markdown.ts"
+          : normalizeRelativePath("markdownFile", value.markdownFile),
       serverFile:
         value.serverFile === undefined
           ? "kamski.server.ts"

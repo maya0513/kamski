@@ -12,6 +12,7 @@ export interface ClientBoundaryOptions {
   clientEnvKeys?: readonly string[] | undefined;
   envKeys?: readonly string[] | undefined;
   contentFile: string;
+  markdownFile: string;
   endpointsAbsDir: string;
   frameworkPaths?: readonly string[] | undefined;
   pluginPaths?: readonly string[] | undefined;
@@ -229,6 +230,10 @@ export function assertClientImport(args: {
     const contentBase = stripExtension(options.contentFile.split(/[\\/]/u).at(-1) as string);
     if (stripExtension(basename) === contentBase) {
       fail(source, importer, "the content declaration file runs at build time");
+    }
+    const markdownBase = stripExtension(options.markdownFile.split(/[\\/]/u).at(-1) as string);
+    if (stripExtension(basename) === markdownBase) {
+      fail(source, importer, "the markdown directive declaration file runs on the server");
     }
     if (stripExtension(basename) === "kamski.config") {
       fail(source, importer, "the config declaration file runs at build time");

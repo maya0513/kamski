@@ -84,6 +84,7 @@ async function prepareBuild(root: string) {
   const content = await generateContentModule({
     buildBundle,
     contentFile: config.contentFile,
+    markdownFile: config.markdownFile,
     i18n:
       config.i18n === undefined
         ? undefined

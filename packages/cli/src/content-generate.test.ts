@@ -142,3 +142,105 @@ describe("build-only collections in generated modules", () => {
     expect(resolveId("./data.ts")).toBeNull();
   });
 });
+
+describe("markdown directives in generated content", () => {
+  it("imports the directive registry into the content module", () => {
+    const source = contentModuleSource({
+      content: { posts: [{ body: "::note", collection: "posts", data: {}, id: "a" }] },
+      markdownFile: "kamski.markdown.ts",
+    });
+    expect(source).toContain('import directives from "../kamski.markdown.ts";');
+    expect(source).toContain("renderMarkdown(body, { directives })");
+    const runtime = contentModuleSource({
+      content: {},
+      markdownFile: "kamski.markdown.ts",
+      runtimeVariant: true,
+    });
+    expect(runtime).toContain('import directives from "../../kamski.markdown.ts";');
+  });
+
+  it("rejects an unknown directive in a collection body at build time", async () => {
+    const root = await appWith({
+      "content/posts/hello.md": "---\ntitle: Hello\n---\n::missing\n",
+      "kamski.content.ts": "export default {};\n",
+    });
+    await expect(
+      generateContentModule({
+        buildBundle: async (_entry, outDir) => {
+          await mkdir(outDir, { recursive: true });
+          await writeFile(
+            join(outDir, "entry-content.js"),
+            [
+              `import { v } from ${JSON.stringify(
+                new URL("../../validation/dist/index.js", import.meta.url).pathname,
+              )};`,
+              "export default { posts: { dir: 'content/posts', runtime: 'server',",
+              "  schema: v.object({ title: v.string() }), trust: 'author', type: 'content' } };",
+              "",
+            ].join("\n"),
+          );
+        },
+        root,
+        workDir: join(root, ".kamski"),
+      }),
+    ).rejects.toThrow('unknown directive "missing"');
+  });
+
+  it("validates collection bodies against the declared registry", async () => {
+    const root = await appWith({
+      "content/posts/hello.md": '---\ntitle: Hello\n---\n::note{label="hi"}\n',
+      "kamski.content.ts": "export default {};\n",
+      "kamski.markdown.ts": "export default {};\n",
+    });
+    const frontendMarkdown = new URL("../../frontend/dist/internal/markdown.js", import.meta.url)
+      .pathname;
+    const validation = new URL("../../validation/dist/index.js", import.meta.url).pathname;
+    const result = await generateContentModule({
+      buildBundle: async (entry, outDir) => {
+        await mkdir(outDir, { recursive: true });
+        if (entry.endsWith("entry-markdown.ts")) {
+          await writeFile(
+            join(outDir, "entry-markdown.js"),
+            [
+              `import { defineDirectives } from ${JSON.stringify(frontendMarkdown)};`,
+              `import { v } from ${JSON.stringify(validation)};`,
+              "export default defineDirectives({ note: {",
+              "  component: (props) => props.label, escape: 'text',",
+              "  props: v.object({ label: v.string() }) } });",
+              "",
+            ].join("\n"),
+          );
+          return;
+        }
+        await writeFile(
+          join(outDir, "entry-content.js"),
+          [
+            `import { v } from ${JSON.stringify(validation)};`,
+            "export default { posts: { dir: 'content/posts', runtime: 'server',",
+            "  schema: v.object({ title: v.string() }), trust: 'author', type: 'content' } };",
+            "",
+          ].join("\n"),
+        );
+      },
+      root,
+      workDir: join(root, ".kamski"),
+    });
+    expect(result.contentDirs).toEqual(["content/posts"]);
+    const source = await readFile(join(root, ".kamski", "content.ts"), "utf8");
+    expect(source).toContain('import directives from "../kamski.markdown.ts";');
+  });
+
+  it("rejects a markdown file without a directives default export", async () => {
+    const root = await appWith({ "kamski.markdown.ts": "export default {};\n" });
+    await expect(
+      generateContentModule({
+        buildBundle: async (_entry, outDir) => {
+          await mkdir(outDir, { recursive: true });
+          await writeFile(join(outDir, "entry-markdown.js"), "export const other = 1;\n");
+        },
+        root,
+        workDir: join(root, ".kamski"),
+      }),
+    ).rejects.toThrow("kamski.markdown.ts must default-export defineDirectives");
+  });
+});

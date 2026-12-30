@@ -141,6 +141,7 @@ describe("assertClientImport server directory", () => {
     ).toEqual({
       contentFile: "kamski.content.ts",
       endpointsAbsDir: "/app/endpoints",
+      markdownFile: "kamski.markdown.ts",
       pluginPaths: [],
       pluginSpecifiers: [],
       root: "/app",

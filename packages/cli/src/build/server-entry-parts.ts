@@ -23,6 +23,7 @@ export interface ServerEntryArgs {
   islandFiles: readonly string[];
   islandsAbsDir: string;
   layouts: readonly { file: string; pattern: string }[];
+  markdownFile?: string | null | undefined;
   maxBodyBytes?: number | undefined;
   middlewareFile?: string | null | undefined;
   notfoundFile: string | null;
@@ -217,6 +218,9 @@ export function serverEntryImportLines(
     lines.push(
       `import { localizedMarkdownRoute, markdownRoute } from ${JSON.stringify(toPosix(args.frameworkMarkdown))};`,
     );
+    if (args.markdownFile !== null && args.markdownFile !== undefined) {
+      lines.push(`import directives from ${JSON.stringify(toPosix(args.markdownFile))};`);
+    }
   }
   if (hasEndpoints) {
     lines.push(

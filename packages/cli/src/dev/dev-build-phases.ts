@@ -68,6 +68,7 @@ export async function prepareDev(ctx: DevContext, changedFiles: string[] | null)
   const content = await generateContentModule({
     buildBundle,
     contentFile: config.contentFile,
+    markdownFile: config.markdownFile,
     i18n:
       config.i18n === undefined
         ? undefined

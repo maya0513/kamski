@@ -27,6 +27,7 @@ export interface ServerEntryArgs {
   islandFiles: readonly string[];
   islandsAbsDir: string;
   layouts: readonly { file: string; pattern: string }[];
+  markdownFile?: string | null | undefined;
   maxBodyBytes?: number | undefined;
   middlewareFile?: string | null | undefined;
   notfoundFile: string | null;
@@ -124,7 +125,7 @@ export function serverEntrySource(args: ServerEntryArgs): string {
       ? "function wrapAppShell(content: VNode, _pathname: string): VNode { return content; }"
       : "function wrapAppShell(content: VNode, pathname: string): VNode { return h(AppShell as never, { pathname } as never, content) as VNode; }",
     ...layoutLines(args.layouts),
-    ...modulesRecordLines(modules),
+    ...modulesRecordLines(modules, args.markdownFile !== null && args.markdownFile !== undefined),
     ...moduleInitLines(),
     ...middlewareLines(
       args.middlewareFile !== null && args.middlewareFile !== undefined,
@@ -167,7 +168,7 @@ export function serverEntrySource(args: ServerEntryArgs): string {
     "  endpointCount: endpointList.length,",
     "  hasLoad,",
     "};",
-    'const defaultConfig: KamskiConfig = { contentFile: "kamski.content.ts", endpointsDir: "endpoints", feedsDir: "feeds", imagesDir: "images", islandsDir: "islands", lang: "en", outDir: "dist", publicDir: "public", routesDir: "routes", serverDir: "server", serverFile: "kamski.server.ts", title: "kamski app" };',
+    'const defaultConfig: KamskiConfig = { contentFile: "kamski.content.ts", endpointsDir: "endpoints", feedsDir: "feeds", imagesDir: "images", islandsDir: "islands", lang: "en", markdownFile: "kamski.markdown.ts", outDir: "dist", publicDir: "public", routesDir: "routes", serverDir: "server", serverFile: "kamski.server.ts", title: "kamski app" };',
   );
   if (feedsFiles.length === 0) {
     lines.push(

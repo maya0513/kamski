@@ -15,6 +15,7 @@ export function appClientBoundary(
   const pluginModules = declaredPluginModules(root, config);
   return {
     contentFile: config.contentFile,
+    markdownFile: config.markdownFile,
     endpointsAbsDir: backendInputs.endpointsAbsDir,
     pluginPaths: pluginModules.paths,
     pluginSpecifiers: pluginModules.specifiers,

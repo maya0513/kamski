@@ -7,6 +7,7 @@ import {
 
 const options: ClientBoundaryOptions = {
   contentFile: "/app/kamski.content.ts",
+  markdownFile: "kamski.markdown.ts",
   endpointsAbsDir: "/app/endpoints",
   root: "/app",
   serverAbsDir: "/app/server",

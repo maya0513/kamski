@@ -343,6 +343,7 @@ describe("plugin reserved paths", () => {
 
 const boundaryOptions = {
   contentFile: "kamski.content.ts",
+  markdownFile: "kamski.markdown.ts",
   endpointsAbsDir: "/app/endpoints",
   pluginPaths: ["/app/lib/plugin-server.ts", "/app/lib/plugin-build.ts"],
   pluginSpecifiers: ["@acme/plugin/server"],
@@ -353,11 +354,7 @@ const boundaryOptions = {
 
 function boundaryCheck(source: string): () => void {
   return () => {
-    assertClientImport({
-      importer: "/app/islands/Counter.tsx",
-      options: boundaryOptions,
-      source,
-    });
+    assertClientImport({ importer: "/app/islands/Counter.tsx", options: boundaryOptions, source });
   };
 }
 
