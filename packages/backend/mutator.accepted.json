@@ -9,7 +9,7 @@
   },
   "13v1c09w4kd": {
     "reason": "等価: validateEvent の id 用 CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
-    "where": "src/sse.ts:228:68 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
+    "where": "src/sse.ts:212:68 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
   },
   "151w0j6bpye": {
     "reason": "等価: readBodyBytes では正規表現を通っても Number(declaredLength) が NaN になる値は上限比較が偽になり、前後の空白は Number が読み飛ばすため、照合の緩和や trim の除去で 413 判定は変わらない",
@@ -37,7 +37,7 @@
   },
   "19akdle3ws": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
-    "where": "src/endpoints/cors.ts:129:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> false"
+    "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> false"
   },
   "19t3kdse30n": {
     "reason": "等価: readBodyBytes の content-length パターンは ASCII の数字だけからなるため、u フラグの有無で照合結果は変わらない",
@@ -53,11 +53,11 @@
   },
   "1f99gv2pqrl": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
-    "where": "src/endpoints/cors.ts:129:81 \"content-type\" -> \"\""
+    "where": "src/endpoints/cors.ts:133:81 \"content-type\" -> \"\""
   },
   "1g2y46je1ec": {
     "reason": "等価: session requirement が無い場合 sessionIndex は -1 で、代入しても同じ -1 のままとなり、ある場合は元の条件でも代入されるため結果は変わらない",
-    "where": "src/endpoints/endpoint-declaration.ts:323:16 sessionIndex !== -1 -> true"
+    "where": "src/endpoints/endpoint-declaration.ts:359:16 sessionIndex !== -1 -> true"
   },
   "1havh14fs23": {
     "reason": "等価: declarationState では formBody が真のとき body の宣言が保証されるため、bodyArrayKeys の判定で body の有無の検査を外しても状態は変わらない",
@@ -73,11 +73,11 @@
   },
   "1m18ljkevym": {
     "reason": "等価: body が宣言され本文がありメディアタイプが合わない場合は、後段の parseBodyBytes も同じ 415 unsupported_media_type を返すため、このガードを false にしても応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:249:5 body !== undefined && bodyBytes !== null && bodyBytes.lengt… -> false"
+    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined && bodyBytes !== null && bodyBytes.lengt… -> false"
   },
   "1nqfiau0oj4": {
     "reason": "等価: formatSseEvent の改行パターンは CR と LF だけからなるため、u フラグの有無で data の分割結果は変わらない",
-    "where": "src/sse.ts:84:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
+    "where": "src/sse.ts:88:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
   },
   "1pry30kwiiw": {
     "reason": "等価: outputSchema が使われるのは json 出力の成功応答だけであり、raw は rawEssences、no-content は専用分岐、csv・sse・socket は手前で拒否されるため、条件を true にしても結果は変わらない",
@@ -85,27 +85,27 @@
   },
   "1q7j82msdoe": {
     "reason": "等価: body が宣言されていない場合は bodyBytes が null のままとなり、body 判定を変えても後段の bodyBytes 判定でガードは成立しないため、415 応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:249:5 body !== undefined -> body === undefined"
+    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined -> body === undefined"
   },
   "1qpx6sz0mhm": {
     "reason": "等価: dispatch の早期 415 は validatedInput の parseBodyBytes が同じ media type 検査で同じ 415 を返し、その応答が他の検証 issue より先に返るため、早期判定の本文を空にしても応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:254:5 { return json(415, { error: \"unsupported_media_type\" }); } -> {}"
+    "where": "src/endpoints/dispatch.ts:271:5 { return json(415, { error: \"unsupported_media_type\" }); } -> {}"
   },
   "1s73c5z4iu6": {
     "reason": "等価: formatSseEvent の CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
-    "where": "src/sse.ts:70:9 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
+    "where": "src/sse.ts:74:9 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
   },
   "1sd69e5j0mz": {
     "reason": "等価: assertOutputAndResponses では rateLimits と 429 の宣言が同時にある場合に直後の検査が必ず例外を投げるため、429 の既定応答を上書きしても宣言結果は変わらない",
-    "where": "src/endpoints/endpoint-declaration.ts:263:35 options.errors?.[429] === undefined -> true"
+    "where": "src/endpoints/endpoint-declaration.ts:275:35 options.errors?.[429] === undefined -> true"
   },
   "1so425wraxj": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
-    "where": "src/endpoints/cors.ts:134:9 name === \"content-type\" && contentTypeAllowed -> false"
+    "where": "src/endpoints/cors.ts:138:9 name === \"content-type\" && contentTypeAllowed -> false"
   },
   "1u6hrq17e61": {
     "reason": "等価: parseMultipart では bytes が空の multipart 本文は境界を持たず formData の解析が必ず失敗して invalid_form_data になるため、request.formData が関数でない場合の呼び出し失敗と結果が一致し、typeof の検査を外しても応答は変わらない",
-    "where": "src/endpoints/body.ts:228:31 typeof request.formData === \"function\" -> true"
+    "where": "src/endpoints/body.ts:257:31 typeof request.formData === \"function\" -> true"
   },
   "1xhhghklweu": {
     "reason": "等価: csvValueResponse では反復できない値を serializeCsv に渡すと for-of が例外を投げて同じ validationFailure になるため、iterator の型検査を外しても応答は変わらない",
@@ -121,7 +121,7 @@
   },
   "21hz2o33doj": {
     "reason": "等価: 正規表現は ASCII のメディアタイプ文字だけを対象とするため、u フラグの有無で一致結果は変わらない",
-    "where": "src/endpoints/body.ts:180:5 /^[!#$%&'*+.^_`|~0-9a-z-]+\\/[!#$%&'*+.^_`|~0-9a-z-]+\\+json$… -> /^[!#$%&'*+.^_`|~0-9a-z-]+\\/[!#$%&'*+.^_`|~0-9a-z-]+\\+json$/"
+    "where": "src/endpoints/body.ts:188:5 /^[!#$%&'*+.^_`|~0-9a-z-]+\\/[!#$%&'*+.^_`|~0-9a-z-]+\\+json$… -> /^[!#$%&'*+.^_`|~0-9a-z-]+\\/[!#$%&'*+.^_`|~0-9a-z-]+\\+json$/"
   },
   "21tth8zrk31": {
     "reason": "判定汚染: assertRequirementOpenApi に description \"described\" を渡す mutation-backend-d のテストは、typeof 検査を true に手で書き換えると失敗することを確認済みであり、実行時の Survived は判定汚染による",
@@ -137,19 +137,19 @@
   },
   "2598bzm6ukn": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
-    "where": "src/endpoints/cors.ts:129:5 target.endpoint.input?.body !== undefined -> false"
+    "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined -> false"
   },
   "25kktepsuos": {
     "reason": "等価: assertDeclaration の METHODS は文字列だけからなるため、method が集合に含まれることが文字列であることを含み、typeof の検査を外しても判定と received の表記は変わらない",
-    "where": "src/endpoints/endpoint-declaration.ts:87:7 typeof raw.method !== \"string\" -> false"
+    "where": "src/endpoints/endpoint-declaration.ts:95:7 typeof raw.method !== \"string\" -> false"
   },
   "261442piea5": {
-    "reason": "等価: acceptSocket の snapshot は hooks があるときにだけ notifyRequest と notifyResponse と notifyError へ渡り、hooks にコールバックが無いときは notify 側が何もしないため、snapshot を作っても観測結果は変わらない",
-    "where": "src/endpoints/socket-dispatch.ts:59:20 hooks !== undefined && hasHookCallbacks(hooks) -> true"
+    "reason": "等価: acceptSocketInner の snapshot は hooks があるときにだけ notifyRequest と notifyResponse と notifyError へ渡り、hooks にコールバックが無いときは notify 側が何もしないため、snapshot を作っても観測結果は変わらない",
+    "where": "src/endpoints/socket-dispatch.ts:101:20 hooks !== undefined && hasHookCallbacks(hooks) -> true"
   },
   "26tl4zhg9z2": {
     "reason": "等価: assertRateLimitPlacement の requires に入る文字列には kamskiKind が無いため、auth が未宣言のときの既定値を変えても sessionIndex は変わらない",
-    "where": "src/endpoints/endpoint-declaration.ts:313:65 [] -> [\"Stryker was here!\"]"
+    "where": "src/endpoints/endpoint-declaration.ts:349:65 [] -> [\"Stryker was here!\"]"
   },
   "28had8k0npo": {
     "reason": "等価: mergeVary の呼び出しは applyCorsActualHeaders の \"Origin\" だけであり additions は高々1件のため、join の区切り文字を変えても vary は変わらない",
@@ -177,11 +177,11 @@
   },
   "dxrrruow07": {
     "reason": "等価: endpointDeclaration の errors は整数キーとして Object.entries で昇順に列挙されるため、sort の比較を変えても errors の順序は変わらない",
-    "where": "src/endpoints/introspection.ts:182:27 a.status - b.status -> a.status + b.status"
+    "where": "src/endpoints/introspection.ts:214:27 a.status - b.status -> a.status + b.status"
   },
   "earq4781v5": {
     "reason": "等価: パラメータ名は宣言可能な名前の形に制限され、初期値の文字列と一致することはないため、空配列をその文字列だけの配列にしても未宣言判定は変わらない",
-    "where": "src/endpoints/dispatch.ts:190:9 [] -> [\"Stryker was here!\"]"
+    "where": "src/endpoints/dispatch.ts:187:9 [] -> [\"Stryker was here!\"]"
   },
   "hla8dfx6pp": {
     "reason": "等価: suppliedValid の CR/LF パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
@@ -193,7 +193,7 @@
   },
   "il5ea45stf": {
     "reason": "等価: formatSseEvent の CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
-    "where": "src/sse.ts:61:9 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
+    "where": "src/sse.ts:65:9 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
   },
   "k67aada00n": {
     "reason": "等価: 保存可能でない応答でも本文を読んだ後に解放され、clone の失敗は catch されるため、条件を true にしても保存・解放の結果は変わらない",
@@ -209,7 +209,7 @@
   },
   "lfjwxyrzvz": {
     "reason": "等価: body が宣言されていない場合は bodyBytes が null のままとなり、body 判定を変えても後段の bodyBytes 判定でガードは成立しないため、415 応答は変わらない",
-    "where": "src/endpoints/dispatch.ts:249:5 body !== undefined -> true"
+    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined -> true"
   },
   "m3yiv1w82q": {
     "reason": "等価: windowSeconds が 0 の場合は windowMs が 1 未満となり、同じ型・同じ文面のエラーになるため、0 以下判定を緩めても結果は変わらない",
@@ -225,7 +225,7 @@
   },
   "rc21vx2122": {
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
-    "where": "src/endpoints/cors.ts:129:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> (target.endpoint.input?.body !== undefined && SAFELISTED_RE…"
+    "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined || SAFELISTED_REQ… -> (target.endpoint.input?.body !== undefined && SAFELISTED_RE…"
   },
   "rxuzmlr5en": {
     "reason": "等価: canonical の各項目は JSON 文字列化したキーで始まり値の区切りが復元できるため、項目間の区切り文字を外しても mergeContent の等値判定は変わらない",
@@ -237,7 +237,7 @@
   },
   "sq9pagf9i0": {
     "reason": "等価: corsOriginAllowed は cors が未宣言の endpoint に対して origins が空で常に偽を返すため、preflight の allow-methods の絞り込みで cors の有無の検査を外しても結果は変わらない",
-    "where": "src/endpoints/cors.ts:143:20 entry.endpoint.cors !== undefined -> true"
+    "where": "src/endpoints/cors.ts:147:20 entry.endpoint.cors !== undefined -> true"
   },
   "t1vrfe91kq": {
     "reason": "等価: prepareRateLimit では sessionIndex が -1 のとき sessionIdOf が resolved[-1] を読んで undefined を返すため、sessionIndex の符号の検査を外しても custom key へ渡る sessionId は変わらない",
