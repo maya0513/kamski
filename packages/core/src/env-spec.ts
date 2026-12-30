@@ -1,14 +1,19 @@
 import { unknownKeyOf } from "./error.ts";
-import { lookupEnv, type EnvSource } from "./env.ts";
+import { lookupEnv, type EnvResolveOptions, type EnvSource } from "./env.ts";
 
 export type EnvVarKind = "boolean" | "enum" | "number" | "secret" | "string" | "url";
 
 export const SPEC_BRAND = Symbol.for("kamski.envVarSpec");
 
-export interface EnvVarSpec<Value> {
+export interface EnvVarSpec<Value, Expose extends "client" | undefined = undefined> {
+  readonly expose?: Expose | undefined;
   readonly kind: EnvVarKind;
   readonly [SPEC_BRAND]: true;
-  parse(name: string, env: EnvSource): { error?: string | undefined; value?: Value | undefined };
+  parse(
+    name: string,
+    env: EnvSource,
+    options?: EnvResolveOptions,
+  ): { error?: string | undefined; value?: Value | undefined };
   readonly secretName?: string;
   readonly valueType?: Value;
 }
@@ -16,6 +21,7 @@ export interface EnvVarSpec<Value> {
 export interface EnvVarOptions<Value> {
   default?: Value;
   developmentDefault?: Value;
+  expose?: "client";
   optional?: boolean;
 }
 
@@ -36,6 +42,7 @@ type ParseValue<Value> = (name: string, raw: string) => ParseResult<Value>;
 export interface CommonOptions<Value> {
   default?: Value;
   developmentDefault?: Value;
+  expose?: "client";
   optional?: boolean;
 }
 
@@ -53,6 +60,10 @@ export function checkCommon<Value>(
   if (options.optional !== undefined && typeof options.optional !== "boolean") {
     throw new TypeError(`env var ${kind} optional must be a boolean`);
   }
+  const expose: unknown = Reflect.get(options, "expose");
+  if (expose !== undefined && expose !== "client") {
+    throw new Error(`env var ${kind} expose must be "client" when declared`);
+  }
   const declared = [
     options.default !== undefined,
     options.developmentDefault !== undefined,
@@ -65,19 +76,23 @@ export function checkCommon<Value>(
   }
 }
 
-export function makeSpec<Value>(args: {
+export function makeSpec<Value, Expose extends "client" | undefined = "client" | undefined>(args: {
   kind: EnvVarKind;
-  options: CommonOptions<Value>;
+  options: CommonOptions<Value> & { expose?: Expose };
   parseValue: ParseValue<Value>;
   secretName?: string;
-}): EnvVarSpec<Value> {
+}): EnvVarSpec<Value, Expose> {
   const { kind, options, parseValue, secretName } = args;
-  return Object.freeze({
+  const spec: EnvVarSpec<Value, Expose> = {
     kind,
     [SPEC_BRAND]: true as const,
     ...(secretName === undefined ? {} : { secretName }),
-    parse(name: string, env: EnvSource): { error?: string | undefined; value?: Value | undefined } {
-      const lookup = lookupEnv(name, env);
+    parse(
+      name: string,
+      env: EnvSource,
+      resolveOptions?: EnvResolveOptions,
+    ): { error?: string | undefined; value?: Value | undefined } {
+      const lookup = lookupEnv(name, env, resolveOptions);
       if (lookup.value !== undefined) {
         const parsed = parseValue(name, lookup.value);
         return "error" in parsed ? { error: parsed.error } : { value: parsed.value };
@@ -96,5 +111,9 @@ export function makeSpec<Value>(args: {
       }
       return { error: `${name} must be set` };
     },
-  });
+  };
+  if (options.expose !== undefined) {
+    Object.defineProperty(spec, "expose", { enumerable: true, value: options.expose });
+  }
+  return Object.freeze(spec);
 }

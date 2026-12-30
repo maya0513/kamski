@@ -51,23 +51,21 @@ describe("secrets and deferred values", () => {
     ).toThrow("previous secret name must differ from the secret name");
   });
 
-  it("looks values up in bound and process environments", () => {
+  it("looks values up only in the bound environment", () => {
     expect(lookupEnv("MISSING", {})).toEqual({ production: true, value: undefined });
     expect(lookupEnv("A", { A: "1", B: 2 })).toEqual({ production: true, value: "1" });
     expect(lookupEnv("B", { B: 2 })).toEqual({ production: true, value: undefined });
     expect(lookupEnv("A", null)).toEqual({ production: true, value: undefined });
     expect(lookupEnv("A", { A: "" })).toEqual({ production: true, value: undefined });
-    const previous = process.env.KAMSKI_TEST_ENV_VALUE;
-    process.env.KAMSKI_TEST_ENV_VALUE = "from-process";
-    try {
-      expect(lookupEnv("KAMSKI_TEST_ENV_VALUE", undefined).value).toBe("from-process");
-    } finally {
-      if (previous === undefined) {
-        delete process.env.KAMSKI_TEST_ENV_VALUE;
-      } else {
-        process.env.KAMSKI_TEST_ENV_VALUE = previous;
-      }
-    }
+    expect(lookupEnv("A", undefined)).toEqual({ production: false, value: undefined });
+    expect(lookupEnv("A", {}, { production: false })).toEqual({
+      production: false,
+      value: undefined,
+    });
+    expect(lookupEnv("A", undefined, { production: true })).toEqual({
+      production: true,
+      value: undefined,
+    });
   });
 
   it("initializes deferred values once", () => {
@@ -369,7 +367,7 @@ describe("bindDeferred", () => {
 });
 
 describe("env declaration edges", () => {
-  it("treats an empty process env value as unset", () => {
+  it("treats an unbound env source as unset", () => {
     process.env.KAMSKI_TEST_EMPTY = "";
     try {
       expect(lookupEnv("KAMSKI_TEST_EMPTY", undefined)).toEqual({

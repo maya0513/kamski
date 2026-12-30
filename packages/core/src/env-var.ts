@@ -26,10 +26,13 @@ function codePointLength(value: string): number {
   return length;
 }
 
-function stringSpec(options: StringEnvVarOptions): EnvVarSpec<string> {
+function stringSpec(
+  options: StringEnvVarOptions,
+): EnvVarSpec<string | undefined, "client" | undefined> {
   checkCommon("string", options, [
     "default",
     "developmentDefault",
+    "expose",
     "optional",
     "minLength",
     "pattern",
@@ -61,10 +64,13 @@ function stringSpec(options: StringEnvVarOptions): EnvVarSpec<string> {
   return makeSpec({ kind: "string", options, parseValue: validate });
 }
 
-function numberSpec(options: NumberEnvVarOptions): EnvVarSpec<number> {
+function numberSpec(
+  options: NumberEnvVarOptions,
+): EnvVarSpec<number | undefined, "client" | undefined> {
   checkCommon("number", options, [
     "default",
     "developmentDefault",
+    "expose",
     "optional",
     "int",
     "min",
@@ -116,8 +122,10 @@ function numberSpec(options: NumberEnvVarOptions): EnvVarSpec<number> {
   });
 }
 
-function booleanSpec(options: EnvVarOptions<boolean>): EnvVarSpec<boolean> {
-  checkCommon("boolean", options, ["default", "developmentDefault", "optional"]);
+function booleanSpec(
+  options: EnvVarOptions<boolean>,
+): EnvVarSpec<boolean | undefined, "client" | undefined> {
+  checkCommon("boolean", options, ["default", "developmentDefault", "expose", "optional"]);
   for (const candidate of [options.default, options.developmentDefault]) {
     if (candidate !== undefined && typeof candidate !== "boolean") {
       throw new TypeError("env var boolean default must be a boolean");
@@ -150,8 +158,10 @@ function validateUrl(name: string, raw: string): ParseResult<string> {
   return { value: raw };
 }
 
-function urlSpec(options: EnvVarOptions<string>): EnvVarSpec<string> {
-  checkCommon("url", options, ["default", "developmentDefault", "optional"]);
+function urlSpec(
+  options: EnvVarOptions<string>,
+): EnvVarSpec<string | undefined, "client" | undefined> {
+  checkCommon("url", options, ["default", "developmentDefault", "expose", "optional"]);
   for (const candidate of [options.default, options.developmentDefault]) {
     if (candidate !== undefined && "error" in validateUrl("default", candidate)) {
       throw new Error("env var url default does not satisfy the declared constraints");
@@ -160,8 +170,11 @@ function urlSpec(options: EnvVarOptions<string>): EnvVarSpec<string> {
   return makeSpec({ kind: "url", options, parseValue: validateUrl });
 }
 
-function enumSpec(values: readonly string[], options: EnvVarOptions<string>): EnvVarSpec<string> {
-  checkCommon("enum", options, ["default", "developmentDefault", "optional"]);
+function enumSpec(
+  values: readonly string[],
+  options: EnvVarOptions<string>,
+): EnvVarSpec<string, "client" | undefined> {
+  checkCommon("enum", options, ["default", "developmentDefault", "expose", "optional"]);
   if (
     !Array.isArray(values) ||
     values.length === 0 ||
@@ -187,6 +200,9 @@ function enumSpec(values: readonly string[], options: EnvVarOptions<string>): En
 }
 
 function secretSpec(spec: SecretSpec): EnvVarSpec<string> {
+  if ("expose" in spec) {
+    throw new Error("env var secret cannot declare expose: secrets stay on the server");
+  }
   const declared = defineSecret(spec);
   return makeSpec({
     kind: "secret",
@@ -199,28 +215,95 @@ function secretSpec(spec: SecretSpec): EnvVarSpec<string> {
   });
 }
 
-interface EnvVarFactory {
-  boolean(options: EnvVarOptions<boolean> & { optional: true }): EnvVarSpec<boolean | undefined>;
-  boolean(options?: EnvVarOptions<boolean>): EnvVarSpec<boolean>;
-  enum(
-    values: readonly string[],
-    options: EnvVarOptions<string> & { optional: true },
-  ): EnvVarSpec<string | undefined>;
-  enum(values: readonly string[], options?: EnvVarOptions<string>): EnvVarSpec<string>;
-  number(options: NumberEnvVarOptions & { optional: true }): EnvVarSpec<number | undefined>;
-  number(options?: NumberEnvVarOptions): EnvVarSpec<number>;
-  secret(spec: SecretSpec): EnvVarSpec<string>;
-  string(options: StringEnvVarOptions & { optional: true }): EnvVarSpec<string | undefined>;
-  string(options?: StringEnvVarOptions): EnvVarSpec<string>;
-  url(options: EnvVarOptions<string> & { optional: true }): EnvVarSpec<string | undefined>;
-  url(options?: EnvVarOptions<string>): EnvVarSpec<string>;
+function booleanVar(
+  options: EnvVarOptions<boolean> & { expose: "client"; optional: true },
+): EnvVarSpec<boolean | undefined, "client">;
+function booleanVar(
+  options: EnvVarOptions<boolean> & { expose: "client" },
+): EnvVarSpec<boolean, "client">;
+function booleanVar(
+  options: EnvVarOptions<boolean> & { optional: true },
+): EnvVarSpec<boolean | undefined>;
+function booleanVar(options?: EnvVarOptions<boolean>): EnvVarSpec<boolean>;
+function booleanVar(
+  options: EnvVarOptions<boolean> = {},
+): EnvVarSpec<boolean | undefined, "client" | undefined> {
+  return booleanSpec(options);
 }
 
-export const envVar: EnvVarFactory = {
-  boolean: (options = {}) => booleanSpec(options),
-  enum: (values, options = {}) => enumSpec(values, options),
-  number: (options = {}) => numberSpec(options),
-  secret: (spec) => secretSpec(spec),
-  string: (options = {}) => stringSpec(options),
-  url: (options = {}) => urlSpec(options),
+function enumVar(
+  values: readonly string[],
+  options: EnvVarOptions<string> & { expose: "client"; optional: true },
+): EnvVarSpec<string | undefined, "client">;
+function enumVar(
+  values: readonly string[],
+  options: EnvVarOptions<string> & { expose: "client" },
+): EnvVarSpec<string, "client">;
+function enumVar(
+  values: readonly string[],
+  options: EnvVarOptions<string> & { optional: true },
+): EnvVarSpec<string | undefined>;
+function enumVar(values: readonly string[], options?: EnvVarOptions<string>): EnvVarSpec<string>;
+function enumVar(
+  values: readonly string[],
+  options: EnvVarOptions<string> = {},
+): EnvVarSpec<string | undefined, "client" | undefined> {
+  return enumSpec(values, options);
+}
+
+function numberVar(
+  options: NumberEnvVarOptions & { expose: "client"; optional: true },
+): EnvVarSpec<number | undefined, "client">;
+function numberVar(
+  options: NumberEnvVarOptions & { expose: "client" },
+): EnvVarSpec<number, "client">;
+function numberVar(
+  options: NumberEnvVarOptions & { optional: true },
+): EnvVarSpec<number | undefined>;
+function numberVar(options?: NumberEnvVarOptions): EnvVarSpec<number>;
+function numberVar(
+  options: NumberEnvVarOptions = {},
+): EnvVarSpec<number | undefined, "client" | undefined> {
+  return numberSpec(options);
+}
+
+function stringVar(
+  options: StringEnvVarOptions & { expose: "client"; optional: true },
+): EnvVarSpec<string | undefined, "client">;
+function stringVar(
+  options: StringEnvVarOptions & { expose: "client" },
+): EnvVarSpec<string, "client">;
+function stringVar(
+  options: StringEnvVarOptions & { optional: true },
+): EnvVarSpec<string | undefined>;
+function stringVar(options?: StringEnvVarOptions): EnvVarSpec<string>;
+function stringVar(
+  options: StringEnvVarOptions = {},
+): EnvVarSpec<string | undefined, "client" | undefined> {
+  return stringSpec(options);
+}
+
+function urlVar(
+  options: EnvVarOptions<string> & { expose: "client"; optional: true },
+): EnvVarSpec<string | undefined, "client">;
+function urlVar(
+  options: EnvVarOptions<string> & { expose: "client" },
+): EnvVarSpec<string, "client">;
+function urlVar(
+  options: EnvVarOptions<string> & { optional: true },
+): EnvVarSpec<string | undefined>;
+function urlVar(options?: EnvVarOptions<string>): EnvVarSpec<string>;
+function urlVar(
+  options: EnvVarOptions<string> = {},
+): EnvVarSpec<string | undefined, "client" | undefined> {
+  return urlSpec(options);
+}
+
+export const envVar = {
+  boolean: booleanVar,
+  enum: enumVar,
+  number: numberVar,
+  secret: secretSpec,
+  string: stringVar,
+  url: urlVar,
 };

@@ -11,20 +11,17 @@ export interface EnvLookup {
 
 export type EnvSource = unknown;
 
-export function lookupEnv(name: string, env: EnvSource): EnvLookup {
-  if (env === undefined) {
-    const processEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
-        .process?.env,
-      value = processEnv?.[name];
-    return {
-      production: processEnv?.NODE_ENV === "production",
-      value: value === "" ? undefined : value,
-    };
-  }
+export interface EnvResolveOptions {
+  production?: boolean;
+}
+
+export function lookupEnv(name: string, env: EnvSource, options?: EnvResolveOptions): EnvLookup {
   const value: unknown =
-    env === null || typeof env !== "object" ? undefined : Reflect.get(env, name);
+    env === undefined || env === null || typeof env !== "object"
+      ? undefined
+      : Reflect.get(env, name);
   return {
-    production: true,
+    production: options?.production ?? env !== undefined,
     value: typeof value === "string" && value !== "" ? value : undefined,
   };
 }
@@ -68,8 +65,12 @@ export function defineSecret(options: {
   });
 }
 
-export function resolveSecret(spec: SecretSpec, env: EnvSource): string {
-  const lookup = lookupEnv(spec.name, env);
+export function resolveSecret(
+  spec: SecretSpec,
+  env: EnvSource,
+  options?: EnvResolveOptions,
+): string {
+  const lookup = lookupEnv(spec.name, env, options);
   if (lookup.value === undefined) {
     if (lookup.production) {
       throw new Error(`${spec.name} must be set in production`);
@@ -85,11 +86,15 @@ export function resolveSecret(spec: SecretSpec, env: EnvSource): string {
   return lookup.value;
 }
 
-export function resolvePreviousSecrets(spec: SecretSpec, env: EnvSource): string[] {
+export function resolvePreviousSecrets(
+  spec: SecretSpec,
+  env: EnvSource,
+  options?: EnvResolveOptions,
+): string[] {
   if (spec.previousName === undefined) {
     return [];
   }
-  const lookup = lookupEnv(spec.previousName, env);
+  const lookup = lookupEnv(spec.previousName, env, options);
   if (lookup.value === undefined) {
     return [];
   }
@@ -100,7 +105,7 @@ export function resolvePreviousSecrets(spec: SecretSpec, env: EnvSource): string
 }
 
 export interface BindableDeferred<Env = unknown> {
-  bind(env: Env): void;
+  bind(env: Env, options?: EnvResolveOptions): void;
 }
 
 export interface Deferred<Value, Env = unknown> extends BindableDeferred<Env> {
@@ -108,22 +113,26 @@ export interface Deferred<Value, Env = unknown> extends BindableDeferred<Env> {
 }
 
 export function defineDeferred<Value, Env = unknown>(
-  init: (env: Env | undefined) => Value,
+  init: (env: Env | undefined, options: EnvResolveOptions) => Value,
 ): Deferred<Value, Env> {
-  type State = { boundEnv: Env | undefined; kind: "ready"; value: Value } | { kind: "empty" };
+  type State =
+    | { boundEnv: Env | undefined; kind: "ready"; production: boolean; value: Value }
+    | { kind: "empty" };
   let state: State = { kind: "empty" };
-  const initialize = (env?: Env): Value => {
-    const value = init(env);
-    state = { boundEnv: env, kind: "ready", value };
+  const initialize = (env?: Env, options?: EnvResolveOptions): Value => {
+    const production = options?.production ?? env !== undefined;
+    const value = init(env, { production });
+    state = { boundEnv: env, kind: "ready", production, value };
     return value;
   };
   return {
-    bind(env: Env): void {
+    bind(env: Env, options?: EnvResolveOptions): void {
       if (env === undefined) {
         return;
       }
+      const production = options?.production ?? true;
       if (state.kind === "empty") {
-        initialize(env);
+        initialize(env, { production });
         return;
       }
       if (state.boundEnv === undefined) {
@@ -131,7 +140,7 @@ export function defineDeferred<Value, Env = unknown>(
           "bind(env) arrived after get() had already initialized the value without an environment: call bind(env) before the first get()",
         );
       }
-      if (state.boundEnv !== env) {
+      if (state.boundEnv !== env || state.production !== production) {
         throw new Error(
           "bind(env) received a different environment object than the one the value was initialized with: pass the same env object to every bind call",
         );
@@ -143,7 +152,11 @@ export function defineDeferred<Value, Env = unknown>(
   };
 }
 
-export function bindDeferred<Env>(env: Env, deferred: readonly BindableDeferred<Env>[]): void {
+export function bindDeferred<Env>(
+  env: Env,
+  deferred: readonly BindableDeferred<Env>[],
+  options?: EnvResolveOptions,
+): void {
   if (!Array.isArray(deferred)) {
     throw new TypeError(
       "bindDeferred(env, deferred) takes an array enumerating every deferred value to bind",
@@ -169,7 +182,7 @@ export function bindDeferred<Env>(env: Env, deferred: readonly BindableDeferred<
   }
   for (const [index, entry] of deferred.entries()) {
     try {
-      entry.bind(env);
+      entry.bind(env, options);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(

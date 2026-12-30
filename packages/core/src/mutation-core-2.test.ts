@@ -17,7 +17,7 @@ describe("declaration messages", () => {
 
   it("names the env var kind in the unknown option message", () => {
     expect(() => envVar.string({ bogus: 1 } as never)).toThrow(
-      'env var string has an unknown option "bogus": known options are default, developmentDefault, optional, minLength, pattern',
+      'env var string has an unknown option "bogus": known options are default, developmentDefault, expose, optional, minLength, pattern',
     );
   });
 });

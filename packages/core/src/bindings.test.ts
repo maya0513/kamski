@@ -20,7 +20,7 @@ describe("d1Binding", () => {
       { DB: { batch: 1, prepare: () => ({}) } },
     ]) {
       expect(() => d1Binding(env, "DB")).toThrow(
-        "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
+        "the DB d1 binding is missing from the worker env: declare it in defineServer bindings",
       );
     }
   });
@@ -49,7 +49,7 @@ describe("kvBinding", () => {
       { PAGE_CACHE: { get: 1, put: async () => {}, delete: async () => {} } },
     ]) {
       expect(() => kvBinding(env, "PAGE_CACHE")).toThrow(
-        "the PAGE_CACHE kv binding is missing from the worker env: declare cloudflare.kvBindings in kamski.config.ts",
+        "the PAGE_CACHE kv binding is missing from the worker env: declare it in defineServer bindings",
       );
     }
   });
@@ -125,7 +125,7 @@ describe("r2Binding", () => {
       },
     ]) {
       expect(() => r2Binding(env, "PHOTOS")).toThrow(
-        "the PHOTOS r2 binding is missing from the worker env: declare cloudflare.r2Bindings in kamski.config.ts",
+        "the PHOTOS r2 binding is missing from the worker env: declare it in defineServer bindings",
       );
     }
   });
