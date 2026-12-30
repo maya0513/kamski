@@ -8,6 +8,7 @@ import { dedupeFingerprint, dedupeStoreKey } from "./job-dedupe.ts";
 import { assertJobMessageSize } from "./job-payload.ts";
 import {
   assertIdempotencyKeyPresence,
+  enqueueTraceOf,
   CLOUDFLARE_JOB_DELAY_POLICY,
   duplicateEnqueueResult,
   effectiveDelayMs,
@@ -38,6 +39,7 @@ interface Envelope {
   name: string;
   occurrence?: { scheduleId: string; scheduledTime: number };
   payload: unknown;
+  traceparent?: string;
 }
 
 type EnqueueWithClaim = (args: {
@@ -61,6 +63,7 @@ async function occurrenceEnqueue(
       scheduledTime: request.scheduledAt.getTime(),
     },
     payload: prepared.payload,
+    ...(request.traceparent === undefined ? {} : { traceparent: request.traceparent }),
   };
   if (declaration.dedupeStore === null) {
     await enqueueWithClaim({
@@ -199,6 +202,9 @@ export function createQueueProducer<Payloads extends Record<string, unknown>>(
             : { idempotencyKey: resolved.idempotencyKey }),
           name,
           payload: prepared.payload,
+          ...(enqueueTraceOf(options).traceparent === undefined
+            ? {}
+            : { traceparent: enqueueTraceOf(options).traceparent as string }),
         },
         fingerprint: prepared.canonical,
       });

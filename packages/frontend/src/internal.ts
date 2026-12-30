@@ -73,6 +73,7 @@ export {
   flushAfter,
   notifyAfterError,
   requestCtx,
+  withRequestSpan,
   scopedCtx,
   scopeOfRequest,
   type ExecutionContextLike,

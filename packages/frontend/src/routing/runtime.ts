@@ -4,6 +4,7 @@ import {
   canonicalPathname,
   flushAfter,
   healthResponse,
+  withScopeSpan,
   type DispatchHooks,
   type ExecutionContextLike,
   type HealthDeclaration,
@@ -19,6 +20,7 @@ import {
   canonicalRedirect,
   dispatchWithHooks,
   errorPageResponse,
+  labelHealth,
   splitLocale,
   staticResponseFor,
 } from "./runtime-dispatch.ts";
@@ -147,6 +149,8 @@ export function createRuntimeHandler(
     const producePage = async (): Promise<Response> => {
       const staticResponse = await staticResponseFor({ app, pathname, request, staticResolver });
       if (staticResponse !== null) {
+        scope.transport = "static";
+        scope.route = "unmatched";
         return staticResponse;
       }
       const renderer = {
@@ -174,6 +178,8 @@ export function createRuntimeHandler(
       }
       const match = app.pages.match(split.routePath);
       if (match !== null) {
+        scope.route = match.pattern;
+        scope.transport = "page";
         const outcome = await entry.renderRuntimeRoute(
             match.pattern,
             pathname,
@@ -197,6 +203,8 @@ export function createRuntimeHandler(
         pages: app.pages,
         pathname,
         renderPage: async (ogMatch) => {
+          scope.route = ogMatch.pattern;
+          scope.transport = "page";
           const outcome = await entry.renderRuntimeRoute(
             ogMatch.pattern,
             pathname,
@@ -223,6 +231,7 @@ export function createRuntimeHandler(
       onPagePhase: (() => void) | null,
     ): Promise<{ backend: boolean; response: Response }> => {
       if (entry.health !== null && entry.health !== undefined) {
+        labelHealth(scope, entry, pathname);
         const health = await healthResponse(entry.health, request, entry.getCtx);
         if (health !== null) {
           return { backend: false, response: health };
@@ -245,10 +254,14 @@ export function createRuntimeHandler(
         }
       }
       onPagePhase?.();
+      const { middleware } = entry;
       const response =
-        entry.middleware === null
+        middleware === null
           ? await producePage()
-          : await applyMiddleware(entry.middleware, request, producePage);
+          : await withScopeSpan(scope, "http.middleware", {}, async () => {
+              const produced = await applyMiddleware(middleware, request, producePage);
+              return produced;
+            });
       return { backend: false, response };
     };
     const finish = (response: Response): Response => applyQueuedSetCookies(request, response);

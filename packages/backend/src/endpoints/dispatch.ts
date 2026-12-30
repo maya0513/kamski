@@ -1,5 +1,5 @@
 import type { DispatchHooks } from "@kamski-js/core";
-import { notifyError, type ExecutionContextLike } from "@kamski-js/core/internal";
+import { notifyError, withScopeSpan, type ExecutionContextLike } from "@kamski-js/core/internal";
 import {
   createDispatchState,
   finishDispatch,
@@ -122,6 +122,7 @@ async function dispatchInternal<Ctx>(
     return null;
   }
   const state = createDispatchState(request, base);
+  state.scope.route = (matched[0] as MatchedEntry).entry.path;
   let response: Response;
   try {
     response =
@@ -198,6 +199,9 @@ async function endpointResponse<Ctx>(
     return json(403, { error: "forbidden" });
   }
   const gate = transportRefusal(endpoint, request);
+  if (gate.formNavigation) {
+    state.scope.transport = "form";
+  }
   if (gate.response !== null) {
     return gate.response;
   }
@@ -219,6 +223,7 @@ async function acceptedEndpointResponse<Ctx>(
   }
   const kind = declarationState(endpoint).outputKind;
   if (kind === "socket") {
+    state.scope.transport = "socket";
     const response = await socketResponseFor(entry, request, {
       ctx: state.ctx,
       hooks: state.hooks,
@@ -321,7 +326,10 @@ async function handlerResponse<Ctx>(
   }
   let response: Response;
   try {
-    const result: unknown = await endpoint.handler(input, state.ctx, resolved);
+    const result: unknown = await withScopeSpan(state.scope, "http.handler", {}, async () => {
+      const value: unknown = await endpoint.handler(input, state.ctx, resolved);
+      return value;
+    });
     response = await handlerResultResponse(endpoint, result, {
       notifyInvalidEvent: (error) => {
         notifyDispatchError(state, error);

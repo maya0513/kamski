@@ -20,6 +20,7 @@ export interface PendingJob {
   name: string;
   payload: unknown;
   registerAfter?: AfterRegistration | undefined;
+  traceparent?: string | undefined;
   runAt: number;
   scheduleId: string | null;
   scheduledTime: number | null;

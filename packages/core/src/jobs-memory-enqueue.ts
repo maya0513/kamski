@@ -24,6 +24,7 @@ interface EnqueueJobArgs {
   payload: unknown;
   registerAfter?: AfterRegistration | undefined;
   scheduleId: string | null;
+  traceparent?: string | undefined;
   scheduledTime: number | null;
 }
 
@@ -116,6 +117,7 @@ export async function enqueueJob<Ctx>(
     name: args.name,
     payload: prepared.payload,
     registerAfter: args.registerAfter,
+    traceparent: args.traceparent,
     runAt: now + args.delayMs,
     scheduleId: args.scheduleId,
     scheduledTime: args.scheduledTime,
@@ -200,6 +202,7 @@ export async function enqueueOccurrence<Ctx>(
       name: request.job,
       payload: request.payload,
       registerAfter: request.registerAfter,
+      traceparent: request.traceparent,
       scheduleId: request.schedule.id,
       scheduledTime: request.scheduledAt.getTime(),
     });

@@ -188,7 +188,7 @@ describe("serverEntrySource load wiring", () => {
   it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      'const ctx = requestCtx(await ensureCtx(), request, runtime ? { transport: "page" } : { registerAfter: "unavailable", transport: "static" });\n  const value: unknown = await (mod.load as LoadFunction<unknown, string, Record<string, unknown>>)({ ctx, locale, params, pathname: url.pathname, request, searchParams });',
+      'const ctx = requestCtx(await ensureCtx(), request, runtime ? { transport: "page" } : { registerAfter: "unavailable", transport: "static" });\n  const value: unknown = await withRequestSpan(request, "http.handler", { route: pattern, transport: runtime ? "page" : "static" }, async () => (mod.load as LoadFunction<unknown, string, Record<string, unknown>>)({ ctx, locale, params, pathname: url.pathname, request, searchParams }));',
     );
     expect(source).toContain(
       "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx(), locale }));",

@@ -5,9 +5,11 @@ import { join } from "node:path";
 import {
   applyQueuedSetCookies,
   beginRequestScope,
+  flushAfter,
   notifyAfterError,
-  requestSnapshot,
   responseSnapshot,
+  scopedCtx,
+  withScopeSpan,
 } from "@kamski-js/core/internal";
 import { textResponse } from "@kamski-js/frontend/internal";
 import { applyMiddleware } from "@kamski-js/frontend/internal/dev";
@@ -202,13 +204,16 @@ async function handleState(
 ): Promise<void> {
   const { state } = ctx.status as { state: DevState };
   const request = await toRequest(req, ctx.config.trustedClientIpHeader);
+  const scope = beginRequestScope(request, { transport: "page" });
+  const snapshot = scope.snapshot;
   const { hooks } = state.module;
   const hasCallbacks =
     hooks !== null &&
     hooks !== undefined &&
     (hooks.onRequest !== undefined ||
       hooks.onResponse !== undefined ||
-      hooks.onError !== undefined);
+      hooks.onError !== undefined ||
+      hooks.onAfterError !== undefined);
   let ctxValue: unknown;
   const finishError = async (error: unknown): Promise<Response> =>
     applyQueuedSetCookies(
@@ -223,9 +228,10 @@ async function handleState(
     );
   if (hasCallbacks && state.module.getCtx !== undefined) {
     try {
-      ctxValue = await state.module.getCtx();
+      ctxValue = scopedCtx(await state.module.getCtx(), scope);
     } catch (error) {
-      hooks.onError?.(error, requestSnapshot(request), ctxValue);
+      hooks.onError?.(error, snapshot, ctxValue);
+      flushAfter(scope);
       await send(injectDevScripts(await finishError(error)));
       return;
     }
@@ -234,7 +240,8 @@ async function handleState(
   try {
     backend = await state.module.executeBackend(request);
   } catch (error) {
-    hooks?.onError?.(error, requestSnapshot(request), ctxValue);
+    hooks?.onError?.(error, snapshot, ctxValue);
+    flushAfter(scope);
     await send(injectDevScripts(await finishError(error)));
     return;
   }
@@ -247,15 +254,15 @@ async function handleState(
     await send(applyQueuedSetCookies(request, redirect));
     return;
   }
-  hooks?.onRequest?.(requestSnapshot(request), ctxValue);
+  scope.transport = "page";
+  hooks?.onRequest?.(snapshot, ctxValue);
   if (hooks?.onAfterError !== undefined) {
-    const scope = beginRequestScope(request, { transport: "page" });
     scope.onAfterError = (error, info): void => {
       notifyAfterError(hooks, {
         ctx: ctxValue,
         error,
         info,
-        snapshot: requestSnapshot(request),
+        snapshot,
       });
     };
   }
@@ -267,9 +274,17 @@ async function handleState(
     response =
       state.module.middleware === null
         ? await produce()
-        : await applyMiddleware(state.module.middleware, request, produce);
+        : await withScopeSpan(scope, "http.middleware", {}, async () => {
+            const produced = await applyMiddleware(
+              state.module.middleware as NonNullable<typeof state.module.middleware>,
+              request,
+              produce,
+            );
+            return produced;
+          });
   } catch (error) {
-    hooks?.onError?.(error, requestSnapshot(request), ctxValue);
+    hooks?.onError?.(error, snapshot, ctxValue);
+    flushAfter(scope);
     const errored = await finishError(error);
     for (const cookie of recorded.cookies) {
       errored.headers.append("set-cookie", cookie);
@@ -278,11 +293,8 @@ async function handleState(
     return;
   }
   response = applyQueuedSetCookies(request, response);
-  hooks?.onResponse?.(
-    responseSnapshot(response, requestSnapshot(request)),
-    requestSnapshot(request),
-    ctxValue,
-  );
+  hooks?.onResponse?.(responseSnapshot(response, snapshot), snapshot, ctxValue);
+  flushAfter(scope);
   await send(injectDevScripts(response));
 }
 

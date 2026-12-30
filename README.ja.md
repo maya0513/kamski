@@ -480,6 +480,12 @@ Cloudflare Queues には冪等性の原始機能が無いため、冪等性を�
 
 リクエストスコープのフィールドは、アプリ ctx 型の中で `JobQueueCtx` の隣に置く `RequestCtx<BaseCtx>` から来ます。`createCtx` はそれらを含まない基底 ctx を返し、基底 ctx にフィールド名のいずれかを宣言するとエラーです。エンドポイントハンドラ、ページの `load`、ジョブハンドラがスコープ付き ctx を受け取ります。タスクを登録できない transport は、浮かせる代わりに呼び出しを拒否します。Workers では生成された `fetch` が実行コンテキストを受け取って渡し、手書きの entry は `execution` を `dispatchRequest` やランタイムハンドラへ渡し、静的生成には後で実行する応答がありません。タスク内の失敗が応答を変えることはありません。失敗は `onAfterError` dispatch hook へ行き、`defineObservability` がそれを `http.after.failed` ログレコードと `http_after_errors_total` カウンタに変えます。受け取る hook が無ければプロセスログへ行きます。テストでは `drainAfterBestEffort(timeoutMs)` かテストクライアントの `drainAfter()` で追跡中のタスクを drain します。
 
+## 観測
+
+`defineObservability({ logger, metrics, tracer })` が sink を宣言します。任意の部分集合でよく、sink は ctx の関数でも構いません。リクエストのログ・メトリクス・span は、宣言された route pattern を `route` ラベルとして持ち、どの route も引き受けないリクエストは `unmatched` になります。併せて `method`、`status`、`transport` 名（`fetch`、`form`、`page`、`static`、`health`、`socket`、`job`）を持ちます。入口の `traceparent` は検証されます。有効なら trace を継続し、不正なら捨てて新しい trace を開始し、リクエスト span に `traceparentInvalid` を残します。リクエスト span が `http.middleware`、`http.handler`、`http.after`、`job.enqueue` span の親になり、ジョブ実行は enqueue の trace を `job.run` として継続します。
+
+ハンドラ、ページの `load`、ジョブハンドラはスコープ付き ctx からログと trace を出します。`ctx.log(level, event, fields)` と `ctx.span(name, attributes?, run)` は kamski 自前の契約で、ctx に OpenTelemetry の型は入りません。ログには `traceId`、`spanId`、`requestId`、`route` が自動で付き、秘匿項目名は snapshot のヘッダやクエリキーと同じ規則でマスクされます。伝播の出口はジョブ payload と `ctx.fetch` だけです。`ctx.fetch` は外向きリクエストに `traceparent` を付けます。入口の `baggage` は伝播せず、global `fetch` は書き換えず、exporter も同梱しません。span は tracer sink が任意のシステムへ橋渡しします。
+
 ## プラグイン
 
 プラグインは `kamski.config.ts` に、名前と、参加する realm ごとのモジュール参照を宣言します。build realm はレンダリング後にファイル群を出力ディレクトリへ書き、server realm はミドルウェアと dispatch hooks を提供し、vite realm はクライアントとサーバーのバンドルへ Vite プラグインを提供します。prepare realm は、Vite の外で動いてビルドが読むファイル群を書くツールのために、アプリを走査する前にアプリルート内の宣言されたファイル群を生成します。

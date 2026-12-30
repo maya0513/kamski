@@ -157,3 +157,14 @@ export async function errorPageResponse(args: {
   });
   return response;
 }
+
+export function labelHealth(scope: RequestScope, entry: RuntimeEntry, pathname: string): void {
+  if (
+    entry.health !== null &&
+    entry.health !== undefined &&
+    (pathname === entry.health.livenessPath || pathname === entry.health.readinessPath)
+  ) {
+    scope.route = pathname;
+    scope.transport = "health";
+  }
+}

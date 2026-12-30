@@ -33,7 +33,7 @@ function runtimeChunk1(
     "  const { locale, params, request, runtime, searchParams } = args;",
     "  const url = new URL(request.url);",
     '  const ctx = requestCtx(await ensureCtx(), request, runtime ? { transport: "page" } : { registerAfter: "unavailable", transport: "static" });',
-    "  const value: unknown = await (mod.load as LoadFunction<unknown, string, Record<string, unknown>>)({ ctx, locale, params, pathname: url.pathname, request, searchParams });",
+    '  const value: unknown = await withRequestSpan(request, "http.handler", { route: pattern, transport: runtime ? "page" : "static" }, async () => (mod.load as LoadFunction<unknown, string, Record<string, unknown>>)({ ctx, locale, params, pathname: url.pathname, request, searchParams }));',
     "  return resolveLoadOutcome(pattern, value);",
     "}",
     "function titleFor(mod: RouteModule<AppCtx>, props: Record<string, unknown>, config: KamskiConfig): string {",

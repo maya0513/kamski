@@ -35,6 +35,7 @@ export interface OccurrenceEnqueueRequest {
   payload: unknown;
   registerAfter?: AfterRegistration | undefined;
   schedule: ResolvedJobSchedule;
+  traceparent?: string | undefined;
   scheduledAt: Date;
 }
 

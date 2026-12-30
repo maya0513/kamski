@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { renderPage, type ServerEntryModule } from "@kamski-js/frontend/internal";
+import { renderPage, requestCtx, type ServerEntryModule } from "@kamski-js/frontend/internal";
 import { startDevServer, type DevServer } from "./dev/dev.ts";
 
 import { h } from "preact";
@@ -74,9 +74,14 @@ describe("dev page hooks with a fake entry module", () => {
       const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
       expect(res.status).toBe(200);
       expect(await res.text()).toContain("hooks page");
-      expect(calls).toEqual([
+      expect(calls).toMatchObject([
         { ctx: { greeting: "ctx-hi" }, kind: "request", url: "/live" },
         { ctx: { greeting: "ctx-hi" }, kind: "response", status: 200, url: "/live" },
+      ]);
+      const seenCtx = calls[0]?.ctx as { afterBestEffort: unknown; log: unknown };
+      expect([typeof seenCtx.afterBestEffort, typeof seenCtx.log]).toEqual([
+        "function",
+        "function",
       ]);
     } finally {
       await closeServer(server);
@@ -184,6 +189,48 @@ describe("dev page hooks with a fake entry module", () => {
         { ctx: undefined, kind: "request", url: "/assets/missing.js" },
         { ctx: undefined, kind: "response", status: 404, url: "/assets/missing.js" },
       ]);
+    } finally {
+      await closeServer(server);
+    }
+  });
+});
+
+describe("dev page hooks edges", () => {
+  it("reports page after failures through onAfterError", async () => {
+    const failures: string[] = [];
+    const base = { greeting: "ctx-hi" };
+    const module = fakeModule({
+      getCtx: async () => {
+        await Promise.resolve();
+        return base;
+      },
+      hooks: {
+        onAfterError: (error) => {
+          failures.push(error instanceof Error ? error.message : String(error));
+        },
+      },
+      renderRuntimeRoute: async (...args) => {
+        await Promise.resolve();
+        const request = args.at(3) as Request;
+        requestCtx(base, request).afterBestEffort(() => {
+          throw new Error("dev cleanup failed");
+        });
+        return {
+          meta: undefined,
+          page: renderPage(h("main", null, "hooks page")),
+          title: "hooks",
+        };
+      },
+    });
+    const { server } = await startFakeServer(module);
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+      expect(res.status).toBe(200);
+      await res.text();
+      await new Promise((resolvePromise) => {
+        setTimeout(resolvePromise, 20);
+      });
+      expect(failures).toEqual(["dev cleanup failed"]);
     } finally {
       await closeServer(server);
     }

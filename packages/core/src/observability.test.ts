@@ -120,8 +120,13 @@ describe("defineObservability", () => {
     expect(logger.records[0]?.durationMs).toBeGreaterThanOrEqual(0);
     const snapshotMetrics = metrics.snapshot();
     expect(snapshotMetrics.counters).toEqual([
-      { labels: { method: "GET", status: "200" }, name: "http_requests_total", value: 1 },
+      {
+        labels: { method: "GET", route: "unmatched", status: "200", transport: "fetch" },
+        name: "http_requests_total",
+        value: 1,
+      },
     ]);
+    expect(logger.records[0]).toMatchObject({ route: "unmatched", transport: "fetch" });
     expect(snapshotMetrics.observations[0]?.name).toBe("http_request_duration_ms");
     expect(tracer.spans).toEqual([
       {
@@ -130,7 +135,9 @@ describe("defineObservability", () => {
           method: "GET",
           path: "/items",
           requestId: "req-9",
+          route: "unmatched",
           status: 200,
+          transport: "fetch",
         },
         name: "http.request",
       },
@@ -158,7 +165,7 @@ describe("defineObservability", () => {
     });
     expect(logger.records[1]).toMatchObject({ level: "warn", status: 503 });
     expect(metrics.snapshot().counters).toContainEqual({
-      labels: { method: "GET" },
+      labels: { method: "GET", route: "unmatched", transport: "fetch" },
       name: "http_errors_total",
       value: 1,
     });

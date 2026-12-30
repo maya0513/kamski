@@ -93,6 +93,10 @@ export {
 export {
   drainAfterBestEffort,
   type AfterBestEffortTask,
+  type CtxLogFields,
+  type CtxLogLevel,
+  type CtxSpan,
+  type CtxSpanAttributes,
   type ExecutionContextLike,
   type RequestCtx,
   type RequestCtxFields,
@@ -192,6 +196,7 @@ export {
   type ObservabilitySink,
   type Span,
   type SpanAttributes,
+  type SpanContext,
   type Tracer,
 } from "./observability.ts";
 export {

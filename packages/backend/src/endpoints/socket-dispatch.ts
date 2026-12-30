@@ -9,6 +9,7 @@ import {
   notifyResponse,
   requestSnapshot,
   scopedCtx,
+  startChildSpan,
   type ExecutionContextLike,
 } from "@kamski-js/core/internal";
 import { isWithResponse, type DispatchHooks, type SocketOutput } from "@kamski-js/core";
@@ -69,6 +70,7 @@ async function acceptSocket<Ctx>(
     execution: options.execution,
     transport: "socket",
   });
+  scope.route = entry.path;
   const view = scopedCtx(options.ctx, scope);
   const { hooks } = options;
   if (hooks?.onAfterError !== undefined) {
@@ -168,12 +170,29 @@ async function acceptSocketInner<Ctx>(
     transport,
   });
   let result: unknown;
+  const handlerSpan = startChildSpan(
+    beginRequestScope(request, { transport: "socket" }),
+    "http.handler",
+  );
   try {
     result = endpoint.handler(input.value, options.ctx, resolved.values, handle);
   } catch (error) {
+    handlerSpan.end(error);
     notify(error);
     transport.close(1011, "internal error");
     return refuse(json(500, { error: "internal_error" }));
+  }
+  if (result instanceof Promise) {
+    result.then(
+      () => {
+        handlerSpan.end();
+      },
+      (error: unknown) => {
+        handlerSpan.end(error);
+      },
+    );
+  } else {
+    handlerSpan.end();
   }
   if (result instanceof Promise) {
     result.then(

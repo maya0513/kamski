@@ -148,7 +148,14 @@ describe("scoped ctx", () => {
     expect("afterBestEffort" in base).toBe(false);
     expect("afterBestEffort" in view).toBe(true);
     expect("name" in view).toBe(true);
-    expect(Object.keys(view).toSorted()).toEqual(["afterBestEffort", "counters", "name"]);
+    expect(Object.keys(view).toSorted()).toEqual([
+      "afterBestEffort",
+      "counters",
+      "fetch",
+      "log",
+      "name",
+      "span",
+    ]);
     expect(Object.getOwnPropertyDescriptor(view, "name")?.value).toBe("app");
     expect(Object.getOwnPropertyDescriptor(view, "afterBestEffort")?.enumerable).toBe(true);
     expect(Object.getOwnPropertyDescriptor(view, "missing")).toBeUndefined();

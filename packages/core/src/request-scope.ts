@@ -1,6 +1,19 @@
 import { requestSnapshot, type AfterErrorInfo, type RequestSnapshot } from "./hooks.ts";
 import { requestRegistry } from "./request-registry.ts";
 import { isWorkersRuntime } from "./store-scope.ts";
+import { logToScope, runSpan, scopedFetch, scopedJobQueue, startChildSpan } from "./trace-scope.ts";
+import { traceContextOf, type TraceContext } from "./traceparent.ts";
+import { trackAfter } from "./after-drain.ts";
+
+export { drainAfterBestEffort, pendingAfterCount } from "./after-drain.ts";
+
+export {
+  formatTraceparent,
+  newSpanId,
+  newTraceId,
+  parseTraceparent,
+  type TraceContext,
+} from "./traceparent.ts";
 
 export type AfterBestEffortTask = () => Promise<void> | void;
 
@@ -10,159 +23,86 @@ export interface ExecutionContextLike {
 
 export type AfterRegistration = ((promise: Promise<void>) => void) | "track" | "unavailable";
 
-export interface TraceContext {
-  invalidTraceparent: boolean;
+export type CtxLogLevel = "debug" | "info" | "warn" | "error";
+export type CtxLogFields = Record<string, unknown>;
+export type CtxSpanAttributes = Record<string, string | number | boolean>;
+
+export interface CtxSpan {
+  readonly spanId: string;
+  readonly traceId: string;
+  log(level: CtxLogLevel, event: string, fields?: CtxLogFields): void;
+  setAttributes(attributes: CtxSpanAttributes): void;
+  span<T>(name: string, run: (span: CtxSpan) => Promise<T> | T): Promise<T>;
+  span<T>(
+    name: string,
+    attributes: CtxSpanAttributes,
+    run: (span: CtxSpan) => Promise<T> | T,
+  ): Promise<T>;
+}
+
+export interface ScopeSpan {
+  end(attributes?: CtxSpanAttributes): void;
+}
+
+export interface ScopeSpanContext {
   parentSpanId: string | null;
-  sampled: boolean;
   spanId: string;
   traceId: string;
 }
 
+export interface ScopeLogger {
+  log(record: { event: string; level: CtxLogLevel; [key: string]: unknown }): void;
+}
+
+export interface ScopeMetrics {
+  increment(name: string, labels?: Record<string, string>): void;
+  observe(name: string, value: number, labels?: Record<string, string>): void;
+}
+
+export interface ScopeTracer {
+  startSpan(name: string, attributes?: CtxSpanAttributes, context?: ScopeSpanContext): ScopeSpan;
+}
+
+export interface BoundSinks {
+  logger?: ScopeLogger | undefined;
+  metrics?: ScopeMetrics | undefined;
+  tracer?: ScopeTracer | undefined;
+}
+
 export interface RequestScope {
-  afterTasks: AfterBestEffortTask[];
+  activeSpanId: string | null;
+  afterTasks: { parentSpanId: string; task: AfterBestEffortTask }[];
   cachedView: { base: object; view: object } | null;
+  errorName: string | null;
   flushed: boolean;
   kind: "http" | "job";
   method: string;
   onAfterError: ((error: unknown, info: AfterErrorInfo) => void) | null;
   registerAfter: AfterRegistration;
   requestId: string;
+  requestSpanEnds: (() => void)[];
   route: string;
+  sinks: BoundSinks[];
   snapshot: RequestSnapshot;
+  startedAt: number;
+  status: number | null;
   trace: TraceContext;
   transport: string;
 }
 
 export interface RequestCtxFields {
   afterBestEffort(task: AfterBestEffortTask): void;
+  fetch: typeof fetch;
+  log(level: CtxLogLevel, event: string, fields?: CtxLogFields): void;
+  span<T>(name: string, run: (span: CtxSpan) => Promise<T> | T): Promise<T>;
+  span<T>(
+    name: string,
+    attributes: CtxSpanAttributes,
+    run: (span: CtxSpan) => Promise<T> | T,
+  ): Promise<T>;
 }
 
 export type RequestCtx<Base> = Base & RequestCtxFields;
-
-const TRACEPARENT =
-  /^(?<version>[0-9a-f]{2})-(?<traceId>[0-9a-f]{32})-(?<parentSpanId>[0-9a-f]{16})-(?<flags>[0-9a-f]{2})(?<extra>-.*)?$/u;
-const ZERO_TRACE_ID = "0".repeat(32);
-const ZERO_SPAN_ID = "0".repeat(16);
-
-function randomHex(bytes: number): string {
-  for (;;) {
-    const values = crypto.getRandomValues(new Uint8Array(bytes));
-    if (values.some((value) => value !== 0)) {
-      return [...values].map((value) => value.toString(16).padStart(2, "0")).join("");
-    }
-  }
-}
-
-export function newTraceId(): string {
-  return randomHex(16);
-}
-
-export function newSpanId(): string {
-  return randomHex(8);
-}
-
-interface ParsedTraceparent {
-  parentSpanId: string;
-  sampled: boolean;
-  traceId: string;
-}
-
-export function parseTraceparent(value: string | null): ParsedTraceparent | "invalid" | null {
-  if (value === null) {
-    return null;
-  }
-  const match = TRACEPARENT.exec(value);
-  if (match?.groups === undefined) {
-    return "invalid";
-  }
-  const { extra, flags, parentSpanId, traceId, version } = match.groups as {
-    extra?: string;
-    flags: string;
-    parentSpanId: string;
-    traceId: string;
-    version: string;
-  };
-  if (
-    version === "ff" ||
-    traceId === ZERO_TRACE_ID ||
-    parentSpanId === ZERO_SPAN_ID ||
-    (version === "00" && extra !== undefined)
-  ) {
-    return "invalid";
-  }
-  return {
-    parentSpanId,
-    sampled: "13579bdf".includes(flags.charAt(1)),
-    traceId,
-  };
-}
-
-export function formatTraceparent(traceId: string, spanId: string, sampled: boolean): string {
-  return `00-${traceId}-${spanId}-${sampled ? "01" : "00"}`;
-}
-
-function traceContextOf(incoming: string | null): TraceContext {
-  const parsed = parseTraceparent(incoming);
-  if (parsed === null || parsed === "invalid") {
-    return {
-      invalidTraceparent: parsed === "invalid",
-      parentSpanId: null,
-      sampled: true,
-      spanId: newSpanId(),
-      traceId: newTraceId(),
-    };
-  }
-  return {
-    invalidTraceparent: false,
-    parentSpanId: parsed.parentSpanId,
-    sampled: parsed.sampled,
-    spanId: newSpanId(),
-    traceId: parsed.traceId,
-  };
-}
-
-const pendingAfter = new Set<Promise<void>>();
-const drainWaiters: (() => void)[] = [];
-
-function checkAfterDrain(): void {
-  if (pendingAfter.size === 0) {
-    for (const resolve of drainWaiters.splice(0)) {
-      resolve();
-    }
-  }
-}
-
-function trackAfter(promise: Promise<void>): void {
-  pendingAfter.add(promise);
-  void promise.then(() => {
-    pendingAfter.delete(promise);
-    checkAfterDrain();
-  });
-}
-
-export async function drainAfterBestEffort(timeoutMs = 10_000): Promise<void> {
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 1) {
-    throw new Error("drainAfterBestEffort timeoutMs must be a positive integer");
-  }
-  if (pendingAfter.size === 0) {
-    return;
-  }
-  const state: { timer: ReturnType<typeof setTimeout> | null } = { timer: null };
-  await Promise.race([
-    new Promise<void>((resolvePromise) => {
-      drainWaiters.push(resolvePromise);
-    }),
-    new Promise<void>((resolvePromise) => {
-      state.timer = setTimeout(resolvePromise, timeoutMs);
-      state.timer.unref();
-    }),
-  ]);
-  clearTimeout(state.timer as ReturnType<typeof setTimeout>);
-}
-
-export function pendingAfterCount(): number {
-  return pendingAfter.size;
-}
 
 function registrationOf(options: {
   execution?: ExecutionContextLike | undefined;
@@ -204,16 +144,22 @@ export function beginRequestScope(
   }
   const snapshot = requestSnapshot(request);
   const scope: RequestScope = {
+    activeSpanId: null,
     afterTasks: [],
     cachedView: null,
+    errorName: null,
     flushed: false,
     kind: "http",
     method: request.method,
     onAfterError: null,
     registerAfter: registration ?? "track",
     requestId: snapshot.requestId,
+    requestSpanEnds: [],
     route: "unmatched",
+    sinks: [],
     snapshot,
+    startedAt: performance.now(),
+    status: null,
     trace: traceContextOf(request.headers.get("traceparent")),
     transport: options.transport ?? "fetch",
   };
@@ -237,15 +183,21 @@ export function beginJobScope(args: {
   traceparent?: string | null | undefined;
 }): RequestScope {
   return {
+    activeSpanId: null,
     afterTasks: [],
     cachedView: null,
+    errorName: null,
     flushed: false,
     kind: "job",
     method: "",
     onAfterError: null,
     registerAfter: args.registerAfter ?? "track",
     requestId: args.requestId,
+    requestSpanEnds: [],
     route: args.jobName,
+    sinks: [],
+    startedAt: performance.now(),
+    status: null,
     snapshot: Object.freeze({
       headers: new Headers(),
       method: "",
@@ -288,8 +240,18 @@ function reportAfterError(scope: RequestScope, error: unknown, spanId: string): 
   }
 }
 
-function startAfterTask(scope: RequestScope, task: AfterBestEffortTask): void {
-  const spanId = newSpanId();
+function startAfterTask(
+  scope: RequestScope,
+  task: AfterBestEffortTask,
+  parentSpanId: string,
+): void {
+  const started = startChildSpan(
+    scope,
+    scope.kind === "job" ? "job.after" : "http.after",
+    {},
+    parentSpanId,
+  );
+  const { spanId } = started;
   const held: { resolve: (() => void) | null } = { resolve: null };
   const promise = new Promise<void>((resolvePromise) => {
     held.resolve = resolvePromise;
@@ -302,13 +264,16 @@ function startAfterTask(scope: RequestScope, task: AfterBestEffortTask): void {
     }
   } catch (error) {
     held.resolve?.();
+    started.end(error);
     reportAfterError(scope, error, spanId);
     return;
   }
   void (async (): Promise<void> => {
     try {
       await task();
+      started.end();
     } catch (error) {
+      started.end(error);
       reportAfterError(scope, error, spanId);
     } finally {
       held.resolve?.();
@@ -321,21 +286,47 @@ export function afterBestEffort(scope: RequestScope, task: AfterBestEffortTask):
     throw new TypeError("afterBestEffort must declare a function to run after the response");
   }
   assertAfterRegistrable(scope);
+  const parentSpanId = scope.activeSpanId ?? scope.trace.spanId;
   if (scope.flushed) {
-    startAfterTask(scope, task);
+    startAfterTask(scope, task, parentSpanId);
     return;
   }
-  scope.afterTasks.push(task);
+  scope.afterTasks.push({ parentSpanId, task });
 }
 
 export function flushAfter(scope: RequestScope): void {
   scope.flushed = true;
-  for (const task of scope.afterTasks.splice(0)) {
-    startAfterTask(scope, task);
+  for (const entry of scope.afterTasks.splice(0)) {
+    startAfterTask(scope, entry.task, entry.parentSpanId);
+  }
+  for (const end of scope.requestSpanEnds.splice(0)) {
+    end();
   }
 }
 
-const RESERVED_FIELDS = ["afterBestEffort"] as const;
+export async function withRequestSpan<T>(
+  request: Request,
+  name: string,
+  options: { route?: string; transport?: string },
+  run: () => Promise<T> | T,
+): Promise<T> {
+  const scope = beginRequestScope(request, { transport: options.transport });
+  if (options.route !== undefined) {
+    scope.route = options.route;
+  }
+  const result = await runSpan(scope, name, {}, async () => {
+    const value = await run();
+    return value;
+  });
+  return result;
+}
+
+const RESERVED_FIELDS = ["afterBestEffort", "fetch", "log", "span"] as const;
+const viewBases = new WeakMap<object, object>();
+
+export function baseCtxOf(ctx: unknown): unknown {
+  return typeof ctx === "object" && ctx !== null ? (viewBases.get(ctx) ?? ctx) : ctx;
+}
 
 export function scopedCtx<Ctx>(ctx: Ctx, scope: RequestScope): RequestCtx<Ctx> {
   if (typeof ctx !== "object" || ctx === null) {
@@ -358,7 +349,21 @@ export function scopedCtx<Ctx>(ctx: Ctx, scope: RequestScope): RequestCtx<Ctx> {
     afterBestEffort: (task: AfterBestEffortTask): void => {
       afterBestEffort(scope, task);
     },
+    fetch: scopedFetch(scope),
+    log: (level: CtxLogLevel, event: string, fieldsArg?: CtxLogFields): void => {
+      logToScope(scope, scope.activeSpanId ?? scope.trace.spanId, level, event, fieldsArg);
+    },
+    span: async (name: string, attributesOrRun: unknown, maybeRun?: unknown): Promise<unknown> =>
+      runSpan(scope, name, attributesOrRun as never, maybeRun as never),
   };
+  const jobQueue: unknown = Reflect.get(ctx, "jobQueue");
+  if (
+    typeof jobQueue === "object" &&
+    jobQueue !== null &&
+    typeof (jobQueue as { enqueue?: unknown }).enqueue === "function"
+  ) {
+    fields.jobQueue = scopedJobQueue(scope, jobQueue as never);
+  }
   const view = new Proxy(ctx, {
     get: (target, property): unknown =>
       property in fields ? fields[property as string] : Reflect.get(target, property, target),
@@ -372,6 +377,7 @@ export function scopedCtx<Ctx>(ctx: Ctx, scope: RequestScope): RequestCtx<Ctx> {
       property in fields ? false : Reflect.set(target, property, value, target),
   });
   scope.cachedView = { base: ctx, view };
+  viewBases.set(view, ctx);
   return view as RequestCtx<Ctx>;
 }
 

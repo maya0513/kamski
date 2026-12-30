@@ -167,10 +167,12 @@ describe("observation hooks", () => {
       event: "http.request.completed",
       path: "/api/health",
       requestId: "admin-1",
+      route: "unmatched",
       status: 200,
+      transport: "fetch",
     });
     expect(ctx.observability.metrics.snapshot().counters).toContainEqual({
-      labels: { method: "GET", status: "200" },
+      labels: { method: "GET", route: "unmatched", status: "200", transport: "fetch" },
       name: "http_requests_total",
       value: 1,
     });

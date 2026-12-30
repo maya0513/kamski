@@ -124,6 +124,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
         name,
         payload,
         registerAfter: enqueueTraceOf(enqueueOptions).registerAfter,
+        traceparent: enqueueTraceOf(enqueueOptions).traceparent,
         scheduleId: null,
         scheduledTime: null,
       });

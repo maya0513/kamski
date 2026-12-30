@@ -41,6 +41,10 @@ const SENSITIVE_HEADER =
 const SENSITIVE_QUERY = /(?:token|secret|password|api[-_]?key|session|authorization|credential)/iu;
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/u;
 
+export function isSensitiveFieldKey(key: string): boolean {
+  return SENSITIVE_HEADER.test(key.toLowerCase()) || SENSITIVE_QUERY.test(key);
+}
+
 const snapshots = new WeakMap<Request, RequestSnapshot>();
 const startedAt = new WeakMap<RequestSnapshot, number>();
 

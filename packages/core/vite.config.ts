@@ -76,11 +76,21 @@ export default defineConfig({
     {
       // The request scope owns fire-and-forget after tasks, reports unobserved
       // Failures to the process log, and layers fields over an arbitrary ctx.
-      files: ["src/request-scope.ts", "src/observability.ts"],
+      files: [
+        "src/request-scope.ts",
+        "src/observability.ts",
+        "src/trace-scope.ts",
+        "src/traceparent.ts",
+        "src/after-drain.ts",
+        "src/define-observability.ts",
+      ],
       rules: {
         "no-void": "off",
         "no-console": "off",
         "max-params": "off",
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/promise-function-async": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
       },

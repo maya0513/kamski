@@ -105,11 +105,19 @@ describe("observability", () => {
     hooks.onResponse?.(response, snapshot, undefined);
     expect(started).toEqual([
       {
-        attributes: { method: "GET", path: "/items", requestId: snapshot.requestId },
+        attributes: {
+          method: "GET",
+          path: "/items",
+          requestId: snapshot.requestId,
+          route: "unmatched",
+          transport: "fetch",
+        },
         name: "http.request",
       },
     ]);
-    expect(ended).toEqual([{ durationMs: 12, status: 200 }]);
+    expect(ended).toEqual([
+      { durationMs: 12, route: "unmatched", status: 200, transport: "fetch" },
+    ]);
     hooks.onResponse?.(response, snapshot, undefined);
     expect(started).toHaveLength(2);
     expect(ended).toHaveLength(2);
@@ -146,13 +154,31 @@ describe("observability", () => {
     );
     expect(started).toEqual([
       {
-        attributes: { method: "GET", path: "/fail", requestId: snapshot.requestId },
+        attributes: {
+          method: "GET",
+          path: "/fail",
+          requestId: snapshot.requestId,
+          route: "unmatched",
+          transport: "fetch",
+        },
         name: "http.request",
       },
     ]);
-    expect(ended).toEqual([{ durationMs: 3, errorName: "TypeError", status: 500 }]);
+    expect(ended).toEqual([
+      {
+        durationMs: 3,
+        errorName: "TypeError",
+        route: "unmatched",
+        status: 500,
+        transport: "fetch",
+      },
+    ]);
     expect(observed).toEqual([
-      { labels: { method: "GET", status: "500" }, name: "http_request_duration_ms", value: 3 },
+      {
+        labels: { method: "GET", route: "unmatched", status: "500", transport: "fetch" },
+        name: "http_request_duration_ms",
+        value: 3,
+      },
     ]);
   });
 

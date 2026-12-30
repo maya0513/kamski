@@ -19,6 +19,7 @@ import {
 } from "./job-transport.ts";
 import type { JobQueue } from "./job-queue.ts";
 import { isRecord } from "./record.ts";
+import { bindObservabilityForCtx } from "./define-observability.ts";
 import {
   beginJobScope,
   flushAfter,
@@ -26,6 +27,7 @@ import {
   type AfterRegistration,
   type RequestCtxFields,
 } from "./request-scope.ts";
+import { logToScope, runSpan } from "./trace-scope.ts";
 
 export type {
   EnqueueOptions,
@@ -93,7 +95,10 @@ export interface JobsDeclaration<
     ctx: Ctx,
     name: string,
     payload: unknown,
-    meta?: Partial<JobRunMeta> & { registerAfter?: AfterRegistration | undefined },
+    meta?: Partial<JobRunMeta> & {
+      registerAfter?: AfterRegistration | undefined;
+      traceparent?: string | null | undefined;
+    },
   ): Promise<void>;
   readonly schedules: ResolvedJobSchedule[];
 }
@@ -172,20 +177,43 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
         jobName: name,
         registerAfter: meta.registerAfter,
         requestId: id,
+        traceparent: meta.traceparent,
       });
+      bindObservabilityForCtx(scope, ctx);
       if (options.onError !== undefined) {
         scope.onAfterError = (error: unknown): void => {
           options.onError?.(error, { name });
         };
       }
       try {
-        await job.handler(scopedCtx(ctx, scope) as never, prepared.payload as never, {
-          attempt: meta.attempt ?? 1,
-          id,
-          idempotencyKey: meta.idempotencyKey ?? null,
-          scheduleId: meta.scheduleId ?? null,
-          scheduledAt: meta.scheduledAt ?? null,
-        });
+        await runSpan(
+          scope,
+          "job.run",
+          {
+            attempt: meta.attempt ?? 1,
+            job: name,
+            ...(scope.trace.invalidTraceparent ? { traceparentInvalid: true } : {}),
+          },
+          async (span) => {
+            try {
+              await job.handler(scopedCtx(ctx, scope) as never, prepared.payload as never, {
+                attempt: meta.attempt ?? 1,
+                id,
+                idempotencyKey: meta.idempotencyKey ?? null,
+                scheduleId: meta.scheduleId ?? null,
+                scheduledAt: meta.scheduledAt ?? null,
+              });
+              logToScope(scope, span.spanId, "info", "job.completed", { job: name });
+            } catch (error) {
+              logToScope(scope, span.spanId, "error", "job.failed", {
+                errorName: error instanceof Error ? error.name : "NonError",
+                job: name,
+              });
+              throw error;
+            }
+          },
+          scope.trace.parentSpanId,
+        );
       } finally {
         flushAfter(scope);
       }

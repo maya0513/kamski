@@ -136,6 +136,11 @@ describe("authenticated endpoints", () => {
     await app.client.drainAfter(1000);
     expect(app.ctx.responseLog).toHaveLength(30);
     expect(app.ctx.responseLog[0]).toContain("profile updated");
+    const profileLog = app.ctx.observability.logger.records.find(
+      (record) => record.event === "profile.updated",
+    );
+    expect(profileLog).toMatchObject({ route: "/api/profile", transport: "fetch" });
+    expect(profileLog?.traceId).toMatch(/^[0-9a-f]{32}$/u);
     const me = await call(app, "GET", "/api/me", { cookie: admin.cookie });
     expect(((await me.json()) as { name: string }).name).toBe("Alex M.");
   });

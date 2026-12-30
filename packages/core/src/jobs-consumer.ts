@@ -16,6 +16,7 @@ interface ParsedEnvelope {
   name: string;
   occurrence: { scheduleId: string; scheduledTime: number } | null;
   payload: unknown;
+  traceparent: string | null;
 }
 
 function parseIdempotencyKey(
@@ -78,7 +79,7 @@ function parseEnvelope(jobs: AnyJobsDeclaration, body: unknown): ParsedEnvelope 
     throw new TypeError("queue message must be an object envelope declaring name and payload");
   }
   for (const key of Object.keys(body)) {
-    if (!["id", "idempotencyKey", "name", "occurrence", "payload"].includes(key)) {
+    if (!["id", "idempotencyKey", "name", "occurrence", "payload", "traceparent"].includes(key)) {
       throw new TypeError(`queue message has an unknown field "${key}"`);
     }
   }
@@ -92,12 +93,16 @@ function parseEnvelope(jobs: AnyJobsDeclaration, body: unknown): ParsedEnvelope 
   }
   const idempotencyKey = parseIdempotencyKey(jobs, body);
   const occurrence = parseOccurrence(body);
+  if (body.traceparent !== undefined && typeof body.traceparent !== "string") {
+    throw new TypeError("queue message traceparent must be a string");
+  }
   return {
     id: body.id ?? crypto.randomUUID(),
     idempotencyKey,
     name: body.name,
     occurrence,
     payload: body.payload === undefined ? null : body.payload,
+    traceparent: typeof body.traceparent === "string" ? body.traceparent : null,
   };
 }
 
@@ -228,6 +233,7 @@ export async function handleQueueBatch<Ctx>(args: {
         id: envelope.id,
         idempotencyKey: envelope.idempotencyKey,
         registerAfter: args.registerAfter,
+        traceparent: envelope.traceparent,
         scheduleId: envelope.occurrence?.scheduleId ?? null,
         scheduledAt:
           envelope.occurrence === null ? null : new Date(envelope.occurrence.scheduledTime),

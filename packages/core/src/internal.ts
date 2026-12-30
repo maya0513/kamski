@@ -49,6 +49,7 @@ export {
   pendingAfterCount,
   requestCtx,
   scopedCtx,
+  withRequestSpan,
   scopeOfRequest,
   scopeOfSnapshot,
   type AfterRegistration,
@@ -60,6 +61,8 @@ export {
 export { isHttpToken } from "./http-token.ts";
 export { assertDedupeStoreArgs } from "./job-dedupe.ts";
 export { enqueueTraceOf, withEnqueueTrace, type EnqueueTrace } from "./job-queue.ts";
+export { bindObservabilityForCtx } from "./observability.ts";
+export { startChildSpan, withScopeSpan } from "./trace-scope.ts";
 export { jobQueueBindingOf } from "./job-transport.ts";
 export { assertJobsDeclaration } from "./jobs.ts";
 export {
