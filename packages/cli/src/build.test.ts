@@ -316,6 +316,14 @@ describe("buildApp routes/api rejection", () => {
   }, 60_000);
 });
 
+describe("buildApp mdx rejection", () => {
+  it("rejects an mdx page instead of ignoring it", async () => {
+    const app = await copyFixture("mini");
+    await writeFile(join(app, "routes", "guide.mdx"), "# Guide\n");
+    await expect(buildApp(app)).rejects.toThrow("MDX pages are not supported: guide.mdx");
+  }, 60_000);
+});
+
 describe("buildApp layouts", () => {
   it("applies layouts by directory, with params, including the 404 page", async () => {
     const app = await copyFixture("mini-layouts");

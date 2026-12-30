@@ -62,6 +62,17 @@ describe("localized markdown routes", () => {
   });
 });
 
+describe("mdx pages", () => {
+  it("rejects mdx files in the routes directory instead of ignoring them", () => {
+    for (const file of ["guide.mdx", "blog/post.mdx", "_draft.mdx", "api/notes.mdx"]) {
+      expect(() => buildRouteManifest([file, "index.tsx"])).toThrow(
+        `MDX pages are not supported: ${file}`,
+      );
+    }
+    expect(() => buildRouteManifest(["guide.mdx"])).toThrow("rename it to .md");
+  });
+});
+
 describe("duplicate markdown pages", () => {
   it("rejects the same plain markdown page twice", () => {
     expect(() => buildRouteManifest(["about.md", "about.md"])).toThrow(

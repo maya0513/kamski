@@ -97,6 +97,11 @@ export function buildRouteManifest(files: readonly string[], i18n?: ManifestI18n
     errorFile: string | null = null,
     notfoundFile: string | null = null;
   for (const file of files) {
+    if (file.replaceAll("\\", "/").toLowerCase().endsWith(".mdx")) {
+      throw new Error(
+        `MDX pages are not supported: ${file}: rename it to .md for a markdown page or write it as a .tsx page`,
+      );
+    }
     const classified = classifyRouteFile(file);
     if (classified.kind === "page") {
       addPageRoute({ classifiedPattern: classified.pattern, file, i18n, routes, seenPatterns });
