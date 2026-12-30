@@ -315,7 +315,7 @@ test "serializer bigint, date, tag, and depth boundaries" {
       Value::VBigInt(text),
     )
   }
-  for text in ["", "-", "01", "-01", "1a", "a1", "+1", "1.0"] {
+  for text in ["", "-", "01", "-01", "-0", "1a", "a1", "+1", "1.0"] {
     assert_true(encode_value(Value::VBigInt(text)) is Err(_))
   }
   for text in [
@@ -345,6 +345,9 @@ test "serializer bigint, date, tag, and depth boundaries" {
   assert_eq(
     must(decode_value("{\"$kamski\":\"bigint\",\"value\":\"-42\"}")),
     Value::VBigInt("-42"),
+  )
+  assert_true(
+    decode_value("{\"$kamski\":\"bigint\",\"value\":\"-0\"}") is Err(_),
   )
   assert_true(
     encode_value(Value::VArray([Value::VDate("2026-12-28")])) is Err(_),

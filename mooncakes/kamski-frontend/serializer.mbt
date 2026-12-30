@@ -46,6 +46,11 @@ fn valid_bigint(text : String) -> Bool {
   if chars.length() - start > 1 && chars[start] == '0' {
     return false
   }
+  // "-0" is not canonical: the string is the value here, so a
+  // second spelling of zero would be a distinct value.
+  if start == 1 && chars[1] == '0' {
+    return false
+  }
   let mut i = start
   while i < chars.length() {
     if !chars[i].is_ascii_digit() {
@@ -112,7 +117,7 @@ fn value_to_json_inner(
           ),
         )
       } else if !valid_bigint(text) {
-        Err(serializer_error("bigint value \{text} is not a decimal integer"))
+        Err(serializer_error("bigint value \{text} is not a canonical decimal integer"))
       } else {
         Ok(
           @validation.json_object([
@@ -316,7 +321,7 @@ fn json_to_value_inner(
                     } else {
                       Err(
                         serializer_error(
-                          "tagged bigint \{text} is not a decimal integer",
+                          "tagged bigint \{text} is not a canonical decimal integer",
                         ),
                       )
                     }
