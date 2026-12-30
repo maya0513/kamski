@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use kamski_auth::{SessionConfig, SessionManager};
+use kamski_auth::{MAX_PREVIOUS_SECRETS, SessionConfig, SessionManager};
 use kamski_core::{Method, Request};
 use kamski_stores::{Scope, SessionRecord, SessionStore, StoreResult};
 use serde_json::{Value, json};
@@ -269,4 +269,121 @@ fn rotation_issues_a_new_id_and_keeps_the_cap_origin() {
     let new_req = fx.request(&rotated.set_cookie);
     assert!(fx.manager.read_session(&new_req).unwrap().is_some());
     assert!(fx.manager.rotate_session(&req).unwrap().is_none());
+}
+
+#[test]
+fn cap_and_expiry_boundaries_reject_read_and_update() {
+    let fx = fixture(|config| {
+        config.max_lifetime_seconds = Some(150);
+    });
+    let created = fx
+        .manager
+        .create_session(json!({ "userId": "u1" }))
+        .unwrap();
+    fx.store
+        .set(&created.session.id, json!({ "userId": "u1" }), Some(10_000))
+        .unwrap();
+    let req = fx.request(&created.set_cookie);
+    fx.advance_seconds(150);
+    assert!(fx.manager.read_session(&req).unwrap().is_none());
+
+    let fx = fixture(|config| {
+        config.max_lifetime_seconds = Some(150);
+    });
+    let created = fx.manager.create_session(json!({})).unwrap();
+    fx.store
+        .set(&created.session.id, json!({}), Some(10_000))
+        .unwrap();
+    fx.advance_seconds(150);
+    assert!(
+        !fx.manager
+            .update_session(&created.session.id, json!({}))
+            .unwrap()
+    );
+
+    let fx = fixture(|config| {
+        config.ttl_seconds = Some(100);
+    });
+    let created = fx.manager.create_session(json!({})).unwrap();
+    fx.advance_seconds(100);
+    assert!(
+        !fx.manager
+            .update_session(&created.session.id, json!({}))
+            .unwrap()
+    );
+}
+
+#[test]
+fn sliding_renewal_window_and_noop_boundaries() {
+    let fx = fixture(|config| {
+        config.ttl_seconds = Some(100);
+        config.sliding_expiration = true;
+        config.renew_within_seconds = Some(10);
+    });
+    let created = fx.manager.create_session(json!({})).unwrap();
+    let req = fx.request(&created.set_cookie);
+    *fx.clock.lock().unwrap() = T0 + 89_995;
+    let session = fx.manager.read_session(&req).unwrap().unwrap();
+    assert!(session.set_cookies.is_empty());
+
+    let fx = fixture(|config| {
+        config.ttl_seconds = Some(100);
+        config.sliding_expiration = true;
+        config.renew_within_seconds = Some(100);
+    });
+    let created = fx.manager.create_session(json!({})).unwrap();
+    let req = fx.request(&created.set_cookie);
+    let session = fx.manager.read_session(&req).unwrap().unwrap();
+    assert!(session.set_cookies.is_empty());
+    assert_eq!(session.expires_at_ms, Some(T0 + 100_000));
+}
+
+#[test]
+fn sliding_renewal_dedupe_keys_on_id_and_pre_renewal_expiry() {
+    let fx = fixture(|config| {
+        config.ttl_seconds = Some(100);
+        config.sliding_expiration = true;
+        config.renew_within_seconds = Some(100);
+    });
+    let created = fx
+        .manager
+        .create_session(json!({ "userId": "u1" }))
+        .unwrap();
+    let req = fx.request(&created.set_cookie);
+    fx.advance_seconds(10);
+    let session = fx.manager.read_session(&req).unwrap().unwrap();
+    assert_eq!(session.set_cookies.len(), 2);
+    assert_eq!(session.expires_at_ms, Some(T0 + 110_000));
+
+    fx.advance_seconds(10);
+    let session = fx.manager.read_session(&req).unwrap().unwrap();
+    assert_eq!(session.set_cookies.len(), 2);
+    assert_eq!(session.expires_at_ms, Some(T0 + 120_000));
+
+    fx.store
+        .set(&created.session.id, json!({ "userId": "u1" }), Some(80))
+        .unwrap();
+    let session = fx.manager.read_session(&req).unwrap().unwrap();
+    assert!(session.set_cookies.is_empty());
+    assert_eq!(session.expires_at_ms, Some(T0 + 120_000));
+}
+
+#[test]
+fn session_declaration_boundaries() {
+    let clock = Arc::new(Mutex::new(T0));
+    let store = TestStore::new(clock);
+    let build = |configure: &dyn Fn(&mut SessionConfig)| {
+        let mut config = SessionConfig::new(SECRET.to_vec(), store.clone());
+        configure(&mut config);
+        SessionManager::new(config)
+    };
+    assert!(build(&|c| c.max_lifetime_seconds = Some(0)).is_err());
+    assert!(build(&|c| c.max_lifetime_seconds = Some(1)).is_ok());
+    let previous = |count: usize| {
+        (0..count)
+            .map(|i| vec![b'a' + i as u8; 32])
+            .collect::<Vec<_>>()
+    };
+    assert!(build(&|c| c.previous_secrets = previous(MAX_PREVIOUS_SECRETS)).is_ok());
+    assert!(build(&|c| c.previous_secrets = previous(MAX_PREVIOUS_SECRETS + 1)).is_err());
 }
