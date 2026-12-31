@@ -11,6 +11,10 @@
     "reason": "等価: originsが空の場合は先にthrowするため、ここではlengthが1以上で、length>1とlength!=1は一致する",
     "where": "src/endpoints/cors-declaration.ts:74:32 origins.length > 1 -> origins.length != 1"
   },
+  "13c8eputkcz": {
+    "reason": "等価: endpoint.transportが無い場合だけ既定値が使われ、\"Stryker was here!\"は\"form\"ではないためincludes(\"form\")は空配列の場合と同じく偽になり、formBodyの判定は変わらない",
+    "where": "src/endpoints/declaration-state.ts:64:30 [] -> [\"Stryker was here!\"]"
+  },
   "13t3yblht35": {
     "reason": "等価: snapshot が null の場合 applyRequestId は応答をそのまま返すため、ガードを true にしても結果は変わらない",
     "where": "src/endpoints/dispatch-input.ts:119:7 state.snapshot !== null -> true"
@@ -42,6 +46,10 @@
   "1722dequ1qw": {
     "reason": "等価: 置換文字列に角括弧は含まれず、対応する角括弧はどちらの置換でも消え、対応しない角括弧はどちらの置換でも残るため、不正なplaceholderの検出は変わらない",
     "where": "src/endpoints/transport-declaration.ts:130:67 \"x\" -> \"\""
+  },
+  "174jocgbeet": {
+    "reason": "等価: formResponse.redirectのplaceholderパターンは角括弧の否定クラスだけからなり、uフラグの有無で捕捉されるnameの文字列は変わらないため、path parameterの検査は変わらない",
+    "where": "src/endpoints/transport-declaration.ts:122:41 /\\[(?<name>[^\\]]*)\\]/gu -> /\\[(?<name>[^\\]]*)\\]/g"
   },
   "17gtj2bvm5r": {
     "reason": "等価: mergeVary の呼び出しは applyCorsActualHeaders の \"Origin\" だけであり空白を含まないため、additions の trim を外しても vary は変わらない",
@@ -187,6 +195,14 @@
     "reason": "等価: encodeValue では JSON.stringify(-0) が \"0\" になるため、0 への正規化を外しても idempotencyFingerprint の正準形は変わらない",
     "where": "src/endpoints/idempotency.ts:47:29 value === 0 -> false"
   },
+  "3b3wxm368": {
+    "reason": "等価: acceptヘッダーが無い場合だけ既定値が使われ、\"\"も\"Stryker was here!\"も\"text/html\"を含まないため、form判定は変わらない",
+    "where": "src/endpoints/transport.ts:22:39 \"\" -> \"Stryker was here!\""
+  },
+  "6k6effoe9k": {
+    "reason": "等価: bodyがundefinedの場合はbodyBytesがnullのままなので、body !== undefinedをtrueにしても直後のbodyBytes !== nullが偽になり、415判定は変わらない",
+    "where": "src/endpoints/dispatch.ts:266:5 body !== undefined -> true"
+  },
   "96ymym08uy": {
     "reason": "等価: suppliedHeadersValid の CR/LF パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/endpoints/handler-result.ts:35:40 /[\\r\\n]/u -> /[\\r\\n]/"
@@ -214,6 +230,10 @@
   "il5ea45stf": {
     "reason": "等価: formatSseEvent の CR/LF/NUL パターンは ASCII の制御文字だけからなるため、u フラグの有無で照合結果は変わらない",
     "where": "src/sse.ts:65:9 /[\\r\\n\\0]/u -> /[\\r\\n\\0]/"
+  },
+  "j6jlodq53o": {
+    "reason": "等価: descriptionがundefinedの場合plain(undefined)はnullを返すため、三項演算子のどちらを通っても結果はnullになる",
+    "where": "src/endpoints/introspection.ts:95:10 description === undefined -> false"
   },
   "k67aada00n": {
     "reason": "等価: 保存可能でない応答でも本文を読んだ後に解放され、clone の失敗は catch されるため、条件を true にしても保存・解放の結果は変わらない",

@@ -288,6 +288,7 @@ describe("endpoint placement", () => {
       okHandler,
     );
     expect(plain).not.toHaveProperty("cors");
+    expect(plain).not.toHaveProperty("formResponse");
     expect(plain).not.toHaveProperty("idempotency");
     expect(plain).not.toHaveProperty("webhook");
   });

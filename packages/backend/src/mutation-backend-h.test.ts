@@ -146,6 +146,9 @@ describe("sse", () => {
   it("exposes validation error fields and checks its brand", () => {
     const error = createSseEventValidationError("tick", []);
     expect(Object.keys(error).toSorted()).toEqual(["event", "issues", "kind"]);
+    expect(error).not.toHaveProperty("cause");
+    const cause = new Error("root cause");
+    expect(createSseEventValidationError("tick", [], cause).cause).toBe(cause);
     expect(isSseEventValidationError(error)).toBe(true);
     expect(isSseEventValidationError({ issues: [], kind: "sse-event-validation" })).toBe(false);
     expect(

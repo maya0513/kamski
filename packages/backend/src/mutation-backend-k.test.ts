@@ -125,7 +125,8 @@ describe("dispatch boundaries", () => {
         throw new Error("boom");
       },
     );
-    const failingDispatch = createDispatcher([entryOf(failing)], null);
+    const reader = endpointWith({});
+    const failingDispatch = createDispatcher([entryOf(reader), entryOf(failing)], null);
     const failure = await failingDispatch(
       new Request("http://localhost/x", {
         headers: { "sec-fetch-mode": "navigate" },

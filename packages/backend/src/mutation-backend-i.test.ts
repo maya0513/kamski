@@ -5,6 +5,7 @@ import { bodyMediaTypeAccepted, readBodyBytes } from "./endpoints/body.ts";
 import { assertCorsDeclaration } from "./endpoints/cors-declaration.ts";
 import { assertDeclaration } from "./endpoints/endpoint-declaration.ts";
 import { endpointDeclaration } from "./endpoints/introspection.ts";
+import { defineEndpoint } from "./index.ts";
 
 const schema = v.object({ ok: v.boolean() });
 
@@ -88,5 +89,31 @@ describe("direct declaration helpers", () => {
     expect(endpointDeclaration(withHeaders as never).errors[0]?.headers).toEqual({
       "x-a": { required: true },
     });
+  });
+
+  it("keeps undeclared error fields absent and inventories a bodyless endpoint", () => {
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        errors: {
+          400: { schema },
+          409: { description: "Conflict", schema },
+          422: { headers: { "x-a": "A" }, schema },
+        },
+        method: "GET",
+        output: schema,
+        path: "/x",
+      },
+      async () => ({ ok: true }),
+    );
+    expect(Object.keys(endpoint.errors[400] ?? {})).toEqual(["schema"]);
+    expect(Object.keys(endpoint.errors[409] ?? {})).toEqual(["description", "schema"]);
+    expect(Object.keys(endpoint.errors[422] ?? {})).toEqual(["headers", "schema"]);
+    expect(endpointDeclaration(endpoint).body).toEqual({ description: null, kind: "none" });
+    const forged = {
+      ...endpoint,
+      responseHeaders: { "x-a": { description: undefined, extra: () => 1, required: true } },
+    } as never;
+    expect(endpointDeclaration(forged).responseHeaders).toEqual({ "x-a": { required: true } });
   });
 });
