@@ -11,6 +11,12 @@ describe("buildUrl", () => {
     expect(buildUrl(undefined, "/files/[name]", { params: { name: ".." } })).toBe("/files/%2E%2E");
   });
 
+  it("treats a bracketed name with a suffix as a literal segment", () => {
+    expect(buildUrl(undefined, "/files/[name].json", { params: { name: "a" } })).toBe(
+      "/files/[name].json",
+    );
+  });
+
   it("strips every trailing slash from the base url", () => {
     expect(buildUrl("https://example.com///", "/api/items")).toBe("https://example.com/api/items");
     expect(buildUrl("https://example.com/", "/api/items")).toBe("https://example.com/api/items");
