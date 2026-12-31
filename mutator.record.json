@@ -1,32 +1,32 @@
 {
   "packages": {
     "auth": {
-      "acceptedInReport": 35,
+      "acceptedInReport": 38,
       "acceptedRecords": 55,
-      "commit": "94cb8ec91583fa40a51b295851480296ee6f4d95",
+      "commit": "449ec2609c8b52a89821177d15bcfb1b6b2b1148",
       "counts": {
-        "Killed": 811,
-        "CompileError": 320,
-        "Pending": 570,
-        "Ignored": 35
+        "Killed": 928,
+        "CompileError": 366,
+        "Pending": 404,
+        "Ignored": 38
       },
-      "rawKillRate": 0.958628841607565,
+      "rawKillRate": 0.9606625258799172,
       "recordedAt": "2026-12-31",
       "score": 1
     },
     "backend": {
-      "acceptedInReport": 50,
-      "acceptedRecords": 73,
-      "commit": "94cb8ec91583fa40a51b295851480296ee6f4d95",
+      "acceptedInReport": 59,
+      "acceptedRecords": 77,
+      "commit": "449ec2609c8b52a89821177d15bcfb1b6b2b1148",
       "counts": {
-        "Killed": 2699,
-        "Pending": 1740,
-        "CompileError": 1341,
-        "Ignored": 68,
-        "Timeout": 6,
+        "Killed": 3086,
+        "Pending": 1129,
+        "CompileError": 1546,
+        "Ignored": 86,
+        "Timeout": 7,
         "RuntimeError": 2
       },
-      "rawKillRate": 0.981811567842852,
+      "rawKillRate": 0.9812400635930048,
       "recordedAt": "2026-12-31",
       "score": 1
     },
@@ -58,33 +58,33 @@
       "score": 1
     },
     "core": {
-      "acceptedInReport": 63,
-      "acceptedRecords": 89,
-      "commit": "94cb8ec91583fa40a51b295851480296ee6f4d95",
+      "acceptedInReport": 71,
+      "acceptedRecords": 92,
+      "commit": "449ec2609c8b52a89821177d15bcfb1b6b2b1148",
       "counts": {
-        "Pending": 1053,
-        "CompileError": 683,
-        "Killed": 1477,
-        "RuntimeError": 16,
-        "Ignored": 86,
+        "Pending": 720,
+        "CompileError": 787,
+        "Killed": 1696,
+        "RuntimeError": 18,
+        "Ignored": 94,
         "Timeout": 2
       },
-      "rawKillRate": 0.9590909090909091,
+      "rawKillRate": 0.9598189020939445,
       "recordedAt": "2026-12-31",
       "score": 1
     },
     "frontend": {
-      "acceptedInReport": 29,
-      "acceptedRecords": 50,
-      "commit": "94cb8ec91583fa40a51b295851480296ee6f4d95",
+      "acceptedInReport": 36,
+      "acceptedRecords": 53,
+      "commit": "449ec2609c8b52a89821177d15bcfb1b6b2b1148",
       "counts": {
-        "Pending": 765,
-        "Killed": 1109,
-        "CompileError": 459,
-        "Ignored": 29,
+        "Killed": 1310,
+        "CompileError": 532,
+        "Ignored": 36,
+        "Pending": 484,
         "Timeout": 1
       },
-      "rawKillRate": 0.9745166959578208,
+      "rawKillRate": 0.9732540861812778,
       "recordedAt": "2026-12-31",
       "score": 1
     },
@@ -116,18 +116,18 @@
       "score": 1
     },
     "stores": {
-      "acceptedInReport": 152,
+      "acceptedInReport": 164,
       "acceptedRecords": 173,
-      "commit": "94cb8ec91583fa40a51b295851480296ee6f4d95",
+      "commit": "449ec2609c8b52a89821177d15bcfb1b6b2b1148",
       "counts": {
-        "Killed": 1759,
-        "Pending": 986,
-        "CompileError": 888,
-        "Timeout": 15,
-        "Ignored": 152,
+        "Killed": 1934,
+        "Pending": 682,
+        "CompileError": 1004,
+        "Ignored": 164,
+        "Timeout": 16,
         "RuntimeError": 3
       },
-      "rawKillRate": 0.9204604918890633,
+      "rawKillRate": 0.9218303145853194,
       "recordedAt": "2026-12-31",
       "score": 1
     },
