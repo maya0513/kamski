@@ -70,6 +70,16 @@ describe("memory endpoint idempotency store", () => {
     expect(await store.peek("key", 10)).toBeNull();
   });
 
+  it("reclaims a pending claim at its expiry instant", async () => {
+    const store = createMemoryEndpointIdempotencyStore();
+    await store.claim("key", pending, 0);
+    expect(
+      await store.claim("key", { expiresAt: 2000, fingerprint: "fp", id: "claim-2" }, 1000),
+    ).toEqual({ kind: "claimed" });
+    expect((await store.peek("key", 1000))?.id).toBe("claim-2");
+    expect(await store.peek("key", 2001)).toBeNull();
+  });
+
   it("reclaims an expired pending claim", async () => {
     const store = createMemoryEndpointIdempotencyStore();
     await store.claim("key", pending, 0);
@@ -77,7 +87,6 @@ describe("memory endpoint idempotency store", () => {
       await store.claim("key", { expiresAt: 2000, fingerprint: "fp", id: "claim-2" }, 1001),
     ).toEqual({ kind: "claimed" });
     expect((await store.peek("key", 1001))?.id).toBe("claim-2");
-    expect(await store.peek("key", 2001)).toBeNull();
   });
 
   it("evicts expired entries before the oldest live entry at the cap", async () => {

@@ -179,6 +179,10 @@
     "reason": "等価: csvのcellText・escapeCell・csvContentDispositionのパターンはASCII範囲と空白クラスだけからなり、uフラグの有無は照合結果を変えない",
     "where": "src/csv.ts:78:12 /^[\\s\\t\\r]*[=+\\-@]/u -> /^[\\s\\t\\r]*[=+\\-@]/"
   },
+  "271v0mu1g5l": {
+    "reason": "等価: resolveSinkでsinkがundefinedのとき早期returnを外してもisSinkResolver(undefined)はfalseとなりsink自体であるundefinedを返すため、結果は変わらない",
+    "where": "src/define-observability.ts:29:7 sink === undefined -> false"
+  },
   "2a87c0oly1c": {
     "reason": "等価: cronの数字・空白パターンはASCII文字クラスだけからなり、uフラグの有無はparseBase・parseStep・parseCronの照合結果を変えない",
     "where": "src/cron.ts:58:8 /^\\d+$/u -> /^\\d+$/"
@@ -238,6 +242,10 @@
   "bcrutksy6t": {
     "reason": "等価: maskedUrlで認証情報も機密queryもない場合に早期returnを外してもusername・passwordへの空文字代入は無操作で、URLの直列化は冪等なためrequest.urlとurl.hrefは一致し結果は変わらない",
     "where": "src/hooks.ts:78:47 \"\" -> \"Stryker was here!\""
+  },
+  "c2tp90ge5x": {
+    "reason": "等価: canonicalPathnameでsegmentsが空の場合に条件をfalseにしても空配列のjoinは空文字列で先頭の\"/\"だけが残り、\"/\"を返す分岐と同じ結果になる",
+    "where": "src/routing/match.ts:16:10 segments.length === 0 -> false"
   },
   "dcvcaluibw": {
     "reason": "等価: secondCanonicalOfの内部Error(\"mismatch\")はcatchで捨てられ固定文のpayloadErrorに置き換わるため、その文字列は外に現れない",
