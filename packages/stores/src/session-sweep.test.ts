@@ -34,6 +34,28 @@ describe("createMemorySessionStore expiry sweep", () => {
       now.mockRestore();
     }
   });
+
+  it("sweeps entries already past expiry before evicting live entries at capacity", async () => {
+    const store = createMemorySessionStore<Data>({ maxEntries: 2 }),
+      now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      await store.set("live", { userId: "7" });
+      await store.set("expiring", { userId: "8" }, { ttlSeconds: 1 });
+      now.mockReturnValue(3000);
+      await store.set("new", { userId: "9" });
+      await expect(store.get("live")).resolves.toEqual({
+        data: { userId: "7" },
+        expiresAt: undefined,
+      });
+      await expect(store.get("expiring")).resolves.toBeUndefined();
+      await expect(store.get("new")).resolves.toEqual({
+        data: { userId: "9" },
+        expiresAt: undefined,
+      });
+    } finally {
+      now.mockRestore();
+    }
+  });
 });
 
 describe("sqlite and d1 session store expiry sweep skipping", () => {

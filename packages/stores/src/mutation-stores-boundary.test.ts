@@ -171,6 +171,17 @@ describe("page cache generation bounds", () => {
     await expect(createKvPageCacheStore(kv).tagGenerations?.(["t"])).resolves.toEqual([0]);
   });
 
+  it("bumps a kv generation stored beyond the epoch scale from the epoch base", async () => {
+    const { entries, kv } = fakeKv();
+    entries.set("page-cache:generation:t", {
+      expirationTtl: undefined,
+      value: String(SCALE + 5),
+    });
+    await createKvPageCacheStore(kv).invalidateTags(["t"]);
+    expect(entries.get("page-cache:generation:t")?.value).toBe("1");
+    expect(entries.has("page-cache:generation-epoch")).toBe(false);
+  });
+
   it("clamps a sqlite generation stored beyond the epoch scale", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kamski-stores-boundary-")),
       path = join(dir, "cache.sqlite");
@@ -204,6 +215,25 @@ describe("page cache generation bounds", () => {
     compat.close();
   });
 
+  it("leaves sqlite orphan tag rows alone when invalidating no tags", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-stores-boundary-")),
+      path = join(dir, "cache.sqlite");
+    try {
+      const store = createSqlitePageCacheStore({ path }),
+        raw = new DatabaseSync(path);
+      raw.prepare("INSERT INTO page_cache_tags (tag, key) VALUES (?, ?)").run("t", "ghost");
+      await store.invalidateTags([]);
+      const row = raw.prepare("SELECT COUNT(*) AS count FROM page_cache_tags").get() as {
+        count: number;
+      };
+      raw.close();
+      store.close();
+      expect(row.count).toBe(1);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
   it("batches a full chunk of deletes in one batch", async () => {
     const compat = createD1Compat();
     let batches = 0;
@@ -234,6 +264,21 @@ describe("page cache generation bounds", () => {
     }
     await store.invalidateTags(["t0", "t1", "new"]);
     await expect(store.tagGenerations?.(["t0", "new"])).resolves.toEqual([2, 1]);
+    compat.close();
+  });
+
+  it("resets the d1 epoch when tracked generations already pass the cap", async () => {
+    const compat = createD1Compat(),
+      store = createD1PageCacheStore(compat.db);
+    await store.tagGenerations?.([]);
+    const insert = compat.raw.prepare(
+      "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1)",
+    );
+    for (let index = 0; index < 4097; index += 1) {
+      insert.run(`t${index}`);
+    }
+    await store.invalidateTags(["new"]);
+    await expect(store.tagGenerations?.(["t0", "new"])).resolves.toEqual([SCALE, SCALE + 1]);
     compat.close();
   });
 });

@@ -77,6 +77,14 @@ describe("migrateD1Schema", () => {
     await expect(migrateD1Schema(db, "things", [["first"], ["second"]])).resolves.toBeUndefined();
   });
 
+  it("accepts a batch failure when another writer recorded a later version", async () => {
+    const { db } = fakeD1({
+      batchError: new Error("already exists"),
+      versions: [0, 3],
+    });
+    await expect(migrateD1Schema(db, "things", [["first"], ["second"]])).resolves.toBeUndefined();
+  });
+
   it("rethrows a batch failure when the version did not advance", async () => {
     const { db } = fakeD1({
       batchError: new Error("disk full"),
