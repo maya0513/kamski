@@ -61,7 +61,11 @@ describe("asset cache control anchors", () => {
 });
 
 describe("api route segment anchors", () => {
-  it("treats text after a rest segment as a literal segment", () => {
+  it("treats text around a rest segment as a literal segment", () => {
+    expect(parseRouteSegments("/files/x[...name]")).toEqual([
+      { kind: "literal", value: "files" },
+      { kind: "literal", value: "x[...name]" },
+    ]);
     expect(parseRouteSegments("/files/[...name]x")).toEqual([
       { kind: "literal", value: "files" },
       { kind: "literal", value: "[...name]x" },

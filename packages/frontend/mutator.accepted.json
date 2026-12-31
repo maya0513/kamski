@@ -63,6 +63,10 @@
     "reason": "等価: 正規表現は ASCII の文字クラスとリテラルだけからなるため、u フラグの有無で一致結果は変わらない",
     "where": "src/client/api-url.ts:9:14 /^\\[\\.\\.\\.(?<name>[A-Za-z_][A-Za-z0-9_]*)\\]$/u -> /^\\[\\.\\.\\.(?<name>[A-Za-z_][A-Za-z0-9_]*)\\]$/"
   },
+  "1q97v4cs4lv": {
+    "reason": "等価: 未宣言の prefetch は元の空文字列でも変異後の JSON.stringify(undefined) の undefined でも、宣言済みの JSON 文字列とは異なる一つの値に写り、宣言同士の一致も JSON 文字列の一致のままなので、size の判定にだけ使う prefetches の size は変わらない",
+    "where": "src/render/markdown.ts:260:9 entry.mod.prefetch === undefined -> false"
+  },
   "1s3qlb9z6y9": {
     "reason": "等価: serializeのplain json判定は、対象でない値ではplainJsonDepthがnullを返して通常のencodeへ進むため、入口条件の緩和は符号化結果を変えない",
     "where": "src/serializer.ts:195:5 typeof value === \"object\" -> true"

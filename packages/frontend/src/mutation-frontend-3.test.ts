@@ -123,9 +123,10 @@ describe("markdownRoute errors and shape", () => {
     );
   });
 
-  it("omits navigation, render, and title when undeclared", () => {
+  it("omits navigation, prefetch, render, and title when undeclared", () => {
     const mod = markdownRoute("---\ntrust: author\n---\n# Body\n");
     expect(Object.hasOwn(mod, "navigation")).toBe(false);
+    expect(Object.hasOwn(mod, "prefetch")).toBe(false);
     expect(Object.hasOwn(mod, "render")).toBe(false);
     expect(Object.hasOwn(mod, "title")).toBe(false);
   });
