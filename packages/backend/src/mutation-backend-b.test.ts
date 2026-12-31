@@ -100,6 +100,27 @@ describe("declared responses", () => {
     await expect(malformed.json()).resolves.toEqual({ error: "response_validation_failed" });
   });
 
+  it("answers a csv stream with the declared status", async () => {
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        invalidates: [],
+        method: "POST",
+        output: csv([{ name: "actor_id", value: (row: { actor: string }) => row.actor }]),
+        path: "/rows",
+        status: 201,
+      },
+      async () => [],
+    );
+    const actor = "a";
+    async function* rows(): AsyncGenerator<{ actor: string }> {
+      yield { actor };
+    }
+    const response = await csvValueResponse(endpoint, rows());
+    expect(response.status).toBe(201);
+    await expect(response.text()).resolves.toBe("actor_id\na\n");
+  });
+
   it("closes a csv stream after a done result", async () => {
     const endpoint = defineEndpoint(
       {

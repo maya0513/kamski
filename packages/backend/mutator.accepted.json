@@ -163,6 +163,10 @@
     "reason": "等価: derivedAllowHeaders が body 宣言のある endpoint にだけ content-type を加え SAFELISTED_REQUEST_HEADERS に content-type は無いため、corsPreflightResponse の contentTypeAllowed の値によらず許可判定は変わらない",
     "where": "src/endpoints/cors.ts:133:5 target.endpoint.input?.body !== undefined -> false"
   },
+  "25ec96izutg": {
+    "reason": "等価: formResponse.redirect の placeholder パターンは角括弧の否定クラスだけからなり、u フラグの有無で捕捉される name の文字列は変わらないため、redirect 先の組み立ては変わらない",
+    "where": "src/endpoints/transport.ts:111:39 /\\[(?<name>[^\\]]*)\\]/gu -> /\\[(?<name>[^\\]]*)\\]/g"
+  },
   "25kktepsuos": {
     "reason": "等価: assertDeclaration の METHODS は文字列だけからなるため、method が集合に含まれることが文字列であることを含み、typeof の検査を外しても判定と received の表記は変わらない",
     "where": "src/endpoints/endpoint-declaration.ts:95:7 typeof raw.method !== \"string\" -> false"
@@ -182,6 +186,10 @@
   "2benxf4aq5d": {
     "reason": "等価: paramsの各fieldは先にstring-likeであることが確認され、string-likeなdescriptionの中にfileは現れないため、このassertNoFileは到達しない",
     "where": "src/endpoints/declaration-checks.ts:141:3 assertNoFile(description, context, \"params\"); -> ;"
+  },
+  "2dfrww3gyl7": {
+    "reason": "等価: isSafeReturnPath 自身が typeof value === \"string\" を含むため、typeof redirect の検査を false にしても throw の判定は変わらない",
+    "where": "src/endpoints/transport-declaration.ts:114:7 typeof redirect !== \"string\" -> false"
   },
   "2fhcpbk4lh3": {
     "reason": "等価: 同じrequestのscopeは再利用され、socket処理の中でtransportはsocketに設定されるため、途中のtransport指定は観測できない",
@@ -214,6 +222,14 @@
   "earq4781v5": {
     "reason": "等価: パラメータ名は宣言可能な名前の形に制限され、初期値の文字列と一致することはないため、空配列をその文字列だけの配列にしても未宣言判定は変わらない",
     "where": "src/endpoints/dispatch.ts:187:9 [] -> [\"Stryker was here!\"]"
+  },
+  "fa7s2pak0g": {
+    "reason": "等価: snapshot は hooks がある場合の notifyRequest・notifyError・notifyResponse にだけ渡され、callback の無い hooks では notify 側が何も呼ばないため、条件を true にして常時 snapshot を作っても通知は変わらない",
+    "where": "src/endpoints/socket-dispatch.ts:101:20 hooks !== undefined && hasHookCallbacks(hooks) -> true"
+  },
+  "h8st9myd8i": {
+    "reason": "等価: formResponse.redirect の placeholder 除去パターンは角括弧の否定クラスだけからなるため、u フラグの有無で置換結果は変わらず、不正な placeholder の検出も変わらない",
+    "where": "src/endpoints/transport-declaration.ts:130:51 /\\[[^\\]]*\\]/gu -> /\\[[^\\]]*\\]/g"
   },
   "hev49cuhxt": {
     "reason": "等価: withScopeSpanのrunSpanがcallbackの戻り値のPromiseをawaitするため、handlerの完了と失敗は同じように伝わる",

@@ -12,6 +12,7 @@ import {
   type Endpoint,
 } from "./index.ts";
 import { entryOf } from "./dispatch.test-helpers.ts";
+import { invalidateAfterSuccess } from "./endpoints/cache-invalidation.ts";
 
 const booksTag = defineCacheTag("books");
 const bookTag = defineCacheTag("book:{slug}");
@@ -150,6 +151,41 @@ describe("declared cache invalidation at dispatch", () => {
     );
     expect((await dispatch(post("/redirect"))).status).toBe(303);
     expect((await dispatch(post("/declared-redirect"))).status).toBe(302);
+    expect(seen).toEqual([["books"]]);
+  });
+});
+describe("declared cache invalidation success answers", () => {
+  it("invalidates only for a redirect answer that carries a location and no declared-error mark", async () => {
+    const seen: string[][] = [];
+    const endpoint = {
+      invalidates: [booksTag],
+      method: "POST",
+      path: "/books",
+      status: 200,
+    } as never;
+    const invalidateCache = async (tags: readonly string[]): Promise<void> => {
+      seen.push([...tags]);
+    };
+    const answers = [
+      new Response(null, { status: 303 }),
+      new Response(null, { headers: { location: "/books" }, status: 201 }),
+      new Response(null, {
+        headers: { location: "/books", "x-kamski-declared-error": "1" },
+        status: 303,
+      }),
+      new Response(null, { headers: { location: "/books" }, status: 303 }),
+    ];
+    await Promise.all(
+      answers.map(async (response) => {
+        await invalidateAfterSuccess({
+          endpoint,
+          input: undefined,
+          invalidateCache,
+          response,
+          result: undefined,
+        });
+      }),
+    );
     expect(seen).toEqual([["books"]]);
   });
 });

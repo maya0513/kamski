@@ -203,7 +203,7 @@ export async function csvValueResponse(endpoint: Endpoint, value: unknown): Prom
   }
   const asyncIterator = (value as AsyncIterable<unknown>)[Symbol.asyncIterator];
   if (typeof asyncIterator === "function") {
-    return csvStreamResponse(output, headers, value as AsyncIterable<unknown>);
+    return csvStreamResponse(output, headers, endpoint.status, value as AsyncIterable<unknown>);
   }
   const iterator = (value as Iterable<unknown>)[Symbol.iterator];
   if (typeof iterator !== "function") {
@@ -222,6 +222,7 @@ export async function csvValueResponse(endpoint: Endpoint, value: unknown): Prom
 async function csvStreamResponse(
   output: CsvOutput,
   headers: Headers,
+  status: number,
   rows: AsyncIterable<unknown>,
 ): Promise<Response> {
   const iterator = rows[Symbol.asyncIterator]();
@@ -264,5 +265,5 @@ async function csvStreamResponse(
       );
     },
   });
-  return new Response(stream, { headers, status: 200 });
+  return new Response(stream, { headers, status });
 }

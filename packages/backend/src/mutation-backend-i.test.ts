@@ -5,11 +5,17 @@ import { bodyMediaTypeAccepted, readBodyBytes } from "./endpoints/body.ts";
 import { assertCorsDeclaration } from "./endpoints/cors-declaration.ts";
 import { assertDeclaration } from "./endpoints/endpoint-declaration.ts";
 import { endpointDeclaration } from "./endpoints/introspection.ts";
-import { defineEndpoint } from "./index.ts";
+import { defineEndpoint, raw } from "./index.ts";
 
 const schema = v.object({ ok: v.boolean() });
 
 describe("direct declaration helpers", () => {
+  it("rejects a nested list as a raw content type", () => {
+    expect(() => raw([["text/plain"]] as never)).toThrow(
+      "raw content type must be a media type: text/plain",
+    );
+  });
+
   it("reads an empty body and accepts json media types", async () => {
     await expect(readBodyBytes(new Request("http://x/"), 1024)).resolves.toEqual({
       bytes: new Uint8Array(0),
