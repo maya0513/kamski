@@ -5,7 +5,7 @@ import { defineConfig } from "@mizchi/mutator";
 export default defineConfig({
   concurrency: 4,
   minimalRelational: true,
-  mutantsPerLine: 2,
+  mutantsPerLine: 3,
   skipHangs: true,
   skipSubsumed: true,
   include: [
