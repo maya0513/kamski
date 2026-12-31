@@ -39,6 +39,10 @@
     "reason": "等価: derIntegerでvalueが単一の0バイトのときvalue[1]はundefinedで0x80未満の判定は偽になり、slice(1)で空になってもpaddedは同じ0埋めになる",
     "where": "src/passkey.ts:220:7 value.length > 1 -> value.length >= 1"
   },
+  "1fhf25dwt7x": {
+    "reason": "等価: 署名長より短いcookie値は区切り位置が負になり、区切り文字の検査で同じくnullになり、署名長と等しい場合もどちらもnullになるため、<=と==は結果を変えない",
+    "where": "src/session-cookies.ts:148:32 value.length <= SIGNATURE_LENGTH -> value.length == SIGNATURE_LENGTH"
+  },
   "1ipgoekvu5z": {
     "reason": "等価: indexは0から1ずつ増えてargumentに達するため、<と!=は一致する",
     "where": "src/cbor.ts:83:25 index < argument -> index != argument"
