@@ -11,6 +11,10 @@
     "reason": "等価: safelyの戻り値は全ての呼び出し側で捨てられるため、trueとfalseの入れ替えは観測できない",
     "where": "src/define-observability.ts:40:12 false -> true"
   },
+  "128q0fq32md": {
+    "reason": "等価: bindObservabilityForCtxでctxが非オブジェクト・null・関数のときガードを外してもbaseCtxOfはctx自体を返し、rememberCtxも同じガードで記録しないためobservabilityByCtxに該当記録はなく、WeakMap.getはundefinedを返して束縛は起きず結果は変わらない",
+    "where": "src/define-observability.ts:47:7 typeof ctx !== \"object\" || ctx === null -> false"
+  },
   "12xq774fo8c": {
     "reason": "等価: resolveBindingsは最後にObject.freezeするため、configurableとwritableの初期値は観測できない",
     "where": "src/bindings.ts:257:21 true -> false"
@@ -62,6 +66,10 @@
   "1bf13zkxh4g": {
     "reason": "等価: queryRecordのURLSearchParamsコンストラクタ自体が先頭の\"?\"を取り除くため、startsWith(\"?\")によるsliceの有無はparamsを変えない",
     "where": "src/routing/match.ts:99:38 search.startsWith(\"?\") -> false"
+  },
+  "1cbx6l3pudy": {
+    "reason": "等価: resolveSinkでsinkがundefinedのとき早期returnのブロックを消してもisSinkResolver(undefined)はfalseとなりsink自体であるundefinedを返すため、結果は変わらない",
+    "where": "src/define-observability.ts:29:27 { return undefined; } -> {}"
   },
   "1cn2tex5mk7": {
     "reason": "等価: assertResolvedStoreScopeのisStoreScope(scope)が真になるのはscopeが文字列のときだけであり、typeof scope===\"string\"の検査はshownの判定を変えない",
@@ -158,6 +166,10 @@
   "21ulv4xumct": {
     "reason": "等価: createMemoryEndpointIdempotencyStoreのmakeRoom掃除は期限切れ記録の削除時期だけを決め、claim・peekがexpiresAtを独立に判定し、cap退避はexpiresAtの早い順に選ぶため期限切れ記録が生存記録より先に退避され、掃除の有無はclaim・duplicate・peek・completeの結果を変えない",
     "where": "src/endpoint-idempotency-store.ts:140:9 records.delete(key); -> ;"
+  },
+  "2200qga6z20": {
+    "reason": "等価: scope.errorNameは代入箇所と初期化以外に読み手がなく、span終了時のerrorNameはstates側の値を使うため、この代入の有無は観測できない",
+    "where": "src/define-observability.ts:270:32 { scope.errorName = errorName; } -> {}"
   },
   "23bd41plyhr": {
     "reason": "等価: startがtotalを超える場合はsliceが空配列を返すため、start>=totalとstart==totalで結果は一致する",

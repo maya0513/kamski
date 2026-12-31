@@ -51,4 +51,21 @@ describe("order log", () => {
     expect(log.keys).toHaveLength(1024);
     expect(shiftOrderLog(log)).toEqual({ key: "k1024", order: 1024 });
   });
+
+  it("drops the consumed prefix when the head overshoots the threshold", () => {
+    const log = createOrderLog(),
+      entries = new Map<string, { order: number }>();
+    for (let i = 0; i < 3000; i += 1) {
+      entries.set(`k${i}`, { order: i });
+      recordOrder(log, entries, { key: `k${i}`, order: i });
+    }
+    for (let i = 0; i < 1500; i += 1) {
+      shiftOrderLog(log);
+    }
+    recordOrder(log, entries, { key: "next", order: 3000 });
+    expect(log.head).toBe(0);
+    expect(log.keys[0]).toBe("k1500");
+    expect(log.keys).toHaveLength(1501);
+    expect(shiftOrderLog(log)).toEqual({ key: "k1500", order: 1500 });
+  });
 });

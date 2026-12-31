@@ -133,6 +133,8 @@ describe("ctx.log and ctx.span", () => {
     const ctx = scopedCtx(base, scope);
     notifyRequest(hooks, { ctx, snapshot: scope.snapshot });
     ctx.log("warn", "nested", {
+      Cookie: "session=abc",
+      "set-cookie": "session=abc",
       authorization: "Bearer secret",
       detail: { password: "hunter2", safe: [{ apiKey: "key", ok: true }] },
       route: "/spoofed",
@@ -140,6 +142,8 @@ describe("ctx.log and ctx.span", () => {
     });
     const record = logger.records.find((entry) => entry.event === "nested");
     expect(record).toMatchObject({
+      Cookie: "[redacted]",
+      "set-cookie": "[redacted]",
       authorization: "[redacted]",
       detail: { password: "[redacted]", safe: [{ apiKey: "[redacted]", ok: true }] },
       route: "/items",

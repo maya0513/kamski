@@ -53,6 +53,38 @@ describe("observability scope edges", () => {
     });
   });
 
+  it("keeps the response status for a span end retried on flush", () => {
+    const ended: unknown[] = [];
+    let attempts = 0;
+    const hooks = defineObservability({
+      tracer: {
+        startSpan: () => ({
+          end: (attributes?: unknown) => {
+            attempts += 1;
+            if (attempts === 1) {
+              throw new Error("end down");
+            }
+            ended.push(attributes);
+          },
+        }),
+      },
+    });
+    const request = new Request("http://localhost/created");
+    const scope = beginRequestScope(request);
+    const ctx = scopedCtx({ name: "app" }, scope);
+    notifyRequest(hooks, { ctx, snapshot: scope.snapshot });
+    notifyResponse(hooks, {
+      ctx,
+      response: new Response("created", { status: 201 }),
+      snapshot: scope.snapshot,
+    });
+    expect(ended).toEqual([]);
+    flushAfter(scope);
+    expect(ended).toEqual([
+      expect.objectContaining({ route: "unmatched", status: 201, transport: "fetch" }),
+    ]);
+  });
+
   it("runs a named span for a request and labels the route", async () => {
     const request = new Request("http://localhost/items/1");
     const value = await withRequestSpan(
