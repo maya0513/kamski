@@ -19,7 +19,7 @@ export function renderMessageValue(value: MessageValue): string {
 }
 
 function argumentValue(name: string, values: MessageValues): MessageValue {
-  const value = values[name];
+  const value = Object.hasOwn(values, name) ? values[name] : undefined;
   if (value === undefined) {
     throw new Error(`kamski i18n: missing value for argument ${JSON.stringify(name)}`);
   }

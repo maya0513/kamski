@@ -284,3 +284,63 @@ describe("page message dictionary keys", () => {
     ).toThrow("invalid message");
   });
 });
+
+describe("prototype-named keys and values", () => {
+  it("treats inherited Object members as missing values, not supplied ones", () => {
+    expect(() => formatSimpleMessage("hi {toString}", {})).toThrow("missing value");
+    expect(() => formatSimpleMessage("hi {constructor}", {})).toThrow("missing value");
+    expect(() => formatIcuMessage("en", "hi {toString}", {})).toThrow("missing value");
+    expect(() => formatIcuMessage("en", "{valueOf, number}", {})).toThrow("missing value");
+    expect(formatSimpleMessage("hi {toString}", { toString: "own" })).toBe("hi own");
+    expect(formatIcuMessage("en", "hi {toString}", { toString: "own" })).toBe("hi own");
+  });
+
+  it("keeps a __proto__ message key instead of dropping it", () => {
+    const dictionary = assertMessageDictionary(
+      "en",
+      Object.fromEntries([
+        ["__proto__", "proto message"],
+        ["greeting", "Hello"],
+      ]),
+    );
+    expect(Object.hasOwn(dictionary, "__proto__")).toBe(true);
+    expect(Object.keys(dictionary).toSorted()).toEqual(["__proto__", "greeting"]);
+    const translator = createTranslator({
+      config: base,
+      dictionaries: {
+        en: Object.fromEntries([
+          ["__proto__", "proto message"],
+          ["greeting", "Hello"],
+        ]),
+        ja: Object.fromEntries([
+          ["__proto__", "proto ja"],
+          ["greeting", "こんにちは"],
+        ]),
+      },
+    });
+    expect(translator.has("en", "__proto__")).toBe(true);
+    expect(translator.t("en", "__proto__")).toBe("proto message");
+    expect(translator.t("ja", "__proto__")).toBe("proto ja");
+  });
+
+  it("reports inherited Object members as missing messages", () => {
+    const translator = createTranslator({
+      config: base,
+      dictionaries: { en: { greeting: "Hello" }, ja: { greeting: "こんにちは" } },
+    });
+    expect(translator.has("en", "toString")).toBe(false);
+    expect(translator.has("en", "constructor")).toBe(false);
+    expect(translator.has("toString", "greeting")).toBe(false);
+    expect(() => translator.t("en", "toString")).toThrow("missing message");
+    expect(() => translator.t("toString", "greeting")).toThrow("unknown locale");
+  });
+
+  it("checks __proto__ translations against each other", () => {
+    const en = Object.fromEntries([["__proto__", "Hello {name}"]]);
+    const ja = Object.fromEntries([["__proto__", "こんにちは {name}"]]);
+    expect(checkDictionaries({ config: base, dictionaries: { en, ja } })).toEqual([]);
+    expect(() =>
+      checkDictionaries({ config: base, dictionaries: { en, ja: { greeting: "x" } } }),
+    ).toThrow('missing translation "__proto__" for locale ja');
+  });
+});

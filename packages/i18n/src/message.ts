@@ -20,9 +20,13 @@ export interface Translator {
 
 const SIMPLE_PLACEHOLDER = /\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\}/gu;
 
+function ownMessage(dictionary: MessageDictionary, key: string): string | undefined {
+  return Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
+}
+
 export function formatSimpleMessage(source: string, values: MessageValues = {}): string {
   return source.replaceAll(SIMPLE_PLACEHOLDER, (_placeholder, name: string) => {
-    const value = values[name];
+    const value = Object.hasOwn(values, name) ? values[name] : undefined;
     if (value === undefined) {
       throw new Error(`kamski i18n: missing value for argument ${JSON.stringify(name)}`);
     }
@@ -43,7 +47,12 @@ export function assertMessageDictionary(locale: string, value: unknown): Message
         `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} must be a string with a non-empty key`,
       );
     }
-    dictionary[key] = message;
+    Object.defineProperty(dictionary, key, {
+      configurable: true,
+      enumerable: true,
+      value: message,
+      writable: true,
+    });
   }
   return dictionary;
 }
@@ -63,7 +72,7 @@ function declaredDictionaries(
   const byLocale: Record<string, MessageDictionary> = {};
   let defaultDictionary: MessageDictionary = {};
   for (const locale of config.locales) {
-    const dictionary = dictionaries[locale];
+    const dictionary = Object.hasOwn(dictionaries, locale) ? dictionaries[locale] : undefined;
     if (dictionary === undefined && requireAll) {
       throw new Error(
         `kamski i18n: missing message dictionary for locale ${locale} (declared locales are ${config.locales.join(", ")})`,
@@ -85,16 +94,19 @@ export function createTranslator(args: {
   const { config } = args;
   const { byLocale, defaultDictionary } = declaredDictionaries(config, args.dictionaries, true);
   return {
-    has: (locale, key): boolean => byLocale[locale]?.[key] !== undefined,
+    has: (locale, key): boolean => {
+      const dictionary = Object.hasOwn(byLocale, locale) ? byLocale[locale] : undefined;
+      return dictionary !== undefined && ownMessage(dictionary, key) !== undefined;
+    },
     t: (locale, key, values = {}): string => {
-      const dictionary = byLocale[locale];
+      const dictionary = Object.hasOwn(byLocale, locale) ? byLocale[locale] : undefined;
       if (dictionary === undefined) {
         throw unknownLocaleError(locale, config);
       }
-      let message = dictionary[key];
+      let message = ownMessage(dictionary, key);
       let messageLocale = locale;
       if (message === undefined && config.missingTranslation === "fallback") {
-        message = defaultDictionary[key];
+        message = ownMessage(defaultDictionary, key);
         messageLocale = config.defaultLocale;
       }
       if (message === undefined) {
@@ -182,7 +194,7 @@ export function checkDictionaries(args: {
     for (const [key, expected] of Object.entries(fallback).filter(
       ([entryKey]) => !isPartialOverrideKey(entryKey),
     )) {
-      const message = dictionary[key];
+      const message = ownMessage(dictionary, key);
       if (message === undefined) {
         if (config.missingTranslation === "error") {
           throw new Error(
@@ -197,7 +209,7 @@ export function checkDictionaries(args: {
       }
     }
     for (const key of Object.keys(dictionary)) {
-      if (!isPartialOverrideKey(key) && fallback[key] === undefined) {
+      if (!isPartialOverrideKey(key) && ownMessage(fallback, key) === undefined) {
         if (config.missingTranslation === "error") {
           throw new Error(
             `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
