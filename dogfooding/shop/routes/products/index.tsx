@@ -2,12 +2,14 @@ import {
   definePage,
   Image,
   pageHref,
+  withCacheTags,
   type LoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
 import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
+import { productTag } from "../../server/cache-tags.ts";
 
 type ProductSort = "featured" | "name" | "price-asc" | "price-desc";
 
@@ -21,6 +23,7 @@ export const page = definePage({
   render: "server",
   navigation: "swap",
   prefetch: { freshFor: "10s", on: "intent" },
+  cache: { ttlSeconds: 60, varyQuery: ["category", "q", "sort"] },
   searchParams: v.object(
     {
       category: v.default(v.array(v.string()), []),
@@ -63,14 +66,17 @@ export const page = definePage({
       }
       return 0;
     });
-    return {
-      categories: [...new Set(ctx.products.map((product) => product.category))].sort(),
-      products,
-      q: searchParams.q,
-      selectedCategories: searchParams.category,
-      sort: searchParams.sort,
-      total: ctx.products.length,
-    };
+    return withCacheTags(
+      {
+        categories: [...new Set(ctx.products.map((product) => product.category))].sort(),
+        products,
+        q: searchParams.q,
+        selectedCategories: searchParams.category,
+        sort: searchParams.sort,
+        total: ctx.products.length,
+      },
+      products.map((product) => productTag.for({ slug: product.slug })),
+    );
   },
 });
 
@@ -79,7 +85,8 @@ export default function Products(props: PageProps<typeof page>) {
     <main>
       <h1>Products</h1>
       <p>
-        Prices include tax. Stock counts are live, straight from the shelf. Showing{" "}
+        Prices include tax. Stock counts are cached per product and refreshed when an order
+        changes them. Showing{" "}
         {props.products.length} of {props.total} products.
       </p>
       <form action="/products" method="get">

@@ -1,8 +1,10 @@
 import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
+import { productsTag } from "../server/cache-tags.ts";
 
 export const page = definePage({
   render: "server",
+  cache: { tags: [productsTag], ttlSeconds: 60 },
   async load({ ctx }: LoadContext<AppCtx>) {
     const stock = await ctx.db.stockLevels();
     return {

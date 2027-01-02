@@ -57,6 +57,21 @@ describe("shop product searchParams", () => {
     expect(html).toContain("Showing 0 of 6 products.");
   });
 
+  it("tags the cached listing with exactly the displayed products", async () => {
+    const ctx = makeApp().ctx;
+    const result = await load(
+      loadContext(ctx, { searchParams: { category: ["kitchen"], q: "", sort: "featured" } }),
+    );
+    expect(result).toMatchObject({ kamskiLoadResult: "cache-tags" });
+    const tags = result.tags;
+    expect(tags).toHaveLength(1);
+    expect(JSON.stringify(tags)).toContain("enamel-mug");
+    expect(page.cache).toEqual({
+      ttlSeconds: 60,
+      varyQuery: ["category", "q", "sort"],
+    });
+  });
+
   it("rejects undeclared search keys and applies declared defaults", () => {
     const schema = page.searchParams as NonNullable<typeof page.searchParams>;
     expect(schema.run({})).toEqual({

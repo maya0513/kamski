@@ -5,6 +5,7 @@ import type { AppCtx } from "../kamski.server.ts";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import { cartErrors, cartItemSchema, couponErrorStatus } from "./cart-quote.ts";
 import { orderOutput } from "./orders.ts";
+import { productTag, productsTag } from "../server/cache-tags.ts";
 
 export default defineEndpoint(
   {
@@ -25,7 +26,10 @@ export default defineEndpoint(
         name: v.string({ minLength: 1 }),
       }),
     },
-    invalidates: [],
+    invalidates: ({ result }) => [
+      productsTag,
+      ...result.lines.map((line) => productTag.for({ slug: line.productId })),
+    ],
     method: "POST",
     output: orderOutput,
     path: "/api/orders",
