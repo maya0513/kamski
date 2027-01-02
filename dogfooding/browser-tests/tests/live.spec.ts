@@ -119,3 +119,14 @@ test("live echo socket exchanges typed messages", async ({ page }) => {
   await section.getByRole("button", { name: "Send" }).click();
   await expect(section.getByText("echo: hello socket")).toBeVisible();
 });
+
+test("live display name form works without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${origins.live}/`);
+  await page.getByLabel("Display name").fill("No Script Spotter");
+  await page.getByRole("button", { name: "Save display name" }).click();
+  await expect(page).toHaveURL(`${origins.live}/`);
+  await expect(page.getByText("Welcome back, No Script Spotter.")).toBeVisible();
+  await context.close();
+});

@@ -83,3 +83,5 @@ report $? "resumed legacy channel does not replay the drop warning"
 status_is 400 /api/channels/radio/events
 status_is 404 /assets/islands/StaticNote.js
 status_is 200 /assets/islands/BoardFeed.js
+status_is 303 /api/display-name -X POST -H "sec-fetch-mode: navigate" -H "sec-fetch-dest: document" -H "accept: text/html" -H "content-type: application/x-www-form-urlencoded" --data "displayName=Smoke+Spotter"
+status_is 400 /api/display-name -X POST -H "sec-fetch-mode: navigate" -H "sec-fetch-dest: document" -H "accept: text/html" -H "content-type: application/x-www-form-urlencoded" --data "displayName="
