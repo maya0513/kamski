@@ -61,7 +61,13 @@ describe("serializer plain JSON form", () => {
     expect(serialize({ missing: undefined })).toContain('"obj2"');
     expect(serialize({ z: -0 })).toContain('"obj2"');
     expect(serialize({ z: Number.NaN })).toContain('"obj2"');
-    expect(serialize([undefined])).toContain('"arr"');
+    expect(serialize([undefined])).toBe('["arr",0,[["undef"]]]');
+    expect(roundtrip([undefined, null])).toEqual([undefined, null]);
+    const mixed: unknown[] = [undefined];
+    mixed.length = 3;
+    mixed[2] = null;
+    expect(serialize(mixed)).toBe('["arr",0,[["undef"],null,null]]');
+    expect(roundtrip(mixed)).toEqual([undefined, null, null]);
     const sparse: unknown[] = [];
     sparse.length = 1;
     expect(serialize(sparse)).toBe('["arr",0,[null]]');

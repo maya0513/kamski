@@ -45,7 +45,7 @@ function isContainer(value: unknown): value is object {
 
 function childValues(value: object): unknown[] {
   if (Array.isArray(value)) {
-    return Array.from({ length: value.length }, (_, index) => value[index] ?? null);
+    return Array.from({ length: value.length }, (_, index) => value[index]);
   }
   if (value instanceof Map) {
     return [...value.entries()].flat();
@@ -169,7 +169,9 @@ function encode(value: unknown, state: EncodeState): unknown {
     return [
       "arr",
       id,
-      Array.from({ length: value.length }, (_, index) => encode(value[index] ?? null, state)),
+      Array.from({ length: value.length }, (_, index) =>
+        encode(Object.hasOwn(value, index) ? value[index] : null, state),
+      ),
     ];
   }
   if (value instanceof Map) {
