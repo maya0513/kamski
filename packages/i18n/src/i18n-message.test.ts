@@ -344,3 +344,40 @@ describe("prototype-named keys and values", () => {
     ).toThrow('missing translation "__proto__" for locale ja');
   });
 });
+
+describe("ICU pound sign and selector uniqueness", () => {
+  it("replaces # inside a select nested in a plural", () => {
+    const message =
+      "{n, plural, one {{g, select, f {# item} other {# thing}}} other {{g, select, f {# items} other {# things}}}}";
+    expect(formatIcuMessage("en", message, { g: "f", n: 1 })).toBe("1 item");
+    expect(formatIcuMessage("en", message, { g: "x", n: 3 })).toBe("3 things");
+    const offset = "{n, plural, offset:1 other {{g, select, f {# more} other {# others}}}}";
+    expect(formatIcuMessage("en", offset, { g: "f", n: 4 })).toBe("3 more");
+    expect(
+      formatIcuMessage("en", "{n, plural, other {{g, select, f {'#'} other {#}}}}", {
+        g: "f",
+        n: 2,
+      }),
+    ).toBe("#");
+  });
+
+  it("binds # to the innermost enclosing plural", () => {
+    const message = "{a, plural, other {outer # {b, plural, other {inner #}} again #}}";
+    expect(formatIcuMessage("en", message, { a: 5, b: 2 })).toBe("outer 5 inner 2 again 5");
+    const inSelect = "{g, select, f {{n, plural, other {# items}}} other {none}}";
+    expect(formatIcuMessage("en", inSelect, { g: "f", n: 2 })).toBe("2 items");
+  });
+
+  it("rejects numerically duplicate exact selectors and misplaced offsets", () => {
+    expect(() => parseIcuMessage("{n, plural, =1 {a} =1.0 {b} other {c}}")).toThrow(
+      "duplicate option",
+    );
+    expect(() => parseIcuMessage("{n, plural, =0 {a} =-0 {b} other {c}}")).toThrow(
+      "duplicate option",
+    );
+    expect(() => parseIcuMessage("{n, plural, other {a} offset:1}")).toThrow("plural offset");
+    expect(() => parseIcuMessage("{n, plural, offset:1 offset:2 other {a}}")).toThrow(
+      "plural offset",
+    );
+  });
+});

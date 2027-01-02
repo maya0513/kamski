@@ -190,10 +190,11 @@ function parseChoiceMessage(parser: Parser, inPlural: boolean): IcuNode[] {
 
 function parseChoices(
   parser: Parser,
-  kind: "plural" | "selectordinal" | "select",
-  name: string,
+  args: { inPlural: boolean; kind: "plural" | "selectordinal" | "select"; name: string },
 ): { offset: number; options: IcuChoices } {
+  const { inPlural, kind, name } = args;
   let offset = 0;
+  let offsetSeen = false;
   const options: IcuChoice[] = [];
   const seen = new Set<string>();
   for (;;) {
@@ -209,24 +210,26 @@ function parseChoices(
     skipWhitespace(parser);
     if (kind !== "select" && selector.startsWith("offset:")) {
       const value = selector.slice("offset:".length);
-      if (!/^\d+$/u.test(value)) {
+      if (!/^\d+$/u.test(value) || offsetSeen || options.length > 0) {
         throw fail(parser, `invalid plural offset ${JSON.stringify(selector)}`);
       }
+      offsetSeen = true;
       offset = Number(value);
     } else {
       if (peek(parser) !== "{") {
         throw fail(parser, `option ${JSON.stringify(selector)} of ${name} must start with {`);
       }
       validateSelector(parser, kind, selector);
-      if (seen.has(selector)) {
+      const seenKey = selector.startsWith("=") ? `=${Number(selector.slice(1))}` : selector;
+      if (seen.has(seenKey)) {
         throw fail(
           parser,
           `duplicate option ${JSON.stringify(selector)} in ${kind} argument ${name}`,
         );
       }
-      seen.add(selector);
+      seen.add(seenKey);
       options.push({
-        message: parseChoiceMessage(parser, kind !== "select"),
+        message: parseChoiceMessage(parser, kind === "select" ? inPlural : true),
         selector,
       });
     }
@@ -241,7 +244,7 @@ function parseChoices(
   return { offset, options: { all: options, other } };
 }
 
-function parseArgument(parser: Parser): IcuNode {
+function parseArgument(parser: Parser, inPlural: boolean): IcuNode {
   parser.index += 1;
   const name = parseName(parser);
   skipWhitespace(parser);
@@ -284,7 +287,7 @@ function parseArgument(parser: Parser): IcuNode {
       throw fail(parser, "expected , or } after argument type");
     }
     parser.index += 1;
-    const { offset, options } = parseChoices(parser, type, name);
+    const { offset, options } = parseChoices(parser, { inPlural, kind: type, name });
     return type === "select"
       ? { kind: "select", name, options }
       : { kind: type, name, offset, options };
@@ -298,7 +301,7 @@ function parseNodes(
 ): IcuNode[] {
   const nodes: IcuNode[] = [];
   while (parseText(parser, nodes, options)) {
-    nodes.push(parseArgument(parser));
+    nodes.push(parseArgument(parser, options.inPlural));
   }
   return nodes;
 }
