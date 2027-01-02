@@ -15,16 +15,22 @@ interface Ranked<E extends SearchableEntry> extends SearchResult<E> {
   readonly phrase: boolean;
 }
 
+function normalizeSearchText(value: string): string {
+  // Compatibility normalization makes composed and decomposed accents,
+  // Fullwidth and halfwidth forms, and halfwidth kana compare equal, so a
+  // Query typed in one form still finds text stored in the other.
+  return value.normalize("NFKC").toLowerCase();
+}
+
 function fieldText(entry: SearchableEntry, field: string): string {
   const value = field === "body" ? entry.body : entry.data[field];
   if (typeof value === "string") {
-    return value.toLowerCase();
+    return normalizeSearchText(value);
   }
   if (Array.isArray(value)) {
-    return value
-      .filter((item): item is string => typeof item === "string")
-      .join(" ")
-      .toLowerCase();
+    return normalizeSearchText(
+      value.filter((item): item is string => typeof item === "string").join(" "),
+    );
   }
   return "";
 }
@@ -65,8 +71,7 @@ export function searchEntries<E extends SearchableEntry>(
   query: string,
   fields: readonly string[],
 ): SearchResult<E>[] {
-  const terms = query
-    .toLowerCase()
+  const terms = normalizeSearchText(query)
     .split(/\s+/u)
     .filter((term) => term !== "");
   if (terms.length === 0 || fields.length === 0) {

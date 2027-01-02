@@ -354,3 +354,39 @@ describe("search locale tie-breaks", () => {
     expect(searchEntries([tied(undefined, "x")], "was", ["missing"])).toEqual([]);
   });
 });
+
+describe("search text normalization", () => {
+  const entries = [
+    { id: "composed", data: { title: "Caf\u00E9 notes" } },
+    { id: "decomposed", data: { title: "Cafe\u0301 notes" } },
+    { id: "fullwidth", data: { title: "\uFF2B\uFF21\uFF2D\uFF33\uFF2B\uFF29 guide" } },
+    { id: "kana", data: { title: "\u30AB\u30BF\u30AB\u30CA" } },
+    { id: "ligature", data: { title: "the \uFB01le" } },
+  ];
+
+  it("matches composed and decomposed accents in either direction", () => {
+    const composed = searchEntries(entries, "caf\u00E9", ["title"]);
+    expect(composed.map((result) => result.entry.id).toSorted()).toEqual([
+      "composed",
+      "decomposed",
+    ]);
+    const decomposed = searchEntries(entries, "cafe\u0301", ["title"]);
+    expect(decomposed.map((result) => result.entry.id).toSorted()).toEqual([
+      "composed",
+      "decomposed",
+    ]);
+  });
+
+  it("matches fullwidth, halfwidth kana, and ligature forms", () => {
+    expect(searchEntries(entries, "kamski", ["title"]).map((r) => r.entry.id)).toEqual([
+      "fullwidth",
+    ]);
+    expect(
+      searchEntries(entries, "\uFF76\uFF80\uFF76\uFF85", ["title"]).map((r) => r.entry.id),
+    ).toEqual(["kana"]);
+    expect(searchEntries(entries, "file", ["title"]).map((r) => r.entry.id)).toEqual(["ligature"]);
+    expect(searchEntries(entries, "\uFF4B\uFF41\uFF4D\uFF53\uFF4B\uFF49", ["title"])).toHaveLength(
+      1,
+    );
+  });
+});
