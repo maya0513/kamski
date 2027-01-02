@@ -1,7 +1,17 @@
 import { defineServer, mutable, type ServerPlatform } from "@kamski-js/frontend";
 import { type MailOutboxStore, type MailSender, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
-import { type JobQueueCtx } from "@kamski-js/backend";
+import {
+  createMemoryLogger,
+  createMemoryMetrics,
+  createMemoryTracer,
+  defineObservability,
+  type JobQueueCtx,
+  type MemoryLogger,
+  type MemoryMetrics,
+  type MemoryTracer,
+  type RequestCtx,
+} from "@kamski-js/backend";
 import { todayIso, type CirculationState } from "./server/circulation.ts";
 import { seedCirculation } from "./server/circulation-seed.ts";
 import { books, users, type Book, type User } from "./server/data.ts";
@@ -18,10 +28,12 @@ import { appBindings, appEnv, platformSource, testPlatform, type AppBindings, ty
 
 export interface BaseCtx {
   bindings: AppBindings;
+  circulationLog: string[];
   books: Book[];
   circulation: CirculationState;
   env: AppEnv;
   notices: OverdueNoticeRecord[];
+  observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   outbox: MailOutboxStore;
   rateLimitStore: RateLimitStore;
   sendNotice: MailSender;
@@ -33,7 +45,7 @@ export interface BaseCtx {
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export type AppCtx = JobQueueCtx<BaseCtx, LibraryJobPayloads>;
+export type AppCtx = RequestCtx<JobQueueCtx<BaseCtx, LibraryJobPayloads>>;
 
 export function createCtx(
   platform: ServerPlatform<AppEnv, AppBindings> = testPlatform(),
@@ -48,8 +60,14 @@ export function createCtx(
   const sentMessages = mutable<NoticeMessage[]>([]);
   const ctx: Omit<BaseCtx, "bindings" | "env"> = {
     books: books.map((book) => ({ ...book })),
+    circulationLog: mutable<string[]>([]),
     circulation: mutable(seedCirculation(fixedToday ?? todayIso())),
     notices: mutable<OverdueNoticeRecord[]>([]),
+    observability: {
+      logger: createMemoryLogger(),
+      metrics: createMemoryMetrics(),
+      tracer: createMemoryTracer(),
+    },
     outbox: createMailOutbox(source),
     rateLimitStore: createRateLimitStore(source),
     sendNotice: async (message) => {
@@ -70,10 +88,17 @@ export function createCtx(
   return ctx;
 }
 
+export const hooks = defineObservability<AppCtx>({
+  logger: (ctx) => ctx.observability.logger,
+  metrics: (ctx) => ctx.observability.metrics,
+  tracer: (ctx) => ctx.observability.tracer,
+});
+
 export default defineServer<AppCtx, typeof appEnv.shape, typeof appBindings.shape>({
   bindings: appBindings,
   createCtx,
   env: appEnv,
+  hooks,
   jobs,
   pageCacheStore,
 });

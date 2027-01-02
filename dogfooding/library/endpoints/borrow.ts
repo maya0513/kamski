@@ -26,16 +26,20 @@ export default defineEndpoint(
     path: "/api/books/[slug]/borrow",
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
-    const result = borrowBook(
-      ctx.circulation,
-      ctx.books,
-      session.data.userId,
-      input.params.slug,
-      ctx.today(),
+    const result = await ctx.span("circulation.borrow", { slug: input.params.slug }, async () =>
+      borrowBook(ctx.circulation, ctx.books, session.data.userId, input.params.slug, ctx.today()),
     );
     if (!result.ok) {
       return json(result.status, { error: result.error });
     }
-    return loanView(result.value, ctx.books, ctx.today());
+    const loan = loanView(result.value, ctx.books, ctx.today());
+    ctx.log("info", "book.borrowed", { loanId: loan.id, slug: input.params.slug });
+    ctx.afterBestEffort(() => {
+      ctx.circulationLog.unshift(`borrowed ${input.params.slug} as ${loan.id}`);
+      if (ctx.circulationLog.length > 30) {
+        ctx.circulationLog.pop();
+      }
+    });
+    return loan;
   },
 );

@@ -25,7 +25,7 @@ import overdueNotices from "../endpoints/overdue-notices.ts";
 import reservationCancel from "../endpoints/reservation-cancel.ts";
 import reserve from "../endpoints/reserve.ts";
 import config from "../kamski.config.ts";
-import { createCtx, type AppCtx, type BaseCtx } from "../kamski.server.ts";
+import { createCtx, hooks, type AppCtx, type BaseCtx } from "../kamski.server.ts";
 import { books as catalogBooks } from "../server/data.ts";
 import { jobs } from "../server/jobs.ts";
 import { testPlatform } from "../server/env.ts";
@@ -108,8 +108,8 @@ export function makeApp(
 ): TestApp {
   const harness = makeJobsHarness(today, env),
     ctx = harness.ctx;
-  const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx, invalidateCache });
-  return { client, ctx, dispatch: client.dispatch, jobs: harness };
+  const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx, hooks, invalidateCache });
+  return { client, ctx: ctx as AppCtx, dispatch: client.dispatch, jobs: harness };
 }
 
 export type CallOptions = TestRequestOptions;
