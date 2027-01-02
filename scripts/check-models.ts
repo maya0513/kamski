@@ -146,6 +146,39 @@ const MODELS: ModelSpec[] = [
       },
     ],
   },
+  {
+    actions: ["probe", "setSchedule", "tick"],
+    distinctStates: 368,
+    file: "packages/core/src/cron.tla.ts",
+    invariants: ["firesMatchDayRule", "nextIsEarliestMatch", "prevIsLatestMatch"],
+    properties: ["clockNeverRewinds"],
+    variants: [
+      {
+        find: "cronTriggerFires(expression, trigger, at)",
+        name: "broken-split-triggers-double-fire",
+        replace: "true",
+        violated: "firesMatchDayRule",
+      },
+      {
+        find: "nextCronTime(expression, at)",
+        name: "broken-next-skips-an-occurrence",
+        replace: "nextCronTime(expression, new Date(at.getTime() + 7 * DAY_MS))",
+        violated: "nextIsEarliestMatch",
+      },
+      {
+        find: "export const firesMatchDayRule = (): boolean => fires === -1 || fires === expectedFires;",
+        name: "witness-trigger-firing-reachable",
+        replace: "export const firesMatchDayRule = (): boolean => fires !== 1;",
+        violated: "firesMatchDayRule",
+      },
+      {
+        find: "prevAgoDays === -1 || (prevMatches && prevLatest && prevAgoDays >= 0 && prevAgoDays <= 31);",
+        name: "witness-prev-is-today-reachable",
+        replace: "prevAgoDays !== 0;",
+        violated: "prevIsLatestMatch",
+      },
+    ],
+  },
 ];
 
 interface RunResult {
