@@ -32,6 +32,19 @@ function hasControlChar(value: string): boolean {
   return false;
 }
 
+function setOwnValue(
+  target: Record<string, string | string[]>,
+  key: string,
+  value: string | string[],
+): void {
+  Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable: true,
+    value,
+    writable: true,
+  });
+}
+
 export function matchSegments(
   pattern: readonly Segment[],
   segments: readonly string[],
@@ -43,7 +56,7 @@ export function matchSegments(
       if (rest.some((part) => hasControlChar(part))) {
         return null;
       }
-      params[segment.name] = [...rest];
+      setOwnValue(params, segment.name, [...rest]);
       return params;
     }
     const value = segments[index];
@@ -58,7 +71,7 @@ export function matchSegments(
       if (hasControlChar(value)) {
         return null;
       }
-      params[segment.name] = value;
+      setOwnValue(params, segment.name, value);
     }
   }
   return segments.length === pattern.length ? params : null;
@@ -99,19 +112,14 @@ export function queryRecord(
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   for (const [key, value] of params) {
     if (arrayKeys.has(key)) {
-      const existing = record[key];
+      const existing = Object.hasOwn(record, key) ? record[key] : undefined;
       if (Array.isArray(existing)) {
         existing.push(value);
       } else {
-        record[key] = [value];
+        setOwnValue(record, key, [value]);
       }
     } else if (!Object.hasOwn(record, key)) {
-      Object.defineProperty(record, key, {
-        configurable: true,
-        enumerable: true,
-        value,
-        writable: true,
-      });
+      setOwnValue(record, key, value);
     }
   }
   return record;

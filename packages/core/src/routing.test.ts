@@ -244,3 +244,42 @@ describe("routing edges", () => {
     expect(() => parsePath("/a//b")).toThrow("must not be empty");
   });
 });
+
+describe("prototype-named params and query keys", () => {
+  it("keeps a __proto__ path param as an own property", () => {
+    const params = matchSegments(parsePath("/items/[__proto__]"), ["items", "hello"]);
+    expect(params).not.toBeNull();
+    expect(Object.hasOwn(params ?? {}, "__proto__")).toBe(true);
+    expect(params?.["__proto__"]).toBe("hello");
+    expect(Object.getPrototypeOf(params)).toBe(Object.prototype);
+    expect(JSON.stringify(params)).toBe('{"__proto__":"hello"}');
+  });
+
+  it("keeps a __proto__ rest param without replacing the prototype", () => {
+    const params = matchSegments(parsePath("/files/[...__proto__]"), ["files", "a", "b"]);
+    expect(Object.hasOwn(params ?? {}, "__proto__")).toBe(true);
+    expect(params?.["__proto__"]).toEqual(["a", "b"]);
+    expect(Object.getPrototypeOf(params)).toBe(Object.prototype);
+  });
+
+  it("keeps constructor and toString params as own properties", () => {
+    const params = matchSegments(parsePath("/[constructor]/[toString]"), ["a", "b"]);
+    expect(params?.["constructor"]).toBe("a");
+    expect(params?.["toString"]).toBe("b");
+    expect(Object.keys(params ?? {}).toSorted()).toEqual(["constructor", "toString"]);
+  });
+
+  it("collects repeated __proto__ query values into an own array", () => {
+    const record = queryRecord(
+      "?__proto__=x&__proto__=y&toString=z&toString=w",
+      new Set(["__proto__", "toString"]),
+    );
+    expect(Object.hasOwn(record, "__proto__")).toBe(true);
+    expect(record["__proto__"]).toEqual(["x", "y"]);
+    expect(record["toString"]).toEqual(["z", "w"]);
+    expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
+    const single = queryRecord("?__proto__=x");
+    expect(single["__proto__"]).toBe("x");
+    expect(Object.getPrototypeOf(single)).toBe(Object.prototype);
+  });
+});
