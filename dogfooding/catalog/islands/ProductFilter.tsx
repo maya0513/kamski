@@ -9,6 +9,7 @@ import type {
   Subcategory,
 } from "../data.ts";
 import { PRICE_BANDS, type PriceBand } from "../lib/price-bands.ts";
+import { useClientEnv } from "#kamski/env";
 import { apiClient } from "../lib/api.ts";
 
 type ProductQuery = Inputs["GET /api/products"]["query"];
@@ -43,6 +44,8 @@ const SORTS: { value: SortOrder; label: string }[] = [
 ];
 
 export function ProductFilter(props: ProductFilterProps) {
+  const { FREE_SHIPPING_THRESHOLD_YEN: freeShippingThreshold, SUPPORT_URL: supportUrl } =
+    useClientEnv();
   const [selectedCategories, setSelectedCategories] = useState<Category[]>([]);
   const [material, setMaterial] = useState<Material | "any">("any");
   const [subcategory, setSubcategory] = useState<Subcategory | "any">("any");
@@ -109,6 +112,10 @@ export function ProductFilter(props: ProductFilterProps) {
 
   return (
     <section>
+      <p>
+        Free shipping on orders over ¥{freeShippingThreshold}. Questions?{" "}
+        <a href={supportUrl}>Contact support</a>.
+      </p>
       <form onSubmit={(event) => void apply(event)}>
         <fieldset>
           <legend>Category</legend>

@@ -9,6 +9,14 @@ import {
 import { sessionSecretSpec } from "./secrets.ts";
 
 export const appEnv = defineEnv({
+  BOARD_MAX_EVENTS: envVar.number({
+    default: 5,
+    expose: "client",
+    int: true,
+    max: 20,
+    min: 1,
+  }),
+  BOARD_SHOW_RECONNECT: envVar.boolean({ default: true, expose: "client" }),
   SESSION_SECRET: envVar.secret(sessionSecretSpec),
 });
 

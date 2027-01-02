@@ -2,11 +2,13 @@ import { defineIsland } from "@kamski-js/frontend";
 import { isApiEventParseError } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Events } from "#kamski/client";
+import { useClientEnv } from "#kamski/env";
 import { apiClient } from "../lib/api.ts";
 
 type Update = Events["GET /api/board/events"]["update"];
 
 export function BoardFeed() {
+  const { BOARD_MAX_EVENTS: maxEvents, BOARD_SHOW_RECONNECT: showReconnect } = useClientEnv();
   const [events, setEvents] = useState<Update[]>([]);
   const [openTasks, setOpenTasks] = useState<number | null>(null);
   const [connection, setConnection] = useState("connecting");
@@ -40,7 +42,7 @@ export function BoardFeed() {
           }
           lastSeq.current = data.seq;
           setConnection("live");
-          setEvents((current) => [data, ...current].slice(0, 5));
+          setEvents((current) => [data, ...current].slice(0, maxEvents));
         },
       },
       { query: { since: String(lastSeq.current) } },
@@ -49,10 +51,10 @@ export function BoardFeed() {
       active = false;
       subscription.close();
     };
-  }, [reconnects]);
+  }, [maxEvents, reconnects]);
   return (
     <section>
-      <h2>Board updates, as they happen</h2>
+      <h2>Board updates, as they happen (latest {maxEvents})</h2>
       <p>Connection: {connection}.</p>
       {openTasks === null ? (
         <p>Waiting for the board status…</p>
@@ -70,15 +72,17 @@ export function BoardFeed() {
           ))}
         </ul>
       )}
-      <button
-        type="button"
-        onClick={() => {
-          setConnection("reconnecting");
-          setReconnects((current) => current + 1);
-        }}
-      >
-        Reconnect from the last event
-      </button>
+      {showReconnect ? (
+        <button
+          type="button"
+          onClick={() => {
+            setConnection("reconnecting");
+            setReconnects((current) => current + 1);
+          }}
+        >
+          Reconnect from the last event
+        </button>
+      ) : null}
     </section>
   );
 }

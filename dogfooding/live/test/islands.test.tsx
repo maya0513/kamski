@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ClientEnvContext } from "@kamski-js/frontend/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BoardFeed } from "../islands/BoardFeed.tsx";
 import { ChannelFeed } from "../islands/ChannelFeed.tsx";
@@ -54,7 +55,11 @@ describe("BoardFeed island", () => {
   it("lists updates and status from the event source and closes it on unmount", async () => {
     fakeEventSources.length = 0;
     vi.stubGlobal("EventSource", FakeEventSource);
-    const { container, unmount } = mount(<BoardFeed />);
+    const { container, unmount } = mount(
+      <ClientEnvContext.Provider value={{ BOARD_MAX_EVENTS: 5, BOARD_SHOW_RECONNECT: true }}>
+        <BoardFeed />
+      </ClientEnvContext.Provider>,
+    );
     await flush();
     expect(container.textContent).toContain("Listening to the board");
     expect(container.textContent).toContain("Waiting for the board status");

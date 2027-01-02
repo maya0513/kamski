@@ -10,7 +10,7 @@ function renderPage(node: Parameters<typeof renderToString>[0]): string {
   );
 }
 import { describe, expect, it } from "vitest";
-import { createCtx } from "../kamski.server.ts";
+import { makeCtx } from "./test-helpers.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import Layout from "../routes/_layout.tsx";
 import HomePage, { page as pageDeclaration10 } from "../routes/index.tsx";
@@ -51,7 +51,7 @@ import middleware from "../routes/_middleware.ts";
 
 describe("home page", () => {
   it("loads featured products and renders them", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.total).toBe(3864);
     expect(props.featured.map((product) => product.slug)).toEqual([
@@ -75,7 +75,7 @@ describe("home page", () => {
 
 describe("product pages", () => {
   it("expands one static path per product, variants included, from the ctx", () => {
-    const paths = getStaticPaths({ ctx: createCtx(), locale: "en" });
+    const paths = getStaticPaths({ ctx: makeCtx(), locale: "en" });
     expect(paths).toHaveLength(3864);
     expect(paths[0]).toEqual({ params: { slug: "stoneware-mug" } });
     expect(paths.at(-1)).toEqual({
@@ -84,7 +84,7 @@ describe("product pages", () => {
   });
 
   it("renders an in-stock product detail page", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "oak-desk-lamp" } })));
     const html = renderPage(
       <ProductPage
@@ -104,7 +104,7 @@ describe("product pages", () => {
   });
 
   it("renders a generated variant detail page", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(
       productLoad(loadContext(ctx, { params: { slug: "stoneware-mug-amber-plain-small" } })),
     );
@@ -123,7 +123,7 @@ describe("product pages", () => {
   });
 
   it("renders the out-of-stock branch", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "glass-carafe" } })));
     const html = renderPage(
       <ProductPage
@@ -138,13 +138,13 @@ describe("product pages", () => {
   });
 
   it("answers notFound for an unknown product", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const result = productLoad(loadContext(ctx, { params: { slug: "teapot" } }));
     expect(isNotFoundResult(result)).toBe(true);
   });
 
   it("renders the catalog page with the filter island", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(productsLoad(loadContext(ctx)));
     expect(props.products).toHaveLength(24);
     expect(props.total).toBe(3864);
@@ -178,7 +178,7 @@ describe("shell pages", () => {
 
 describe("category pages", () => {
   it("enumerates every category and subcategory as a static path", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     expect(categoryRender).toBe("static");
     const paths = categoryPaths({ ctx, locale: "en" });
     expect(paths).toHaveLength(15);
@@ -186,7 +186,7 @@ describe("category pages", () => {
   });
 
   it("renders a parent category with its children and products", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "kitchen" } })));
     expect(props.parent).toBeNull();
     expect(props.children.map((child) => child.id)).toEqual(["cookware", "tableware"]);
@@ -215,7 +215,7 @@ describe("category pages", () => {
   });
 
   it("renders a subcategory with a breadcrumb to its parent", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "tables" } })));
     expect(props.parent?.id).toBe("furniture");
     expect(props.children).toEqual([]);
@@ -237,7 +237,7 @@ describe("category pages", () => {
   });
 
   it("answers notFound for an unknown category", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     expect(isNotFoundResult(categoryLoad(loadContext(ctx, { params: { slug: "outdoor" } })))).toBe(
       true,
     );
@@ -266,7 +266,7 @@ describe("middleware", () => {
 
 describe("category pagination pages", () => {
   it("enumerates every category page beyond the first as a static path", () => {
-    const paths = categoryPagedPaths({ ctx: createCtx(), locale: "en" });
+    const paths = categoryPagedPaths({ ctx: makeCtx(), locale: "en" });
     expect(paths).toHaveLength(154);
     expect(paths).toContainEqual({ params: { page: "24", slug: "kitchen" } });
     expect(paths).toContainEqual({ params: { page: "4", slug: "tables" } });
@@ -274,7 +274,7 @@ describe("category pagination pages", () => {
   });
 
   it("renders a middle category page with previous and next links", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(
       categoryPagedLoad(loadContext(ctx, { params: { page: 2, slug: "kitchen" } })),
     );
@@ -300,7 +300,7 @@ describe("category pagination pages", () => {
   });
 
   it("renders the last category page without a next link", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(
       categoryPagedLoad(loadContext(ctx, { params: { page: 24, slug: "kitchen" } })),
     );
@@ -320,7 +320,7 @@ describe("category pagination pages", () => {
   });
 
   it("answers notFound for overflow and unknown categories", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const load = (params: { page: number; slug: string }) =>
       categoryPagedLoad(loadContext(ctx, { params }));
     expect(isNotFoundResult(load({ page: 25, slug: "kitchen" }))).toBe(true);
@@ -328,7 +328,7 @@ describe("category pagination pages", () => {
   });
 
   it("renders a single-product category without pagination links", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "tables" } })));
     const html = renderPage(
       <CategoryProducts
@@ -350,7 +350,7 @@ describe("category pagination pages", () => {
 
 describe("browse rest route", () => {
   it("enumerates the root, every category, and every subcategory as rest paths", () => {
-    const paths = browsePathsOf({ ctx: createCtx(), locale: "en" });
+    const paths = browsePathsOf({ ctx: makeCtx(), locale: "en" });
     expect(paths).toHaveLength(16);
     expect(paths[0]).toEqual({ params: { path: [] } });
     expect(paths.map((path) => path.params.path)).toContainEqual(["kitchen"]);
@@ -358,7 +358,7 @@ describe("browse rest route", () => {
   });
 
   it("renders the hierarchy root from the empty rest segment", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(browseLoad(loadContext(ctx, { params: { path: [] } })));
     expect(props.trail).toEqual([]);
     expect(props.nodes.map((node) => node.entry.id)).toEqual([
@@ -399,7 +399,7 @@ describe("browse rest route", () => {
   });
 
   it("renders a category level with subcategory links", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(browseLoad(loadContext(ctx, { params: { path: ["kitchen"] } })));
     expect(props.nodes.map((node) => node.href)).toEqual([
       "/browse/kitchen/cookware",
@@ -422,7 +422,7 @@ describe("browse rest route", () => {
   });
 
   it("renders a subcategory leaf with a breadcrumb to its parent", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     const props = loadProps(
       browseLoad(loadContext(ctx, { params: { path: ["kitchen", "cookware"] } })),
     );
@@ -444,7 +444,7 @@ describe("browse rest route", () => {
   });
 
   it("answers notFound outside the hierarchy", () => {
-    const ctx = createCtx();
+    const ctx = makeCtx();
     for (const path of [
       ["outdoor"],
       ["cookware"],
