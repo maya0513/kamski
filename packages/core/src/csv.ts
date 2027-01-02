@@ -102,7 +102,7 @@ function escapeCell(text: string): string {
 }
 
 function headerLine<Row>(output: CsvOutput<Row>): string {
-  return `${output.columns.map((column) => escapeCell(column.name)).join(",")}\n`;
+  return `${output.columns.map((column) => escapeCell(cellText(column.name))).join(",")}\n`;
 }
 
 function rowLine<Row>(output: CsvOutput<Row>, row: Row): string {

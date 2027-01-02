@@ -126,3 +126,28 @@ describe("csv declaration", () => {
     expect(() => serializeCsv(wrong, [null])).toThrow(TypeError);
   });
 });
+
+describe("csv header formula neutralization", () => {
+  it("neutralizes formula-like column names like string cells", () => {
+    const declared = csv<Record<string, string>>([
+      { name: "=2+5", value: () => "a" },
+      { name: " +2+5", value: () => "b" },
+      { name: "-2+5", value: () => "c" },
+      { name: "@2+5", value: () => "d" },
+      { name: "\t=2+5", value: () => "e" },
+      { name: "plain=name", value: () => "f" },
+    ]);
+    expect(serializeCsv(declared, [{}])).toBe(
+      "'=2+5,' +2+5,'-2+5,'@2+5,'\t=2+5,plain=name\na,b,c,d,e,f\n",
+    );
+  });
+
+  it("still quotes header names containing separators after neutralization", () => {
+    const declared = csv<Record<string, string>>([
+      { name: "=a,b", value: () => "x" },
+      { name: 'say "hi"', value: () => "y" },
+    ]);
+    expect(serializeCsv(declared, [{}])).toBe('"\'=a,b","say ""hi"""\nx,y\n');
+    expect(serializeCsv(declared, [])).toBe('"\'=a,b","say ""hi"""\n');
+  });
+});
