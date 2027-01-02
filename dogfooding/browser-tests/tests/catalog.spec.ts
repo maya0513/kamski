@@ -32,3 +32,20 @@ test("catalog stock alert form works without JavaScript", async ({ browser }) =>
   await expect(page.getByRole("heading", { name: "Glass carafe" })).toBeVisible();
   await context.close();
 });
+
+test("catalog prefetches the products page on link intent and reuses it", async ({ page }) => {
+  const navigationRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.headers()["x-kamski-navigation"] === "1") {
+      navigationRequests.push(new URL(request.url()).pathname);
+    }
+  });
+  await page.goto(`${origins.catalog}/`);
+  const link = page.getByRole("link", { name: "Products", exact: true });
+  await link.hover();
+  await expect.poll(() => navigationRequests).toEqual(["/products"]);
+  await link.click();
+  await expect(page).toHaveURL(`${origins.catalog}/products`);
+  await expect(page.getByRole("heading", { name: "Product catalog" })).toBeVisible();
+  expect(navigationRequests).toEqual(["/products"]);
+});

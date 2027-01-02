@@ -6,6 +6,8 @@ import { CategoryTree } from "../../components/CategoryTree.tsx";
 
 export const page = definePage({
   render: "static",
+  navigation: "swap",
+  prefetch: { freshFor: "60s", on: "intent" },
   load({ ctx }: LoadContext<AppCtx>) {
     const firstPage = paginate(ctx.products, { page: 1, perPage: PRODUCTS_PER_PAGE });
     return {

@@ -5,6 +5,8 @@ import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",
+  navigation: "swap",
+  prefetch: { freshFor: "60s", on: "intent" },
   title: (props): string => `${t(props.locale, "articlesHeading")} — Field Notes`,
   meta: (props) => ({
     description: t(props.locale, "articlesIntro"),

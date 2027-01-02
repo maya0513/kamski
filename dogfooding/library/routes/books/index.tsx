@@ -8,6 +8,8 @@ import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "server",
+  navigation: "swap",
+  prefetch: { freshFor: "10s", on: "intent" },
   cache: {
     tags: [booksTag],
     ttlSeconds: 60,

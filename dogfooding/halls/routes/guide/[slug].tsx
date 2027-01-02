@@ -22,6 +22,8 @@ export const page = definePage({
     return { body: entry.html, locale, title: entry.data.title };
   },
   render: "static",
+  navigation: "swap",
+  prefetch: { freshFor: "60s", on: "intent" },
   title: (props) => props.title,
 });
 

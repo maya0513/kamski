@@ -11,6 +11,8 @@ import { v } from "@kamski-js/validation";
 
 export const page = definePage({
   render: "static",
+  navigation: "swap",
+  prefetch: { freshFor: "60s", on: "intent" },
   params: v.object({ slug: v.string() }),
   getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
     return ctx.products.map((product) => ({ params: { slug: product.slug } }));

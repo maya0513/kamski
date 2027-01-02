@@ -4,6 +4,8 @@ import AddToCart from "../../islands/AddToCart.tsx";
 
 export const page = definePage({
   render: "server",
+  navigation: "swap",
+  prefetch: { freshFor: "10s", on: "intent" },
   async load({ ctx }: LoadContext<AppCtx>) {
     const stock = await ctx.db.stockLevels();
     return {

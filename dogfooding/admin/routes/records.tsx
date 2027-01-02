@@ -10,6 +10,8 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
   render: "server",
+  navigation: "swap",
+  prefetch: { freshFor: "30s", on: "intent" },
   searchParams: v.object({
     page: v.default(v.coerce.number({ int: true, min: 1 }), 1),
     status: v.default(v.string(), ""),

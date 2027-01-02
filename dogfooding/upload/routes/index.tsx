@@ -6,6 +6,8 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
   render: "server",
+  navigation: "swap",
+  prefetch: { freshFor: "10s", on: "intent" },
   load({ ctx }: LoadContext<AppCtx>) {
     return { posts: ctx.posts };
   },

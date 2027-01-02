@@ -5,6 +5,8 @@ import { halls } from "../server/data.ts";
 export const page = definePage({
   load: ({ locale }: LoadContext<unknown, Locale>) => ({ halls, locale }),
   render: "static",
+  navigation: "swap",
+  prefetch: { freshFor: "60s", on: "intent" },
   title: "Community Halls",
 });
 
