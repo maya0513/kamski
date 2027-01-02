@@ -1,4 +1,5 @@
 import type { FileValue, SchemaDescription } from "./description.ts";
+import { cloneDefault } from "./default-value.ts";
 import { mediaEssence } from "./media-type.ts";
 import {
   assertLengthOrder,
@@ -128,20 +129,6 @@ function optionalSchema<Output, Input, Description extends SchemaDescription>(
   };
 }
 
-function cloneDefault(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((entry) => cloneDefault(entry));
-  }
-  if (typeof value === "object" && value !== null) {
-    const copy: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) {
-      setOwn(copy, key, cloneDefault(entry));
-    }
-    return copy;
-  }
-  return value;
-}
-
 function defaultSchema<Output, Input, Description extends SchemaDescription>(
   inner: Schema<Output, Input, Description>,
   value: Output,
@@ -150,11 +137,12 @@ function defaultSchema<Output, Input, Description extends SchemaDescription>(
     inner.description === undefined
       ? undefined
       : ({ inner: inner.description, kind: "optional" } as const);
+  const declared = cloneDefault(value);
   return {
     ...makeSchema<Output, Input | undefined, { inner: Description; kind: "optional" }>(
       (input, path) =>
         input === undefined
-          ? { ok: true, value: cloneDefault(value) as Output }
+          ? { ok: true, value: cloneDefault(declared) as Output }
           : inner.runAt(input, path),
       description,
     ),
