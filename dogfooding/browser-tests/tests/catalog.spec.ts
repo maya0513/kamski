@@ -21,3 +21,14 @@ test("catalog browse hierarchy navigates through the rest route", async ({ page 
   await expect(page.getByRole("heading", { name: "Cookware" })).toBeVisible();
   await expect(page.getByRole("link", { name: "See every product in Cookware" })).toBeVisible();
 });
+
+test("catalog stock alert form works without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${origins.catalog}/products/glass-carafe`);
+  await page.getByLabel("Email for a restock alert").fill("mina@example.com");
+  await page.getByRole("button", { name: "Notify me" }).click();
+  await expect(page).toHaveURL(`${origins.catalog}/products/glass-carafe`);
+  await expect(page.getByRole("heading", { name: "Glass carafe" })).toBeVisible();
+  await context.close();
+});

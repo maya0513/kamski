@@ -74,3 +74,6 @@ status_is 301 /catalog
 restart_server
 status_is 200 /products
 body_has '"total":3864' /api/products
+body_has "Notify me" /products/glass-carafe
+status_is 303 /api/products/glass-carafe/stock-alert -X POST -H "sec-fetch-mode: navigate" -H "sec-fetch-dest: document" -H "accept: text/html" -H "content-type: application/x-www-form-urlencoded" --data "email=mina%40example.com"
+status_is 404 /api/products/teapot/stock-alert -X POST -H "sec-fetch-mode: navigate" -H "sec-fetch-dest: document" -H "accept: text/html" -H "content-type: application/x-www-form-urlencoded" --data "email=mina%40example.com"

@@ -6,18 +6,20 @@ import {
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 import productDetail from "../endpoints/product-detail.ts";
 import products from "../endpoints/products.ts";
+import stockAlert from "../endpoints/stock-alert.ts";
 
-const declarations = [products, productDetail];
+const declarations = [products, productDetail, stockAlert];
 
 export interface TestApp {
   ctx: AppCtx;
   client: TestClient;
+  dispatch(request: Request): Promise<Response>;
 }
 
 export function makeApp(): TestApp {
   const ctx = createCtx();
   const client = createTestClient(declarations, { ctx });
-  return { client, ctx };
+  return { client, ctx, dispatch: client.dispatch };
 }
 
 export async function call(

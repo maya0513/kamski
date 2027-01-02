@@ -50,6 +50,14 @@ export default function ProductPage(props: PageProps<typeof page>) {
         <dd>{product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}</dd>
       </dl>
       <p>{product.description}</p>
+      {product.stock === 0 ? (
+        <form action={`/api/products/${product.slug}/stock-alert`} method="post">
+          <label>
+            Email for a restock alert <input name="email" required type="email" />
+          </label>{" "}
+          <button type="submit">Notify me</button>
+        </form>
+      ) : null}
       <p>
         <a href="/products">Back to the catalog</a>
       </p>
