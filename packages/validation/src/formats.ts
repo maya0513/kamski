@@ -7,6 +7,12 @@ export function scalarLength(value: string): number {
   return [...value.matchAll(/./gsu)].length;
 }
 
+const ENCODER = new TextEncoder();
+
+function octetLength(value: string): number {
+  return ENCODER.encode(value).length;
+}
+
 function validDomain(domain: string): boolean {
   const labels = domain.split(".");
   if (labels.length < 2) {
@@ -14,7 +20,7 @@ function validDomain(domain: string): boolean {
   }
   let finalLabel = "";
   for (const label of labels) {
-    if (scalarLength(label) > 63 || !DOMAIN_LABEL.test(label)) {
+    if (octetLength(label) > 63 || !DOMAIN_LABEL.test(label)) {
       return false;
     }
     finalLabel = label;
@@ -23,7 +29,9 @@ function validDomain(domain: string): boolean {
 }
 
 export function isEmailAddress(value: string): boolean {
-  if (scalarLength(value) > 254) {
+  // The mail limits are octet counts, not character counts: a 64-character
+  // Local part of three-byte characters is 192 octets on the wire.
+  if (octetLength(value) > 254) {
     return false;
   }
   const at = value.lastIndexOf("@");
@@ -31,7 +39,7 @@ export function isEmailAddress(value: string): boolean {
     return false;
   }
   const local = value.slice(0, at);
-  if (scalarLength(local) > 64 || !LOCAL_PART.test(local)) {
+  if (octetLength(local) > 64 || !LOCAL_PART.test(local)) {
     return false;
   }
   return validDomain(value.slice(at + 1));

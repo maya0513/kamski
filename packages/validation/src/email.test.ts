@@ -94,3 +94,25 @@ describe("v.email", () => {
     });
   });
 });
+
+describe("v.email octet limits", () => {
+  it("counts the local part limit in octets, not characters", () => {
+    const within = `${"\u3042".repeat(21)}@example.jp`;
+    expect(v.email().run(within)).toEqual({ ok: true, value: within });
+    expect(v.email().run(`${"\u3042".repeat(22)}@example.jp`).ok).toBe(false);
+    const mixed = `${"a".repeat(62)}\u3042@example.jp`;
+    expect(v.email().run(mixed).ok).toBe(false);
+  });
+
+  it("counts domain label limits in octets, not characters", () => {
+    const within = `ren@${"\u3042".repeat(21)}.jp`;
+    expect(v.email().run(within)).toEqual({ ok: true, value: within });
+    expect(v.email().run(`ren@${"\u3042".repeat(22)}.jp`).ok).toBe(false);
+  });
+
+  it("counts the whole address limit in octets", () => {
+    const address = `${"\u3042".repeat(21)}@${"\u3044".repeat(21)}.${"\u3046".repeat(21)}.${"\u3048".repeat(21)}.jp`;
+    expect(address.length).toBeLessThan(254);
+    expect(v.email().run(address).ok).toBe(false);
+  });
+});
