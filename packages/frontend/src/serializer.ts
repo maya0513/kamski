@@ -1,4 +1,5 @@
 import {
+  assertMaxDepth,
   createSerializeError,
   DEFAULT_MAX_DEPTH,
   depthError,
@@ -193,6 +194,7 @@ function encode(value: unknown, state: EncodeState): unknown {
 
 export function serialize(value: unknown, options: SerializeOptions = {}): string {
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
+  assertMaxDepth(maxDepth);
   if (
     typeof value === "object" &&
     value !== null &&

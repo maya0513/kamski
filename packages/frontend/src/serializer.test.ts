@@ -349,7 +349,7 @@ describe("serialize plain JSON values", () => {
     );
     expect(serialize({}, { maxDepth: 0 })).toBe('["json",{}]');
     expect(() => serialize({ a: 1 }, { maxDepth: -1 })).toThrow(
-      "exceeds the serializer max depth of -1",
+      "serializer maxDepth must be a non-negative integer",
     );
   });
 });

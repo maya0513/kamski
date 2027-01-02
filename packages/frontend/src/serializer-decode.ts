@@ -1,4 +1,5 @@
 import {
+  assertMaxDepth,
   createSerializeError,
   createSignalDeserializeError,
   DEFAULT_MAX_DEPTH,
@@ -52,6 +53,14 @@ function containerId(node: unknown[]): number {
   return id;
 }
 
+function registerRef(state: DecodeState, node: unknown[], target: unknown): void {
+  const id = containerId(node);
+  if (state.refs.has(id)) {
+    throw formatError();
+  }
+  state.refs.set(id, target);
+}
+
 function itemsOf(node: unknown[]): unknown[] {
   const items = node.at(2);
   if (node.length !== 3 || !Array.isArray(items)) {
@@ -84,14 +93,16 @@ function decodeFlatObject(node: unknown[], budget: number, state: DecodeState): 
   if (items.length % 2 !== 0) {
     throw formatError();
   }
+  const keys = new Set<string>();
   for (let index = 0; index < items.length; index += 2) {
-    if (typeof items[index] !== "string") {
+    if (typeof items[index] !== "string" || keys.has(items[index] as string)) {
       throw formatError();
     }
+    keys.add(items[index] as string);
   }
   const inner = spendBudget(items, budget, state),
     target: Record<string, unknown> = {};
-  state.refs.set(containerId(node), target);
+  registerRef(state, node, target);
   for (let index = 0; index < items.length; index += 2) {
     defineValue(target, items[index] as string, decode(items[index + 1], inner, state));
   }
@@ -100,14 +111,21 @@ function decodeFlatObject(node: unknown[], budget: number, state: DecodeState): 
 
 function decodePairObject(node: unknown[], budget: number, state: DecodeState): unknown {
   const items = itemsOf(node);
+  const keys = new Set<string>();
   for (const entry of items) {
-    if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string") {
+    if (
+      !Array.isArray(entry) ||
+      entry.length !== 2 ||
+      typeof entry[0] !== "string" ||
+      keys.has(entry[0])
+    ) {
       throw formatError();
     }
+    keys.add(entry[0]);
   }
   const inner = spendBudget(items, budget, state),
     target: Record<string, unknown> = {};
-  state.refs.set(containerId(node), target);
+  registerRef(state, node, target);
   for (const entry of items as [string, unknown][]) {
     defineValue(target, entry[0], decode(entry[1], inner, state));
   }
@@ -121,9 +139,13 @@ function decodeFlatMap(node: unknown[], budget: number, state: DecodeState): unk
   }
   const inner = spendBudget(items, budget, state),
     target = new Map();
-  state.refs.set(containerId(node), target);
+  registerRef(state, node, target);
   for (let index = 0; index < items.length; index += 2) {
-    target.set(decode(items[index], inner, state), decode(items[index + 1], inner, state));
+    const key = decode(items[index], inner, state);
+    if (target.has(key)) {
+      throw formatError();
+    }
+    target.set(key, decode(items[index + 1], inner, state));
   }
   return target;
 }
@@ -137,9 +159,13 @@ function decodePairMap(node: unknown[], budget: number, state: DecodeState): unk
   }
   const inner = spendBudget(items, budget, state),
     target = new Map();
-  state.refs.set(containerId(node), target);
+  registerRef(state, node, target);
   for (const entry of items as [unknown, unknown][]) {
-    target.set(decode(entry[0], inner, state), decode(entry[1], inner, state));
+    const key = decode(entry[0], inner, state);
+    if (target.has(key)) {
+      throw formatError();
+    }
+    target.set(key, decode(entry[1], inner, state));
   }
   return target;
 }
@@ -148,7 +174,7 @@ function decodeArray(node: unknown[], budget: number, state: DecodeState): unkno
   const items = itemsOf(node),
     inner = spendBudget(items, budget, state),
     target: unknown[] = [];
-  state.refs.set(containerId(node), target);
+  registerRef(state, node, target);
   for (const item of items) {
     target.push(decode(item, inner, state));
   }
@@ -159,9 +185,13 @@ function decodeSet(node: unknown[], budget: number, state: DecodeState): unknown
   const items = itemsOf(node),
     inner = spendBudget(items, budget, state),
     target = new Set<unknown>();
-  state.refs.set(containerId(node), target);
+  registerRef(state, node, target);
   for (const item of items) {
-    target.add(decode(item, inner, state));
+    const value = decode(item, inner, state);
+    if (target.has(value)) {
+      throw formatError();
+    }
+    target.add(value);
   }
   return target;
 }
@@ -211,7 +241,7 @@ function decodeScalarLeaf(node: unknown[], tag: unknown): unknown {
     tag === "bigint" &&
     node.length === 2 &&
     typeof node[1] === "string" &&
-    /^-?\d+$/u.test(node[1])
+    /^(?:0|-?[1-9]\d*)$/u.test(node[1])
   ) {
     return BigInt(node[1]);
   }
@@ -222,7 +252,8 @@ function decodeScalarLeaf(node: unknown[], tag: unknown): unknown {
     tag === "date" &&
     node.length === 2 &&
     typeof node[1] === "number" &&
-    Number.isInteger(node[1])
+    Number.isInteger(node[1]) &&
+    Math.abs(node[1]) <= 8_640_000_000_000_000
   ) {
     return new Date(node[1]);
   }
@@ -232,7 +263,11 @@ function decodeScalarLeaf(node: unknown[], tag: unknown): unknown {
     typeof node[1] === "string" &&
     typeof node[2] === "string"
   ) {
-    return new RegExp(node[1], node[2]);
+    try {
+      return new RegExp(node[1], node[2]);
+    } catch {
+      throw formatError();
+    }
   }
   throw formatError();
 }
@@ -291,9 +326,7 @@ function decode(node: unknown, budget: number, state: DecodeState): unknown {
 
 export function deserialize(text: string, options: DeserializeOptions = {}): unknown {
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
-  if (maxDepth < 0) {
-    throw depthError(maxDepth);
-  }
+  assertMaxDepth(maxDepth);
   return decode(JSON.parse(text) as unknown, maxDepth, {
     createSignal: options.createSignal,
     maxDepth,

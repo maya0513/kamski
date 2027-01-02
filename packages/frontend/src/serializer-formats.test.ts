@@ -110,3 +110,55 @@ describe("serializer plain JSON form", () => {
     );
   });
 });
+
+describe("malformed serializer payloads", () => {
+  const format = "encoded value does not match the serializer format";
+
+  it("rejects dates outside the representable range", () => {
+    expect(deserialize('["date",8640000000000000]')).toEqual(new Date(8_640_000_000_000_000));
+    expect(deserialize('["date",-8640000000000000]')).toEqual(new Date(-8_640_000_000_000_000));
+    expect(() => deserialize('["date",8640000000000001]')).toThrow(format);
+    expect(() => deserialize('["date",-8640000000000001]')).toThrow(format);
+  });
+
+  it("rejects invalid regular expressions as format errors", () => {
+    expect(() => deserialize('["regexp","(",""]')).toThrow(format);
+    expect(() => deserialize('["regexp","a","gg"]')).toThrow(format);
+    expect(() => deserialize('["regexp","a","z"]')).toThrow(format);
+    expect(deserialize('["regexp","a+","giu"]')).toEqual(/a+/giu);
+  });
+
+  it("rejects non-canonical bigint text", () => {
+    expect(deserialize('["bigint","0"]')).toBe(0n);
+    expect(deserialize('["bigint","-10"]')).toBe(-10n);
+    expect(() => deserialize('["bigint","-0"]')).toThrow(format);
+    expect(() => deserialize('["bigint","007"]')).toThrow(format);
+  });
+
+  it("rejects duplicate container ids instead of rebinding refs", () => {
+    expect(() =>
+      deserialize('["arr",0,[["obj2",1,["a",1]],["obj2",1,["b",2]],["ref",1]]]'),
+    ).toThrow(format);
+    expect(() => deserialize('["arr",0,[["arr",0,[]]]]')).toThrow(format);
+  });
+
+  it("rejects duplicate object keys, map keys, and set values", () => {
+    expect(() => deserialize('["obj2",0,["a",1,"a",2]]')).toThrow(format);
+    expect(() => deserialize('["obj",0,[["a",1],["a",2]]]')).toThrow(format);
+    expect(() => deserialize('["map2",0,["a",1,"a",2]]')).toThrow(format);
+    expect(() => deserialize('["map",0,[["a",1],["a",2]]]')).toThrow(format);
+    expect(() => deserialize('["set",0,[1,1]]')).toThrow(format);
+    expect(() => deserialize('["set",0,[["num","NaN"],["num","NaN"]]]')).toThrow(format);
+  });
+
+  it("rejects a maxDepth that would silently disable the bound", () => {
+    for (const maxDepth of [Number.NaN, Number.POSITIVE_INFINITY, 1.5, -1]) {
+      expect(() => serialize({ a: 1 }, { maxDepth })).toThrow(
+        "serializer maxDepth must be a non-negative integer",
+      );
+      expect(() => deserialize('["json",{"a":1}]', { maxDepth })).toThrow(
+        "serializer maxDepth must be a non-negative integer",
+      );
+    }
+  });
+});

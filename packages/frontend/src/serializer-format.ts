@@ -46,6 +46,12 @@ export function isSignalDeserializeError(error: unknown): error is SerializeErro
   return errorKind(error) === "signal-deserialize";
 }
 
+export function assertMaxDepth(maxDepth: number): void {
+  if (!Number.isInteger(maxDepth) || maxDepth < 0) {
+    throw createSerializeError("serializer maxDepth must be a non-negative integer");
+  }
+}
+
 export function depthError(maxDepth: number): SerializeError {
   return createSerializeError(`encoded nesting exceeds the serializer max depth of ${maxDepth}`);
 }
