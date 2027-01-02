@@ -148,3 +148,24 @@ describe("cron trigger edges", () => {
     );
   });
 });
+
+describe("cron search boundaries", () => {
+  it("crosses the eight-year leap gap around a non-leap century year", () => {
+    expect(nextCronTime("0 0 29 2 *", new Date("2096-02-29T00:00:00Z")).toISOString()).toBe(
+      "2104-02-29T00:00:00.000Z",
+    );
+    expect(prevCronTime("0 0 29 2 *", new Date("2104-02-28T00:00:00Z")).toISOString()).toBe(
+      "2096-02-29T00:00:00.000Z",
+    );
+    expect(nextCronTime("0 0 29 2 *", new Date("2396-03-01T00:00:00Z")).toISOString()).toBe(
+      "2400-02-29T00:00:00.000Z",
+    );
+  });
+
+  it("rejects an invalid search start instead of reporting no match", () => {
+    expect(() => nextCronTime("* * * * *", new Date(Number.NaN))).toThrow(TypeError);
+    expect(() => nextCronTime("* * * * *", new Date(Number.NaN))).toThrow("valid date");
+    expect(() => prevCronTime("* * * * *", new Date("not a date"))).toThrow("valid date");
+    expect(() => nextCronTime("* * * * *", "2026-01-01" as never)).toThrow("valid date");
+  });
+});

@@ -56,12 +56,12 @@ describe("cron parsing and search", () => {
     );
   });
 
-  it("stops the search before a leap day one day past the horizon", () => {
-    expect(() => nextCronTime("0 0 29 2 *", new Date("2099-02-24T00:00:00Z"))).toThrow(
-      "never matches",
+  it("finds a leap day across a non-leap century year", () => {
+    expect(nextCronTime("0 0 29 2 *", new Date("2099-02-24T00:00:00Z")).toISOString()).toBe(
+      "2104-02-29T00:00:00.000Z",
     );
-    expect(() => prevCronTime("0 0 29 2 *", new Date("2101-03-05T00:00:00Z"))).toThrow(
-      "never matches",
+    expect(prevCronTime("0 0 29 2 *", new Date("2101-03-05T00:00:00Z")).toISOString()).toBe(
+      "2096-02-29T00:00:00.000Z",
     );
   });
 

@@ -129,7 +129,16 @@ function dayMatches(schedule: CronSchedule, date: Date): boolean {
   return dom && dow;
 }
 
-const SEARCH_DAYS = 366 * 5;
+// A February 29 schedule can wait eight years across a non-leap century
+// Year (2096 to 2104), so the search horizon must span that whole gap
+// Before an expression may be reported as never matching.
+const SEARCH_DAYS = 366 * 9;
+
+function assertSearchStart(from: Date): void {
+  if (!(from instanceof Date) || Number.isNaN(from.getTime())) {
+    throw new TypeError("cron search start must be a valid date");
+  }
+}
 
 function sorted(set: Set<number>): number[] {
   return [...set].toSorted((a, b) => a - b);
@@ -154,6 +163,7 @@ function candidateInDay(
 }
 
 export function nextCronTime(expression: string, from: Date): Date {
+  assertSearchStart(from);
   const schedule = parseCron(expression);
   const threshold = Math.floor(from.getTime() / 60_000) * 60_000 + 60_000;
   const firstDay = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
@@ -176,6 +186,7 @@ export function nextCronTime(expression: string, from: Date): Date {
 }
 
 export function prevCronTime(expression: string, from: Date): Date {
+  assertSearchStart(from);
   const schedule = parseCron(expression);
   const threshold = Math.floor(from.getTime() / 60_000) * 60_000;
   const firstDay = Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate());
