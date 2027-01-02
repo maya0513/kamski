@@ -39,7 +39,25 @@ function positionFractions(position: string | undefined): { x: number; y: number
   return { x, y };
 }
 
+export function assertDecodedImage(image: DecodedImage, source: string): void {
+  const { data, height, width } = image;
+  const byteCount = data instanceof Uint8ClampedArray ? data.length : "no";
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    !(data instanceof Uint8ClampedArray) ||
+    data.length !== width * height * 4
+  ) {
+    throw new Error(
+      `kamski images: ${source} must carry width * height * 4 RGBA bytes: received ${width}x${height} with ${byteCount} bytes`,
+    );
+  }
+}
+
 export function cropImage(image: DecodedImage, target: CropTarget): DecodedImage {
+  assertDecodedImage(image, "crop source image");
   const { height, position, width } = target;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
     throw new Error(

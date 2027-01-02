@@ -27,7 +27,11 @@ function fakeTransformer(calls: string[]): ImageTransformer {
     },
     resize: async (image, targetWidth) => {
       calls.push(`resize:${targetWidth}`);
-      return { ...image, height: 25, width: targetWidth };
+      return {
+        data: image.data.slice(0, targetWidth * 25 * 4),
+        height: 25,
+        width: targetWidth,
+      };
     },
   };
 }
@@ -156,5 +160,45 @@ describe("imageContentType", () => {
     expect(imageContentType("jpeg")).toBe("image/jpeg");
     expect(imageContentType("webp")).toBe("image/webp");
     expect(imageContentType("avif")).toBe("image/avif");
+  });
+});
+
+function brokenTransformer(decoded: DecodedImage, resized?: DecodedImage) {
+  const calls: string[] = [];
+  const transformer: ImageTransformer = {
+    decode: async () => decoded,
+    encode: async () => {
+      calls.push("encode");
+      return new Uint8Array([1]);
+    },
+    resize: async () => resized ?? decoded,
+  };
+  return { calls, transformer };
+}
+
+describe("transformImage transformer validation", () => {
+  it("rejects a decoded image whose bytes do not match its dimensions", async () => {
+    const { calls, transformer } = brokenTransformer({
+      data: new Uint8ClampedArray(4),
+      height: 10,
+      width: 10,
+    });
+    await expect(transformImage(new Uint8Array([1]), { from: "png", transformer })).rejects.toThrow(
+      "decoded image must carry width * height * 4 RGBA bytes",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects a resized image whose bytes do not match its dimensions", async () => {
+    const decoded = { data: new Uint8ClampedArray(10 * 10 * 4), height: 10, width: 10 };
+    const { calls, transformer } = brokenTransformer(decoded, {
+      data: new Uint8ClampedArray(4),
+      height: 5,
+      width: 5,
+    });
+    await expect(
+      transformImage(new Uint8Array([1]), { from: "png", transformer, width: 5 }),
+    ).rejects.toThrow("resized image must carry width * height * 4 RGBA bytes");
+    expect(calls).toEqual([]);
   });
 });

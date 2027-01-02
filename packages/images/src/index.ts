@@ -1,5 +1,5 @@
 import { defaultImageTransformer } from "./codecs.ts";
-import { cropImage } from "./crop.ts";
+import { assertDecodedImage, cropImage } from "./crop.ts";
 import type { ImageFormat, ImageTransformer } from "./types.ts";
 
 export { defaultImageTransformer, imageContentType, imageFormatFromPath } from "./codecs.ts";
@@ -36,11 +36,13 @@ export async function transformImage(
   }
   const active = transformer ?? defaultImageTransformer;
   let image = await active.decode(data, from);
+  assertDecodedImage(image, "decoded image");
   if (width !== undefined && height !== undefined) {
     image = cropImage(image, { height, position, width });
   }
   if (width !== undefined && width < image.width) {
     image = await active.resize(image, width);
+    assertDecodedImage(image, "resized image");
   }
   return active.encode(image, to ?? from, quality);
 }

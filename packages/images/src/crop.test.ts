@@ -103,3 +103,24 @@ describe("cropImage", () => {
     ]);
   });
 });
+
+describe("cropImage source validation", () => {
+  it("rejects a source whose bytes do not match its dimensions", () => {
+    const short = { data: new Uint8ClampedArray(4), height: 4, width: 4 };
+    expect(() => cropImage(short, { height: 1, width: 1 })).toThrow(
+      "crop source image must carry width * height * 4 RGBA bytes: received 4x4 with 4 bytes",
+    );
+    const long = { data: new Uint8ClampedArray(4 * 4 * 4 + 4), height: 4, width: 4 };
+    expect(() => cropImage(long, { height: 1, width: 1 })).toThrow("received 4x4 with 68 bytes");
+    const zero = { data: new Uint8ClampedArray(0), height: 0, width: 4 };
+    expect(() => cropImage(zero, { height: 1, width: 1 })).toThrow("received 4x0 with 0 bytes");
+    const fractional = { data: new Uint8ClampedArray(24), height: 2, width: 1.5 };
+    expect(() => cropImage(fractional, { height: 1, width: 1 })).toThrow("received 1.5x2");
+    const wrongType = {
+      data: new Uint8Array(16) as unknown as Uint8ClampedArray,
+      height: 2,
+      width: 2,
+    };
+    expect(() => cropImage(wrongType, { height: 1, width: 1 })).toThrow("RGBA bytes");
+  });
+});
