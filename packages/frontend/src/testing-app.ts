@@ -143,7 +143,11 @@ export async function createTestApp<Client, Ctx>(
   };
   const csrfCookieName = declaration.csrfCookieName ?? DEFAULT_CSRF_COOKIE;
   const client = declaration.createClient({
-    baseUrl,
+    // No baseUrl: the generated client then builds relative URLs, which
+    // request() resolves against baseUrl, and treats the app as
+    // same-origin so it sends the CSRF token from the cookie jar. An
+    // absolute baseUrl reads as cross-origin outside a document and the
+    // client would withhold the token from every mutation.
     csrfCookieName,
     csrfToken: (): string | undefined => jar.value(csrfCookieName),
     eventSource: (url: string): ApiEventSource => createTestEventSource(url, request),

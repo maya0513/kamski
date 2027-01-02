@@ -75,6 +75,7 @@ describe("createTestApp", () => {
     app.setCookie("kamski_csrf=token-1; Path=/");
     expect(app.cookieHeader()).toContain("session=abc");
     expect(app.client.csrfToken?.()).toBe("token-1");
+    expect(app.client.baseUrl).toBeUndefined();
 
     const echo = await app.client.fetch?.("http://localhost/api/echo", {
       headers: { "x-kamski-csrf": app.client.csrfToken?.() ?? "" },
