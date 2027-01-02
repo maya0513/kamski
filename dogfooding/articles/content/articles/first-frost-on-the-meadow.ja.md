@@ -24,3 +24,5 @@ author: mei
 :::
 
 [すべての記事へ戻る](/ja/articles)。
+
+::divider{label="観察メモ" level=3}

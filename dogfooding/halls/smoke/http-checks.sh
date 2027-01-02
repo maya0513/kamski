@@ -36,3 +36,4 @@ status_is 200 /openapi.json
 body_has "Community Halls API" /openapi.json
 status_is 200 /style.css
 status_is 200 /sitemap.xml
+body_has 'class="guide-note guide-note-warning"' /guide/booking-rules

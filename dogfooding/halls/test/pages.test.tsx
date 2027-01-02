@@ -66,7 +66,11 @@ describe("static and server pages", () => {
       locale: "en",
       params: { slug: "booking-rules" },
     } as never);
-    expect(renderToString(h(GuidePage, guide as never))).toContain("first confirmed booking");
+    const guideHtml = renderToString(h(GuidePage, guide as never));
+    expect(guideHtml).toContain("first confirmed booking");
+    expect(guideHtml).toContain('class="guide-note guide-note-warning"');
+    expect(guideHtml).toContain("<strong>Cancelling</strong>");
+    expect(guideHtml).not.toContain(":::note");
     const missing = await guidePage.load?.({ locale: "en", params: {} } as never);
     expect(missing).toMatchObject({ kamskiLoadResult: "notfound" });
   });

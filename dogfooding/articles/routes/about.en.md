@@ -23,3 +23,5 @@ Every article is a markdown entry, and this page is a markdown page. Both embed 
 
 We walk the same riverbanks, ridge lines, marshes, and orchards through
 the seasons, and write down what changes — and what stubbornly does not.
+
+::divider

@@ -61,3 +61,4 @@ status_is 200 /og/articles/counting-rings-in-a-fallen-oak.png
 header_has "image/png" /og/articles/counting-rings-in-a-fallen-oak.png
 status_is 200 /og/ja/articles/counting-rings-in-a-fallen-oak.png
 body_has "https://field-notes.example/og/ja/articles/counting-rings-in-a-fallen-oak.png" /ja/articles/counting-rings-in-a-fallen-oak
+body_has 'class="divider" data-level="2"' /about

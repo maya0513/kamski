@@ -21,3 +21,4 @@ status_is 401 /api/bookings
 restart_runtime
 status_is 200 /app/halls
 body_has '"name":"Willow Hall"' /api/halls
+body_has 'class="guide-note guide-note-warning"' /guide/booking-rules
