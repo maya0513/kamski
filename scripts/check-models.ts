@@ -179,6 +179,55 @@ const MODELS: ModelSpec[] = [
       },
     ],
   },
+  {
+    actions: ["addTarget"],
+    distinctStates: 341,
+    file: "packages/core/src/cache-tag.tla.ts",
+    invariants: [
+      "resolvedTagsAreUnique",
+      "resolvedTagsBounded",
+      "resolvedTagsMatchFirstOccurrences",
+    ],
+    properties: ["resolvedTagsNeverShrink"],
+    variants: [
+      {
+        find: [
+          "  resolved = resolveCacheTagTargets(",
+          "    \"model invalidates\",",
+          "    added.map((kind) => TARGETS[kind]),",
+          "  );",
+        ].join("\n"),
+        name: "broken-resolved-without-dedupe",
+        replace: "  resolved = added.map((kind) => EXPECTED[kind]);",
+        violated: "resolvedTagsAreUnique",
+      },
+      {
+        find: "user1: userTag.for({ id: 1 }),",
+        name: "broken-placeholder-expansion",
+        replace: "user1: userTag.for({ id: 2 }),",
+        violated: "resolvedTagsMatchFirstOccurrences",
+      },
+      {
+        find: [
+          "export const resolvedTagsAreUnique = (): boolean =>",
+          "  resolved.every((tag, index) => resolved.indexOf(tag) === index);",
+        ].join("\n"),
+        name: "witness-duplicate-absorbed",
+        replace:
+          "export const resolvedTagsAreUnique = (): boolean => resolved.length === added.length;",
+        violated: "resolvedTagsAreUnique",
+      },
+      {
+        find: [
+          "export const resolvedTagsBounded = (): boolean =>",
+          "  resolved.length <= MAX_ADDED && resolved.length <= added.length;",
+        ].join("\n"),
+        name: "witness-all-tags-resolved",
+        replace: "export const resolvedTagsBounded = (): boolean => resolved.length < MAX_ADDED;",
+        violated: "resolvedTagsBounded",
+      },
+    ],
+  },
 ];
 
 interface RunResult {
