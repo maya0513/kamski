@@ -70,3 +70,8 @@ report $? "password reset request is accepted and queued for mail delivery"
 curl -s --max-time 15 -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"nobody@corner-shop.example"}' "$BASE/api/password-reset/request" | grep -qF '"ok":true'
 report $? "password reset request answers the same for an unknown email"
+body_has "Enamel mug" "/products?category=kitchen&category=bags"
+body_has "Showing 2 of 6 products" "/products?category=kitchen&category=bags"
+body_has "No products match that filter" "/products?q=teapot"
+status_is 400 "/products?utm_source=newsletter"
+status_is 400 "/products?sort=random"

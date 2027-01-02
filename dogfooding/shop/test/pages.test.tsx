@@ -62,9 +62,13 @@ describe("home page", () => {
 describe("product pages", () => {
   it("renders the product index with stock states", async () => {
     const ctx = makeApp().ctx;
-    const props = loadProps(await productsLoad(loadContext(ctx)));
+    const props = loadProps(
+      await productsLoad(
+        loadContext(ctx, { searchParams: { category: [], q: "", sort: "featured" } }),
+      ),
+    );
     const html = renderPage(
-      <ProductsPage {...props} locale="en" params={{}} pathname="/" searchParams={{}} />,
+      <ProductsPage {...props} locale="en" params={{}} pathname="/products" searchParams={{ category: [], q: "", sort: "featured" }} />,
     );
     expect(html).toContain("Wooden stool");
     expect(html).toContain("Out of stock");

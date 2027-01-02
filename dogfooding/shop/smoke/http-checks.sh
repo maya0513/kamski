@@ -90,3 +90,8 @@ report $? "generated wrangler config declares the jobs queue"
 grep -q "dead_letter_queue" .kamski/internal/cloudflare/wrangler.jsonc
 [ $? -ne 0 ]
 report $? "generated wrangler config keeps no dead letter queue"
+body_has "Enamel mug" "/products?category=kitchen&category=bags"
+body_has "Showing 2 of 6 products" "/products?category=kitchen&category=bags"
+body_has "No products match that filter" "/products?q=teapot"
+status_is 400 "/products?utm_source=newsletter"
+status_is 400 "/products?sort=random"
