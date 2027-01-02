@@ -107,7 +107,12 @@ function snapshotValue(value: unknown, seen: WeakMap<object, unknown>): unknown 
     const copy: Record<string, unknown> = {};
     seen.set(value, copy);
     for (const [key, item] of Object.entries(value)) {
-      copy[key] = snapshotValue(item, seen);
+      Object.defineProperty(copy, key, {
+        configurable: true,
+        enumerable: true,
+        value: snapshotValue(item, seen),
+        writable: true,
+      });
     }
     return Object.freeze(copy);
   }
@@ -374,7 +379,11 @@ export function createContentAccess<C = CollectionsDefinition>(
     searchCollection(name: string, query: string, locale?: string): SearchResult<StoredEntry>[] {
       const entries = entriesFor(state, name);
       assertLocale(state, locale);
-      const fields = state.options.searchFields?.[name];
+      const { searchFields } = state.options;
+      const fields =
+        searchFields !== undefined && Object.hasOwn(searchFields, name)
+          ? searchFields[name]
+          : undefined;
       if (fields === undefined || fields.length === 0) {
         throw new Error(
           `kamski content: collection ${shown(name)} declares no search fields: declare search: ["title", "body"] on the collection to search it`,
