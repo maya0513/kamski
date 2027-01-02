@@ -4,7 +4,7 @@ import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");
 
-export function LoginForm() {
+export function LoginForm(props: { next?: string | undefined }) {
   const { attrs, fields, formRef, message, signedIn, signingOut, signOut } = useSignInForm(
     formControls,
     (values) => apiClient().request("POST /api/login", { body: values }),
@@ -12,6 +12,7 @@ export function LoginForm() {
       messages: {
         signedIn: (output) => `Signed in as ${output.body.name} (${output.body.role}).`,
       },
+      next: props.next,
       signOut: () => apiClient().request("POST /api/logout"),
     },
   );

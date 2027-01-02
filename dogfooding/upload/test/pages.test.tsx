@@ -88,8 +88,16 @@ describe("shell pages", () => {
     expect(renderPage(<SubmitPage />)).toContain("Submit a photo");
     expect(renderPage(<SubmitPage />)).toContain("Submit a batch");
     expect(renderPage(<SubmitPage />)).toContain("900 KB");
-    expect(renderPage(<LoginPage />)).toContain("Demo accounts");
-    expect(renderPage(<LoginPage />)).toContain("editor@photodesk.example");
+    expect(
+      renderPage(
+        <LoginPage locale="en" next="/submit" params={{}} pathname="/login" searchParams={{}} />,
+      ),
+    ).toContain("Demo accounts");
+    expect(
+      renderPage(
+        <LoginPage locale="en" next={undefined} params={{}} pathname="/login" searchParams={{}} />,
+      ),
+    ).toContain("editor@photodesk.example");
   });
 
   it("renders the custom error pages and the layout", () => {

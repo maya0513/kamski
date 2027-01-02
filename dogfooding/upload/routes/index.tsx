@@ -1,8 +1,9 @@
-import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/frontend";
+import { definePage, Image, pageHref, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import ClientClock from "../islands/ClientClock.tsx";
 import CompactDeskNote from "../islands/CompactDeskNote.tsx";
 import DeskStats from "../islands/DeskStats.tsx";
 import type { AppCtx } from "../kamski.server.ts";
+import { page as loginPage } from "./login.tsx";
 
 export const page = definePage({
   render: "server",
@@ -72,7 +73,10 @@ export default function Home(props: PageProps<typeof page>) {
       />
       <CompactDeskNote />
       <p>
-        <a href="/submit">Submit a photo</a>
+        <a href="/submit">Submit a photo</a>{" "}
+        <a href={pageHref(loginPage, "/login", { searchParams: { next: "/submit" } })}>
+          Sign in to submit
+        </a>
       </p>
     </main>
   );
