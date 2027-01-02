@@ -12,6 +12,30 @@ import {
   storedBodyOf,
 } from "./object-store.ts";
 
+// Object bytes and metadata live in separate files, so same-key
+// Operations run one at a time: a concurrent put, delete, or read must
+// Never pair one writer's body with another writer's metadata.
+function createKeyQueue(): <T>(key: string, task: () => Promise<T>) => Promise<T> {
+  const queues = new Map<string, Promise<unknown>>();
+  const tails = new Map<string, object>();
+  return <T>(key: string, task: () => Promise<T>): Promise<T> => {
+    const prior = queues.get(key) ?? Promise.resolve();
+    const run = prior.then(task);
+    const tail = {};
+    tails.set(key, tail);
+    const settled = run
+      .catch(() => null)
+      .finally(() => {
+        if (tails.get(key) === tail) {
+          tails.delete(key);
+          queues.delete(key);
+        }
+      });
+    queues.set(key, settled);
+    return run;
+  };
+}
+
 export function createFileObjectStore(options: { directory: string }): ObjectStore {
   const directory: unknown = (options as { directory?: unknown } | undefined)?.directory;
   if (typeof directory !== "string") {
@@ -20,9 +44,10 @@ export function createFileObjectStore(options: { directory: string }): ObjectSto
   if (directory.length === 0) {
     throw new Error("file object store directory must be a non-empty string");
   }
+  const enqueue = createKeyQueue();
   const objectPath = (key: string): string => join(directory, "objects", ...key.split("/")),
     metaPath = (key: string): string => `${join(directory, "meta", ...key.split("/"))}.json`,
-    head = async (key: string): Promise<StoredObject | null> => {
+    headUnlocked = async (key: string): Promise<StoredObject | null> => {
       const validKey = assertObjectKey(key);
       let meta: unknown;
       try {
@@ -43,7 +68,12 @@ export function createFileObjectStore(options: { directory: string }): ObjectSto
         if (typeof value !== "string") {
           return null;
         }
-        metadata[name] = value;
+        Object.defineProperty(metadata, name, {
+          configurable: true,
+          enumerable: true,
+          value,
+          writable: true,
+        });
       }
       try {
         const info = await stat(objectPath(validKey));
@@ -84,23 +114,31 @@ export function createFileObjectStore(options: { directory: string }): ObjectSto
   return {
     delete: async (key): Promise<void> => {
       const validKey = assertObjectKey(key);
-      await rm(objectPath(validKey), { force: true });
-      await rm(metaPath(validKey), { force: true });
+      await enqueue(validKey, async () => {
+        await rm(objectPath(validKey), { force: true });
+        await rm(metaPath(validKey), { force: true });
+      });
     },
     get: async (key): Promise<StoredBody | null> => {
-      const object = await head(key);
-      if (object === null) {
-        return null;
-      }
-      return storedBodyOf(object, await readFile(objectPath(object.key)));
+      const validKey = assertObjectKey(key);
+      return enqueue(validKey, async () => {
+        const object = await headUnlocked(validKey);
+        if (object === null) {
+          return null;
+        }
+        return storedBodyOf(object, await readFile(objectPath(object.key)));
+      });
     },
-    head,
+    head: async (key): Promise<StoredObject | null> => {
+      const validKey = assertObjectKey(key);
+      return enqueue(validKey, () => headUnlocked(validKey));
+    },
     list: async (listOptions): Promise<ListObjectsResult> => {
       const resolved = assertListOptions(listOptions),
         keys = await walk(join(directory, "objects")),
         objects: StoredObject[] = [];
       for (const key of keys) {
-        const object = await head(key);
+        const object = await enqueue(key, () => headUnlocked(key));
         if (object !== null) {
           objects.push(object);
         }
@@ -108,33 +146,35 @@ export function createFileObjectStore(options: { directory: string }): ObjectSto
       return paginateObjects(objects, resolved);
     },
     put: async (key, body, putOptions): Promise<StoredObject> => {
-      const validKey = assertObjectKey(key),
-        resolved = resolvePutOptions(putOptions),
-        bytes = await objectBodyBytes(body),
-        object: StoredObject = {
-          contentType: resolved.contentType,
-          etag: await etagOf(bytes),
-          key: validKey,
-          metadata: resolved.metadata,
-          size: bytes.length,
+      const validKey = assertObjectKey(key);
+      return enqueue(validKey, async () => {
+        const resolved = resolvePutOptions(putOptions),
+          bytes = await objectBodyBytes(body),
+          object: StoredObject = {
+            contentType: resolved.contentType,
+            etag: await etagOf(bytes),
+            key: validKey,
+            metadata: resolved.metadata,
+            size: bytes.length,
+          };
+        await mkdir(dirname(objectPath(validKey)), { recursive: true });
+        await mkdir(dirname(metaPath(validKey)), { recursive: true });
+        await writeFile(objectPath(validKey), bytes);
+        await writeFile(
+          metaPath(validKey),
+          JSON.stringify({
+            contentType: object.contentType,
+            etag: object.etag,
+            metadata: object.metadata,
+          }),
+        );
+        const info = await stat(objectPath(validKey));
+        return {
+          ...object,
+          lastModified: info.mtime.toISOString(),
+          metadata: { ...object.metadata },
         };
-      await mkdir(dirname(objectPath(validKey)), { recursive: true });
-      await mkdir(dirname(metaPath(validKey)), { recursive: true });
-      await writeFile(objectPath(validKey), bytes);
-      await writeFile(
-        metaPath(validKey),
-        JSON.stringify({
-          contentType: object.contentType,
-          etag: object.etag,
-          metadata: object.metadata,
-        }),
-      );
-      const info = await stat(objectPath(validKey));
-      return {
-        ...object,
-        lastModified: info.mtime.toISOString(),
-        metadata: { ...object.metadata },
-      };
+      });
     },
     scope: "host",
   };

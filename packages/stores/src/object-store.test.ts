@@ -280,3 +280,117 @@ describe("file object store", () => {
     }
   });
 });
+
+describe("file object store concurrency", () => {
+  it("never pairs one concurrent writer's body with another's metadata", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "kamski-storage-"));
+    try {
+      const store = createFileObjectStore({ directory });
+      const large = "a".repeat(200_000);
+      const small = "b".repeat(10);
+      const readConsistent = async (): Promise<boolean> => {
+        const got = await store.get("k");
+        if (got === null) {
+          return true;
+        }
+        const text = new TextDecoder().decode(await got.bytes());
+        return (
+          (text === large &&
+            got.object.contentType === "text/a" &&
+            got.object.metadata["which"] === "a" &&
+            got.object.size === large.length) ||
+          (text === small &&
+            got.object.contentType === "text/b" &&
+            got.object.metadata["which"] === "b" &&
+            got.object.size === small.length)
+        );
+      };
+      const operations = Array.from({ length: 25 }, async (_unused, index) => {
+        if (index % 5 === 4) {
+          return readConsistent();
+        }
+        return index % 2 === 0
+          ? store.put("k", large, { contentType: "text/a", metadata: { which: "a" } })
+          : store.put("k", small, { contentType: "text/b", metadata: { which: "b" } });
+      });
+      const results = await Promise.all(operations);
+      expect(results.filter((result) => typeof result === "boolean")).toEqual([
+        true,
+        true,
+        true,
+        true,
+        true,
+      ]);
+      const got = await store.get("k");
+      if (got === null) {
+        throw new Error("expected the stored object");
+      }
+      const text = new TextDecoder().decode(await got.bytes());
+      expect(text === large || text === small).toBe(true);
+      expect(got.object.size).toBe(text.length);
+      expect(got.object.metadata["which"]).toBe(text === large ? "a" : "b");
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("serializes a delete racing a put of the same key", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "kamski-storage-"));
+    try {
+      const store = createFileObjectStore({ directory });
+      await store.put("k", "before");
+      await Promise.all([store.put("k", "x".repeat(100_000)), store.delete("k")]);
+      await expect(store.get("k")).resolves.toBeNull();
+      await Promise.all([store.delete("k"), store.put("k", "after")]);
+      const got = await store.get("k");
+      if (got === null) {
+        throw new Error("expected the stored object");
+      }
+      await expect(got.bytes()).resolves.toEqual(new TextEncoder().encode("after"));
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("keeps serving a key after a failed operation on it", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "kamski-storage-"));
+    try {
+      const store = createFileObjectStore({ directory });
+      const failed = store.put("k", 42 as never);
+      const queued = store.put("k", "recovered");
+      await expect(failed).rejects.toThrow("object body must be");
+      await expect(queued).resolves.toMatchObject({ key: "k", size: 9 });
+      const got = await store.get("k");
+      if (got === null) {
+        throw new Error("expected the stored object");
+      }
+      await expect(got.bytes()).resolves.toEqual(new TextEncoder().encode("recovered"));
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it("keeps a __proto__ metadata entry in memory and file stores", async () => {
+    const metadata = Object.fromEntries([
+      ["__proto__", "kept"],
+      ["owner", "maya"],
+    ]);
+    const memory = createMemoryObjectStore();
+    const memoryPut = await memory.put("k", "v", { metadata });
+    expect(Object.hasOwn(memoryPut.metadata, "__proto__")).toBe(true);
+    expect(memoryPut.metadata["__proto__"]).toBe("kept");
+    expect((await memory.head("k"))?.metadata["__proto__"]).toBe("kept");
+    const directory = await mkdtemp(join(tmpdir(), "kamski-storage-"));
+    try {
+      const file = createFileObjectStore({ directory });
+      const filePut = await file.put("k", "v", { metadata });
+      expect(filePut.metadata["__proto__"]).toBe("kept");
+      const head = await file.head("k");
+      expect(Object.hasOwn(head?.metadata ?? {}, "__proto__")).toBe(true);
+      expect(head?.metadata["__proto__"]).toBe("kept");
+      expect(Object.getPrototypeOf(head?.metadata)).toBe(Object.prototype);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+});

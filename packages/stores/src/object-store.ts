@@ -82,7 +82,12 @@ export function resolvePutOptions(options: PutObjectOptions = {}): {
     if (name.length === 0 || typeof value !== "string") {
       throw new Error("object metadata must map names to strings");
     }
-    copy[name] = value;
+    Object.defineProperty(copy, name, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true,
+    });
   }
   return { contentType, metadata: copy };
 }
